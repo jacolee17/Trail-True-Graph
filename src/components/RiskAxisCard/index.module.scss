@@ -1,0 +1,52 @@
+@use '@/styles/variables.scss' as *;
+
+.card {
+  min-width: 0;
+  padding: $spacing-md $spacing-sm;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-card;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.title {
+  color: $color-text-tertiary;
+  font-size: $font-size-xs;
+}
+
+.score {
+  color: $color-text-primary;
+  font-size: $font-size-xl;
+  line-height: $line-height-tight;
+  font-weight: $font-weight-bold;
+}
+
+.level {
+  max-width: 100%;
+  color: $color-text-secondary;
+  font-size: 20rpx;
+  @include text-ellipsis;
+}
+
+.safe {
+  border-top: 6rpx solid $color-success;
+}
+
+.caution {
+  border-top: 6rpx solid $color-warning;
+}
+
+.uncertain {
+  border-top: 6rpx solid $color-risk-high;
+}
+
+.critical {
+  border-top: 6rpx solid $color-error;
+}
+
+.unknown {
+  border-top: 6rpx solid $color-risk-unknown;
+}

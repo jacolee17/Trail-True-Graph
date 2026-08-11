@@ -1,0 +1,191 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: $spacing-lg $page-padding 160rpx;
+  background: linear-gradient(180deg, #e9efea 0%, $color-bg-page 520rpx);
+}
+
+.hero {
+  padding: $spacing-lg 0 $spacing-xl;
+}
+
+.eyebrow {
+  display: block;
+  color: $color-primary-light;
+  font-size: 20rpx;
+  font-weight: $font-weight-bold;
+  letter-spacing: 4rpx;
+}
+
+.title {
+  display: block;
+  margin-top: $spacing-md;
+  color: $color-text-primary;
+  font-size: 52rpx;
+  line-height: 1.24;
+  font-weight: $font-weight-semibold;
+  white-space: pre-line;
+}
+
+.subtitle {
+  display: block;
+  margin-top: $spacing-md;
+  color: $color-text-secondary;
+  font-size: $font-size-md;
+}
+
+.importCard {
+  padding: $spacing-xl $spacing-lg;
+  border: 1rpx solid rgba(40, 72, 61, 0.08);
+  border-radius: 24rpx;
+  background: $color-bg-card;
+  box-shadow: 0 16rpx 48rpx rgba(29, 41, 36, 0.08);
+}
+
+.fileMark {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 24rpx;
+  background: $color-primary;
+  @include flex-center;
+}
+
+.fileMarkText {
+  color: $color-text-white;
+  font-size: 20rpx;
+  font-weight: $font-weight-bold;
+  letter-spacing: 1rpx;
+}
+
+.cardTitle {
+  display: block;
+  margin-top: $spacing-lg;
+  color: $color-text-primary;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+}
+
+.cardDesc {
+  display: block;
+  margin-top: $spacing-sm;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  line-height: $line-height-loose;
+}
+
+.primaryButton {
+  @include button-reset;
+  width: 100%;
+  height: $button-height-lg;
+  min-width: 280rpx;
+  margin-top: $spacing-xl;
+  border: 0;
+  border-radius: $radius-button;
+  background: $color-primary;
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  transition: all $transition-base;
+
+  &:active {
+    opacity: 0.9;
+    transform: scale(0.98);
+  }
+}
+
+.secondaryGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-md;
+  margin-top: $spacing-md;
+}
+
+.secondaryCard {
+  min-width: 0;
+  padding: $spacing-md;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-lg;
+  background: rgba(255, 255, 255, 0.82);
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.86;
+    transform: scale(0.98);
+  }
+}
+
+.secondaryTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-xs;
+}
+
+.secondaryIcon {
+  color: $color-primary;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+}
+
+.comingTag,
+.sampleTag {
+  padding: 6rpx 12rpx;
+  border-radius: $radius-round;
+  font-size: 18rpx;
+  white-space: nowrap;
+}
+
+.comingTag {
+  color: $color-text-tertiary;
+  background: $color-bg-hover;
+}
+
+.sampleTag {
+  color: #82530d;
+  background: $color-bg-warm;
+}
+
+.secondaryTitle {
+  display: block;
+  margin-top: $spacing-md;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  @include text-ellipsis;
+}
+
+.secondaryDesc {
+  display: block;
+  margin-top: $spacing-xs;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+  line-height: $line-height-normal;
+  @include text-ellipsis-multi(2);
+}
+
+.principle {
+  margin-top: $spacing-lg;
+  padding: $spacing-md;
+  border-left: 6rpx solid $color-primary;
+  border-radius: 0 $radius-md $radius-md 0;
+  background: rgba(40, 72, 61, 0.06);
+}
+
+.principleLabel,
+.principleText {
+  display: block;
+}
+
+.principleLabel {
+  color: $color-primary-light;
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+}
+
+.principleText {
+  margin-top: $spacing-xs;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}

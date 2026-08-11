@@ -1,0 +1,63 @@
+@use '@/styles/variables.scss' as *;
+
+.scroll {
+  width: 100%;
+}
+
+.track {
+  @include scroll-x-container;
+  padding: $spacing-xs 0;
+}
+
+.segment {
+  @include scroll-x-item(260rpx);
+  padding: $spacing-md;
+  margin-right: $spacing-sm;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
+  border-top: 8rpx solid $color-risk-unknown;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.88;
+    transform: scale(0.98);
+  }
+}
+
+.range,
+.level {
+  display: block;
+  @include text-ellipsis;
+}
+
+.range {
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.level {
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.safe {
+  border-top-color: $color-success;
+}
+
+.caution {
+  border-top-color: $color-warning;
+}
+
+.uncertain {
+  border-top-color: $color-risk-high;
+}
+
+.critical {
+  border-top-color: $color-error;
+}
+
+.unknown {
+  border-top-color: $color-risk-unknown;
+}

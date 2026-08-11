@@ -1,0 +1,277 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: $spacing-lg $page-padding $spacing-xl;
+  background: $color-bg-page;
+}
+
+.summaryCard,
+.topRisk,
+.segmentsCard,
+.noticeCard,
+.conclusionCard {
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+}
+
+.summaryCard {
+  padding: $spacing-lg;
+  box-shadow: $shadow-card;
+}
+
+.statusRow,
+.overallRow,
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+.dataTag {
+  padding: 6rpx 14rpx;
+  border-radius: $radius-round;
+  color: $color-success;
+  background: rgba(79, 142, 109, 0.1);
+  font-size: 18rpx;
+  white-space: nowrap;
+}
+
+.sampleTag {
+  color: #82530d;
+  background: $color-bg-warm;
+}
+
+.unknownTag {
+  color: $color-risk-unknown;
+  background: $color-bg-hover;
+}
+
+.routeMeta {
+  min-width: 0;
+  color: $color-text-tertiary;
+  font-size: $font-size-xs;
+  @include text-ellipsis;
+}
+
+.routeName {
+  display: block;
+  margin-top: $spacing-lg;
+  color: $color-text-primary;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  @include text-ellipsis;
+}
+
+.overallRow {
+  margin-top: $spacing-lg;
+  align-items: flex-end;
+}
+
+.overallIdentity {
+  min-width: 0;
+}
+
+.overallLabel,
+.overallLevel,
+.overallNumber,
+.overallUnit,
+.metricLabel,
+.metricValue {
+  display: block;
+}
+
+.overallLabel {
+  color: $color-text-tertiary;
+  font-size: $font-size-xs;
+}
+
+.overallLevel {
+  margin-top: $spacing-xs;
+  color: $color-text-primary;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  @include text-ellipsis;
+}
+
+.overallScore {
+  display: flex;
+  align-items: baseline;
+  color: $color-error;
+}
+
+.overallNumber {
+  font-size: 64rpx;
+  line-height: 1;
+  font-weight: $font-weight-bold;
+}
+
+.overallUnit {
+  font-size: $font-size-xs;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-sm;
+  margin-top: $spacing-lg;
+  padding-top: $spacing-md;
+  border-top: 1rpx solid $color-divider;
+}
+
+.metric {
+  min-width: 0;
+}
+
+.metricLabel {
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+}
+
+.metricValue {
+  margin-top: 4rpx;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.axisGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.topRisk {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+  border-left: 8rpx solid $color-error;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.88;
+    transform: scale(0.99);
+  }
+}
+
+.sectionEyebrow {
+  color: $color-error;
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+  letter-spacing: 2rpx;
+}
+
+.chevron {
+  color: $color-text-tertiary;
+  font-size: $font-size-xl;
+}
+
+.topRiskTitle,
+.topRiskDesc {
+  display: block;
+}
+
+.topRiskTitle {
+  margin-top: $spacing-sm;
+  color: $color-text-primary;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.topRiskDesc {
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  @include text-ellipsis-multi(2);
+}
+
+.segmentsCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+}
+
+.segmentTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 6rpx;
+  border-radius: $radius-button;
+  background: $color-bg-hover;
+  margin-bottom: $spacing-md;
+}
+
+.segmentTab {
+  min-height: $button-height-sm;
+  border-radius: $radius-button;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  @include flex-center;
+  transition: all $transition-fast;
+}
+
+.segmentTabActive {
+  color: $color-text-primary;
+  background: $color-bg-card;
+  box-shadow: 0 2rpx 8rpx rgba(29, 41, 36, 0.08);
+  font-weight: $font-weight-semibold;
+}
+
+.noticeCard,
+.conclusionCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+}
+
+.noticeCard {
+  background: $color-bg-hover;
+}
+
+.noticeTitle,
+.noticeText,
+.conclusionLabel,
+.conclusionText {
+  display: block;
+}
+
+.noticeTitle {
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.noticeText {
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+}
+
+.conclusionCard {
+  border-color: rgba(40, 72, 61, 0.14);
+}
+
+.conclusionLabel {
+  color: $color-primary-light;
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+  letter-spacing: 2rpx;
+}
+
+.conclusionText {
+  margin-top: $spacing-sm;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  line-height: $line-height-loose;
+  font-weight: $font-weight-medium;
+}
+
+.disclaimer {
+  display: block;
+  padding: $spacing-lg $spacing-md 0;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+  line-height: $line-height-normal;
+  text-align: center;
+}

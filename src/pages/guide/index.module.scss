@@ -1,0 +1,199 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: $spacing-lg $page-padding 160rpx;
+  background: linear-gradient(180deg, #e8ece8 0%, $color-bg-page 420rpx);
+}
+
+.hero {
+  padding: $spacing-lg 0 $spacing-xl;
+}
+
+.eyebrow,
+.title,
+.subtitle {
+  display: block;
+}
+
+.eyebrow {
+  color: $color-primary-light;
+  font-size: 20rpx;
+  font-weight: $font-weight-bold;
+  letter-spacing: 4rpx;
+}
+
+.title {
+  margin-top: $spacing-md;
+  color: $color-text-primary;
+  font-size: 46rpx;
+  line-height: 1.28;
+  font-weight: $font-weight-semibold;
+  white-space: pre-line;
+}
+
+.subtitle {
+  margin-top: $spacing-md;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  line-height: $line-height-loose;
+}
+
+.priorityCard,
+.rules,
+.dataCard,
+.disclaimer {
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+}
+
+.priorityCard {
+  padding: $spacing-lg;
+  background: $color-primary;
+}
+
+.priorityLabel,
+.priorityText {
+  display: block;
+}
+
+.priorityLabel {
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+}
+
+.priorityText {
+  padding: $spacing-sm 0;
+  color: $color-text-white;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.priorityDivider {
+  height: 1rpx;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.rules {
+  margin-top: $spacing-md;
+  padding: 0 $spacing-lg;
+}
+
+.rule {
+  display: flex;
+  gap: $spacing-md;
+  padding: $spacing-lg 0;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.ruleIndex {
+  flex: 0 0 auto;
+  color: $color-primary-light;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-bold;
+}
+
+.ruleBody {
+  min-width: 0;
+}
+
+.ruleTitle,
+.ruleDesc {
+  display: block;
+}
+
+.ruleTitle {
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
+.ruleDesc {
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+}
+
+.dataCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+}
+
+.dataTitle {
+  display: block;
+  color: $color-text-primary;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.dataRow {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.availableTag,
+.sampleTag,
+.unknownTag {
+  flex: 0 0 80rpx;
+  padding: 6rpx 0;
+  border-radius: $radius-round;
+  text-align: center;
+  font-size: 18rpx;
+  white-space: nowrap;
+}
+
+.availableTag {
+  color: $color-success;
+  background: rgba(79, 142, 109, 0.1);
+}
+
+.sampleTag {
+  color: #82530d;
+  background: $color-bg-warm;
+}
+
+.unknownTag {
+  color: $color-risk-unknown;
+  background: $color-bg-hover;
+}
+
+.dataText {
+  flex: 1;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+}
+
+.disclaimer {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+  border-color: rgba(184, 66, 53, 0.2);
+  background: rgba(184, 66, 53, 0.04);
+}
+
+.disclaimerTitle,
+.disclaimerText {
+  display: block;
+}
+
+.disclaimerTitle {
+  color: $color-error;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.disclaimerText {
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: $line-height-loose;
+}

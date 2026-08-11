@@ -1,0 +1,170 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: $spacing-xl $page-padding;
+  background: linear-gradient(180deg, #e8eee9 0%, $color-bg-page 520rpx);
+}
+
+.header {
+  padding: $spacing-xl 0;
+}
+
+.eyebrow,
+.title,
+.summary {
+  display: block;
+}
+
+.eyebrow {
+  color: $color-primary-light;
+  font-size: 20rpx;
+  font-weight: $font-weight-bold;
+  letter-spacing: 4rpx;
+}
+
+.title {
+  margin-top: $spacing-md;
+  color: $color-text-primary;
+  font-size: 44rpx;
+  line-height: $line-height-tight;
+  font-weight: $font-weight-semibold;
+}
+
+.summary {
+  margin-top: $spacing-sm;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  @include text-ellipsis;
+}
+
+.progress {
+  height: 8rpx;
+  overflow: hidden;
+  border-radius: $radius-round;
+  background: rgba(40, 72, 61, 0.1);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: $radius-round;
+  background: $color-primary;
+  transition: width $transition-slow;
+}
+
+.steps {
+  margin-top: $spacing-lg;
+  padding: $spacing-sm $spacing-lg;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+}
+
+.step {
+  min-height: 96rpx;
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.stepDot,
+.stepDotActive {
+  width: 48rpx;
+  height: 48rpx;
+  flex: 0 0 48rpx;
+  border-radius: $radius-round;
+  @include flex-center;
+}
+
+.stepDot {
+  background: $color-bg-hover;
+}
+
+.stepDotActive {
+  background: $color-primary;
+}
+
+.stepDotText {
+  color: $color-text-white;
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+}
+
+.stepDot .stepDotText {
+  color: $color-text-tertiary;
+}
+
+.stepText,
+.stepTextActive {
+  min-width: 0;
+  flex: 1;
+  font-size: $font-size-sm;
+  @include text-ellipsis;
+}
+
+.stepText {
+  color: $color-text-tertiary;
+}
+
+.stepTextActive {
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.stepState {
+  flex: 0 0 auto;
+  color: $color-primary-light;
+  font-size: 20rpx;
+}
+
+.notice {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  border-left: 6rpx solid $color-primary;
+  border-radius: 0 $radius-md $radius-md 0;
+  background: rgba(40, 72, 61, 0.06);
+}
+
+.noticeTitle,
+.noticeText {
+  display: block;
+}
+
+.noticeTitle {
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.noticeText {
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+}
+
+.errorCard {
+  min-height: $button-height-lg;
+  margin-top: $spacing-lg;
+  border-radius: $radius-button;
+  background: $color-primary;
+  @include flex-center;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.9;
+    transform: scale(0.98);
+  }
+}
+
+.errorAction {
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}

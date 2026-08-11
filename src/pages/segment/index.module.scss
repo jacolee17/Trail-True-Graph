@@ -1,0 +1,251 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: $spacing-lg $page-padding $spacing-xl;
+  background: $color-bg-page;
+}
+
+.hero {
+  padding: $spacing-lg;
+  border-radius: $radius-xl;
+  background: $color-primary;
+}
+
+.heroTop,
+.cardHeader,
+.profileAxis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+.range,
+.dataTag {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: $font-size-xs;
+}
+
+.dataTag {
+  padding: 6rpx 14rpx;
+  border-radius: $radius-round;
+  background: rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+
+.level,
+.conclusion {
+  display: block;
+}
+
+.level {
+  margin-top: $spacing-lg;
+  color: $color-text-white;
+  font-size: 52rpx;
+  font-weight: $font-weight-semibold;
+}
+
+.conclusion {
+  margin-top: $spacing-sm;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: $font-size-sm;
+  line-height: $line-height-loose;
+}
+
+.profileCard,
+.metricCard,
+.evidenceCard,
+.adviceCard {
+  border: 1rpx solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-card;
+}
+
+.profileCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+}
+
+.cardTitle {
+  color: $color-text-primary;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.cardMeta {
+  color: $color-text-tertiary;
+  font-size: $font-size-xs;
+}
+
+.profile {
+  height: 200rpx;
+  margin-top: $spacing-lg;
+  display: flex;
+  align-items: flex-end;
+  gap: 10rpx;
+  border-bottom: 1rpx solid $color-border;
+}
+
+.profileBar {
+  flex: 1;
+  min-width: 0;
+  border-radius: 8rpx 8rpx 0 0;
+  background: $color-primary-light;
+}
+
+.profileBarRisk {
+  background: $color-risk-high;
+}
+
+.profileAxis {
+  margin-top: $spacing-xs;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+}
+
+.metricGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.metricCard {
+  min-width: 0;
+  padding: $spacing-md;
+}
+
+.metricLabel,
+.metricValue {
+  display: block;
+}
+
+.metricLabel {
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+}
+
+.metricValue {
+  margin-top: $spacing-xs;
+  color: $color-text-primary;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  @include text-ellipsis;
+}
+
+.evidenceCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+}
+
+.evidenceRow {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  padding: $spacing-md 0;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.evidenceTag {
+  flex: 0 0 104rpx;
+  padding: 6rpx 0;
+  border-radius: $radius-round;
+  color: $color-primary-light;
+  background: rgba(71, 115, 99, 0.1);
+  text-align: center;
+  font-size: 18rpx;
+  white-space: nowrap;
+}
+
+.negativeTag {
+  color: $color-error;
+  background: rgba(184, 66, 53, 0.08);
+}
+
+.evidenceBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.evidenceSummary,
+.evidenceSource {
+  display: block;
+}
+
+.evidenceSummary {
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+}
+
+.evidenceSource {
+  margin-top: $spacing-xs;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+}
+
+.emptyEvidence {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
+}
+
+.emptyTitle,
+.emptyText {
+  display: block;
+}
+
+.emptyTitle {
+  color: $color-risk-unknown;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.emptyText {
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+}
+
+.adviceCard {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+  border-color: rgba(217, 161, 46, 0.24);
+  background: $color-bg-warm;
+}
+
+.adviceLabel,
+.adviceText {
+  display: block;
+}
+
+.adviceLabel {
+  color: #82530d;
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+  letter-spacing: 2rpx;
+}
+
+.adviceText {
+  margin-top: $spacing-sm;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  line-height: $line-height-loose;
+  font-weight: $font-weight-medium;
+}
+
+.disclaimer {
+  display: block;
+  padding: $spacing-lg $spacing-md 0;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+  line-height: $line-height-normal;
+  text-align: center;
+}
