@@ -428,77 +428,184 @@
     .primary-btn:hover { filter: brightness(1.08); }
     .primary-btn:active, .secondary-btn:active, .action-btn:active { transform: scale(.985); }
 
-    .split-actions {
+    .live-track-row {
+      min-height: 70px;
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
+      grid-template-columns: 38px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
       margin-top: 12px;
-    }
-
-    .mini-action {
-      min-height: 104px;
-      padding: 15px;
-      position: relative;
+      padding: 12px 13px;
       border: 1px solid var(--line);
-      border-radius: 17px;
-      background: rgba(255,255,255,.35);
+      border-radius: 16px;
+      background: rgba(255,255,255,.36);
       text-align: left;
       cursor: pointer;
       transition: transform .18s ease, background .18s ease;
     }
 
-    .mini-action:hover {
-      transform: translateY(-2px);
-      background: rgba(255,255,255,.65);
+    .live-track-row:hover {
+      transform: translateY(-1px);
+      background: rgba(255,255,255,.62);
     }
 
-    .mini-action b, .mini-action small { display: block; }
+    .live-icon {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: var(--forest);
+      background: var(--forest-pale);
+      font-size: 20px;
+      font-weight: 700;
+    }
 
-    .mini-action b {
-      margin-top: 22px;
+    .live-copy { min-width: 0; }
+    .live-copy b, .live-copy small { display: block; }
+
+    .live-copy b {
       font-size: 13px;
+      line-height: 1.35;
     }
 
-    .mini-action small {
-      margin-top: 5px;
+    .live-copy small {
+      margin-top: 3px;
       color: var(--muted);
-      font-size: 10px;
-      line-height: 1.5;
+      font-size: 9px;
+      line-height: 1.4;
     }
 
-    .mini-tag {
-      position: absolute;
-      top: 11px;
-      right: 11px;
-      padding: 3px 7px;
+    .live-status {
+      padding: 4px 8px;
       border-radius: 99px;
       color: #7a5a1c;
       background: var(--amber-pale);
       font-size: 8px;
       font-weight: 800;
+      white-space: nowrap;
     }
 
-    .field-rule {
-      margin-top: 22px;
-      padding: 14px 0 0 16px;
-      border-top: 1px solid var(--line);
-      border-left: 3px solid var(--forest);
+    .history-section {
+      margin-top: 21px;
     }
 
-    .field-rule small, .field-rule strong { display: block; }
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
 
-    .field-rule small {
+    .history-head h3 {
+      font-family: var(--serif);
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .history-all {
+      min-height: 28px;
+      padding: 0;
+      border: 0;
       color: var(--forest-2);
+      background: transparent;
       font-size: 9px;
       font-weight: 800;
-      letter-spacing: .12em;
+      cursor: pointer;
     }
 
-    .field-rule strong {
-      margin-top: 6px;
+    .history-scroll {
+      display: flex;
+      gap: 10px;
+      margin-right: -22px;
+      padding-right: 22px;
+      padding-bottom: 6px;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+    }
+
+    .history-scroll::-webkit-scrollbar { display: none; }
+
+    .history-card {
+      width: 184px;
+      min-width: 184px;
+      min-height: 116px;
+      padding: 13px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(255,255,255,.48);
+      text-align: left;
+      scroll-snap-align: start;
+      cursor: pointer;
+      transition: transform .18s ease, background .18s ease;
+    }
+
+    .history-card:hover {
+      transform: translateY(-2px);
+      background: rgba(255,255,255,.72);
+    }
+
+    .history-card::before {
+      content: "";
+      width: 4px;
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: var(--danger);
+    }
+
+    .history-card.caution::before { background: var(--amber); }
+    .history-card.safe::before { background: #6d967e; }
+
+    .history-date {
+      color: var(--muted);
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: .05em;
+    }
+
+    .history-name {
+      display: block;
+      margin-top: 8px;
+      overflow: hidden;
       font-family: var(--serif);
-      font-size: 13px;
-      line-height: 1.5;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.35;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-meta {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 9px;
+    }
+
+    .history-result {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 3px 7px;
+      border-radius: 99px;
+      color: var(--danger-deep);
+      background: var(--danger-pale);
+      font-size: 8px;
+      font-weight: 800;
+    }
+
+    .history-card.caution .history-result {
+      color: #765416;
+      background: var(--amber-pale);
+    }
+
+    .history-card.safe .history-result {
+      color: var(--forest);
+      background: var(--forest-pale);
     }
 
     .toast {
@@ -1212,18 +1319,41 @@
             <button class="primary-btn" id="choose-file">选择路线并开始研判</button>
           </div>
 
-          <div class="split-actions">
-            <button class="mini-action" id="live-track">
-              <span class="mini-tag">即将开放</span>
-              <b>◎ 手机实时轨迹</b>
-              <small>保留入口，本轮不申请定位权限</small>
-            </button>
-          </div>
+          <button class="live-track-row" id="live-track">
+            <span class="live-icon">◎</span>
+            <span class="live-copy">
+              <b>手机实时轨迹</b>
+              <small>边走边记录，实时评估路线可信度</small>
+            </span>
+            <span class="live-status">即将开放</span>
+          </button>
 
-          <div class="field-rule">
-            <small>FIELD RULE / 风险优先级</small>
-            <strong>无路且恶劣地形 ＞ 无路 ＞ 有路但很累</strong>
-          </div>
+          <section class="history-section" aria-label="历史查询">
+            <div class="history-head">
+              <h3>历史查询</h3>
+              <button class="history-all" id="history-all">查看全部</button>
+            </div>
+            <div class="history-scroll">
+              <button class="history-card" data-history-report>
+                <span class="history-date">最近分析 · 08/14</span>
+                <strong class="history-name">高山穿越示例路线</strong>
+                <span class="history-meta">32.6 km · 爬升 2,840 m</span>
+                <span class="history-result">不建议直接通过</span>
+              </button>
+              <button class="history-card caution" data-history-report>
+                <span class="history-date">08/09</span>
+                <strong class="history-name">东脊环线</strong>
+                <span class="history-meta">18.4 km · 爬升 1,120 m</span>
+                <span class="history-result">部分路段待核验</span>
+              </button>
+              <button class="history-card safe" data-history-report>
+                <span class="history-date">07/28</span>
+                <strong class="history-name">北坡营地线</strong>
+                <span class="history-meta">12.8 km · 爬升 760 m</span>
+                <span class="history-result">有重复通过记录</span>
+              </button>
+            </div>
+          </section>
         </div>
       </section>
 
@@ -1530,6 +1660,12 @@
       document.querySelector("#sample-route").addEventListener("click", () => runAnalysis());
       document.querySelector("#live-track").addEventListener("click", () => {
         showToast("手机实时轨迹入口已保留，当前原型暂不申请定位权限");
+      });
+      document.querySelector("#history-all").addEventListener("click", () => {
+        showToast("当前展示最近 3 条查询记录");
+      });
+      document.querySelectorAll("[data-history-report]").forEach((card) => {
+        card.addEventListener("click", () => showScreen("report"));
       });
       document.querySelector("#choose-file").addEventListener("click", () => fileInput.click());
 
