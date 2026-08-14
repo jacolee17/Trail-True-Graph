@@ -593,6 +593,23 @@
       scroll-snap-type: x proximity;
       scrollbar-width: none;
       overscroll-behavior-x: contain;
+      touch-action: pan-x;
+      cursor: grab;
+      user-select: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .history-scroll.dragging {
+      scroll-snap-type: none;
+      cursor: grabbing;
+    }
+
+    .history-scroll.dragging .history-card { pointer-events: none; }
+
+    .history-scroll:focus-visible {
+      outline: 2px solid rgba(23, 62, 50, .45);
+      outline-offset: 4px;
+      border-radius: 12px;
     }
 
     .history-scroll::-webkit-scrollbar { display: none; }
@@ -1483,7 +1500,7 @@
               <h3>历史查询</h3>
               <button class="history-all" id="history-all">查看全部</button>
             </div>
-            <div class="history-scroll">
+            <div class="history-scroll" role="group" aria-label="历史路线，可横向滑动浏览" tabindex="0">
               <button class="history-card" data-history-report>
                 <span class="history-date">最近分析 · 08/14</span>
                 <strong class="history-name">高山穿越示例路线</strong>
@@ -1740,10 +1757,14 @@
       const modelName = document.querySelector(".model-name");
       const modelMenu = document.querySelector("#model-menu");
       const modelOptions = [...document.querySelectorAll("[data-model]")];
+      const historyScroll = document.querySelector(".history-scroll");
       let current = "input";
       let currentModel = "deepseek-v4";
       let analysisTimers = [];
       let toastTimer;
+      let historyDragStartX = 0;
+      let historyDragStartScroll = 0;
+      let historyDragged = false;
 
       const showToast = (message) => {
         clearTimeout(toastTimer);
@@ -1860,8 +1881,50 @@
       document.querySelector("#history-all").addEventListener("click", () => {
         showToast("当前展示最近 3 条查询记录");
       });
+      historyScroll.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "touch") return;
+        historyDragStartX = event.clientX;
+        historyDragStartScroll = historyScroll.scrollLeft;
+        historyDragged = false;
+        historyScroll.classList.add("dragging");
+        historyScroll.setPointerCapture(event.pointerId);
+      });
+      historyScroll.addEventListener("pointermove", (event) => {
+        if (!historyScroll.hasPointerCapture(event.pointerId)) return;
+        const delta = event.clientX - historyDragStartX;
+        if (Math.abs(delta) > 4) historyDragged = true;
+        historyScroll.scrollLeft = historyDragStartScroll - delta;
+      });
+      const stopHistoryDrag = (event) => {
+        if (historyScroll.hasPointerCapture(event.pointerId)) {
+          historyScroll.releasePointerCapture(event.pointerId);
+        }
+        historyScroll.classList.remove("dragging");
+      };
+      historyScroll.addEventListener("pointerup", stopHistoryDrag);
+      historyScroll.addEventListener("pointercancel", stopHistoryDrag);
+      historyScroll.addEventListener("wheel", (event) => {
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        event.preventDefault();
+        historyScroll.scrollLeft += event.deltaY;
+      }, { passive: false });
+      historyScroll.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        historyScroll.scrollBy({
+          left: event.key === "ArrowRight" ? 197 : -197,
+          behavior: "smooth"
+        });
+      });
       document.querySelectorAll("[data-history-report]").forEach((card) => {
-        card.addEventListener("click", () => showScreen("report"));
+        card.addEventListener("click", (event) => {
+          if (historyDragged) {
+            event.preventDefault();
+            historyDragged = false;
+            return;
+          }
+          showScreen("report");
+        });
       });
       document.querySelector("#choose-file").addEventListener("click", () => fileInput.click());
 
