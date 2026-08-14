@@ -994,17 +994,6 @@
       line-height: 1.25;
     }
 
-    .decision-copy {
-      display: block;
-      max-width: 290px;
-      margin-top: var(--space-1);
-      position: relative;
-      z-index: 1;
-      color: rgba(255,255,255,.76);
-      font-size: var(--font-assist);
-      line-height: 1.6;
-    }
-
     .section-block { margin-top: var(--space-3); }
 
     .section-title-row {
@@ -1027,81 +1016,222 @@
       font-weight: 700;
     }
 
-    .risk-profile-card {
-      padding: var(--space-2);
-      border: 1px solid var(--line);
-      border-radius: 17px;
-      background: rgba(255,255,255,.45);
+    .risk-workbench {
+      margin-right: calc(-1 * var(--space-3));
+      margin-left: calc(-1 * var(--space-3));
     }
 
-    .risk-profile-chart {
-      height: 132px;
+    .risk-profile-viewport {
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x;
+      cursor: grab;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .risk-profile-viewport::-webkit-scrollbar { display: none; }
+    .risk-profile-viewport.dragging { cursor: grabbing; }
+    .risk-profile-viewport.dragging .risk-segment-hit { pointer-events: none; }
+
+    .risk-profile-track {
+      width: 820px;
+      height: 176px;
       position: relative;
+      background: rgba(255,255,255,.42);
     }
 
     .risk-profile {
       width: 100%;
-      height: 100%;
+      height: 150px;
       display: block;
     }
 
-    .risk-profile-hit {
-      width: 15.34%;
-      height: 100%;
+    .risk-segment-hit {
+      height: 150px;
       padding: 0;
       position: absolute;
       top: 0;
-      left: 61.35%;
       border: 0;
       background: transparent;
       cursor: pointer;
     }
 
-    .risk-profile-hit:focus-visible {
-      outline: 2px solid var(--danger);
-      outline-offset: -2px;
+    .risk-segment-hit::after {
+      content: "";
+      position: absolute;
+      inset: 4px 2px;
+      border: 2px solid transparent;
+      border-radius: 4px;
+      transition: border-color .18s ease, background .18s ease;
+    }
+
+    .risk-segment-hit[aria-pressed="true"]::after {
+      border-color: color-mix(in srgb, var(--segment-color) 58%, transparent);
+      background: color-mix(in srgb, var(--segment-color) 4%, transparent);
+    }
+
+    .risk-segment-hit:focus-visible {
+      outline: 2px solid var(--forest);
+      outline-offset: -4px;
+    }
+
+    .track-termination {
+      position: absolute;
+      top: 12px;
+      left: 65.03%;
+      z-index: 2;
+      color: var(--danger);
+      font-size: var(--font-assist);
+      font-weight: 800;
+      pointer-events: none;
+      transform: translateX(-50%);
+    }
+
+    .track-termination::after {
+      content: "";
+      width: 1px;
+      height: 112px;
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      border-left: 1px dashed var(--danger);
+      opacity: .65;
     }
 
     .profile-axis {
+      height: 26px;
       display: flex;
       justify-content: space-between;
-      margin-top: var(--space-1);
+      align-items: center;
+      padding: 0 var(--space-2);
       color: var(--muted);
       font-size: var(--font-assist);
     }
 
-    .risk-callout {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--space-2);
-      margin-top: var(--space-2);
-      padding-top: 13px;
-      border-top: 1px solid var(--line);
+    .profile-scrollbar {
+      height: 13px;
+      margin: var(--space-1) var(--space-3) 0;
+      padding: 5px 0;
       cursor: pointer;
     }
 
-    .risk-index {
-      width: 31px;
-      height: 31px;
+    .profile-scrollbar-track {
+      height: 3px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 99px;
+      background: color-mix(in srgb, var(--gray-900) 12%, transparent);
+    }
+
+    .profile-scrollbar-thumb {
+      height: 100%;
+      position: absolute;
+      left: 0;
+      border-radius: inherit;
+      background: var(--danger);
+      transition: left .08s linear;
+    }
+
+    .segment-evidence {
+      margin: var(--space-2) var(--space-3) 0;
+      padding: var(--space-2);
+      border-left: 4px solid var(--segment-color, var(--danger));
+      border-radius: 3px 13px 13px 3px;
+      background: rgba(255,255,255,.55);
+    }
+
+    .segment-evidence-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .segment-evidence-title {
+      font-size: var(--font-body);
+      line-height: 1.4;
+    }
+
+    .segment-level {
       flex: 0 0 auto;
+      color: var(--segment-color, var(--danger));
+      font-size: var(--font-assist);
+      font-weight: 800;
+    }
+
+    .segment-summary {
+      margin-top: var(--space-1);
+      color: var(--muted);
+      font-size: var(--font-assist);
+      line-height: 1.55;
+    }
+
+    .segment-metrics {
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-1);
+      margin-top: var(--space-2);
+    }
+
+    .segment-evidence.critical .segment-metrics { display: grid; }
+
+    .segment-metric small, .segment-metric strong { display: block; }
+    .segment-metric small {
+      color: var(--muted);
+      font-size: var(--font-assist);
+    }
+
+    .segment-metric strong {
+      margin-top: 3px;
+      font-family: var(--serif);
+      font-size: var(--font-body);
+    }
+
+    .segment-proof-list {
+      display: none;
+      gap: var(--space-1);
+      margin-top: var(--space-2);
+    }
+
+    .segment-evidence.critical .segment-proof-list { display: grid; }
+
+    .segment-proof {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: var(--space-1);
+      color: var(--muted);
+      font-size: var(--font-assist);
+      line-height: 1.5;
+    }
+
+    .segment-proof i {
+      width: 18px;
+      height: 18px;
       display: grid;
       place-items: center;
       border-radius: 50%;
       color: white;
       background: var(--danger);
-      font-size: var(--font-assist);
+      font-style: normal;
       font-weight: 800;
     }
 
-    .risk-callout strong, .risk-callout span { display: block; }
-    .risk-callout strong { font-size: var(--font-body); }
-
-    .risk-callout span {
-      margin-top: 4px;
-      color: var(--muted);
-      font-size: var(--font-assist);
-      line-height: 1.45;
+    .segment-proof.indirect i {
+      color: #704f13;
+      background: var(--amber-pale);
     }
+
+    .segment-action {
+      display: none;
+      margin-top: var(--space-2);
+      color: var(--danger-deep);
+      font-size: var(--font-assist);
+      font-weight: 700;
+      line-height: 1.55;
+    }
+
+    .segment-evidence.critical .segment-action { display: block; }
 
     .report-footer {
       margin-top: var(--space-3);
@@ -1117,190 +1247,6 @@
       font-size: var(--font-assist);
       font-weight: 800;
       cursor: pointer;
-    }
-
-    /* Detail */
-    .detail-screen {
-      background:
-        linear-gradient(rgba(244,240,230,.94), rgba(244,240,230,.97)),
-        repeating-radial-gradient(ellipse at 95% 5%, transparent 0 16px, rgba(189,60,47,.1) 17px 18px);
-    }
-
-    .detail-km {
-      color: var(--danger);
-      font-size: var(--font-assist);
-      font-weight: 900;
-      letter-spacing: .13em;
-    }
-
-    .detail-title {
-      max-width: 310px;
-      margin-top: var(--space-1);
-      color: var(--danger-deep);
-    }
-
-    .detail-summary {
-      margin-top: var(--space-2);
-      color: var(--ink-2);
-      font-size: var(--font-body);
-      line-height: 1.65;
-    }
-
-    .danger-stamp {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      margin-top: var(--space-2);
-      padding: var(--space-1);
-      border: 1px solid rgba(189,60,47,.35);
-      border-radius: 3px;
-      color: var(--danger);
-      background: var(--danger-pale);
-      font-size: var(--font-assist);
-      font-weight: 900;
-      letter-spacing: .08em;
-      transform: rotate(-1deg);
-    }
-
-    .detail-profile {
-      margin-top: var(--space-3);
-      padding: var(--space-2);
-      position: relative;
-      border: 1px solid var(--line);
-      border-radius: 17px;
-      background: rgba(255,255,255,.48);
-    }
-
-    .detail-profile svg {
-      width: 100%;
-      height: 126px;
-      display: block;
-    }
-
-    .break-marker {
-      position: absolute;
-      top: 40px;
-      left: 43%;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      color: var(--danger);
-      font-size: var(--font-assist);
-      font-weight: 900;
-      transform: rotate(-7deg);
-    }
-
-    .break-marker::before {
-      content: "";
-      width: 18px;
-      height: 18px;
-      border: 2px solid var(--danger);
-      border-radius: 50%;
-      background: rgba(244,240,230,.8);
-    }
-
-    .key-metrics {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1px;
-      margin-top: var(--space-2);
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--line);
-    }
-
-    .key-metric {
-      min-width: 0;
-      padding: var(--space-2) var(--space-1);
-      background: rgba(255,255,255,.55);
-    }
-
-    .key-metric small, .key-metric strong { display: block; }
-    .key-metric small { color: var(--muted); font-size: var(--font-assist); }
-
-    .key-metric strong {
-      margin-top: 5px;
-      font-family: var(--serif);
-      font-size: var(--font-title);
-    }
-
-    .evidence-list {
-      margin-top: var(--space-2);
-      border-top: 1px solid var(--line);
-    }
-
-    .evidence-item {
-      display: grid;
-      grid-template-columns: 24px 1fr;
-      gap: var(--space-2);
-      padding: var(--space-2) 0;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .evidence-sign {
-      width: 24px;
-      height: 24px;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      color: white;
-      background: var(--danger);
-      font-size: var(--font-body);
-      font-weight: 900;
-    }
-
-    .evidence-item.indirect .evidence-sign {
-      color: #704f13;
-      background: var(--amber-pale);
-    }
-
-    .evidence-copy strong, .evidence-copy span { display: block; }
-    .evidence-copy strong { font-size: var(--font-body); }
-
-    .evidence-copy span {
-      margin-top: 4px;
-      color: var(--muted);
-      font-size: var(--font-assist);
-      line-height: 1.55;
-    }
-
-    .action-card {
-      margin-top: var(--space-3);
-      padding: var(--space-3);
-      border-left: 4px solid var(--danger);
-      border-radius: 3px 16px 16px 3px;
-      background: var(--danger-pale);
-    }
-
-    .action-card small, .action-card strong, .action-card span { display: block; }
-
-    .action-card small {
-      color: var(--danger);
-      font-size: var(--font-assist);
-      font-weight: 900;
-      letter-spacing: .13em;
-    }
-
-    .action-card strong {
-      margin-top: var(--space-1);
-      font-family: var(--serif);
-      font-size: var(--font-title);
-      line-height: 1.4;
-    }
-
-    .action-card span {
-      margin-top: 7px;
-      color: var(--ink-2);
-      font-size: var(--font-assist);
-      line-height: 1.65;
-    }
-
-    .secondary-btn {
-      margin-top: var(--space-2);
-      border: 1px solid var(--forest);
-      color: var(--forest);
-      background: transparent;
     }
 
     @media (max-width: 520px) {
@@ -1345,7 +1291,6 @@
         <i class="flow-dot active" data-dot="input"></i>
         <i class="flow-dot" data-dot="analysis"></i>
         <i class="flow-dot" data-dot="report"></i>
-        <i class="flow-dot" data-dot="detail"></i>
       </div>
     </div>
 
@@ -1497,135 +1442,85 @@
 
           <article class="decision-panel">
             <strong class="decision-title">不建议按原路线直接通过</strong>
-            <span class="decision-copy">20–25 km 缺少连续通过记录，轨迹多次集中终止；同时连续陡降 620 m、撤退困难，无路证据与恶劣地形叠加，应优先调整该段路线。</span>
           </article>
 
           <section class="section-block">
             <div class="section-title-row">
               <h3 class="section-title">风险路线剖面</h3>
             </div>
-            <div class="risk-profile-card">
-              <div class="risk-profile-chart">
-                <svg class="risk-profile" viewBox="0 0 350 132" preserveAspectRatio="none" aria-label="按风险分段着色的路线海拔剖面">
-                  <defs>
-                    <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stop-color="#2d6652" stop-opacity=".18"/>
-                      <stop offset="1" stop-color="#2d6652" stop-opacity=".02"/>
-                    </linearGradient>
-                    <linearGradient id="riskStroke" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0" stop-color="#6d967e"/>
-                      <stop offset=".3067" stop-color="#6d967e"/>
-                      <stop offset=".3068" stop-color="#c38a24"/>
-                      <stop offset=".4601" stop-color="#c38a24"/>
-                      <stop offset=".4602" stop-color="#d46b43"/>
-                      <stop offset=".6134" stop-color="#d46b43"/>
-                      <stop offset=".6135" stop-color="#bd3c2f"/>
-                      <stop offset=".7668" stop-color="#bd3c2f"/>
-                      <stop offset=".7669" stop-color="#c38a24"/>
-                      <stop offset=".9202" stop-color="#c38a24"/>
-                      <stop offset=".9203" stop-color="#6d967e"/>
-                      <stop offset="1" stop-color="#6d967e"/>
-                    </linearGradient>
-                  </defs>
-                  <rect x="0" y="0" width="107.36" height="124" fill="#6d967e" opacity=".08"/>
-                  <rect x="107.36" y="0" width="53.68" height="124" fill="#c38a24" opacity=".09"/>
-                  <rect x="161.04" y="0" width="53.68" height="124" fill="#d46b43" opacity=".09"/>
-                  <rect x="214.72" y="0" width="53.68" height="124" fill="#bd3c2f" opacity=".15"/>
-                  <rect x="268.40" y="0" width="53.69" height="124" fill="#c38a24" opacity=".09"/>
-                  <rect x="322.09" y="0" width="27.91" height="124" fill="#6d967e" opacity=".08"/>
-                  <path d="M0 105 L18 89 35 96 57 68 76 78 94 45 112 58 135 30 157 52 177 41 198 75 219 58 242 27 265 89 286 59 307 81 329 65 350 87 L350 124 L0 124Z" fill="url(#terrainFill)"/>
-                  <path d="M0 105 L18 89 35 96 57 68 76 78 94 45 112 58 135 30 157 52 177 41 198 75 219 58 242 27 265 89 286 59 307 81 329 65 350 87" fill="none" stroke="url(#riskStroke)" stroke-width="4"/>
-                  <line x1="0" y1="124" x2="350" y2="124" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
-                </svg>
-                <button class="risk-profile-hit" data-go="detail" aria-label="查看20至25公里最高风险路段证据"></button>
-              </div>
-              <div class="profile-axis"><span>0</span><span>10</span><span>20</span><span>30</span><span>32.6 km</span></div>
-              <div class="risk-callout" data-go="detail" role="button" tabindex="0">
-                <i class="risk-index">1</i>
-                <div>
-                  <strong>20–25 km · 无路证据 + 恶劣地形</strong>
-                  <span>轨迹集中终止 · 三年无连续通过 · 连续下降 620 m</span>
+            <div class="risk-workbench">
+              <div class="risk-profile-viewport" id="risk-profile-viewport" tabindex="0" aria-label="路线风险剖面，可横向滑动浏览">
+                <div class="risk-profile-track">
+                  <svg class="risk-profile" viewBox="0 0 820 150" preserveAspectRatio="none" aria-label="按风险分段着色的完整路线海拔剖面">
+                    <defs>
+                      <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#2d6652" stop-opacity=".18"/>
+                        <stop offset="1" stop-color="#2d6652" stop-opacity=".02"/>
+                      </linearGradient>
+                      <linearGradient id="riskStroke" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0" stop-color="#6d967e"/>
+                        <stop offset=".3067" stop-color="#6d967e"/>
+                        <stop offset=".3068" stop-color="#c38a24"/>
+                        <stop offset=".4601" stop-color="#c38a24"/>
+                        <stop offset=".4602" stop-color="#d46b43"/>
+                        <stop offset=".6134" stop-color="#d46b43"/>
+                        <stop offset=".6135" stop-color="#bd3c2f"/>
+                        <stop offset=".7668" stop-color="#bd3c2f"/>
+                        <stop offset=".7669" stop-color="#c38a24"/>
+                        <stop offset=".9202" stop-color="#c38a24"/>
+                        <stop offset=".9203" stop-color="#6d967e"/>
+                        <stop offset="1" stop-color="#6d967e"/>
+                      </linearGradient>
+                    </defs>
+                    <rect x="0" y="0" width="251.53" height="142" fill="#6d967e" opacity=".08"/>
+                    <rect x="251.53" y="0" width="125.77" height="142" fill="#c38a24" opacity=".09"/>
+                    <rect x="377.30" y="0" width="125.77" height="142" fill="#d46b43" opacity=".09"/>
+                    <rect x="503.07" y="0" width="125.77" height="142" fill="#bd3c2f" opacity=".15"/>
+                    <rect x="628.84" y="0" width="125.76" height="142" fill="#c38a24" opacity=".09"/>
+                    <rect x="754.60" y="0" width="65.40" height="142" fill="#6d967e" opacity=".08"/>
+                    <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92 L820 142 L0 142Z" fill="url(#terrainFill)"/>
+                    <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92" fill="none" stroke="url(#riskStroke)" stroke-width="4"/>
+                    <line x1="0" y1="142" x2="820" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
+                  </svg>
+                  <span class="track-termination">21.2 km 轨迹终止</span>
+                  <button class="risk-segment-hit" style="left:0;width:30.67%;--segment-color:#6d967e" data-segment="0" aria-label="0至10公里，低风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:30.67%;width:15.34%;--segment-color:#c38a24" data-segment="1" aria-label="10至15公里，中风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:46.01%;width:15.34%;--segment-color:#d46b43" data-segment="2" aria-label="15至20公里，高风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:61.35%;width:15.34%;--segment-color:#bd3c2f" data-segment="3" aria-label="20至25公里，最高风险" aria-pressed="true"></button>
+                  <button class="risk-segment-hit" style="left:76.69%;width:15.33%;--segment-color:#c38a24" data-segment="4" aria-label="25至30公里，中风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:92.02%;width:7.98%;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，低风险" aria-pressed="false"></button>
+                  <div class="profile-axis"><span>0</span><span>10</span><span>20</span><span>30</span><span>32.6 km</span></div>
                 </div>
               </div>
+              <div class="profile-scrollbar" id="profile-scrollbar" aria-hidden="true">
+                <div class="profile-scrollbar-track">
+                  <span class="profile-scrollbar-thumb" id="profile-scrollbar-thumb"></span>
+                </div>
+              </div>
+              <article class="segment-evidence critical" id="segment-evidence" aria-live="polite">
+                <div class="segment-evidence-head">
+                  <strong class="segment-evidence-title" id="segment-title">20–25 km · 可能没路</strong>
+                  <span class="segment-level" id="segment-level">最高风险</span>
+                </div>
+                <p class="segment-summary" id="segment-summary">路线真实性不足与陡峭下降叠加，属于全程最高优先级风险。</p>
+                <div class="segment-metrics">
+                  <div class="segment-metric"><small>最大坡度</small><strong>43%</strong></div>
+                  <div class="segment-metric"><small>连续下降</small><strong>620 m</strong></div>
+                  <div class="segment-metric"><small>路况风险</small><strong>9.2</strong></div>
+                </div>
+                <div class="segment-proof-list">
+                  <div class="segment-proof"><i>×</i><span>21.2 km 多条轨迹集中终止，没有形成连续通过。</span></div>
+                  <div class="segment-proof"><i>×</i><span>最近三年无完整通过记录，旧轨迹不能证明当前可通。</span></div>
+                  <div class="segment-proof indirect"><i>?</i><span>附近路线不能证明目标连接段存在。</span></div>
+                </div>
+                <p class="segment-action">不要按原轨迹直接进入该路段。出发前核验替代线路、最近通过记录、天气和撤退点；现场证据不足时，以撤退为默认方案。</p>
+              </article>
             </div>
           </section>
 
           <footer class="report-footer">
             <button data-go="input">结束查看并重新评估</button>
           </footer>
-        </div>
-      </section>
-
-      <section class="screen detail-screen" data-screen="detail" aria-label="风险段详情">
-        <div class="screen-inner">
-          <nav class="top-nav">
-            <button class="nav-btn" data-go="report" aria-label="返回报告">‹</button>
-            <span class="sample-pill">证据详情</span>
-          </nav>
-
-          <span class="detail-km">RISK SEGMENT / 20–25 KM</span>
-          <h2 class="detail-title">这不是“很累”，<br>而是“可能没路”。</h2>
-          <p class="detail-summary">路线真实性不足与陡峭下降叠加，属于全程最高优先级风险。</p>
-          <span class="danger-stamp">PRIORITY 01 · 危险未知路线</span>
-
-          <div class="detail-profile">
-            <svg viewBox="0 0 350 126" preserveAspectRatio="none" aria-label="重点风险段海拔剖面">
-              <defs>
-                <linearGradient id="dangerFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#bd3c2f" stop-opacity=".3"/>
-                  <stop offset="1" stop-color="#bd3c2f" stop-opacity=".03"/>
-                </linearGradient>
-              </defs>
-              <path d="M0 103 30 89 58 94 84 62 110 69 142 27 171 45 202 20 230 81 258 99 286 76 314 104 350 112 350 126 0 126Z" fill="url(#dangerFill)"/>
-              <path d="M0 103 30 89 58 94 84 62 110 69 142 27 171 45 202 20 230 81 258 99 286 76 314 104 350 112" fill="none" stroke="#bd3c2f" stroke-width="3"/>
-              <line x1="153" y1="12" x2="153" y2="116" stroke="#bd3c2f" stroke-width="1.5" stroke-dasharray="4 4"/>
-            </svg>
-            <span class="break-marker">21.2 km 轨迹终止</span>
-          </div>
-
-          <div class="key-metrics">
-            <div class="key-metric"><small>最大坡度</small><strong>43%</strong></div>
-            <div class="key-metric"><small>连续下降</small><strong>620 m</strong></div>
-            <div class="key-metric"><small>路况风险</small><strong>9.2</strong></div>
-          </div>
-
-          <section class="section-block">
-            <div class="section-title-row">
-              <h3 class="section-title">为什么判为最高风险</h3>
-              <span class="section-note">证据不是评分装饰</span>
-            </div>
-            <div class="evidence-list">
-              <article class="evidence-item">
-                <i class="evidence-sign">×</i>
-                <div class="evidence-copy">
-                  <strong>轨迹在 21.2 km 集中终止</strong>
-                  <span>多条记录到达此处后没有形成连续通过，属于直接负证据。</span>
-                </div>
-              </article>
-              <article class="evidence-item">
-                <i class="evidence-sign">×</i>
-                <div class="evidence-copy">
-                  <strong>最近三年无完整通过记录</strong>
-                  <span>旧轨迹不能证明当前仍然可通，季节和地表变化可能已经改变路线。</span>
-                </div>
-              </article>
-              <article class="evidence-item indirect">
-                <i class="evidence-sign">?</i>
-                <div class="evidence-copy">
-                  <strong>附近路线不能证明目标连接段存在</strong>
-                  <span>到达两个节点，不等于节点之间已经被验证可通。</span>
-                </div>
-              </article>
-            </div>
-          </section>
-
-          <article class="action-card">
-            <small>ACTION / 行动建议</small>
-            <strong>不要按原轨迹直接进入该路段</strong>
-            <span>出发前核验替代线路、最近通过记录、天气和撤退点。现场证据不足时，以撤退为默认方案。</span>
-          </article>
-
-          <button class="secondary-btn" data-go="report">返回整条路线报告</button>
         </div>
       </section>
 
@@ -1647,14 +1542,68 @@
       const modelMenu = document.querySelector("#model-menu");
       const modelOptions = [...document.querySelectorAll("[data-model]")];
       const historyScroll = document.querySelector(".history-scroll");
+      const riskViewport = document.querySelector("#risk-profile-viewport");
+      const riskSegments = [...document.querySelectorAll("[data-segment]")];
+      const segmentEvidence = document.querySelector("#segment-evidence");
+      const segmentTitle = document.querySelector("#segment-title");
+      const segmentLevel = document.querySelector("#segment-level");
+      const segmentSummary = document.querySelector("#segment-summary");
+      const profileScrollbar = document.querySelector("#profile-scrollbar");
+      const profileScrollbarThumb = document.querySelector("#profile-scrollbar-thumb");
+      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       let current = "input";
       let currentModel = "deepseek-v4";
+      let activeRiskSegment = 3;
       let analysisTimers = [];
       let toastTimer;
+      let riskScrollTimer;
       let historyDragStartX = 0;
       let historyDragStartScroll = 0;
       let historyDragged = false;
       let historyPointerId = null;
+      let riskDragStartX = 0;
+      let riskDragStartScroll = 0;
+      let riskDragged = false;
+      let riskPointerId = null;
+
+      const riskSegmentData = [
+        {
+          title: "0–10 km · 有重复通过记录",
+          level: "低风险",
+          summary: "历史轨迹连续重合，路线连接清晰，可按常规节奏通过。",
+          color: "#6d967e"
+        },
+        {
+          title: "10–15 km · 需要谨慎通过",
+          level: "中风险",
+          summary: "路线存在，但坡度和地形暴露开始增加，应控制节奏并留意天气变化。",
+          color: "#c38a24"
+        },
+        {
+          title: "15–20 km · 连接段仍需核验",
+          level: "高风险",
+          summary: "历史轨迹开始稀疏，路线连续性下降，进入前应确认连接段是否可通。",
+          color: "#d46b43"
+        },
+        {
+          title: "20–25 km · 可能没路",
+          level: "最高风险",
+          summary: "路线真实性不足与陡峭下降叠加，属于全程最高优先级风险。",
+          color: "#bd3c2f"
+        },
+        {
+          title: "25–30 km · 路线存在，体能压力较高",
+          level: "中风险",
+          summary: "已有通过证据，但累计疲劳和连续下降会增加判断与落脚失误。",
+          color: "#c38a24"
+        },
+        {
+          title: "30–32.6 km · 出口明确",
+          level: "低风险",
+          summary: "路线向已验证出口收敛，重复通过记录完整。",
+          color: "#6d967e"
+        }
+      ];
 
       const showToast = (message) => {
         clearTimeout(toastTimer);
@@ -1694,6 +1643,59 @@
         showToast(`已切换至 ${model}`);
       };
 
+      const updateProfileScrollbar = () => {
+        const maxScroll = riskViewport.scrollWidth - riskViewport.clientWidth;
+        const trackWidth = profileScrollbar.clientWidth;
+        const thumbWidth = Math.max(34, trackWidth * riskViewport.clientWidth / riskViewport.scrollWidth);
+        const thumbTravel = trackWidth - thumbWidth;
+        const progress = maxScroll > 0 ? riskViewport.scrollLeft / maxScroll : 0;
+        profileScrollbarThumb.style.width = `${thumbWidth}px`;
+        profileScrollbarThumb.style.left = `${thumbTravel * progress}px`;
+      };
+
+      const centerRiskSegment = (index, behavior = "smooth") => {
+        const segment = riskSegments[index];
+        if (!segment) return;
+        const target = segment.offsetLeft + segment.offsetWidth / 2 - riskViewport.clientWidth / 2;
+        const maxScroll = riskViewport.scrollWidth - riskViewport.clientWidth;
+        riskViewport.scrollTo({
+          left: Math.max(0, Math.min(maxScroll, target)),
+          behavior: prefersReducedMotion.matches ? "auto" : behavior
+        });
+      };
+
+      const selectRiskSegment = (index, shouldCenter = true) => {
+        const data = riskSegmentData[index];
+        if (!data) return;
+        activeRiskSegment = index;
+        riskSegments.forEach((segment, segmentIndex) => {
+          segment.setAttribute("aria-pressed", String(segmentIndex === index));
+        });
+        segmentEvidence.classList.toggle("critical", index === 3);
+        segmentEvidence.style.setProperty("--segment-color", data.color);
+        segmentTitle.textContent = data.title;
+        segmentLevel.textContent = data.level;
+        segmentSummary.textContent = data.summary;
+        if (shouldCenter) centerRiskSegment(index);
+      };
+
+      const nearestRiskSegment = () => {
+        const viewportCenter = riskViewport.scrollLeft + riskViewport.clientWidth / 2;
+        return riskSegments.reduce((nearest, segment, index) => {
+          const center = segment.offsetLeft + segment.offsetWidth / 2;
+          const distance = Math.abs(center - viewportCenter);
+          return distance < nearest.distance ? { index, distance } : nearest;
+        }, { index: activeRiskSegment, distance: Infinity }).index;
+      };
+
+      const initializeRiskWorkbench = () => {
+        requestAnimationFrame(() => {
+          selectRiskSegment(3, false);
+          centerRiskSegment(3, "auto");
+          updateProfileScrollbar();
+        });
+      };
+
       const showScreen = (name) => {
         if (name === current) return;
         const active = document.querySelector(`.screen[data-screen="${current}"]`);
@@ -1711,6 +1713,7 @@
         window.history.replaceState(null, "", `#${name}`);
 
         if (name !== "analysis") clearAnalysisTimers();
+        if (name === "report") initializeRiskWorkbench();
       };
 
       const runAnalysis = (fileLabel = "高山穿越示例路线 · 1,842 个轨迹点") => {
@@ -1821,6 +1824,75 @@
           showScreen("report");
         });
       });
+
+      riskSegments.forEach((segment, index) => {
+        segment.addEventListener("click", (event) => {
+          if (riskDragged) {
+            event.preventDefault();
+            riskDragged = false;
+            return;
+          }
+          selectRiskSegment(index);
+        });
+      });
+      riskViewport.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "touch") return;
+        riskPointerId = event.pointerId;
+        riskDragStartX = event.clientX;
+        riskDragStartScroll = riskViewport.scrollLeft;
+        riskDragged = false;
+      });
+      riskViewport.addEventListener("pointermove", (event) => {
+        if (event.pointerId !== riskPointerId) return;
+        const delta = event.clientX - riskDragStartX;
+        if (!riskDragged && Math.abs(delta) > 4) {
+          riskDragged = true;
+          riskViewport.classList.add("dragging");
+          riskViewport.setPointerCapture(event.pointerId);
+        }
+        if (!riskDragged) return;
+        riskViewport.scrollLeft = riskDragStartScroll - delta;
+      });
+      const stopRiskDrag = (event) => {
+        if (riskViewport.hasPointerCapture(event.pointerId)) {
+          riskViewport.releasePointerCapture(event.pointerId);
+        }
+        riskViewport.classList.remove("dragging");
+        riskPointerId = null;
+      };
+      riskViewport.addEventListener("pointerup", stopRiskDrag);
+      riskViewport.addEventListener("pointercancel", stopRiskDrag);
+      riskViewport.addEventListener("wheel", (event) => {
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        event.preventDefault();
+        riskViewport.scrollLeft += event.deltaY;
+      }, { passive: false });
+      riskViewport.addEventListener("scroll", () => {
+        updateProfileScrollbar();
+        clearTimeout(riskScrollTimer);
+        riskScrollTimer = setTimeout(() => {
+          selectRiskSegment(nearestRiskSegment(), false);
+        }, 140);
+      }, { passive: true });
+      riskViewport.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const direction = event.key === "ArrowRight" ? 1 : -1;
+        const nextIndex = Math.max(0, Math.min(riskSegments.length - 1, activeRiskSegment + direction));
+        selectRiskSegment(nextIndex);
+        riskSegments[nextIndex].focus({ preventScroll: true });
+      });
+      profileScrollbar.addEventListener("pointerdown", (event) => {
+        const rect = profileScrollbar.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        const maxScroll = riskViewport.scrollWidth - riskViewport.clientWidth;
+        riskViewport.scrollTo({
+          left: maxScroll * ratio,
+          behavior: prefersReducedMotion.matches ? "auto" : "smooth"
+        });
+      });
+      window.addEventListener("resize", updateProfileScrollbar);
+
       document.querySelector("#choose-file").addEventListener("click", () => fileInput.click());
 
       fileInput.addEventListener("change", () => {
@@ -1844,20 +1916,21 @@
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && modelMenu.classList.contains("open")) {
           closeModelMenu();
-          return;
-        }
-        const target = event.target.closest(".risk-callout");
-        if (target && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          showScreen("detail");
         }
       });
 
       const initial = window.location.hash.replace("#", "");
-      if (["input", "report", "detail"].includes(initial)) {
+      if (["input", "report"].includes(initial)) {
         current = initial;
         screens.forEach((screen) => screen.classList.toggle("active", screen.dataset.screen === initial));
         dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === initial));
+        if (initial === "report") initializeRiskWorkbench();
+      } else if (initial === "detail") {
+        current = "report";
+        screens.forEach((screen) => screen.classList.toggle("active", screen.dataset.screen === "report"));
+        dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === "report"));
+        window.history.replaceState(null, "", "#report");
+        initializeRiskWorkbench();
       }
     })();
   </script>
