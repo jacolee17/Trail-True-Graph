@@ -366,34 +366,41 @@
     }
 
     .source-card {
+      width: 100%;
       position: relative;
+      display: block;
       margin-top: 34px;
-      padding: 25px 22px 21px;
+      padding: 23px 22px;
       overflow: hidden;
       border: 1px solid var(--line);
-      border-radius: 4px 24px 24px 24px;
+      border-radius: 24px;
+      color: var(--ink);
       background: rgba(255,255,255,.56);
       box-shadow: 0 16px 40px rgba(34,45,39,.07);
+      text-align: left;
+      cursor: pointer;
+      transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
     }
 
     .source-card::before {
-      content: "ROUTE INPUT / 01";
+      content: "";
       position: absolute;
-      top: 0;
-      left: 0;
-      padding: 5px 10px;
-      color: var(--paper);
-      background: var(--forest);
-      font-size: 8px;
-      font-weight: 800;
-      letter-spacing: .12em;
+      inset: 8px;
+      border: 1px dashed rgba(23, 62, 50, .38);
+      border-radius: 17px;
+      pointer-events: none;
+    }
+
+    .source-card:hover {
+      transform: translateY(-1px);
+      background: rgba(255,255,255,.72);
+      box-shadow: 0 18px 44px rgba(34,45,39,.1);
     }
 
     .file-row {
       display: flex;
       align-items: center;
       gap: 14px;
-      margin-top: 8px;
     }
 
     .file-icon {
@@ -1409,17 +1416,16 @@
             </div>
           </div>
 
-          <div class="source-card">
+          <button class="source-card" id="choose-file" type="button" aria-label="选择 GPX 或 KML 路线文件，开始研判">
             <div class="file-row">
               <div class="file-icon">GPX</div>
               <div class="file-copy">
-                <strong>导入路线文件</strong>
+                <strong>选择路线，开始研判</strong>
                 <span>支持 GPX / KML<br>计算距离、升降、坡度和风险分段</span>
               </div>
             </div>
-            <input id="route-file" type="file" accept=".gpx,.kml" hidden>
-            <button class="primary-btn" id="choose-file">选择路线并开始研判</button>
-          </div>
+          </button>
+          <input id="route-file" type="file" accept=".gpx,.kml" hidden>
 
           <button class="live-track-row" id="live-track">
             <span class="live-icon">◎</span>
