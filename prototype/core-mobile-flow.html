@@ -299,8 +299,8 @@
       line-height: 1.6;
     }
 
-    .sample-inline {
-      min-width: 96px;
+    .model-selector {
+      min-width: 100px;
       min-height: 28px;
       flex: 0 0 auto;
       padding: 0 10px;
@@ -315,12 +315,20 @@
       transition: color .18s ease, background .18s ease, transform .18s ease;
     }
 
-    .sample-inline:hover {
+    .model-selector::after {
+      content: "⌄";
+      margin-left: 5px;
+      color: var(--muted);
+      font-size: 9px;
+    }
+
+    .model-selector:hover {
       color: white;
       background: var(--forest);
     }
 
-    .sample-inline:active { transform: scale(.96); }
+    .model-selector:hover::after { color: rgba(255,255,255,.72); }
+    .model-selector:active { transform: scale(.96); }
 
     .hero-mark {
       width: 82px;
@@ -632,6 +640,113 @@
       opacity: 1;
       transform: translate(-50%, 0);
     }
+
+    .model-menu {
+      position: absolute;
+      z-index: 70;
+      inset: 0;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity .24s ease, visibility .24s;
+    }
+
+    .model-menu.open {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .model-backdrop {
+      position: absolute;
+      inset: 0;
+      border: 0;
+      background: rgba(10, 18, 14, .34);
+      backdrop-filter: blur(4px);
+      cursor: default;
+    }
+
+    .model-sheet {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      left: 10px;
+      padding-bottom: max(0px, env(safe-area-inset-bottom));
+      transform: translateY(calc(100% + 24px));
+      transition: transform .34s cubic-bezier(.2,.82,.24,1);
+    }
+
+    .model-menu.open .model-sheet { transform: translateY(0); }
+
+    .model-group,
+    .model-cancel {
+      overflow: hidden;
+      border-radius: 14px;
+      background: rgba(248,248,248,.96);
+      box-shadow: 0 16px 44px rgba(0,0,0,.18);
+      backdrop-filter: blur(18px);
+    }
+
+    .model-caption {
+      display: block;
+      padding: 11px 16px 9px;
+      color: #7d7d82;
+      font-size: 10px;
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .model-option {
+      width: 100%;
+      min-height: 50px;
+      display: grid;
+      grid-template-columns: 22px 1fr 22px;
+      align-items: center;
+      padding: 0 17px;
+      border: 0;
+      border-top: .5px solid rgba(60,60,67,.18);
+      color: #171719;
+      background: transparent;
+      font-size: 16px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .model-option::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      justify-self: center;
+      border-radius: 50%;
+      background: #c6c6c8;
+    }
+
+    .model-option::after {
+      content: "";
+      color: #007aff;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .model-option.selected {
+      color: #007aff;
+      font-weight: 600;
+    }
+
+    .model-option.selected::before { background: #007aff; }
+    .model-option.selected::after { content: "✓"; }
+    .model-option:active { background: rgba(120,120,128,.12); }
+
+    .model-cancel {
+      width: 100%;
+      min-height: 52px;
+      margin-top: 8px;
+      border: 0;
+      color: #007aff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .model-cancel:active { background: #e5e5e8; }
 
     /* Analysis */
     .analysis-screen {
@@ -1304,7 +1419,12 @@
           <h1>你的轨迹<br>究竟<br>有没有人走过</h1>
           <div class="hero-support">
             <p class="lead">AI 交叉比对轨迹数据库和等高线，分析路况</p>
-            <button class="sample-inline" id="sample-route">查看示例分析</button>
+            <button
+              class="model-selector"
+              id="model-selector"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+            >deepseek-v4</button>
           </div>
 
           <div class="source-card">
@@ -1573,6 +1693,20 @@
         </div>
       </section>
 
+      <div class="model-menu" id="model-menu" role="dialog" aria-modal="true" aria-label="选择分析模型">
+        <button class="model-backdrop" data-close-model aria-label="关闭模型选择"></button>
+        <div class="model-sheet">
+          <div class="model-group">
+            <span class="model-caption">选择用于路线研判的 AI 模型</span>
+            <button class="model-option selected" data-model="deepseek-v4">deepseek-v4</button>
+            <button class="model-option" data-model="gpt">gpt</button>
+            <button class="model-option" data-model="kimi">kimi</button>
+            <button class="model-option" data-model="gemini">gemini</button>
+          </div>
+          <button class="model-cancel" data-close-model>取消</button>
+        </div>
+      </div>
+
       <div class="toast" role="status" aria-live="polite"></div>
     </section>
   </main>
@@ -1586,7 +1720,11 @@
       const analysisSteps = [...document.querySelectorAll(".analysis-step")];
       const analysisBar = document.querySelector("#analysis-bar");
       const analysisPercent = document.querySelector("#analysis-percent");
+      const modelSelector = document.querySelector("#model-selector");
+      const modelMenu = document.querySelector("#model-menu");
+      const modelOptions = [...document.querySelectorAll("[data-model]")];
       let current = "input";
+      let currentModel = "deepseek-v4";
       let analysisTimers = [];
       let toastTimer;
 
@@ -1600,6 +1738,30 @@
       const clearAnalysisTimers = () => {
         analysisTimers.forEach(clearTimeout);
         analysisTimers = [];
+      };
+
+      const openModelMenu = () => {
+        modelMenu.classList.add("open");
+        modelSelector.setAttribute("aria-expanded", "true");
+        setTimeout(() => {
+          modelOptions.find((option) => option.dataset.model === currentModel)?.focus();
+        }, 180);
+      };
+
+      const closeModelMenu = () => {
+        modelMenu.classList.remove("open");
+        modelSelector.setAttribute("aria-expanded", "false");
+        modelSelector.focus();
+      };
+
+      const selectModel = (model) => {
+        currentModel = model;
+        modelSelector.childNodes[0].nodeValue = model;
+        modelOptions.forEach((option) => {
+          option.classList.toggle("selected", option.dataset.model === model);
+        });
+        closeModelMenu();
+        showToast(`已切换至 ${model}`);
       };
 
       const showScreen = (name) => {
@@ -1657,7 +1819,13 @@
         }, 2450));
       };
 
-      document.querySelector("#sample-route").addEventListener("click", () => runAnalysis());
+      modelSelector.addEventListener("click", openModelMenu);
+      modelOptions.forEach((option) => {
+        option.addEventListener("click", () => selectModel(option.dataset.model));
+      });
+      document.querySelectorAll("[data-close-model]").forEach((element) => {
+        element.addEventListener("click", closeModelMenu);
+      });
       document.querySelector("#live-track").addEventListener("click", () => {
         showToast("手机实时轨迹入口已保留，当前原型暂不申请定位权限");
       });
@@ -1688,6 +1856,10 @@
       });
 
       document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && modelMenu.classList.contains("open")) {
+          closeModelMenu();
+          return;
+        }
         const target = event.target.closest(".risk-callout");
         if (target && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
