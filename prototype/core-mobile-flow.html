@@ -985,7 +985,7 @@
       line-height: 1.25;
     }
 
-    .section-block { margin-top: var(--space-3); }
+    .report-inner .section-block { margin-top: var(--space-4); }
 
     .section-title-row {
       display: flex;
@@ -1034,7 +1034,7 @@
 
     .risk-profile {
       width: 100%;
-      height: 150px;
+      height: 184px;
       display: block;
     }
 
@@ -1051,7 +1051,7 @@
     .risk-segment-hit::after {
       content: "";
       position: absolute;
-      inset: 4px 2px;
+      inset: 0 2px;
       border: 2px solid transparent;
       border-radius: 4px;
       transition: border-color .18s ease, background .18s ease;
@@ -1085,12 +1085,12 @@
     .route-endpoint.visible { opacity: 1; }
 
     .route-endpoint.start {
-      top: 107px;
+      top: 142px;
       transform: translateX(-50%);
     }
 
     .route-endpoint.finish {
-      top: 81px;
+      top: 109px;
       transform: translateX(-50%);
     }
 
@@ -1168,7 +1168,7 @@
 
     .track-termination {
       position: absolute;
-      top: 12px;
+      top: 16px;
       left: 64.27%;
       z-index: 2;
       color: var(--danger);
@@ -1181,9 +1181,9 @@
     .track-termination::after {
       content: "";
       width: 1px;
-      height: 112px;
+      height: 145px;
       position: absolute;
-      top: 16px;
+      top: 21px;
       left: 50%;
       border-left: 1px dashed var(--danger);
       opacity: .65;
@@ -1231,7 +1231,7 @@
 
     .route-minimap {
       height: 55px;
-      margin: var(--space-1) var(--space-3) 0;
+      margin: var(--space-2) var(--space-3) 0;
       position: relative;
       overflow: hidden;
       border: 1px solid var(--line);
@@ -1281,8 +1281,8 @@
     }
 
     .segment-evidence {
-      margin: var(--space-2) var(--space-3) 0;
-      padding: var(--space-2);
+      margin: var(--space-3) var(--space-3) 0;
+      padding: var(--space-3);
       border-left: 4px solid var(--segment-color, var(--danger));
       border-radius: 3px 13px 13px 3px;
       background: rgba(255,255,255,.55);
@@ -1307,7 +1307,7 @@
 
     .segment-evidence-title {
       display: block;
-      margin-top: 3px;
+      margin-top: var(--space-1);
       font-family: var(--serif);
       font-size: var(--font-title);
       line-height: 1.3;
@@ -1321,7 +1321,7 @@
     }
 
     .segment-summary {
-      margin-top: var(--space-1);
+      margin-top: var(--space-2);
       color: var(--muted);
       font-size: var(--font-assist);
       line-height: 1.55;
@@ -1329,7 +1329,7 @@
 
     .segment-proof-list {
       display: none;
-      gap: var(--space-1);
+      gap: var(--space-2);
       margin-top: var(--space-2);
     }
 
@@ -1339,14 +1339,15 @@
       display: grid;
       grid-template-columns: 21px 1fr;
       gap: var(--space-1);
+      align-items: start;
       color: var(--muted);
       font-size: var(--font-assist);
-      line-height: 1.5;
+      line-height: 21px;
     }
 
     .segment-proof i {
-      width: 18px;
-      height: 18px;
+      width: 21px;
+      height: 21px;
       display: grid;
       place-items: center;
       border-radius: 50%;
@@ -1354,6 +1355,10 @@
       background: var(--danger);
       font-style: normal;
       font-weight: 800;
+    }
+
+    .segment-proof > span {
+      min-height: 21px;
     }
 
     .segment-proof.indirect i {
@@ -1576,7 +1581,7 @@
             <div class="risk-workbench">
               <div class="risk-profile-viewport" id="risk-profile-viewport" tabindex="0" aria-label="路线风险剖面，可横向滑动浏览">
                 <div class="risk-profile-track">
-                  <svg class="risk-profile" viewBox="0 0 820 150" preserveAspectRatio="none" aria-label="按风险分段着色的完整路线海拔剖面">
+                  <svg class="risk-profile" viewBox="0 0 820 184" preserveAspectRatio="none" aria-label="按风险分段着色的完整路线海拔剖面">
                     <defs>
                       <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0" stop-color="#2d6652" stop-opacity=".18"/>
@@ -1597,7 +1602,7 @@
                         <stop offset="1" stop-color="#6d967e"/>
                       </linearGradient>
                     </defs>
-                    <g transform="translate(21 0) scale(.9487805 1)">
+                    <g transform="translate(21 0) scale(.9487805 1.29577465)">
                       <rect x="0" y="0" width="251.53" height="142" fill="#6d967e" opacity=".08"/>
                       <rect x="251.53" y="0" width="125.77" height="142" fill="#c38a24" opacity=".09"/>
                       <rect x="377.30" y="0" width="125.77" height="142" fill="#d46b43" opacity=".09"/>
@@ -1605,8 +1610,8 @@
                       <rect x="628.84" y="0" width="125.76" height="142" fill="#c38a24" opacity=".09"/>
                       <rect x="754.60" y="0" width="65.40" height="142" fill="#6d967e" opacity=".08"/>
                       <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92 L820 142 L0 142Z" fill="url(#terrainFill)"/>
-                      <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92" fill="none" stroke="url(#riskStroke)" stroke-width="4"/>
-                      <line x1="0" y1="142" x2="820" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
+                      <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92" fill="none" stroke="url(#riskStroke)" stroke-width="4" vector-effect="non-scaling-stroke"/>
+                      <line x1="0" y1="142" x2="820" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1" vector-effect="non-scaling-stroke"/>
                     </g>
                   </svg>
                   <span class="track-termination">21.2 km 轨迹终止</span>
@@ -1735,6 +1740,7 @@
       let analysisTimers = [];
       let toastTimer;
       let riskScrollTimer;
+      let riskInitializeTimer;
       let historyDragStartX = 0;
       let historyDragStartScroll = 0;
       let historyDragged = false;
@@ -1751,6 +1757,7 @@
       const routeLength = 32.6;
       const routeInset = 21;
       const routeContentWidth = 778;
+      const profileHeightScale = 184 / 142;
       const routeCheckpoints = [
         { name: "CP 1", distance: 8, profileY: 43 },
         { name: "CP 2", distance: 18, profileY: 73 }
@@ -1851,7 +1858,7 @@
           const mainMarker = document.createElement("span");
           mainMarker.className = "route-marker cp-marker";
           mainMarker.style.left = left;
-          mainMarker.style.top = `${checkpoint.profileY - 10.5}px`;
+          mainMarker.style.top = `${checkpoint.profileY * profileHeightScale - 10.5}px`;
           mainMarker.setAttribute("role", "img");
           mainMarker.setAttribute(
             "aria-label",
@@ -1901,15 +1908,13 @@
         });
       };
 
-      const centerRiskSegment = (index, behavior = "smooth") => {
+      const centerRiskSegment = (index) => {
         const segment = riskSegments[index];
         if (!segment) return;
         const target = segment.offsetLeft + segment.offsetWidth / 2 - riskViewport.clientWidth / 2;
         const maxScroll = riskViewport.scrollWidth - riskViewport.clientWidth;
-        riskViewport.scrollTo({
-          left: Math.max(0, Math.min(maxScroll, target)),
-          behavior: prefersReducedMotion.matches ? "auto" : behavior
-        });
+        const nextScroll = Math.max(0, Math.min(maxScroll, target));
+        riskViewport.scrollLeft = nextScroll;
       };
 
       const selectRiskSegment = (index, shouldCenter = true) => {
@@ -1938,13 +1943,18 @@
       };
 
       const initializeRiskWorkbench = () => {
-        requestAnimationFrame(() => {
+        clearTimeout(riskInitializeTimer);
+        riskInitializeTimer = setTimeout(() => {
           requestAnimationFrame(() => {
+            if (!riskViewport.clientWidth) {
+              initializeRiskWorkbench();
+              return;
+            }
             selectRiskSegment(3, false);
-            centerRiskSegment(3, "auto");
+            centerRiskSegment(3);
             updateMinimap();
           });
-        });
+        }, 80);
       };
 
       const showScreen = (name) => {
