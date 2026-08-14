@@ -1,0 +1,1536 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e4d8">
+  <title>Trail Intelligence · 核心交互原型</title>
+  <style>
+    :root {
+      --paper: #f4f0e6;
+      --paper-deep: #e9e4d8;
+      --ink: #172720;
+      --ink-2: #3f5149;
+      --muted: #788079;
+      --forest: #173e32;
+      --forest-2: #2d6652;
+      --forest-pale: #dbe5dc;
+      --danger: #bd3c2f;
+      --danger-deep: #8f2c22;
+      --danger-pale: #f3ddd7;
+      --amber: #c38a24;
+      --amber-pale: #f0e4c7;
+      --line: rgba(23, 39, 32, .13);
+      --shadow: 0 28px 80px rgba(30, 34, 28, .18);
+      --sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      --serif: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      color: var(--ink);
+      background: #d9d5cc;
+      font-family: var(--sans);
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 30px;
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(255,255,255,.85), transparent 25%),
+        radial-gradient(circle at 84% 78%, rgba(31,70,55,.12), transparent 24%),
+        #d9d5cc;
+    }
+
+    .prototype-shell {
+      width: min(100%, 430px);
+      position: relative;
+    }
+
+    .prototype-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin: 0 8px 12px;
+      color: #586059;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .flow-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .flow-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(23,39,32,.22);
+      transition: width .25s ease, background .25s ease, border-radius .25s ease;
+    }
+
+    .flow-dot.active {
+      width: 22px;
+      border-radius: 99px;
+      background: var(--forest);
+    }
+
+    .phone {
+      height: min(850px, calc(100vh - 92px));
+      min-height: 680px;
+      position: relative;
+      overflow: hidden;
+      border: 9px solid #171a18;
+      border-radius: 46px;
+      background: var(--paper);
+      box-shadow: var(--shadow), 0 0 0 1px rgba(255,255,255,.4);
+    }
+
+    .phone::before {
+      content: "";
+      width: 112px;
+      height: 27px;
+      position: absolute;
+      z-index: 30;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 18px;
+      background: #171a18;
+    }
+
+    .status-bar {
+      height: 44px;
+      position: absolute;
+      z-index: 25;
+      inset: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 21px;
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      pointer-events: none;
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .signal {
+      display: flex;
+      align-items: end;
+      gap: 2px;
+      height: 10px;
+    }
+
+    .signal i {
+      width: 2px;
+      display: block;
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .signal i:nth-child(1) { height: 4px; }
+    .signal i:nth-child(2) { height: 6px; }
+    .signal i:nth-child(3) { height: 8px; }
+    .signal i:nth-child(4) { height: 10px; }
+
+    .battery {
+      width: 19px;
+      height: 9px;
+      position: relative;
+      border: 1.5px solid currentColor;
+      border-radius: 3px;
+    }
+
+    .battery::before {
+      content: "";
+      position: absolute;
+      inset: 1.5px;
+      border-radius: 1px;
+      background: currentColor;
+    }
+
+    .battery::after {
+      content: "";
+      width: 2px;
+      height: 4px;
+      position: absolute;
+      right: -4px;
+      top: 1px;
+      border-radius: 0 2px 2px 0;
+      background: currentColor;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(24px);
+      transition: opacity .28s ease, transform .38s cubic-bezier(.2,.8,.2,1), visibility .28s;
+      background:
+        repeating-radial-gradient(ellipse at 110% 15%, transparent 0 23px, rgba(23,62,50,.035) 24px 25px),
+        var(--paper);
+    }
+
+    .screen::-webkit-scrollbar { display: none; }
+
+    .screen.active {
+      z-index: 10;
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(0);
+    }
+
+    .screen.exit-left { transform: translateX(-24px); }
+
+    .screen-inner {
+      min-height: 100%;
+      padding: 72px 22px 38px;
+    }
+
+    .top-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 36px;
+      margin-bottom: 24px;
+    }
+
+    .nav-btn, .text-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      transition: transform .18s ease, background .18s ease;
+    }
+
+    .nav-btn {
+      display: grid;
+      place-items: center;
+      margin-left: -10px;
+      font-size: 26px;
+    }
+
+    .nav-btn:active, .text-btn:active { transform: scale(.94); }
+    .nav-btn:hover { background: rgba(23,39,32,.06); }
+
+    .text-btn {
+      min-width: auto;
+      padding: 0 4px;
+      border-radius: 8px;
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+
+    .eyebrow {
+      display: block;
+      color: var(--forest-2);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1, h2 {
+      font-family: var(--serif);
+      font-weight: 700;
+      letter-spacing: -.04em;
+    }
+
+    h1 {
+      margin-top: 13px;
+      font-size: clamp(33px, 8.6vw, 41px);
+      line-height: 1.16;
+    }
+
+    h2 {
+      font-size: 31px;
+      line-height: 1.16;
+    }
+
+    .lead {
+      margin-top: 14px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.75;
+    }
+
+    .hero-mark {
+      width: 82px;
+      height: 82px;
+      position: absolute;
+      top: 94px;
+      right: -12px;
+      opacity: .18;
+      transform: rotate(-8deg);
+    }
+
+    .source-card {
+      position: relative;
+      margin-top: 34px;
+      padding: 25px 22px 21px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 4px 24px 24px 24px;
+      background: rgba(255,255,255,.56);
+      box-shadow: 0 16px 40px rgba(34,45,39,.07);
+    }
+
+    .source-card::before {
+      content: "ROUTE INPUT / 01";
+      position: absolute;
+      top: 0;
+      left: 0;
+      padding: 5px 10px;
+      color: var(--paper);
+      background: var(--forest);
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: .12em;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .file-icon {
+      width: 46px;
+      height: 56px;
+      position: relative;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid var(--forest);
+      color: var(--forest);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .06em;
+    }
+
+    .file-icon::after {
+      content: "";
+      width: 11px;
+      height: 11px;
+      position: absolute;
+      top: -1.5px;
+      right: -1.5px;
+      border-left: 1.5px solid var(--forest);
+      border-bottom: 1.5px solid var(--forest);
+      background: var(--paper);
+    }
+
+    .file-copy { min-width: 0; }
+
+    .file-copy strong, .file-copy span {
+      display: block;
+    }
+
+    .file-copy strong {
+      font-size: 17px;
+      letter-spacing: -.02em;
+    }
+
+    .file-copy span {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .primary-btn, .secondary-btn, .action-btn {
+      width: 100%;
+      min-height: 54px;
+      border: 0;
+      border-radius: 15px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      transition: transform .18s ease, filter .18s ease;
+    }
+
+    .primary-btn {
+      margin-top: 22px;
+      color: white;
+      background: var(--forest);
+    }
+
+    .primary-btn:hover { filter: brightness(1.08); }
+    .primary-btn:active, .secondary-btn:active, .action-btn:active { transform: scale(.985); }
+
+    .split-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .mini-action {
+      min-height: 104px;
+      padding: 15px;
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: rgba(255,255,255,.35);
+      text-align: left;
+      cursor: pointer;
+      transition: transform .18s ease, background .18s ease;
+    }
+
+    .mini-action:hover {
+      transform: translateY(-2px);
+      background: rgba(255,255,255,.65);
+    }
+
+    .mini-action b, .mini-action small { display: block; }
+
+    .mini-action b {
+      margin-top: 22px;
+      font-size: 13px;
+    }
+
+    .mini-action small {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    .mini-tag {
+      position: absolute;
+      top: 11px;
+      right: 11px;
+      padding: 3px 7px;
+      border-radius: 99px;
+      color: #7a5a1c;
+      background: var(--amber-pale);
+      font-size: 8px;
+      font-weight: 800;
+    }
+
+    .field-rule {
+      margin-top: 22px;
+      padding: 14px 0 0 16px;
+      border-top: 1px solid var(--line);
+      border-left: 3px solid var(--forest);
+    }
+
+    .field-rule small, .field-rule strong { display: block; }
+
+    .field-rule small {
+      color: var(--forest-2);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .12em;
+    }
+
+    .field-rule strong {
+      margin-top: 6px;
+      font-family: var(--serif);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .toast {
+      position: absolute;
+      z-index: 50;
+      left: 50%;
+      bottom: 28px;
+      width: calc(100% - 44px);
+      padding: 13px 16px;
+      border-radius: 12px;
+      color: white;
+      background: rgba(23,39,32,.94);
+      box-shadow: 0 10px 28px rgba(0,0,0,.18);
+      font-size: 12px;
+      line-height: 1.5;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 16px);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Analysis */
+    .analysis-screen {
+      background:
+        linear-gradient(rgba(244,240,230,.9), rgba(244,240,230,.94)),
+        repeating-linear-gradient(0deg, transparent 0 24px, rgba(23,62,50,.08) 25px),
+        repeating-linear-gradient(90deg, transparent 0 24px, rgba(23,62,50,.08) 25px);
+    }
+
+    .analysis-wrap {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .analysis-route {
+      height: 185px;
+      margin: 28px -10px 8px;
+      position: relative;
+    }
+
+    .analysis-route svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .route-dash {
+      fill: none;
+      stroke: rgba(23,62,50,.15);
+      stroke-width: 18;
+      stroke-linecap: round;
+    }
+
+    .route-line {
+      fill: none;
+      stroke: var(--forest);
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-dasharray: 580;
+      stroke-dashoffset: 580;
+      animation: drawRoute 2.1s cubic-bezier(.4,0,.2,1) forwards;
+    }
+
+    @keyframes drawRoute { to { stroke-dashoffset: 0; } }
+
+    .scan-pulse {
+      transform-origin: center;
+      animation: scanPulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes scanPulse {
+      0%, 100% { opacity: .3; transform: scale(.8); }
+      50% { opacity: 1; transform: scale(1.3); }
+    }
+
+    .analysis-meta {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+
+    .analysis-progress {
+      height: 4px;
+      margin-top: 17px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: rgba(23,62,50,.12);
+    }
+
+    .analysis-progress span {
+      width: 0;
+      height: 100%;
+      display: block;
+      border-radius: inherit;
+      background: var(--forest);
+      transition: width .38s ease;
+    }
+
+    .analysis-steps {
+      margin-top: 24px;
+      border-top: 1px solid var(--line);
+    }
+
+    .analysis-step {
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      transition: color .25s ease;
+    }
+
+    .analysis-step.active, .analysis-step.done { color: var(--ink); }
+
+    .step-mark {
+      width: 22px;
+      height: 22px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      font-size: 9px;
+      font-weight: 800;
+      transition: color .25s ease, background .25s ease, border .25s ease;
+    }
+
+    .analysis-step.active .step-mark {
+      color: white;
+      border-color: var(--forest);
+      background: var(--forest);
+      animation: breathe 1s ease-in-out infinite;
+    }
+
+    .analysis-step.done .step-mark {
+      color: white;
+      border-color: var(--forest-2);
+      background: var(--forest-2);
+    }
+
+    @keyframes breathe { 50% { transform: scale(.87); opacity: .7; } }
+
+    .truth-note {
+      margin-top: auto;
+      padding: 14px 15px;
+      border-radius: 13px;
+      color: var(--ink-2);
+      background: rgba(255,255,255,.5);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .truth-note b { color: var(--forest); }
+
+    /* Report */
+    .report-inner { padding-bottom: 46px; }
+
+    .report-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .route-name {
+      display: block;
+      max-width: 230px;
+      margin-top: 5px;
+      font-family: var(--serif);
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .sample-pill {
+      flex: 0 0 auto;
+      padding: 5px 9px;
+      border: 1px solid rgba(195,138,36,.35);
+      border-radius: 99px;
+      color: #765416;
+      background: var(--amber-pale);
+      font-size: 9px;
+      font-weight: 800;
+    }
+
+    .decision-panel {
+      padding: 22px 20px 19px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 3px 22px 22px 22px;
+      color: white;
+      background: var(--danger);
+      box-shadow: 0 16px 36px rgba(143,44,34,.2);
+    }
+
+    .decision-panel::after {
+      content: "!";
+      position: absolute;
+      right: 12px;
+      bottom: -31px;
+      color: rgba(255,255,255,.09);
+      font-family: Georgia, serif;
+      font-size: 140px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .decision-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .14em;
+    }
+
+    .decision-label::before {
+      content: "";
+      width: 21px;
+      height: 2px;
+      background: white;
+    }
+
+    .decision-title {
+      display: block;
+      max-width: 280px;
+      margin-top: 13px;
+      position: relative;
+      z-index: 1;
+      font-family: var(--serif);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .decision-copy {
+      display: block;
+      max-width: 290px;
+      margin-top: 9px;
+      position: relative;
+      z-index: 1;
+      color: rgba(255,255,255,.76);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .section-block { margin-top: 24px; }
+
+    .section-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .section-note {
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .route-band {
+      padding: 15px 14px 13px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: rgba(255,255,255,.45);
+    }
+
+    .band-track {
+      height: 36px;
+      display: flex;
+      gap: 3px;
+    }
+
+    .band-segment {
+      min-width: 0;
+      position: relative;
+      border: 0;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: transform .18s ease, filter .18s ease;
+    }
+
+    .band-segment:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+
+    .band-segment.low { background: #6d967e; }
+    .band-segment.mid { background: var(--amber); }
+    .band-segment.high { background: #d46b43; }
+    .band-segment.critical {
+      background: var(--danger);
+      animation: riskGlow 1.8s ease-in-out infinite;
+    }
+
+    @keyframes riskGlow {
+      50% { box-shadow: 0 0 0 4px rgba(189,60,47,.13); }
+    }
+
+    .band-axis {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 8px;
+    }
+
+    .risk-callout {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-top: 13px;
+      padding-top: 13px;
+      border-top: 1px solid var(--line);
+      cursor: pointer;
+    }
+
+    .risk-index {
+      width: 31px;
+      height: 31px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: white;
+      background: var(--danger);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .risk-callout strong, .risk-callout span { display: block; }
+    .risk-callout strong { font-size: 12px; }
+
+    .risk-callout span {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.45;
+    }
+
+    .axis-list {
+      border-top: 1px solid var(--line);
+    }
+
+    .axis-row {
+      display: grid;
+      grid-template-columns: 64px 1fr 38px;
+      align-items: center;
+      gap: 11px;
+      min-height: 48px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .axis-name {
+      font-family: var(--serif);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .axis-meter {
+      height: 5px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: rgba(23,39,32,.1);
+    }
+
+    .axis-meter i {
+      height: 100%;
+      display: block;
+      border-radius: inherit;
+    }
+
+    .axis-row:nth-child(1) .axis-meter i { width: 86%; background: var(--danger); }
+    .axis-row:nth-child(2) .axis-meter i { width: 74%; background: #d46b43; }
+    .axis-row:nth-child(3) .axis-meter i { width: 63%; background: var(--amber); }
+
+    .axis-score {
+      text-align: right;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .terrain-card {
+      padding: 14px 14px 12px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: rgba(255,255,255,.45);
+    }
+
+    .elevation {
+      width: 100%;
+      height: 110px;
+      display: block;
+    }
+
+    .terrain-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .terrain-stats small, .terrain-stats strong { display: block; }
+    .terrain-stats small { color: var(--muted); font-size: 8px; }
+
+    .terrain-stats strong {
+      margin-top: 4px;
+      font-family: var(--serif);
+      font-size: 14px;
+    }
+
+    .report-footer {
+      margin-top: 23px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      text-align: center;
+    }
+
+    .report-footer button {
+      border: 0;
+      color: var(--forest);
+      background: none;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Detail */
+    .detail-screen {
+      background:
+        linear-gradient(rgba(244,240,230,.94), rgba(244,240,230,.97)),
+        repeating-radial-gradient(ellipse at 95% 5%, transparent 0 16px, rgba(189,60,47,.1) 17px 18px);
+    }
+
+    .detail-km {
+      color: var(--danger);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: .13em;
+    }
+
+    .detail-title {
+      max-width: 310px;
+      margin-top: 8px;
+      color: var(--danger-deep);
+    }
+
+    .detail-summary {
+      margin-top: 12px;
+      color: var(--ink-2);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .danger-stamp {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 16px;
+      padding: 6px 10px;
+      border: 1px solid rgba(189,60,47,.35);
+      border-radius: 3px;
+      color: var(--danger);
+      background: var(--danger-pale);
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      transform: rotate(-1deg);
+    }
+
+    .detail-profile {
+      margin-top: 22px;
+      padding: 15px 14px 12px;
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: rgba(255,255,255,.48);
+    }
+
+    .detail-profile svg {
+      width: 100%;
+      height: 126px;
+      display: block;
+    }
+
+    .break-marker {
+      position: absolute;
+      top: 40px;
+      left: 43%;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--danger);
+      font-size: 8px;
+      font-weight: 900;
+      transform: rotate(-7deg);
+    }
+
+    .break-marker::before {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--danger);
+      border-radius: 50%;
+      background: rgba(244,240,230,.8);
+    }
+
+    .key-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      margin-top: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--line);
+    }
+
+    .key-metric {
+      min-width: 0;
+      padding: 13px 9px;
+      background: rgba(255,255,255,.55);
+    }
+
+    .key-metric small, .key-metric strong { display: block; }
+    .key-metric small { color: var(--muted); font-size: 8px; }
+
+    .key-metric strong {
+      margin-top: 5px;
+      font-family: var(--serif);
+      font-size: 16px;
+    }
+
+    .evidence-list {
+      margin-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .evidence-item {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .evidence-sign {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: white;
+      background: var(--danger);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .evidence-item.indirect .evidence-sign {
+      color: #704f13;
+      background: var(--amber-pale);
+    }
+
+    .evidence-copy strong, .evidence-copy span { display: block; }
+    .evidence-copy strong { font-size: 12px; }
+
+    .evidence-copy span {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.55;
+    }
+
+    .action-card {
+      margin-top: 21px;
+      padding: 18px;
+      border-left: 4px solid var(--danger);
+      border-radius: 3px 16px 16px 3px;
+      background: var(--danger-pale);
+    }
+
+    .action-card small, .action-card strong, .action-card span { display: block; }
+
+    .action-card small {
+      color: var(--danger);
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .13em;
+    }
+
+    .action-card strong {
+      margin-top: 8px;
+      font-family: var(--serif);
+      font-size: 18px;
+      line-height: 1.4;
+    }
+
+    .action-card span {
+      margin-top: 7px;
+      color: var(--ink-2);
+      font-size: 10px;
+      line-height: 1.65;
+    }
+
+    .secondary-btn {
+      margin-top: 14px;
+      border: 1px solid var(--forest);
+      color: var(--forest);
+      background: transparent;
+    }
+
+    @media (max-width: 520px) {
+      body {
+        display: block;
+        padding: 0;
+        background: var(--paper);
+      }
+
+      .prototype-shell { width: 100%; }
+      .prototype-label { display: none; }
+
+      .phone {
+        width: 100%;
+        height: 100svh;
+        min-height: 620px;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      .phone::before { display: none; }
+      .status-bar { padding-top: env(safe-area-inset-top); }
+      .screen-inner { padding-top: calc(66px + env(safe-area-inset-top)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="prototype-shell">
+    <div class="prototype-label">
+      <span>Trail Intelligence / Core Flow</span>
+      <div class="flow-indicator" aria-label="当前流程位置">
+        <i class="flow-dot active" data-dot="input"></i>
+        <i class="flow-dot" data-dot="analysis"></i>
+        <i class="flow-dot" data-dot="report"></i>
+        <i class="flow-dot" data-dot="detail"></i>
+      </div>
+    </div>
+
+    <section class="phone" aria-label="手机交互原型">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="status-icons">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span>5G</span>
+          <span class="battery"></span>
+        </div>
+      </div>
+
+      <section class="screen active" data-screen="input" aria-label="路线输入">
+        <div class="screen-inner">
+          <svg class="hero-mark" viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M7 82 31 34l16 26 16-39 30 61" fill="none" stroke="#173e32" stroke-width="4"/>
+            <path d="M16 82h67" fill="none" stroke="#173e32" stroke-width="3"/>
+          </svg>
+          <span class="eyebrow">Trail Intelligence / 现场研判</span>
+          <h1>先确认有路，<br>再判断有多难。</h1>
+          <p class="lead">不是普通难度计算。我们先看真实通过证据，再看地形和体能。</p>
+
+          <div class="source-card">
+            <div class="file-row">
+              <div class="file-icon">GPX</div>
+              <div class="file-copy">
+                <strong>导入路线文件</strong>
+                <span>支持 GPX / KML<br>计算距离、升降、坡度和风险分段</span>
+              </div>
+            </div>
+            <input id="route-file" type="file" accept=".gpx,.kml" hidden>
+            <button class="primary-btn" id="choose-file">选择路线并开始研判</button>
+          </div>
+
+          <div class="split-actions">
+            <button class="mini-action" id="live-track">
+              <span class="mini-tag">即将开放</span>
+              <b>◎ 手机实时轨迹</b>
+              <small>保留入口，本轮不申请定位权限</small>
+            </button>
+            <button class="mini-action" id="sample-route">
+              <span class="mini-tag">推荐体验</span>
+              <b>⌁ 查看示例分析</b>
+              <small>32.6 km 高山穿越路线</small>
+            </button>
+          </div>
+
+          <div class="field-rule">
+            <small>FIELD RULE / 风险优先级</small>
+            <strong>无路且恶劣地形 ＞ 无路 ＞ 有路但很累</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen analysis-screen" data-screen="analysis" aria-label="路线分析">
+        <div class="screen-inner analysis-wrap">
+          <span class="eyebrow">Route scan / 正在建立证据链</span>
+          <h2 style="margin-top:12px">路线研判中</h2>
+          <p class="lead" id="analysis-file">高山穿越示例路线 · 1,842 个轨迹点</p>
+
+          <div class="analysis-route">
+            <svg viewBox="0 0 360 180" aria-hidden="true">
+              <path class="route-dash" d="M22 138 C54 101 75 132 103 88 S154 32 181 75 222 145 253 105 294 50 338 69"/>
+              <path class="route-line" d="M22 138 C54 101 75 132 103 88 S154 32 181 75 222 145 253 105 294 50 338 69"/>
+              <circle cx="22" cy="138" r="7" fill="#173e32"/>
+              <circle cx="338" cy="69" r="7" fill="#bd3c2f"/>
+              <circle class="scan-pulse" cx="253" cy="105" r="10" fill="#bd3c2f"/>
+            </svg>
+          </div>
+
+          <div class="analysis-meta">
+            <span>0 KM</span>
+            <span id="analysis-percent">20%</span>
+            <span>32.6 KM</span>
+          </div>
+          <div class="analysis-progress"><span id="analysis-bar"></span></div>
+
+          <div class="analysis-steps">
+            <div class="analysis-step active"><i class="step-mark">1</i><span>解析路线与海拔</span></div>
+            <div class="analysis-step"><i class="step-mark">2</i><span>核对历史轨迹证据</span></div>
+            <div class="analysis-step"><i class="step-mark">3</i><span>识别地形与连续陡降</span></div>
+            <div class="analysis-step"><i class="step-mark">4</i><span>执行风险优先级规则</span></div>
+            <div class="analysis-step"><i class="step-mark">5</i><span>生成行动结论</span></div>
+          </div>
+
+          <p class="truth-note"><b>可信边界：</b>缺失即未知。附近有路线，不等于目标连接段有路。</p>
+        </div>
+      </section>
+
+      <section class="screen" data-screen="report" aria-label="风险报告">
+        <div class="screen-inner report-inner">
+          <nav class="top-nav">
+            <button class="nav-btn" data-go="input" aria-label="返回路线输入">‹</button>
+            <button class="text-btn" data-go="input">重新评估</button>
+          </nav>
+
+          <div class="report-head">
+            <div>
+              <span class="eyebrow">Route assessment / 研判报告</span>
+              <strong class="route-name">高山穿越示例路线</strong>
+            </div>
+            <span class="sample-pill">示例数据</span>
+          </div>
+
+          <article class="decision-panel">
+            <span class="decision-label">ACTION DECISION</span>
+            <strong class="decision-title">不建议按原路线直接通过</strong>
+            <span class="decision-copy">20–25 km 同时出现“无连续通过证据”和“恶劣地形”，后果优先级高于体能难度。</span>
+          </article>
+
+          <section class="section-block">
+            <div class="section-title-row">
+              <h3 class="section-title">风险路线色带</h3>
+              <span class="section-note">点击红色路段查看证据</span>
+            </div>
+            <div class="route-band">
+              <div class="band-track" aria-label="路线风险分段">
+                <button class="band-segment low" style="flex:5" aria-label="0至5公里，成熟路线"></button>
+                <button class="band-segment low" style="flex:5" aria-label="5至10公里，基本可通"></button>
+                <button class="band-segment mid" style="flex:5" aria-label="10至15公里，需谨慎"></button>
+                <button class="band-segment high" style="flex:5" aria-label="15至20公里，路线不确定"></button>
+                <button class="band-segment critical" style="flex:5" data-go="detail" aria-label="20至25公里，最高风险"></button>
+                <button class="band-segment mid" style="flex:5" aria-label="25至30公里，体能压力"></button>
+                <button class="band-segment low" style="flex:2.6" aria-label="30至32.6公里，出口明确"></button>
+              </div>
+              <div class="band-axis"><span>0</span><span>10</span><span>20</span><span>30</span><span>32.6 km</span></div>
+              <div class="risk-callout" data-go="detail" role="button" tabindex="0">
+                <i class="risk-index">1</i>
+                <div>
+                  <strong>20–25 km · 无路证据 + 恶劣地形</strong>
+                  <span>轨迹集中终止 · 三年无连续通过 · 连续下降 620 m</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="section-block">
+            <div class="section-title-row">
+              <h3 class="section-title">三轴研判</h3>
+              <span class="section-note">综合风险 7.8 / 10</span>
+            </div>
+            <div class="axis-list">
+              <div class="axis-row">
+                <span class="axis-name">路况</span>
+                <div class="axis-meter"><i></i></div>
+                <strong class="axis-score">8.6</strong>
+              </div>
+              <div class="axis-row">
+                <span class="axis-name">地形</span>
+                <div class="axis-meter"><i></i></div>
+                <strong class="axis-score">7.4</strong>
+              </div>
+              <div class="axis-row">
+                <span class="axis-name">体能</span>
+                <div class="axis-meter"><i></i></div>
+                <strong class="axis-score">6.3</strong>
+              </div>
+            </div>
+          </section>
+
+          <section class="section-block">
+            <div class="section-title-row">
+              <h3 class="section-title">海拔剖面</h3>
+              <span class="section-note">红色为重点风险段</span>
+            </div>
+            <div class="terrain-card">
+              <svg class="elevation" viewBox="0 0 350 110" preserveAspectRatio="none" aria-label="路线海拔剖面">
+                <defs>
+                  <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#2d6652" stop-opacity=".28"/>
+                    <stop offset="1" stop-color="#2d6652" stop-opacity=".02"/>
+                  </linearGradient>
+                  <linearGradient id="riskStroke" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset=".58" stop-color="#173e32"/>
+                    <stop offset=".6" stop-color="#bd3c2f"/>
+                    <stop offset=".77" stop-color="#bd3c2f"/>
+                    <stop offset=".79" stop-color="#173e32"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0 92 L18 78 35 84 57 58 76 67 94 38 112 51 135 25 157 46 177 35 198 64 219 48 242 22 265 77 286 49 307 70 329 55 350 76 L350 110 L0 110Z" fill="url(#terrainFill)"/>
+                <path d="M0 92 L18 78 35 84 57 58 76 67 94 38 112 51 135 25 157 46 177 35 198 64 219 48 242 22 265 77 286 49 307 70 329 55 350 76" fill="none" stroke="url(#riskStroke)" stroke-width="3"/>
+                <line x1="0" y1="104" x2="350" y2="104" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
+              </svg>
+              <div class="terrain-stats">
+                <div><small>总里程</small><strong>32.6 km</strong></div>
+                <div><small>累计爬升</small><strong>2,840 m</strong></div>
+                <div><small>最大坡度</small><strong>43%</strong></div>
+              </div>
+            </div>
+          </section>
+
+          <footer class="report-footer">
+            <button data-go="input">结束查看并重新评估</button>
+          </footer>
+        </div>
+      </section>
+
+      <section class="screen detail-screen" data-screen="detail" aria-label="风险段详情">
+        <div class="screen-inner">
+          <nav class="top-nav">
+            <button class="nav-btn" data-go="report" aria-label="返回报告">‹</button>
+            <span class="sample-pill">证据详情</span>
+          </nav>
+
+          <span class="detail-km">RISK SEGMENT / 20–25 KM</span>
+          <h2 class="detail-title">这不是“很累”，<br>而是“可能没路”。</h2>
+          <p class="detail-summary">路线真实性不足与陡峭下降叠加，属于全程最高优先级风险。</p>
+          <span class="danger-stamp">PRIORITY 01 · 危险未知路线</span>
+
+          <div class="detail-profile">
+            <svg viewBox="0 0 350 126" preserveAspectRatio="none" aria-label="重点风险段海拔剖面">
+              <defs>
+                <linearGradient id="dangerFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#bd3c2f" stop-opacity=".3"/>
+                  <stop offset="1" stop-color="#bd3c2f" stop-opacity=".03"/>
+                </linearGradient>
+              </defs>
+              <path d="M0 103 30 89 58 94 84 62 110 69 142 27 171 45 202 20 230 81 258 99 286 76 314 104 350 112 350 126 0 126Z" fill="url(#dangerFill)"/>
+              <path d="M0 103 30 89 58 94 84 62 110 69 142 27 171 45 202 20 230 81 258 99 286 76 314 104 350 112" fill="none" stroke="#bd3c2f" stroke-width="3"/>
+              <line x1="153" y1="12" x2="153" y2="116" stroke="#bd3c2f" stroke-width="1.5" stroke-dasharray="4 4"/>
+            </svg>
+            <span class="break-marker">21.2 km 轨迹终止</span>
+          </div>
+
+          <div class="key-metrics">
+            <div class="key-metric"><small>最大坡度</small><strong>43%</strong></div>
+            <div class="key-metric"><small>连续下降</small><strong>620 m</strong></div>
+            <div class="key-metric"><small>路况风险</small><strong>9.2</strong></div>
+          </div>
+
+          <section class="section-block">
+            <div class="section-title-row">
+              <h3 class="section-title">为什么判为最高风险</h3>
+              <span class="section-note">证据不是评分装饰</span>
+            </div>
+            <div class="evidence-list">
+              <article class="evidence-item">
+                <i class="evidence-sign">×</i>
+                <div class="evidence-copy">
+                  <strong>轨迹在 21.2 km 集中终止</strong>
+                  <span>多条记录到达此处后没有形成连续通过，属于直接负证据。</span>
+                </div>
+              </article>
+              <article class="evidence-item">
+                <i class="evidence-sign">×</i>
+                <div class="evidence-copy">
+                  <strong>最近三年无完整通过记录</strong>
+                  <span>旧轨迹不能证明当前仍然可通，季节和地表变化可能已经改变路线。</span>
+                </div>
+              </article>
+              <article class="evidence-item indirect">
+                <i class="evidence-sign">?</i>
+                <div class="evidence-copy">
+                  <strong>附近路线不能证明目标连接段存在</strong>
+                  <span>到达两个节点，不等于节点之间已经被验证可通。</span>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <article class="action-card">
+            <small>ACTION / 行动建议</small>
+            <strong>不要按原轨迹直接进入该路段</strong>
+            <span>出发前核验替代线路、最近通过记录、天气和撤退点。现场证据不足时，以撤退为默认方案。</span>
+          </article>
+
+          <button class="secondary-btn" data-go="report">返回整条路线报告</button>
+        </div>
+      </section>
+
+      <div class="toast" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const screens = [...document.querySelectorAll(".screen")];
+      const dots = [...document.querySelectorAll(".flow-dot")];
+      const toast = document.querySelector(".toast");
+      const fileInput = document.querySelector("#route-file");
+      const analysisSteps = [...document.querySelectorAll(".analysis-step")];
+      const analysisBar = document.querySelector("#analysis-bar");
+      const analysisPercent = document.querySelector("#analysis-percent");
+      let current = "input";
+      let analysisTimers = [];
+      let toastTimer;
+
+      const showToast = (message) => {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.classList.add("show");
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2300);
+      };
+
+      const clearAnalysisTimers = () => {
+        analysisTimers.forEach(clearTimeout);
+        analysisTimers = [];
+      };
+
+      const showScreen = (name) => {
+        if (name === current) return;
+        const active = document.querySelector(`.screen[data-screen="${current}"]`);
+        const next = document.querySelector(`.screen[data-screen="${name}"]`);
+        if (!next) return;
+
+        active?.classList.add("exit-left");
+        active?.classList.remove("active");
+        next.classList.remove("exit-left");
+        next.classList.add("active");
+        next.scrollTop = 0;
+        current = name;
+
+        dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === name));
+        window.history.replaceState(null, "", `#${name}`);
+
+        if (name !== "analysis") clearAnalysisTimers();
+      };
+
+      const runAnalysis = (fileLabel = "高山穿越示例路线 · 1,842 个轨迹点") => {
+        clearAnalysisTimers();
+        document.querySelector("#analysis-file").textContent = fileLabel;
+        analysisSteps.forEach((step, index) => {
+          step.classList.toggle("active", index === 0);
+          step.classList.remove("done");
+          step.querySelector(".step-mark").textContent = index + 1;
+        });
+        analysisBar.style.width = "20%";
+        analysisPercent.textContent = "20%";
+        showScreen("analysis");
+
+        analysisSteps.forEach((_, index) => {
+          const timer = setTimeout(() => {
+            analysisSteps.forEach((step, stepIndex) => {
+              step.classList.toggle("done", stepIndex < index);
+              step.classList.toggle("active", stepIndex === index);
+              if (stepIndex < index) step.querySelector(".step-mark").textContent = "✓";
+            });
+            const progress = Math.min(100, (index + 1) * 20);
+            analysisBar.style.width = `${progress}%`;
+            analysisPercent.textContent = `${progress}%`;
+          }, index * 430);
+          analysisTimers.push(timer);
+        });
+
+        analysisTimers.push(setTimeout(() => {
+          analysisSteps.forEach((step) => {
+            step.classList.remove("active");
+            step.classList.add("done");
+            step.querySelector(".step-mark").textContent = "✓";
+          });
+          showScreen("report");
+        }, 2450));
+      };
+
+      document.querySelector("#sample-route").addEventListener("click", () => runAnalysis());
+      document.querySelector("#live-track").addEventListener("click", () => {
+        showToast("手机实时轨迹入口已保留，当前原型暂不申请定位权限");
+      });
+      document.querySelector("#choose-file").addEventListener("click", () => fileInput.click());
+
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        const ext = file.name.split(".").pop()?.toLowerCase();
+        if (!["gpx", "kml"].includes(ext)) {
+          showToast("请选择 GPX 或 KML 路线文件");
+          fileInput.value = "";
+          return;
+        }
+        runAnalysis(`${file.name} · 本地交互演示`);
+      });
+
+      document.addEventListener("click", (event) => {
+        const target = event.target.closest("[data-go]");
+        if (!target) return;
+        showScreen(target.dataset.go);
+      });
+
+      document.addEventListener("keydown", (event) => {
+        const target = event.target.closest(".risk-callout");
+        if (target && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          showScreen("detail");
+        }
+      });
+
+      const initial = window.location.hash.replace("#", "");
+      if (["input", "report", "detail"].includes(initial)) {
+        current = initial;
+        screens.forEach((screen) => screen.classList.toggle("active", screen.dataset.screen === initial));
+        dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === initial));
+      }
+    })();
+  </script>
+</body>
+</html>
