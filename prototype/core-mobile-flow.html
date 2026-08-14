@@ -51,7 +51,7 @@
     }
 
     .prototype-shell {
-      width: min(100%, 430px);
+      width: min(100%, 393px);
       position: relative;
     }
 
@@ -89,8 +89,8 @@
     }
 
     .phone {
-      height: min(850px, calc(100vh - 92px));
-      min-height: 680px;
+      width: 393px;
+      height: 852px;
       position: relative;
       overflow: hidden;
       border: 9px solid #171a18;
@@ -287,7 +287,7 @@
     .hero-support {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 8px;
       margin-top: 15px;
       position: relative;
       z-index: 12;
@@ -297,19 +297,20 @@
       min-width: 0;
       flex: 1;
       margin-top: 0;
-      font-size: 13px;
-      line-height: 1.6;
+      font-size: 10px;
+      line-height: 1.4;
+      letter-spacing: -.03em;
+      white-space: nowrap;
     }
 
     .model-selector {
-      min-width: 100px;
+      width: 112px;
       min-height: 28px;
       position: relative;
-      flex: 0 0 auto;
+      flex: 0 0 112px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
       padding: 0 23px;
       border: 1px solid rgba(23, 62, 50, .32);
       border-radius: 99px;
@@ -327,10 +328,13 @@
       content: "";
       width: 6px;
       height: 6px;
-      flex: 0 0 auto;
+      position: absolute;
+      top: 50%;
+      left: 10px;
       border-radius: 50%;
       background: #36a267;
       box-shadow: 0 0 0 1px rgba(23,62,50,.08);
+      transform: translateY(-50%);
     }
 
     .model-selector::after {
