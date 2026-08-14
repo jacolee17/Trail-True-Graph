@@ -1771,6 +1771,7 @@
       let historyDragStartX = 0;
       let historyDragStartScroll = 0;
       let historyDragged = false;
+      let historyPointerId = null;
 
       const showToast = (message) => {
         clearTimeout(toastTimer);
@@ -1889,16 +1890,20 @@
       });
       historyScroll.addEventListener("pointerdown", (event) => {
         if (event.pointerType === "touch") return;
+        historyPointerId = event.pointerId;
         historyDragStartX = event.clientX;
         historyDragStartScroll = historyScroll.scrollLeft;
         historyDragged = false;
-        historyScroll.classList.add("dragging");
-        historyScroll.setPointerCapture(event.pointerId);
       });
       historyScroll.addEventListener("pointermove", (event) => {
-        if (!historyScroll.hasPointerCapture(event.pointerId)) return;
+        if (event.pointerId !== historyPointerId) return;
         const delta = event.clientX - historyDragStartX;
-        if (Math.abs(delta) > 4) historyDragged = true;
+        if (!historyDragged && Math.abs(delta) > 4) {
+          historyDragged = true;
+          historyScroll.classList.add("dragging");
+          historyScroll.setPointerCapture(event.pointerId);
+        }
+        if (!historyDragged) return;
         historyScroll.scrollLeft = historyDragStartScroll - delta;
       });
       const stopHistoryDrag = (event) => {
@@ -1906,6 +1911,7 @@
           historyScroll.releasePointerCapture(event.pointerId);
         }
         historyScroll.classList.remove("dragging");
+        historyPointerId = null;
       };
       historyScroll.addEventListener("pointerup", stopHistoryDrag);
       historyScroll.addEventListener("pointercancel", stopHistoryDrag);
