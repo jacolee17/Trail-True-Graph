@@ -304,24 +304,42 @@
     .model-selector {
       min-width: 100px;
       min-height: 28px;
+      position: relative;
       flex: 0 0 auto;
-      padding: 0 10px;
+      padding: 0 25px 0 11px;
       border: 1px solid rgba(23, 62, 50, .32);
       border-radius: 99px;
       color: var(--forest);
       background: rgba(255,255,255,.42);
       font-size: 10px;
-      font-weight: 800;
+      font-weight: 400;
+      text-align: left;
       white-space: nowrap;
       cursor: pointer;
       transition: color .18s ease, background .18s ease, transform .18s ease;
     }
 
+    .model-selector::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      position: absolute;
+      top: -3px;
+      right: 5px;
+      border: 2px solid var(--paper);
+      border-radius: 50%;
+      background: #36a267;
+      box-shadow: 0 0 0 1px rgba(23,62,50,.08);
+    }
+
     .model-selector::after {
       content: "⌄";
-      margin-left: 5px;
+      position: absolute;
+      top: 50%;
+      right: 9px;
       color: var(--muted);
       font-size: 9px;
+      transform: translateY(-56%);
     }
 
     .model-selector:hover {
