@@ -208,7 +208,34 @@
 
     .screen-inner {
       min-height: 100%;
+      position: relative;
       padding: 72px 22px 38px;
+    }
+
+    .contour-overlay {
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 900px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .contour-overlay path {
+      fill: none;
+      stroke: var(--forest);
+      stroke-width: 1.2;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .contour-overlay .ridge { opacity: .065; }
+    .contour-overlay .basin { opacity: .045; }
+
+    [data-screen="input"] .screen-inner > :not(.contour-overlay) {
+      position: relative;
+      z-index: 1;
     }
 
     .top-nav {
@@ -1152,6 +1179,21 @@
 
       <section class="screen active" data-screen="input" aria-label="路线输入">
         <div class="screen-inner">
+          <svg class="contour-overlay" viewBox="0 0 400 900" preserveAspectRatio="none" aria-hidden="true">
+            <g class="ridge">
+              <path d="M214-34 C283-21 372-2 412 51 C452 104 428 177 373 207 C318 237 281 198 243 171 C205 144 153 126 151 75 C149 24 174-20 214-34Z"/>
+              <path d="M229-11 C288-2 358 14 389 56 C420 98 401 151 359 176 C317 201 285 169 252 148 C219 127 177 112 175 75 C173 38 195-2 229-11Z"/>
+              <path d="M244 15 C292 20 344 32 367 64 C390 96 375 130 344 150 C313 170 287 146 261 131 C235 116 204 103 202 76 C200 49 219 13 244 15Z"/>
+              <path d="M260 41 C296 43 329 51 345 71 C361 91 352 112 330 126 C308 140 289 124 271 115 C253 106 232 97 230 78 C228 59 242 40 260 41Z"/>
+              <path d="M274 62 C298 62 318 68 328 80 C338 92 333 103 319 112 C305 121 294 111 282 106 C270 101 257 95 256 83 C255 71 263 62 274 62Z"/>
+            </g>
+            <g class="basin">
+              <path d="M-83 544 C-22 488 63 471 126 509 C189 547 203 623 166 684 C129 745 52 767-17 733 C-86 699-132 589-83 544Z"/>
+              <path d="M-58 557 C-11 515 55 503 105 532 C155 561 166 619 138 666 C110 713 49 731-4 706 C-57 681-96 591-58 557Z"/>
+              <path d="M-34 573 C1 543 48 535 84 555 C120 575 128 617 108 650 C88 683 45 696 7 679 C-31 662-62 597-34 573Z"/>
+              <path d="M-12 590 C13 570 43 566 65 578 C87 590 92 616 80 636 C68 656 41 663 17 653 C-7 643-31 606-12 590Z"/>
+            </g>
+          </svg>
           <svg class="hero-mark" viewBox="0 0 100 100" aria-hidden="true">
             <path d="M7 82 31 34l16 26 16-39 30 61" fill="none" stroke="#173e32" stroke-width="4"/>
             <path d="M16 82h67" fill="none" stroke="#173e32" stroke-width="3"/>
