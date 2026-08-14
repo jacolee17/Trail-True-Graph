@@ -311,6 +311,44 @@
       line-height: 1.75;
     }
 
+    .hero-support {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 15px;
+    }
+
+    .hero-support .lead {
+      min-width: 0;
+      flex: 1;
+      margin-top: 0;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .sample-inline {
+      min-width: 96px;
+      min-height: 34px;
+      flex: 0 0 auto;
+      padding: 0 12px;
+      border: 1px solid rgba(23, 62, 50, .32);
+      border-radius: 99px;
+      color: var(--forest);
+      background: rgba(255,255,255,.42);
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color .18s ease, background .18s ease, transform .18s ease;
+    }
+
+    .sample-inline:hover {
+      color: white;
+      background: var(--forest);
+    }
+
+    .sample-inline:active { transform: scale(.96); }
+
     .hero-mark {
       width: 82px;
       height: 82px;
@@ -419,7 +457,7 @@
 
     .split-actions {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
       gap: 10px;
       margin-top: 12px;
     }
@@ -1199,7 +1237,10 @@
             <path d="M16 82h67" fill="none" stroke="#173e32" stroke-width="3"/>
           </svg>
           <h1>你的轨迹<br>究竟<br>有没有人走过</h1>
-          <p class="lead">AI 交叉比对轨迹数据库和等高线，分析路况</p>
+          <div class="hero-support">
+            <p class="lead">AI 交叉比对轨迹数据库和等高线，分析路况</p>
+            <button class="sample-inline" id="sample-route">查看示例分析</button>
+          </div>
 
           <div class="source-card">
             <div class="file-row">
@@ -1218,11 +1259,6 @@
               <span class="mini-tag">即将开放</span>
               <b>◎ 手机实时轨迹</b>
               <small>保留入口，本轮不申请定位权限</small>
-            </button>
-            <button class="mini-action" id="sample-route">
-              <span class="mini-tag">推荐体验</span>
-              <b>⌁ 查看示例分析</b>
-              <small>32.6 km 高山穿越路线</small>
             </button>
           </div>
 
