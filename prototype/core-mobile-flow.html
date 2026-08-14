@@ -28,6 +28,10 @@
       --font-body: 12px;
       --font-title: 18px;
       --font-display: 40px;
+      --space-1: 8px;
+      --space-2: 13px;
+      --space-3: 21px;
+      --space-4: 34px;
     }
 
     * { box-sizing: border-box; }
@@ -47,7 +51,7 @@
     body {
       display: grid;
       place-items: center;
-      padding: 30px;
+      padding: var(--space-4);
       overflow-x: hidden;
       background:
         radial-gradient(circle at 18% 15%, rgba(255,255,255,.85), transparent 25%),
@@ -64,8 +68,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
-      margin: 0 8px 12px;
+      gap: var(--space-2);
+      margin: 0 var(--space-1) var(--space-2);
       color: #586059;
       font-size: var(--font-assist);
       font-weight: 700;
@@ -125,7 +129,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 21px;
+      padding: 0 var(--space-3);
       color: var(--ink);
       font-size: var(--font-assist);
       font-weight: 800;
@@ -213,7 +217,7 @@
 
     .screen-inner {
       min-height: 100%;
-      padding: 72px 22px 38px;
+      padding: 72px var(--space-3) var(--space-4);
     }
 
     .top-nav {
@@ -221,7 +225,7 @@
       align-items: center;
       justify-content: space-between;
       min-height: 36px;
-      margin-bottom: 24px;
+      margin-bottom: var(--space-3);
     }
 
     .nav-btn, .text-btn {
@@ -272,7 +276,7 @@
     }
 
     h1 {
-      margin-top: 13px;
+      margin-top: var(--space-2);
       font-size: var(--font-display);
       line-height: 1.16;
     }
@@ -283,14 +287,14 @@
     }
 
     .lead {
-      margin-top: 14px;
+      margin-top: var(--space-2);
       color: var(--ink-2);
       font-size: var(--font-body);
       line-height: 1.75;
     }
 
     .hero-support {
-      margin-top: 15px;
+      margin-top: var(--space-2);
       position: relative;
       z-index: 12;
     }
@@ -309,7 +313,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 8px;
+      padding: 0 var(--space-1);
       border: 0;
       color: var(--forest);
       background: transparent;
@@ -368,8 +372,8 @@
       width: 100%;
       position: relative;
       display: block;
-      margin-top: 34px;
-      padding: 8px 10px 6px;
+      margin-top: var(--space-4);
+      padding: var(--space-1) var(--space-2) var(--space-1);
       overflow: visible;
       border: 1px solid var(--line);
       border-radius: 24px;
@@ -383,7 +387,7 @@
       width: 100%;
       min-height: 122px;
       display: block;
-      padding: 28px 14px;
+      padding: var(--space-3) var(--space-2);
       border: 1px dashed rgba(23, 62, 50, .38);
       border-radius: 17px;
       color: var(--ink);
@@ -406,7 +410,7 @@
     .file-row {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: var(--space-2);
     }
 
     .file-icon {
@@ -466,7 +470,7 @@
     }
 
     .primary-btn {
-      margin-top: 22px;
+      margin-top: var(--space-3);
       color: white;
       background: var(--forest);
     }
@@ -479,9 +483,9 @@
       display: grid;
       grid-template-columns: 38px minmax(0, 1fr) auto;
       align-items: center;
-      gap: 12px;
-      margin-top: 12px;
-      padding: 12px 13px;
+      gap: var(--space-2);
+      margin-top: var(--space-2);
+      padding: var(--space-2);
       border: 1px solid var(--line);
       border-radius: 16px;
       background: rgba(255,255,255,.36);
@@ -533,15 +537,15 @@
     }
 
     .history-section {
-      margin-top: 21px;
+      margin-top: var(--space-3);
     }
 
     .history-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      margin-bottom: 10px;
+      gap: var(--space-2);
+      margin-bottom: var(--space-2);
     }
 
     .history-head h3 {
@@ -563,8 +567,8 @@
 
     .history-scroll {
       display: flex;
-      gap: 10px;
-      margin-right: -22px;
+      gap: var(--space-2);
+      margin-right: calc(-1 * var(--space-3));
       padding-right: 22px;
       padding-bottom: 6px;
       overflow-x: auto;
@@ -579,7 +583,7 @@
       width: 184px;
       min-width: 184px;
       min-height: 116px;
-      padding: 13px;
+      padding: var(--space-2);
       position: relative;
       overflow: hidden;
       border: 1px solid var(--line);
@@ -616,7 +620,7 @@
 
     .history-name {
       display: block;
-      margin-top: 8px;
+      margin-top: var(--space-1);
       overflow: hidden;
       font-family: var(--serif);
       font-size: var(--font-body);
@@ -635,7 +639,7 @@
 
     .history-result {
       display: inline-block;
-      margin-top: 10px;
+      margin-top: var(--space-2);
       padding: 3px 7px;
       border-radius: 99px;
       color: var(--danger-deep);
@@ -660,7 +664,7 @@
       left: 50%;
       bottom: 28px;
       width: calc(100% - 44px);
-      padding: 13px 16px;
+      padding: var(--space-2);
       border-radius: 12px;
       color: white;
       background: rgba(23,39,32,.94);
@@ -710,7 +714,7 @@
       display: grid;
       grid-template-columns: 1fr 20px;
       align-items: center;
-      padding: 0 12px 0 14px;
+      padding: 0 var(--space-2);
       border: 0;
       border-top: .5px solid rgba(60,60,67,.13);
       color: var(--ink);
@@ -753,7 +757,7 @@
 
     .analysis-route {
       height: 185px;
-      margin: 28px -10px 8px;
+      margin: var(--space-4) -10px var(--space-1);
       position: relative;
     }
 
@@ -803,7 +807,7 @@
 
     .analysis-progress {
       height: 4px;
-      margin-top: 17px;
+      margin-top: var(--space-3);
       overflow: hidden;
       border-radius: 99px;
       background: rgba(23,62,50,.12);
@@ -819,7 +823,7 @@
     }
 
     .analysis-steps {
-      margin-top: 24px;
+      margin-top: var(--space-3);
       border-top: 1px solid var(--line);
     }
 
@@ -827,7 +831,7 @@
       min-height: 54px;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: var(--space-2);
       border-bottom: 1px solid var(--line);
       color: var(--muted);
       font-size: var(--font-body);
@@ -866,7 +870,7 @@
 
     .truth-note {
       margin-top: auto;
-      padding: 14px 15px;
+      padding: var(--space-2);
       border-radius: 13px;
       color: var(--ink-2);
       background: rgba(255,255,255,.5);
@@ -883,8 +887,8 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 18px;
-      margin-bottom: 18px;
+      gap: var(--space-3);
+      margin-bottom: var(--space-3);
     }
 
     .route-name {
@@ -899,7 +903,7 @@
 
     .sample-pill {
       flex: 0 0 auto;
-      padding: 5px 9px;
+      padding: var(--space-1);
       border: 1px solid rgba(195,138,36,.35);
       border-radius: 99px;
       color: #765416;
@@ -909,7 +913,7 @@
     }
 
     .decision-panel {
-      padding: 22px 20px 19px;
+      padding: var(--space-3);
       position: relative;
       overflow: hidden;
       border-radius: 3px 22px 22px 22px;
@@ -933,7 +937,7 @@
     .decision-label {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-1);
       font-size: var(--font-assist);
       font-weight: 800;
       letter-spacing: .14em;
@@ -949,7 +953,7 @@
     .decision-title {
       display: block;
       max-width: 280px;
-      margin-top: 13px;
+      margin-top: var(--space-2);
       position: relative;
       z-index: 1;
       font-family: var(--serif);
@@ -961,7 +965,7 @@
     .decision-copy {
       display: block;
       max-width: 290px;
-      margin-top: 9px;
+      margin-top: var(--space-1);
       position: relative;
       z-index: 1;
       color: rgba(255,255,255,.76);
@@ -969,14 +973,14 @@
       line-height: 1.6;
     }
 
-    .section-block { margin-top: 24px; }
+    .section-block { margin-top: var(--space-3); }
 
     .section-title-row {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 12px;
+      gap: var(--space-2);
+      margin-bottom: var(--space-2);
     }
 
     .section-title {
@@ -992,7 +996,7 @@
     }
 
     .route-band {
-      padding: 15px 14px 13px;
+      padding: var(--space-2);
       border: 1px solid var(--line);
       border-radius: 17px;
       background: rgba(255,255,255,.45);
@@ -1033,7 +1037,7 @@
     .band-axis {
       display: flex;
       justify-content: space-between;
-      margin-top: 8px;
+      margin-top: var(--space-1);
       color: var(--muted);
       font-size: var(--font-assist);
     }
@@ -1041,8 +1045,8 @@
     .risk-callout {
       display: flex;
       align-items: flex-start;
-      gap: 12px;
-      margin-top: 13px;
+      gap: var(--space-2);
+      margin-top: var(--space-2);
       padding-top: 13px;
       border-top: 1px solid var(--line);
       cursor: pointer;
@@ -1079,7 +1083,7 @@
       display: grid;
       grid-template-columns: 64px 1fr 38px;
       align-items: center;
-      gap: 11px;
+      gap: var(--space-2);
       min-height: 48px;
       border-bottom: 1px solid var(--line);
     }
@@ -1114,7 +1118,7 @@
     }
 
     .terrain-card {
-      padding: 14px 14px 12px;
+      padding: var(--space-2);
       border: 1px solid var(--line);
       border-radius: 17px;
       background: rgba(255,255,255,.45);
@@ -1129,7 +1133,7 @@
     .terrain-stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
+      gap: var(--space-2);
       padding-top: 12px;
       border-top: 1px solid var(--line);
     }
@@ -1144,7 +1148,7 @@
     }
 
     .report-footer {
-      margin-top: 23px;
+      margin-top: var(--space-3);
       padding-top: 16px;
       border-top: 1px solid var(--line);
       text-align: center;
@@ -1175,12 +1179,12 @@
 
     .detail-title {
       max-width: 310px;
-      margin-top: 8px;
+      margin-top: var(--space-1);
       color: var(--danger-deep);
     }
 
     .detail-summary {
-      margin-top: 12px;
+      margin-top: var(--space-2);
       color: var(--ink-2);
       font-size: var(--font-body);
       line-height: 1.65;
@@ -1190,8 +1194,8 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      margin-top: 16px;
-      padding: 6px 10px;
+      margin-top: var(--space-2);
+      padding: var(--space-1);
       border: 1px solid rgba(189,60,47,.35);
       border-radius: 3px;
       color: var(--danger);
@@ -1203,8 +1207,8 @@
     }
 
     .detail-profile {
-      margin-top: 22px;
-      padding: 15px 14px 12px;
+      margin-top: var(--space-3);
+      padding: var(--space-2);
       position: relative;
       border: 1px solid var(--line);
       border-radius: 17px;
@@ -1243,7 +1247,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 1px;
-      margin-top: 12px;
+      margin-top: var(--space-2);
       overflow: hidden;
       border: 1px solid var(--line);
       border-radius: 14px;
@@ -1252,7 +1256,7 @@
 
     .key-metric {
       min-width: 0;
-      padding: 13px 9px;
+      padding: var(--space-2) var(--space-1);
       background: rgba(255,255,255,.55);
     }
 
@@ -1266,15 +1270,15 @@
     }
 
     .evidence-list {
-      margin-top: 12px;
+      margin-top: var(--space-2);
       border-top: 1px solid var(--line);
     }
 
     .evidence-item {
       display: grid;
       grid-template-columns: 24px 1fr;
-      gap: 12px;
-      padding: 14px 0;
+      gap: var(--space-2);
+      padding: var(--space-2) 0;
       border-bottom: 1px solid var(--line);
     }
 
@@ -1306,8 +1310,8 @@
     }
 
     .action-card {
-      margin-top: 21px;
-      padding: 18px;
+      margin-top: var(--space-3);
+      padding: var(--space-3);
       border-left: 4px solid var(--danger);
       border-radius: 3px 16px 16px 3px;
       background: var(--danger-pale);
@@ -1323,7 +1327,7 @@
     }
 
     .action-card strong {
-      margin-top: 8px;
+      margin-top: var(--space-1);
       font-family: var(--serif);
       font-size: var(--font-title);
       line-height: 1.4;
@@ -1337,7 +1341,7 @@
     }
 
     .secondary-btn {
-      margin-top: 14px;
+      margin-top: var(--space-2);
       border: 1px solid var(--forest);
       color: var(--forest);
       background: transparent;
@@ -1485,7 +1489,7 @@
       <section class="screen analysis-screen" data-screen="analysis" aria-label="路线分析">
         <div class="screen-inner analysis-wrap">
           <span class="eyebrow">Route scan / 正在建立证据链</span>
-          <h2 style="margin-top:12px">路线研判中</h2>
+          <h2 style="margin-top:var(--space-2)">路线研判中</h2>
           <p class="lead" id="analysis-file">高山穿越示例路线 · 1,842 个轨迹点</p>
 
           <div class="analysis-route">
