@@ -218,6 +218,8 @@
 
     .screen.exit-left { transform: translateX(-24px); }
 
+    .screen[data-screen="report"] { background: var(--paper); }
+
     .screen-inner {
       min-height: 100%;
       padding: 72px var(--space-3) var(--space-4);
@@ -922,7 +924,7 @@
     .truth-note b { color: var(--forest); }
 
     /* Report */
-    .report-inner { padding-bottom: 46px; }
+    .report-inner { padding-bottom: var(--space-4); }
 
     .report-head {
       display: flex;
@@ -948,17 +950,6 @@
       color: var(--muted);
       font-size: var(--font-assist);
       line-height: 1.4;
-    }
-
-    .sample-pill {
-      flex: 0 0 auto;
-      padding: var(--space-1);
-      border: 1px solid rgba(195,138,36,.35);
-      border-radius: 99px;
-      color: #765416;
-      background: var(--amber-pale);
-      font-size: var(--font-assist);
-      font-weight: 800;
     }
 
     .decision-panel {
@@ -1084,96 +1075,93 @@
     }
 
     .route-endpoint {
-      width: 76px;
+      width: 21px;
+      height: 21px;
       color: var(--forest);
       opacity: 0;
-      text-align: center;
       transition: opacity .12s ease;
     }
 
     .route-endpoint.visible { opacity: 1; }
 
     .route-endpoint.start {
-      top: 109px;
-      text-align: left;
-      transform: translateX(-9px);
+      top: 107px;
+      transform: translateX(-50%);
     }
 
     .route-endpoint.finish {
-      top: 83px;
-      text-align: right;
-      transform: translateX(calc(-100% + 9px));
+      top: 81px;
+      transform: translateX(-50%);
     }
 
     .route-endpoint-icon {
-      width: 18px;
-      height: 18px;
-      margin-bottom: 3px;
+      width: 21px;
+      height: 21px;
       position: relative;
       display: block;
+      border: 1px solid rgba(23,62,50,.32);
+      border-radius: 50%;
+      background: var(--forest-pale);
     }
 
-    .route-endpoint.start .route-endpoint-icon { margin-left: 0; }
-    .route-endpoint.finish .route-endpoint-icon { margin-left: auto; }
-
-    .route-endpoint.start .route-endpoint-icon {
+    .route-endpoint.start .route-endpoint-icon::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      position: absolute;
+      inset: 5px;
       border: 2px solid var(--forest);
       border-radius: 50%;
       background: var(--paper);
-      box-shadow: inset 0 0 0 3px var(--forest);
+      box-shadow: inset 0 0 0 2px var(--forest);
     }
 
     .route-endpoint.finish .route-endpoint-icon::before {
       content: "";
       width: 2px;
-      height: 18px;
+      height: 13px;
       position: absolute;
-      left: 3px;
-      bottom: 0;
+      left: 6px;
+      top: 4px;
       background: var(--forest);
     }
 
     .route-endpoint.finish .route-endpoint-icon::after {
       content: "";
-      width: 12px;
-      height: 8px;
+      width: 9px;
+      height: 6px;
       position: absolute;
-      left: 5px;
-      top: 1px;
+      left: 8px;
+      top: 4px;
       border-radius: 1px 2px 2px 1px;
       background: var(--forest);
     }
 
-    .route-endpoint-label {
-      display: block;
-      font-size: var(--font-assist);
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
     .cp-marker {
-      top: 22px;
-      width: 18px;
-      height: 22px;
+      width: 21px;
+      height: 21px;
+      border: 1px solid rgba(23,62,50,.32);
+      border-radius: 50%;
+      background: var(--forest-pale);
     }
 
     .cp-marker::before {
       content: "";
       width: 2px;
-      height: 18px;
+      height: 12px;
       position: absolute;
-      left: 3px;
-      top: 2px;
+      left: 6px;
+      top: 4px;
       background: var(--forest);
     }
 
     .cp-marker::after {
       content: "";
-      width: 11px;
-      height: 8px;
+      width: 8px;
+      height: 6px;
       position: absolute;
-      left: 5px;
-      top: 2px;
+      left: 8px;
+      top: 4px;
       border-radius: 1px 2px 2px 1px;
       background: var(--forest);
     }
@@ -1215,6 +1203,22 @@
       white-space: nowrap;
     }
 
+    .profile-axis .axis-start {
+      opacity: 0;
+      transform: none;
+      font-weight: 700;
+      transition: opacity .12s ease;
+    }
+
+    .profile-axis .axis-finish {
+      opacity: 0;
+      transform: translateX(-100%);
+      font-weight: 700;
+      transition: opacity .12s ease;
+    }
+
+    .profile-axis .axis-endpoint.visible { opacity: 1; }
+
     .route-minimap {
       height: 55px;
       margin: var(--space-1) var(--space-3) 0;
@@ -1254,9 +1258,9 @@
       position: absolute;
       top: 0;
       left: 0;
-      border: 2px solid var(--danger);
+      border: 2px solid var(--gray-500);
       border-radius: 6px;
-      background: rgba(189,60,47,.08);
+      background: color-mix(in srgb, var(--gray-500) 9%, transparent);
       cursor: grab;
       transition: left .08s linear;
     }
@@ -1282,8 +1286,9 @@
     }
 
     .segment-evidence-title {
-      font-size: var(--font-body);
-      line-height: 1.4;
+      font-family: var(--serif);
+      font-size: var(--font-title);
+      line-height: 1.3;
     }
 
     .segment-level {
@@ -1365,22 +1370,6 @@
     }
 
     .segment-evidence.critical .segment-action { display: block; }
-
-    .report-footer {
-      margin-top: var(--space-3);
-      padding-top: 16px;
-      border-top: 1px solid var(--line);
-      text-align: center;
-    }
-
-    .report-footer button {
-      border: 0;
-      color: var(--forest);
-      background: none;
-      font-size: var(--font-assist);
-      font-weight: 800;
-      cursor: pointer;
-    }
 
     @media (max-width: 520px) {
       body {
@@ -1562,7 +1551,6 @@
         <div class="screen-inner report-inner">
           <nav class="top-nav">
             <button class="nav-btn" data-go="input" aria-label="返回路线输入">‹</button>
-            <button class="text-btn" data-go="input">重新评估</button>
           </nav>
 
           <div class="report-head">
@@ -1570,7 +1558,6 @@
               <strong class="route-name">高山穿越示例路线</strong>
               <span class="route-meta">32.6 km · 累计爬升 2,840 m</span>
             </div>
-            <span class="sample-pill">示例数据</span>
           </div>
 
           <article class="decision-panel">
@@ -1618,11 +1605,9 @@
                   <div id="main-cp-layer"></div>
                   <span class="route-marker route-endpoint start" style="left:21px" aria-label="起点，0公里">
                     <i class="route-endpoint-icon"></i>
-                    <span class="route-endpoint-label">起点 · 0 km</span>
                   </span>
                   <span class="route-marker route-endpoint finish" style="left:799px" aria-label="终点，32.6公里">
                     <i class="route-endpoint-icon"></i>
-                    <span class="route-endpoint-label">终点 · 32.6 km</span>
                   </span>
                   <button class="risk-segment-hit" style="left:21px;width:238.65px;--segment-color:#6d967e" data-segment="0" aria-label="0至10公里，低风险" aria-pressed="false"></button>
                   <button class="risk-segment-hit" style="left:259.65px;width:119.33px;--segment-color:#c38a24" data-segment="1" aria-label="10至15公里，中风险" aria-pressed="false"></button>
@@ -1631,9 +1616,11 @@
                   <button class="risk-segment-hit" style="left:617.63px;width:119.32px;--segment-color:#c38a24" data-segment="4" aria-label="25至30公里，中风险" aria-pressed="false"></button>
                   <button class="risk-segment-hit" style="left:736.95px;width:62.05px;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，低风险" aria-pressed="false"></button>
                   <div class="profile-axis">
+                    <span class="axis-start axis-endpoint" style="left:21px">起点 · 0 km</span>
                     <span style="left:259.65px">10 km</span>
                     <span style="left:498.30px">20 km</span>
                     <span style="left:736.95px">30 km</span>
+                    <span class="axis-finish axis-endpoint" style="left:799px">终点 · 32.6 km</span>
                   </div>
                 </div>
               </div>
@@ -1694,9 +1681,6 @@
             </div>
           </section>
 
-          <footer class="report-footer">
-            <button data-go="input">结束查看并重新评估</button>
-          </footer>
         </div>
       </section>
 
@@ -1721,6 +1705,7 @@
       const riskViewport = document.querySelector("#risk-profile-viewport");
       const riskSegments = [...document.querySelectorAll("[data-segment]")];
       const routeEndpoints = [...document.querySelectorAll(".route-endpoint")];
+      const routeEndpointLabels = [...document.querySelectorAll(".axis-endpoint")];
       const segmentEvidence = document.querySelector("#segment-evidence");
       const segmentTitle = document.querySelector("#segment-title");
       const segmentLevel = document.querySelector("#segment-level");
@@ -1846,7 +1831,7 @@
           const mainMarker = document.createElement("span");
           mainMarker.className = "route-marker cp-marker";
           mainMarker.style.left = left;
-          mainMarker.style.top = `${checkpoint.profileY - 18}px`;
+          mainMarker.style.top = `${checkpoint.profileY - 10.5}px`;
           mainMarker.setAttribute("role", "img");
           mainMarker.setAttribute(
             "aria-label",
@@ -1878,6 +1863,14 @@
             anchor <= riskViewport.scrollLeft + riskViewport.clientWidth
           );
           endpoint.classList.toggle("visible", isVisible);
+        });
+        routeEndpointLabels.forEach((label) => {
+          const anchor = Number.parseFloat(label.style.left);
+          const isVisible = (
+            anchor >= riskViewport.scrollLeft &&
+            anchor <= riskViewport.scrollLeft + riskViewport.clientWidth
+          );
+          label.classList.toggle("visible", isVisible);
         });
       };
 
