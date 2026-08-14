@@ -76,6 +76,25 @@ Use:
 
 Distance capsules retain compact internal padding of `8px`.
 
+## Profile Height Alignment
+
+Use the selected segment frame as the single source of truth for main-profile
+height.
+
+- Main profile track height: `184px`
+- Elevation SVG height: `184px`
+- Risk-zone backgrounds: full `184px` coordinate system
+- Segment hit areas and selected frame: `184px`
+
+Scale the elevation line, fill, route-termination marker, CP markers, start
+marker, and finish marker into the same vertical coordinate system.
+
+Distance capsules remain overlaid inside the bottom of this 184px frame. They
+must not create extra height below the selected frame.
+
+The selected frame, risk background, and profile track must share identical top
+and bottom edges.
+
 ## Route Header
 
 The route name and metadata form one block:
@@ -99,6 +118,9 @@ spacing.
 - Structural report spacing resolves to only `8 / 13 / 21 / 34px`.
 - Decision panel is 34px above the route workbench.
 - Main profile, minimap, and evidence card use `13px` then `21px` spacing.
+- Profile SVG, risk backgrounds, and selected segment frame share the same
+  `184px` height.
+- Distance capsules remain inside the selected frame.
 - Evidence card padding is 21px.
 - Distance, conclusion, summary, and evidence list follow the specified
   hierarchy.
