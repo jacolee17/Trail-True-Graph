@@ -306,14 +306,18 @@
       min-height: 28px;
       position: relative;
       flex: 0 0 auto;
-      padding: 0 25px 0 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 23px;
       border: 1px solid rgba(23, 62, 50, .32);
       border-radius: 99px;
       color: var(--forest);
       background: rgba(255,255,255,.42);
       font-size: 10px;
       font-weight: 400;
-      text-align: left;
+      text-align: center;
       white-space: nowrap;
       cursor: pointer;
       transition: color .18s ease, background .18s ease, transform .18s ease;
@@ -321,12 +325,9 @@
 
     .model-selector::before {
       content: "";
-      width: 7px;
-      height: 7px;
-      position: absolute;
-      top: -3px;
-      right: 5px;
-      border: 2px solid var(--paper);
+      width: 6px;
+      height: 6px;
+      flex: 0 0 auto;
       border-radius: 50%;
       background: #36a267;
       box-shadow: 0 0 0 1px rgba(23,62,50,.08);
@@ -1395,7 +1396,7 @@
               id="model-selector"
               aria-haspopup="menu"
               aria-expanded="false"
-            >deepseek-v4</button>
+            ><span class="model-name">deepseek-v4</span></button>
             <div class="model-menu" id="model-menu" role="menu" aria-label="选择分析模型">
               <button class="model-option selected" role="menuitemradio" aria-checked="true" data-model="deepseek-v4">deepseek-v4</button>
               <button class="model-option" role="menuitemradio" aria-checked="false" data-model="gpt">gpt</button>
@@ -1684,6 +1685,7 @@
       const analysisBar = document.querySelector("#analysis-bar");
       const analysisPercent = document.querySelector("#analysis-percent");
       const modelSelector = document.querySelector("#model-selector");
+      const modelName = document.querySelector(".model-name");
       const modelMenu = document.querySelector("#model-menu");
       const modelOptions = [...document.querySelectorAll("[data-model]")];
       let current = "input";
@@ -1719,7 +1721,7 @@
 
       const selectModel = (model) => {
         currentModel = model;
-        modelSelector.textContent = model;
+        modelName.textContent = model;
         modelOptions.forEach((option) => {
           const isSelected = option.dataset.model === model;
           option.classList.toggle("selected", isSelected);
