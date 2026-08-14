@@ -439,6 +439,24 @@
       background: var(--paper);
     }
 
+    .file-upload-mark {
+      width: 21px;
+      height: 21px;
+      position: absolute;
+      right: -8px;
+      bottom: -8px;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--paper);
+      border-radius: 50%;
+      color: white;
+      background: var(--forest);
+      font-size: var(--font-body);
+      font-weight: 700;
+      line-height: 1;
+    }
+
     .file-copy { min-width: 0; }
 
     .file-copy strong, .file-copy span {
@@ -1415,11 +1433,14 @@
           </div>
 
           <div class="source-card">
-            <button class="upload-zone" id="choose-file" type="button" aria-label="选择 GPX 或 KML 路线文件，开始研判">
+            <button class="upload-zone" id="choose-file" type="button" aria-label="上传 GPX 或 KML 路线文件，开始分析">
               <div class="file-row">
-                <div class="file-icon">GPX</div>
+                <div class="file-icon" aria-hidden="true">
+                  GPX
+                  <span class="file-upload-mark">↑</span>
+                </div>
                 <div class="file-copy">
-                  <strong>选择路线，开始研判</strong>
+                  <strong>上传路线，开始分析</strong>
                   <span>支持 GPX / KML</span>
                 </div>
               </div>
