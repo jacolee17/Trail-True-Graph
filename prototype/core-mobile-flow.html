@@ -942,6 +942,14 @@
       line-height: 1.3;
     }
 
+    .route-meta {
+      display: block;
+      margin-top: var(--space-1);
+      color: var(--muted);
+      font-size: var(--font-assist);
+      line-height: 1.4;
+    }
+
     .sample-pill {
       flex: 0 0 auto;
       padding: var(--space-1);
@@ -997,34 +1005,6 @@
       line-height: 1.6;
     }
 
-    .decision-evidence {
-      display: grid;
-      gap: var(--space-2);
-      margin-top: var(--space-2);
-      padding-top: var(--space-2);
-      position: relative;
-      z-index: 1;
-      border-top: 1px solid rgba(255,255,255,.28);
-    }
-
-    .decision-evidence div {
-      display: grid;
-      grid-template-columns: 34px minmax(0, 1fr);
-      gap: var(--space-1);
-      align-items: start;
-    }
-
-    .decision-evidence b {
-      font-size: var(--font-assist);
-      line-height: 1.55;
-    }
-
-    .decision-evidence span {
-      color: rgba(255,255,255,.76);
-      font-size: var(--font-assist);
-      line-height: 1.55;
-    }
-
     .section-block { margin-top: var(--space-3); }
 
     .section-title-row {
@@ -1047,46 +1027,42 @@
       font-weight: 700;
     }
 
-    .route-band {
+    .risk-profile-card {
       padding: var(--space-2);
       border: 1px solid var(--line);
       border-radius: 17px;
       background: rgba(255,255,255,.45);
     }
 
-    .band-track {
-      height: 36px;
-      display: flex;
-      gap: 3px;
-    }
-
-    .band-segment {
-      min-width: 0;
+    .risk-profile-chart {
+      height: 132px;
       position: relative;
+    }
+
+    .risk-profile {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .risk-profile-hit {
+      width: 15.34%;
+      height: 100%;
+      padding: 0;
+      position: absolute;
+      top: 0;
+      left: 61.35%;
       border: 0;
-      border-radius: 7px;
+      background: transparent;
       cursor: pointer;
-      transition: transform .18s ease, filter .18s ease;
     }
 
-    .band-segment:hover {
-      transform: translateY(-2px);
-      filter: brightness(1.05);
+    .risk-profile-hit:focus-visible {
+      outline: 2px solid var(--danger);
+      outline-offset: -2px;
     }
 
-    .band-segment.low { background: #6d967e; }
-    .band-segment.mid { background: var(--amber); }
-    .band-segment.high { background: #d46b43; }
-    .band-segment.critical {
-      background: var(--danger);
-      animation: riskGlow 1.8s ease-in-out infinite;
-    }
-
-    @keyframes riskGlow {
-      50% { box-shadow: 0 0 0 4px rgba(189,60,47,.13); }
-    }
-
-    .band-axis {
+    .profile-axis {
       display: flex;
       justify-content: space-between;
       margin-top: var(--space-1);
@@ -1125,36 +1101,6 @@
       color: var(--muted);
       font-size: var(--font-assist);
       line-height: 1.45;
-    }
-
-    .terrain-card {
-      padding: var(--space-2);
-      border: 1px solid var(--line);
-      border-radius: 17px;
-      background: rgba(255,255,255,.45);
-    }
-
-    .elevation {
-      width: 100%;
-      height: 110px;
-      display: block;
-    }
-
-    .terrain-stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: var(--space-2);
-      padding-top: 12px;
-      border-top: 1px solid var(--line);
-    }
-
-    .terrain-stats small, .terrain-stats strong { display: block; }
-    .terrain-stats small { color: var(--muted); font-size: var(--font-assist); }
-
-    .terrain-stats strong {
-      margin-top: 4px;
-      font-family: var(--serif);
-      font-size: var(--font-body);
     }
 
     .report-footer {
@@ -1544,76 +1490,62 @@
           <div class="report-head">
             <div>
               <strong class="route-name">高山穿越示例路线</strong>
+              <span class="route-meta">32.6 km · 累计爬升 2,840 m</span>
             </div>
             <span class="sample-pill">示例数据</span>
           </div>
 
           <article class="decision-panel">
             <strong class="decision-title">不建议按原路线直接通过</strong>
-            <span class="decision-copy">20–25 km 同时出现“无连续通过证据”和“恶劣地形”，应优先调整路线。</span>
-            <div class="decision-evidence">
-              <div>
-                <b>路况</b>
-                <span>20–25 km 缺少连续通过记录，轨迹多次集中终止。</span>
-              </div>
-              <div>
-                <b>地形</b>
-                <span>该段连续陡降 620 m，最大坡度 43%，撤退困难。</span>
-              </div>
-            </div>
+            <span class="decision-copy">20–25 km 缺少连续通过记录，轨迹多次集中终止；同时连续陡降 620 m、撤退困难，无路证据与恶劣地形叠加，应优先调整该段路线。</span>
           </article>
 
           <section class="section-block">
             <div class="section-title-row">
-              <h3 class="section-title">风险路线色带</h3>
+              <h3 class="section-title">风险路线剖面</h3>
             </div>
-            <div class="route-band">
-              <div class="band-track" aria-label="路线风险分段">
-                <button class="band-segment low" style="flex:5" aria-label="0至5公里，成熟路线"></button>
-                <button class="band-segment low" style="flex:5" aria-label="5至10公里，基本可通"></button>
-                <button class="band-segment mid" style="flex:5" aria-label="10至15公里，需谨慎"></button>
-                <button class="band-segment high" style="flex:5" aria-label="15至20公里，路线不确定"></button>
-                <button class="band-segment critical" style="flex:5" data-go="detail" aria-label="20至25公里，最高风险"></button>
-                <button class="band-segment mid" style="flex:5" aria-label="25至30公里，体能压力"></button>
-                <button class="band-segment low" style="flex:2.6" aria-label="30至32.6公里，出口明确"></button>
+            <div class="risk-profile-card">
+              <div class="risk-profile-chart">
+                <svg class="risk-profile" viewBox="0 0 350 132" preserveAspectRatio="none" aria-label="按风险分段着色的路线海拔剖面">
+                  <defs>
+                    <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#2d6652" stop-opacity=".18"/>
+                      <stop offset="1" stop-color="#2d6652" stop-opacity=".02"/>
+                    </linearGradient>
+                    <linearGradient id="riskStroke" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0" stop-color="#6d967e"/>
+                      <stop offset=".3067" stop-color="#6d967e"/>
+                      <stop offset=".3068" stop-color="#c38a24"/>
+                      <stop offset=".4601" stop-color="#c38a24"/>
+                      <stop offset=".4602" stop-color="#d46b43"/>
+                      <stop offset=".6134" stop-color="#d46b43"/>
+                      <stop offset=".6135" stop-color="#bd3c2f"/>
+                      <stop offset=".7668" stop-color="#bd3c2f"/>
+                      <stop offset=".7669" stop-color="#c38a24"/>
+                      <stop offset=".9202" stop-color="#c38a24"/>
+                      <stop offset=".9203" stop-color="#6d967e"/>
+                      <stop offset="1" stop-color="#6d967e"/>
+                    </linearGradient>
+                  </defs>
+                  <rect x="0" y="0" width="107.36" height="124" fill="#6d967e" opacity=".08"/>
+                  <rect x="107.36" y="0" width="53.68" height="124" fill="#c38a24" opacity=".09"/>
+                  <rect x="161.04" y="0" width="53.68" height="124" fill="#d46b43" opacity=".09"/>
+                  <rect x="214.72" y="0" width="53.68" height="124" fill="#bd3c2f" opacity=".15"/>
+                  <rect x="268.40" y="0" width="53.69" height="124" fill="#c38a24" opacity=".09"/>
+                  <rect x="322.09" y="0" width="27.91" height="124" fill="#6d967e" opacity=".08"/>
+                  <path d="M0 105 L18 89 35 96 57 68 76 78 94 45 112 58 135 30 157 52 177 41 198 75 219 58 242 27 265 89 286 59 307 81 329 65 350 87 L350 124 L0 124Z" fill="url(#terrainFill)"/>
+                  <path d="M0 105 L18 89 35 96 57 68 76 78 94 45 112 58 135 30 157 52 177 41 198 75 219 58 242 27 265 89 286 59 307 81 329 65 350 87" fill="none" stroke="url(#riskStroke)" stroke-width="4"/>
+                  <line x1="0" y1="124" x2="350" y2="124" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
+                </svg>
+                <button class="risk-profile-hit" data-go="detail" aria-label="查看20至25公里最高风险路段证据"></button>
               </div>
-              <div class="band-axis"><span>0</span><span>10</span><span>20</span><span>30</span><span>32.6 km</span></div>
+              <div class="profile-axis"><span>0</span><span>10</span><span>20</span><span>30</span><span>32.6 km</span></div>
               <div class="risk-callout" data-go="detail" role="button" tabindex="0">
                 <i class="risk-index">1</i>
                 <div>
                   <strong>20–25 km · 无路证据 + 恶劣地形</strong>
                   <span>轨迹集中终止 · 三年无连续通过 · 连续下降 620 m</span>
                 </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="section-block">
-            <div class="section-title-row">
-              <h3 class="section-title">海拔剖面</h3>
-            </div>
-            <div class="terrain-card">
-              <svg class="elevation" viewBox="0 0 350 110" preserveAspectRatio="none" aria-label="路线海拔剖面">
-                <defs>
-                  <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#2d6652" stop-opacity=".28"/>
-                    <stop offset="1" stop-color="#2d6652" stop-opacity=".02"/>
-                  </linearGradient>
-                  <linearGradient id="riskStroke" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset=".58" stop-color="#173e32"/>
-                    <stop offset=".6" stop-color="#bd3c2f"/>
-                    <stop offset=".77" stop-color="#bd3c2f"/>
-                    <stop offset=".79" stop-color="#173e32"/>
-                  </linearGradient>
-                </defs>
-                <path d="M0 92 L18 78 35 84 57 58 76 67 94 38 112 51 135 25 157 46 177 35 198 64 219 48 242 22 265 77 286 49 307 70 329 55 350 76 L350 110 L0 110Z" fill="url(#terrainFill)"/>
-                <path d="M0 92 L18 78 35 84 57 58 76 67 94 38 112 51 135 25 157 46 177 35 198 64 219 48 242 22 265 77 286 49 307 70 329 55 350 76" fill="none" stroke="url(#riskStroke)" stroke-width="3"/>
-                <line x1="0" y1="104" x2="350" y2="104" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
-              </svg>
-              <div class="terrain-stats">
-                <div><small>总里程</small><strong>32.6 km</strong></div>
-                <div><small>累计爬升</small><strong>2,840 m</strong></div>
-                <div><small>最大坡度</small><strong>43%</strong></div>
               </div>
             </div>
           </section>
