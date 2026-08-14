@@ -1036,7 +1036,7 @@
 
     .risk-profile-track {
       width: 820px;
-      height: 176px;
+      height: 184px;
       position: relative;
       background: rgba(255,255,255,.42);
     }
@@ -1076,10 +1076,112 @@
       outline-offset: -4px;
     }
 
+    .route-marker {
+      position: absolute;
+      z-index: 3;
+      pointer-events: none;
+      transform: translateX(-50%);
+    }
+
+    .route-endpoint {
+      width: 76px;
+      color: var(--forest);
+      opacity: 0;
+      text-align: center;
+      transition: opacity .12s ease;
+    }
+
+    .route-endpoint.visible { opacity: 1; }
+
+    .route-endpoint.start {
+      top: 109px;
+      text-align: left;
+      transform: translateX(-9px);
+    }
+
+    .route-endpoint.finish {
+      top: 83px;
+      text-align: right;
+      transform: translateX(calc(-100% + 9px));
+    }
+
+    .route-endpoint-icon {
+      width: 18px;
+      height: 18px;
+      margin-bottom: 3px;
+      position: relative;
+      display: block;
+    }
+
+    .route-endpoint.start .route-endpoint-icon { margin-left: 0; }
+    .route-endpoint.finish .route-endpoint-icon { margin-left: auto; }
+
+    .route-endpoint.start .route-endpoint-icon {
+      border: 2px solid var(--forest);
+      border-radius: 50%;
+      background: var(--paper);
+      box-shadow: inset 0 0 0 3px var(--forest);
+    }
+
+    .route-endpoint.finish .route-endpoint-icon::before {
+      content: "";
+      width: 2px;
+      height: 18px;
+      position: absolute;
+      left: 3px;
+      bottom: 0;
+      background: var(--forest);
+    }
+
+    .route-endpoint.finish .route-endpoint-icon::after {
+      content: "";
+      width: 12px;
+      height: 8px;
+      position: absolute;
+      left: 5px;
+      top: 1px;
+      border-radius: 1px 2px 2px 1px;
+      background: var(--forest);
+    }
+
+    .route-endpoint-label {
+      display: block;
+      font-size: var(--font-assist);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .cp-marker {
+      top: 22px;
+      width: 18px;
+      height: 22px;
+    }
+
+    .cp-marker::before {
+      content: "";
+      width: 2px;
+      height: 18px;
+      position: absolute;
+      left: 3px;
+      top: 2px;
+      background: var(--forest);
+    }
+
+    .cp-marker::after {
+      content: "";
+      width: 11px;
+      height: 8px;
+      position: absolute;
+      left: 5px;
+      top: 2px;
+      border-radius: 1px 2px 2px 1px;
+      background: var(--forest);
+    }
+
     .track-termination {
       position: absolute;
       top: 12px;
-      left: 65.03%;
+      left: 64.27%;
       z-index: 2;
       color: var(--danger);
       font-size: var(--font-assist);
@@ -1100,37 +1202,68 @@
     }
 
     .profile-axis {
-      height: 26px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0 var(--space-2);
+      height: 34px;
+      position: relative;
       color: var(--muted);
       font-size: var(--font-assist);
     }
 
-    .profile-scrollbar {
-      height: 13px;
-      margin: var(--space-1) var(--space-3) 0;
-      padding: 5px 0;
-      cursor: pointer;
+    .profile-axis span {
+      position: absolute;
+      top: 8px;
+      transform: translateX(-50%);
+      white-space: nowrap;
     }
 
-    .profile-scrollbar-track {
-      height: 3px;
+    .route-minimap {
+      height: 55px;
+      margin: var(--space-1) var(--space-3) 0;
       position: relative;
       overflow: hidden;
-      border-radius: 99px;
-      background: color-mix(in srgb, var(--gray-900) 12%, transparent);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255,255,255,.5);
+      cursor: pointer;
+      touch-action: none;
     }
 
-    .profile-scrollbar-thumb {
+    .route-minimap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .minimap-cp-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .minimap-cp {
+      width: 5px;
+      height: 5px;
+      position: absolute;
+      top: 9px;
+      border-radius: 50%;
+      background: var(--forest);
+      transform: translateX(-50%);
+    }
+
+    .minimap-window {
       height: 100%;
       position: absolute;
+      top: 0;
       left: 0;
-      border-radius: inherit;
-      background: var(--danger);
+      border: 2px solid var(--danger);
+      border-radius: 6px;
+      background: rgba(189,60,47,.08);
+      cursor: grab;
       transition: left .08s linear;
+    }
+
+    .minimap-window.dragging {
+      cursor: grabbing;
+      transition: none;
     }
 
     .segment-evidence {
@@ -1445,9 +1578,6 @@
           </article>
 
           <section class="section-block">
-            <div class="section-title-row">
-              <h3 class="section-title">风险路线剖面</h3>
-            </div>
             <div class="risk-workbench">
               <div class="risk-profile-viewport" id="risk-profile-viewport" tabindex="0" aria-label="路线风险剖面，可横向滑动浏览">
                 <div class="risk-profile-track">
@@ -1472,30 +1602,76 @@
                         <stop offset="1" stop-color="#6d967e"/>
                       </linearGradient>
                     </defs>
-                    <rect x="0" y="0" width="251.53" height="142" fill="#6d967e" opacity=".08"/>
-                    <rect x="251.53" y="0" width="125.77" height="142" fill="#c38a24" opacity=".09"/>
-                    <rect x="377.30" y="0" width="125.77" height="142" fill="#d46b43" opacity=".09"/>
-                    <rect x="503.07" y="0" width="125.77" height="142" fill="#bd3c2f" opacity=".15"/>
-                    <rect x="628.84" y="0" width="125.76" height="142" fill="#c38a24" opacity=".09"/>
-                    <rect x="754.60" y="0" width="65.40" height="142" fill="#6d967e" opacity=".08"/>
-                    <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92 L820 142 L0 142Z" fill="url(#terrainFill)"/>
-                    <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92" fill="none" stroke="url(#riskStroke)" stroke-width="4"/>
-                    <line x1="0" y1="142" x2="820" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
+                    <g transform="translate(21 0) scale(.9487805 1)">
+                      <rect x="0" y="0" width="251.53" height="142" fill="#6d967e" opacity=".08"/>
+                      <rect x="251.53" y="0" width="125.77" height="142" fill="#c38a24" opacity=".09"/>
+                      <rect x="377.30" y="0" width="125.77" height="142" fill="#d46b43" opacity=".09"/>
+                      <rect x="503.07" y="0" width="125.77" height="142" fill="#bd3c2f" opacity=".15"/>
+                      <rect x="628.84" y="0" width="125.76" height="142" fill="#c38a24" opacity=".09"/>
+                      <rect x="754.60" y="0" width="65.40" height="142" fill="#6d967e" opacity=".08"/>
+                      <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92 L820 142 L0 142Z" fill="url(#terrainFill)"/>
+                      <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92" fill="none" stroke="url(#riskStroke)" stroke-width="4"/>
+                      <line x1="0" y1="142" x2="820" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
+                    </g>
                   </svg>
                   <span class="track-termination">21.2 km 轨迹终止</span>
-                  <button class="risk-segment-hit" style="left:0;width:30.67%;--segment-color:#6d967e" data-segment="0" aria-label="0至10公里，低风险" aria-pressed="false"></button>
-                  <button class="risk-segment-hit" style="left:30.67%;width:15.34%;--segment-color:#c38a24" data-segment="1" aria-label="10至15公里，中风险" aria-pressed="false"></button>
-                  <button class="risk-segment-hit" style="left:46.01%;width:15.34%;--segment-color:#d46b43" data-segment="2" aria-label="15至20公里，高风险" aria-pressed="false"></button>
-                  <button class="risk-segment-hit" style="left:61.35%;width:15.34%;--segment-color:#bd3c2f" data-segment="3" aria-label="20至25公里，最高风险" aria-pressed="true"></button>
-                  <button class="risk-segment-hit" style="left:76.69%;width:15.33%;--segment-color:#c38a24" data-segment="4" aria-label="25至30公里，中风险" aria-pressed="false"></button>
-                  <button class="risk-segment-hit" style="left:92.02%;width:7.98%;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，低风险" aria-pressed="false"></button>
-                  <div class="profile-axis"><span>0</span><span>10</span><span>20</span><span>30</span><span>32.6 km</span></div>
+                  <div id="main-cp-layer"></div>
+                  <span class="route-marker route-endpoint start" style="left:21px" aria-label="起点，0公里">
+                    <i class="route-endpoint-icon"></i>
+                    <span class="route-endpoint-label">起点 · 0 km</span>
+                  </span>
+                  <span class="route-marker route-endpoint finish" style="left:799px" aria-label="终点，32.6公里">
+                    <i class="route-endpoint-icon"></i>
+                    <span class="route-endpoint-label">终点 · 32.6 km</span>
+                  </span>
+                  <button class="risk-segment-hit" style="left:21px;width:238.65px;--segment-color:#6d967e" data-segment="0" aria-label="0至10公里，低风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:259.65px;width:119.33px;--segment-color:#c38a24" data-segment="1" aria-label="10至15公里，中风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:378.98px;width:119.32px;--segment-color:#d46b43" data-segment="2" aria-label="15至20公里，高风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:498.30px;width:119.33px;--segment-color:#bd3c2f" data-segment="3" aria-label="20至25公里，最高风险" aria-pressed="true"></button>
+                  <button class="risk-segment-hit" style="left:617.63px;width:119.32px;--segment-color:#c38a24" data-segment="4" aria-label="25至30公里，中风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:736.95px;width:62.05px;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，低风险" aria-pressed="false"></button>
+                  <div class="profile-axis">
+                    <span style="left:259.65px">10 km</span>
+                    <span style="left:498.30px">20 km</span>
+                    <span style="left:736.95px">30 km</span>
+                  </div>
                 </div>
               </div>
-              <div class="profile-scrollbar" id="profile-scrollbar" aria-hidden="true">
-                <div class="profile-scrollbar-track">
-                  <span class="profile-scrollbar-thumb" id="profile-scrollbar-thumb"></span>
-                </div>
+              <div
+                class="route-minimap"
+                id="route-minimap"
+                role="scrollbar"
+                aria-label="路线缩略导航"
+                aria-orientation="horizontal"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                tabindex="0"
+              >
+                <svg viewBox="0 0 820 55" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="minimapRiskStroke" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0" stop-color="#6d967e"/>
+                      <stop offset=".3067" stop-color="#6d967e"/>
+                      <stop offset=".3068" stop-color="#c38a24"/>
+                      <stop offset=".4601" stop-color="#c38a24"/>
+                      <stop offset=".4602" stop-color="#d46b43"/>
+                      <stop offset=".6134" stop-color="#d46b43"/>
+                      <stop offset=".6135" stop-color="#bd3c2f"/>
+                      <stop offset=".7668" stop-color="#bd3c2f"/>
+                      <stop offset=".7669" stop-color="#c38a24"/>
+                      <stop offset=".9202" stop-color="#c38a24"/>
+                      <stop offset=".9203" stop-color="#6d967e"/>
+                      <stop offset="1" stop-color="#6d967e"/>
+                    </linearGradient>
+                  </defs>
+                  <g transform="translate(21 0) scale(.9487805 .34)">
+                    <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92 L820 150 L0 150Z" fill="rgba(45,102,82,.08)"/>
+                    <path d="M0 118 L42 95 82 105 134 67 178 80 220 39 262 58 316 26 368 54 414 41 464 83 514 61 568 22 620 98 670 60 720 88 770 67 820 92" fill="none" stroke="url(#minimapRiskStroke)" stroke-width="8"/>
+                  </g>
+                </svg>
+                <div class="minimap-cp-layer" id="minimap-cp-layer"></div>
+                <span class="minimap-window" id="minimap-window"></span>
               </div>
               <article class="segment-evidence critical" id="segment-evidence" aria-live="polite">
                 <div class="segment-evidence-head">
@@ -1544,12 +1720,15 @@
       const historyScroll = document.querySelector(".history-scroll");
       const riskViewport = document.querySelector("#risk-profile-viewport");
       const riskSegments = [...document.querySelectorAll("[data-segment]")];
+      const routeEndpoints = [...document.querySelectorAll(".route-endpoint")];
       const segmentEvidence = document.querySelector("#segment-evidence");
       const segmentTitle = document.querySelector("#segment-title");
       const segmentLevel = document.querySelector("#segment-level");
       const segmentSummary = document.querySelector("#segment-summary");
-      const profileScrollbar = document.querySelector("#profile-scrollbar");
-      const profileScrollbarThumb = document.querySelector("#profile-scrollbar-thumb");
+      const mainCpLayer = document.querySelector("#main-cp-layer");
+      const minimapCpLayer = document.querySelector("#minimap-cp-layer");
+      const routeMinimap = document.querySelector("#route-minimap");
+      const minimapWindow = document.querySelector("#minimap-window");
       const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       let current = "input";
       let currentModel = "deepseek-v4";
@@ -1565,6 +1744,18 @@
       let riskDragStartScroll = 0;
       let riskDragged = false;
       let riskPointerId = null;
+      let minimapPointerId = null;
+      let minimapDragStartX = 0;
+      let minimapDragStartScroll = 0;
+      let minimapDragged = false;
+
+      const routeLength = 32.6;
+      const routeInset = 21;
+      const routeContentWidth = 778;
+      const routeCheckpoints = [
+        { name: "CP 1", distance: 8, profileY: 43 },
+        { name: "CP 2", distance: 18, profileY: 73 }
+      ];
 
       const riskSegmentData = [
         {
@@ -1643,14 +1834,51 @@
         showToast(`已切换至 ${model}`);
       };
 
-      const updateProfileScrollbar = () => {
+      const routeX = (distance) => (
+        routeInset + distance / routeLength * routeContentWidth
+      );
+
+      const renderCheckpoints = () => {
+        mainCpLayer.replaceChildren();
+        minimapCpLayer.replaceChildren();
+        routeCheckpoints.forEach((checkpoint) => {
+          const left = `${routeX(checkpoint.distance) / 820 * 100}%`;
+          const mainMarker = document.createElement("span");
+          mainMarker.className = "route-marker cp-marker";
+          mainMarker.style.left = left;
+          mainMarker.style.top = `${checkpoint.profileY - 18}px`;
+          mainMarker.setAttribute("role", "img");
+          mainMarker.setAttribute(
+            "aria-label",
+            `${checkpoint.name}，${checkpoint.distance}公里`
+          );
+          mainCpLayer.append(mainMarker);
+
+          const minimapMarker = document.createElement("span");
+          minimapMarker.className = "minimap-cp";
+          minimapMarker.style.left = left;
+          minimapMarker.style.top = `${Math.max(6, checkpoint.profileY * .34)}px`;
+          minimapCpLayer.append(minimapMarker);
+        });
+      };
+
+      const updateMinimap = () => {
         const maxScroll = riskViewport.scrollWidth - riskViewport.clientWidth;
-        const trackWidth = profileScrollbar.clientWidth;
-        const thumbWidth = Math.max(34, trackWidth * riskViewport.clientWidth / riskViewport.scrollWidth);
-        const thumbTravel = trackWidth - thumbWidth;
+        const minimapWidth = routeMinimap.clientWidth;
+        const windowWidth = minimapWidth * riskViewport.clientWidth / riskViewport.scrollWidth;
+        const windowTravel = minimapWidth - windowWidth;
         const progress = maxScroll > 0 ? riskViewport.scrollLeft / maxScroll : 0;
-        profileScrollbarThumb.style.width = `${thumbWidth}px`;
-        profileScrollbarThumb.style.left = `${thumbTravel * progress}px`;
+        minimapWindow.style.width = `${windowWidth}px`;
+        minimapWindow.style.left = `${windowTravel * progress}px`;
+        routeMinimap.setAttribute("aria-valuenow", String(Math.round(progress * 100)));
+        routeEndpoints.forEach((endpoint) => {
+          const anchor = Number.parseFloat(endpoint.style.left);
+          const isVisible = (
+            anchor >= riskViewport.scrollLeft &&
+            anchor <= riskViewport.scrollLeft + riskViewport.clientWidth
+          );
+          endpoint.classList.toggle("visible", isVisible);
+        });
       };
 
       const centerRiskSegment = (index, behavior = "smooth") => {
@@ -1690,9 +1918,11 @@
 
       const initializeRiskWorkbench = () => {
         requestAnimationFrame(() => {
-          selectRiskSegment(3, false);
-          centerRiskSegment(3, "auto");
-          updateProfileScrollbar();
+          requestAnimationFrame(() => {
+            selectRiskSegment(3, false);
+            centerRiskSegment(3, "auto");
+            updateMinimap();
+          });
         });
       };
 
@@ -1868,7 +2098,7 @@
         riskViewport.scrollLeft += event.deltaY;
       }, { passive: false });
       riskViewport.addEventListener("scroll", () => {
-        updateProfileScrollbar();
+        updateMinimap();
         clearTimeout(riskScrollTimer);
         riskScrollTimer = setTimeout(() => {
           selectRiskSegment(nearestRiskSegment(), false);
@@ -1882,16 +2112,65 @@
         selectRiskSegment(nextIndex);
         riskSegments[nextIndex].focus({ preventScroll: true });
       });
-      profileScrollbar.addEventListener("pointerdown", (event) => {
-        const rect = profileScrollbar.getBoundingClientRect();
-        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+
+      const scrollFromMinimapPoint = (clientX) => {
+        const rect = routeMinimap.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
         const maxScroll = riskViewport.scrollWidth - riskViewport.clientWidth;
         riskViewport.scrollTo({
-          left: maxScroll * ratio,
+          left: Math.max(
+            0,
+            Math.min(
+              maxScroll,
+              ratio * riskViewport.scrollWidth - riskViewport.clientWidth / 2
+            )
+          ),
+          behavior: prefersReducedMotion.matches ? "auto" : "smooth",
+        });
+      };
+      routeMinimap.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        minimapPointerId = event.pointerId;
+        minimapDragStartX = event.clientX;
+        minimapDragged = false;
+        if (!event.target.closest(".minimap-window")) {
+          scrollFromMinimapPoint(event.clientX);
+        }
+        minimapDragStartScroll = riskViewport.scrollLeft;
+        minimapWindow.classList.add("dragging");
+        routeMinimap.setPointerCapture(event.pointerId);
+      });
+      routeMinimap.addEventListener("pointermove", (event) => {
+        if (event.pointerId !== minimapPointerId) return;
+        const delta = event.clientX - minimapDragStartX;
+        if (Math.abs(delta) > 2) minimapDragged = true;
+        if (!minimapDragged) return;
+        const minimapTravel = routeMinimap.clientWidth - minimapWindow.offsetWidth;
+        const maxScroll = riskViewport.scrollWidth - riskViewport.clientWidth;
+        riskViewport.scrollLeft = Math.max(
+          0,
+          Math.min(maxScroll, minimapDragStartScroll + delta / minimapTravel * maxScroll)
+        );
+      });
+      const stopMinimapDrag = (event) => {
+        if (routeMinimap.hasPointerCapture(event.pointerId)) {
+          routeMinimap.releasePointerCapture(event.pointerId);
+        }
+        minimapPointerId = null;
+        minimapWindow.classList.remove("dragging");
+      };
+      routeMinimap.addEventListener("pointerup", stopMinimapDrag);
+      routeMinimap.addEventListener("pointercancel", stopMinimapDrag);
+      routeMinimap.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const direction = event.key === "ArrowRight" ? 1 : -1;
+        riskViewport.scrollBy({
+          left: direction * riskViewport.clientWidth * .5,
           behavior: prefersReducedMotion.matches ? "auto" : "smooth"
         });
       });
-      window.addEventListener("resize", updateProfileScrollbar);
+      window.addEventListener("resize", updateMinimap);
 
       document.querySelector("#choose-file").addEventListener("click", () => fileInput.click());
 
@@ -1919,6 +2198,7 @@
         }
       });
 
+      renderCheckpoints();
       const initial = window.location.hash.replace("#", "");
       if (["input", "report"].includes(initial)) {
         current = initial;
