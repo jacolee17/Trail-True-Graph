@@ -191,7 +191,8 @@ An item can become `admitted` only when it has:
 
 - A retrievable source URL
 - A source title
-- A stable track ID or identifiable page entity
+- A stable page `entity_id`; `track_id` may be null when the source exposes no
+  track-specific identifier
 - An activity date, or an explicit `date_unknown`
 - A target segment
 - A source excerpt
@@ -278,6 +279,7 @@ Each item in `candidates` follows:
     "provider": "liangbulu",
     "url": "https://example.com/track/12345",
     "title": "东甸子梁徒步轨迹",
+    "entity_id": "liangbulu:track:12345",
     "track_id": "12345",
     "retrieved_at": "2026-08-15T09:22:00Z"
   },
@@ -323,6 +325,7 @@ words such as "recent", "multiple", or "few" for missing values.
     "provider": "liangbulu",
     "url": "https://example.com/track/12345",
     "title": "东甸子梁徒步轨迹",
+    "entity_id": "liangbulu:track:12345",
     "track_id": "12345",
     "retrieved_at": "2026-08-15T09:22:00Z"
   },
