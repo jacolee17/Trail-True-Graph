@@ -1,0 +1,522 @@
+"""DeepSeek web-search adapter and evidence admission for the prototype API."""
+
+from __future__ import annotations
+
+import html
+import ipaddress
+import json
+import os
+import re
+import socket
+import ssl
+import urllib.error
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from typing import Dict, Iterable, List, Optional, Tuple
+from urllib.parse import urlparse
+
+DEFAULT_ENDPOINT = "https://api.deepseek.com/responses"
+DEFAULT_MODEL = "deepseek-v4-pro"
+MAX_RAW_FILE_CHARS = 180_000
+MAX_EVIDENCE_ITEMS = 24
+
+
+def _json_schema() -> Dict:
+    evidence = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": [
+            "segment_id",
+            "type",
+            "source_url",
+            "source_title",
+            "entity_id",
+            "track_id",
+            "activity_date",
+            "direction",
+            "overlap_start_km",
+            "overlap_end_km",
+            "excerpt",
+        ],
+        "properties": {
+            "segment_id": {"type": "string"},
+            "type": {
+                "type": "string",
+                "enum": [
+                    "direct_overlap",
+                    "partial_overlap",
+                    "node_support",
+                    "explicit_closure",
+                    "repeated_termination",
+                    "connection_missing",
+                ],
+            },
+            "source_url": {"type": "string"},
+            "source_title": {"type": "string"},
+            "entity_id": {"type": "string"},
+            "track_id": {"type": ["string", "null"]},
+            "activity_date": {"type": ["string", "null"]},
+            "direction": {
+                "type": "string",
+                "enum": ["same", "reverse", "unknown"],
+            },
+            "overlap_start_km": {"type": ["number", "null"]},
+            "overlap_end_km": {"type": ["number", "null"]},
+            "excerpt": {"type": "string"},
+        },
+    }
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["summary", "segments"],
+        "properties": {
+            "summary": {"type": "string"},
+            "segments": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["segment_id", "search_summary", "evidence"],
+                    "properties": {
+                        "segment_id": {"type": "string"},
+                        "search_summary": {"type": "string"},
+                        "evidence": {"type": "array", "items": evidence},
+                    },
+                },
+            },
+        },
+    }
+
+
+def _prompt(report: Dict, search_packages: List[Dict], raw_content: str) -> str:
+    route = report["route"]
+    compact_packages = json.dumps(
+        search_packages, ensure_ascii=False, separators=(",", ":")
+    )
+    raw_excerpt = raw_content[:MAX_RAW_FILE_CHARS]
+    return f"""
+你是越野路线公开证据检索器。请使用联网搜索，自主搜索两步路及其他公开轨迹网页。
+
+目标路线：
+{json.dumps(route, ensure_ascii=False)}
+
+后台生成的每 5km 搜索包：
+{compact_packages}
+
+原始 {route["source_format"].upper()} 文件（可能截断，仅用于全局复核，几何计算以后台为准）：
+```xml
+{raw_excerpt}
+```
+
+必须遵守：
+1. 只返回 JSON，不返回 Markdown。
+2. 每条 evidence 必须有可访问 source_url、source_title、稳定 entity_id 和网页原文 excerpt。
+3. 找不到轨迹 ID 时 track_id 为 null，不得编造。
+4. 找不到日期时 activity_date 为 null，不得用“近期”“多年”等模糊词代替。
+5. 附近路线不证明目标连接段存在；到达两个节点不证明两点间有路。
+6. 不输出评分、置信度、行动建议。
+7. 不计算或修改里程、坡度、爬升、下降。
+8. 搜索不到只写 search_summary，不得据此断言没路。
+9. overlap_start_km/end_km 只有网页内容能支持目标段时才填写，否则为 null。
+10. 每个 segment_id 必须来自输入搜索包。
+""".strip()
+
+
+def _extract_output_text(response: Dict) -> str:
+    if isinstance(response.get("output_text"), str):
+        return response["output_text"]
+    chunks: List[str] = []
+    for item in response.get("output", []):
+        if not isinstance(item, dict) or item.get("type") != "message":
+            continue
+        for content in item.get("content", []):
+            if not isinstance(content, dict):
+                continue
+            text = content.get("text")
+            if isinstance(text, str):
+                chunks.append(text)
+    return "\n".join(chunks)
+
+
+def _parse_json_text(text: str) -> Dict:
+    cleaned = text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        value = json.loads(cleaned)
+    except json.JSONDecodeError:
+        start, end = cleaned.find("{"), cleaned.rfind("}")
+        if start < 0 or end <= start:
+            raise ValueError("DeepSeek 未返回可解析的 JSON")
+        value = json.loads(cleaned[start : end + 1])
+    if not isinstance(value, dict) or not isinstance(value.get("segments"), list):
+        raise ValueError("DeepSeek JSON 缺少 segments")
+    return value
+
+
+class DeepSeekClient:
+    def __init__(self) -> None:
+        self.api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+        self.endpoint = os.environ.get("DEEPSEEK_API_URL", DEFAULT_ENDPOINT)
+        self.model = os.environ.get("DEEPSEEK_MODEL", DEFAULT_MODEL)
+        self.last_model = self.model
+        self.last_response: Dict = {}
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.api_key)
+
+    def search(self, report: Dict, search_packages: List[Dict], raw_content: str) -> Dict:
+        if not self.configured:
+            raise RuntimeError("未配置 DEEPSEEK_API_KEY")
+        payload = {
+            "model": self.model,
+            "tools": [{"type": "web_search"}],
+            "tool_choice": {"type": "web_search"},
+            "input": _prompt(report, search_packages, raw_content),
+            "max_output_tokens": 12000,
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": "trail_evidence_result",
+                    "strict": True,
+                    "schema": _json_schema(),
+                }
+            },
+        }
+        try:
+            response = self._request(payload)
+            self.last_model = self.model
+        except RuntimeError as error:
+            message = str(error).lower()
+            unsupported_pro = (
+                self.model == "deepseek-v4-pro"
+                and "deepseek-v4-pro" in message
+                and ("not support" in message or "unsupported" in message)
+            )
+            if not unsupported_pro:
+                raise
+            payload["model"] = "deepseek-v4-flash"
+            response = self._request(payload)
+            self.last_model = "deepseek-v4-flash"
+        self.last_response = response
+        return _parse_json_text(_extract_output_text(response))
+
+    def _request(self, payload: Dict) -> Dict:
+        request = urllib.request.Request(
+            self.endpoint,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Authorization": "Bearer {}".format(self.api_key),
+                "Content-Type": "application/json",
+                "User-Agent": "TrailTrueGraph/1.0",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            body = error.read().decode("utf-8", errors="replace")[:1200]
+            raise RuntimeError(
+                "DeepSeek API 返回 HTTP {}: {}".format(error.code, body)
+            ) from error
+        except urllib.error.URLError as error:
+            raise RuntimeError("无法连接 DeepSeek API: {}".format(error.reason)) from error
+
+
+def _plain_text(content: bytes, content_type: str) -> str:
+    decoded = content.decode("utf-8", errors="ignore")
+    if "html" not in content_type.lower() and "<html" not in decoded[:500].lower():
+        return re.sub(r"\s+", " ", decoded).strip()
+    decoded = re.sub(
+        r"<(script|style)\b[^>]*>.*?</\1>",
+        " ",
+        decoded,
+        flags=re.I | re.S,
+    )
+    decoded = re.sub(r"<[^>]+>", " ", decoded)
+    return re.sub(r"\s+", " ", html.unescape(decoded)).strip()
+
+
+def _normalize_for_match(value: str) -> str:
+    return re.sub(r"[\W_]+", "", value, flags=re.UNICODE).lower()
+
+
+def _public_source_url(url: str) -> bool:
+    parsed = urlparse(url)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
+        return False
+    if (
+        os.environ.get("TRAIL_AI_MODE", "").lower() == "mock"
+        and parsed.hostname in {"127.0.0.1", "localhost"}
+    ):
+        return True
+    try:
+        addresses = {
+            item[4][0]
+            for item in socket.getaddrinfo(
+                parsed.hostname,
+                parsed.port or (443 if parsed.scheme == "https" else 80),
+                type=socket.SOCK_STREAM,
+            )
+        }
+    except socket.gaierror:
+        return False
+    if not addresses:
+        return False
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        ):
+            return False
+    return True
+
+
+class _PublicRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        if not _public_source_url(new_url):
+            raise urllib.error.URLError("redirect target is not public")
+        return super().redirect_request(
+            request, file_pointer, code, message, headers, new_url
+        )
+
+
+def _retrieve_and_match(url: str, excerpt: str) -> Tuple[bool, bool]:
+    if not _public_source_url(url):
+        return False, False
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0 TrailTrueGraph/1.0"},
+        method="GET",
+    )
+    try:
+        context = ssl.create_default_context()
+        opener = urllib.request.build_opener(
+            _PublicRedirectHandler(),
+            urllib.request.HTTPSHandler(context=context),
+        )
+        with opener.open(request, timeout=8) as response:
+            if not _public_source_url(response.geturl()):
+                return False, False
+            body = response.read(2_000_000)
+            text = _plain_text(body, response.headers.get("Content-Type", ""))
+    except Exception:
+        return False, False
+    normalized_excerpt = _normalize_for_match(excerpt)
+    if len(normalized_excerpt) < 8:
+        return True, False
+    return True, normalized_excerpt in _normalize_for_match(text)
+
+
+def _valid_date(value: object) -> Optional[str]:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return None
+    if parsed > datetime.now(timezone.utc).date():
+        return None
+    return parsed.isoformat()
+
+
+def _priority(segment: Dict) -> Tuple[int, str, str, str]:
+    status = segment["route_status"]
+    terrain = segment["terrain"]
+    slope = terrain.get("max_slope_percent") or 0
+    descent = terrain.get("descent_m") or 0
+    difficult = slope >= 35 or descent >= 600
+    if status == "possible_no_route" and difficult:
+        return 4, "highest", "可能没路", "路线证据不足与陡峭地形叠加。"
+    if status == "possible_no_route":
+        return 3, "high", "可能没路", "存在可核验的负面连接证据。"
+    if status == "insufficient_evidence":
+        return 2, "elevated", "通过证据不足", "未找到可准入的连续通过证据。"
+    if status == "partially_supported":
+        return 1, "elevated", "存在部分通过证据", "公开轨迹只覆盖当前路段的一部分。"
+    if difficult:
+        return 1, "elevated", "有重复通过记录", "路线存在重复通过证据，同时包含较大地形负荷。"
+    return 0, "normal", "有重复通过记录", "存在可核验的重复通过记录。"
+
+
+def merge_ai_result(report: Dict, ai_result: Dict, model: str) -> Dict:
+    segment_map = {segment["id"]: segment for segment in report["segments"]}
+    evidence: List[Dict] = []
+    rejected = clue_count = 0
+    seen_entities = set()
+    candidate_count = 0
+
+    for ai_segment in ai_result.get("segments", []):
+        if not isinstance(ai_segment, dict):
+            continue
+        segment_id = ai_segment.get("segment_id")
+        segment = segment_map.get(segment_id)
+        if not segment:
+            rejected += 1
+            continue
+        segment["summary"] = str(ai_segment.get("search_summary") or segment["summary"])[:180]
+        for candidate in ai_segment.get("evidence", [])[:MAX_EVIDENCE_ITEMS]:
+            if candidate_count >= MAX_EVIDENCE_ITEMS:
+                break
+            candidate_count += 1
+            if not isinstance(candidate, dict):
+                rejected += 1
+                continue
+            url = str(candidate.get("source_url") or "").strip()
+            title = str(candidate.get("source_title") or "").strip()
+            entity_id = str(candidate.get("entity_id") or "").strip()
+            excerpt = str(candidate.get("excerpt") or "").strip()
+            if not url or not title or not entity_id or not excerpt:
+                clue_count += 1
+                continue
+            identity = (url.rstrip("/"), entity_id)
+            if identity in seen_entities:
+                continue
+            retrieved, excerpt_matched = _retrieve_and_match(url, excerpt)
+            if not retrieved or not excerpt_matched:
+                clue_count += 1
+                continue
+
+            seen_entities.add(identity)
+            start = candidate.get("overlap_start_km")
+            end = candidate.get("overlap_end_km")
+            if not isinstance(start, (int, float)) or not isinstance(end, (int, float)):
+                start = end = None
+                method = "textual_only"
+            else:
+                start = max(float(start), segment["start_km"])
+                end = min(float(end), segment["end_km"])
+                if end <= start:
+                    start = end = None
+                    method = "textual_only"
+                else:
+                    method = "place_and_geometry_supported"
+            evidence_id = "ev_{:03d}".format(len(evidence) + 1)
+            activity_date = _valid_date(candidate.get("activity_date"))
+            evidence_type = candidate.get("type")
+            if evidence_type not in {
+                "direct_overlap",
+                "partial_overlap",
+                "node_support",
+                "explicit_closure",
+                "repeated_termination",
+                "connection_missing",
+            }:
+                evidence_type = "node_support"
+            item = {
+                "id": evidence_id,
+                "segment_id": segment_id,
+                "type": evidence_type,
+                "status": "admitted",
+                "source": {
+                    "provider": "public_web",
+                    "url": url,
+                    "title": title,
+                    "entity_id": entity_id,
+                    "track_id": candidate.get("track_id"),
+                },
+                "activity": {
+                    "date": activity_date,
+                    "direction": candidate.get("direction", "unknown"),
+                },
+                "overlap": {
+                    "start_km": start,
+                    "end_km": end,
+                    "length_km": round(end - start, 2) if start is not None else None,
+                    "method": method,
+                },
+                "excerpt": excerpt[:500],
+                "validation": {
+                    "url_retrieved": True,
+                    "excerpt_matched": True,
+                    "identity_deduplicated": True,
+                    "geometry_conflict": False,
+                },
+                "models": {
+                    "primary": "deepseek",
+                    "reviewer": None,
+                    "agreement": "not_reviewed",
+                },
+            }
+            evidence.append(item)
+            segment["evidence_ids"].append(evidence_id)
+
+    today = datetime.now(timezone.utc).date()
+    recent_cutoff = today - timedelta(days=365)
+    negative_types = {"explicit_closure", "repeated_termination", "connection_missing"}
+    for segment in report["segments"]:
+        items = [item for item in evidence if item["segment_id"] == segment["id"]]
+        overlap_items = [
+            item for item in items if item["overlap"]["method"] != "textual_only"
+        ]
+        recent_items = [
+            item
+            for item in overlap_items
+            if item["activity"]["date"]
+            and date.fromisoformat(item["activity"]["date"]) >= recent_cutoff
+        ]
+        negative_count = sum(item["type"] in negative_types for item in items)
+        if negative_count and not overlap_items:
+            status = "possible_no_route"
+        elif len(overlap_items) >= 2 and recent_items:
+            status = "confirmed_traversed"
+        elif overlap_items:
+            status = "partially_supported"
+        else:
+            status = "insufficient_evidence"
+        segment["route_status"] = status
+        segment["route_existence"] = {
+            "admitted_track_count": len(overlap_items),
+            "recent_track_count": len(recent_items),
+            "latest_activity_date": max(
+                (item["activity"]["date"] for item in overlap_items if item["activity"]["date"]),
+                default=None,
+            ),
+            "continuous_traversal_status": status,
+        }
+        _, priority, conclusion, summary = _priority(segment)
+        segment["priority"] = priority
+        segment["conclusion"] = conclusion
+        segment["summary"] = summary
+
+    ranked = sorted(report["segments"], key=lambda item: _priority(item)[0], reverse=True)
+    priority_segment = ranked[0]
+    report["overall"] = {
+        "conclusion": priority_segment["summary"].rstrip("。"),
+        "summary": "{} km–{} km：{}".format(
+            priority_segment["start_km"],
+            priority_segment["end_km"],
+            priority_segment["summary"],
+        ),
+        "priority_segment_id": priority_segment["id"],
+    }
+    recent_all = [
+        item
+        for item in evidence
+        if item["activity"]["date"]
+        and date.fromisoformat(item["activity"]["date"]) >= recent_cutoff
+    ]
+    report["evidence"] = evidence
+    report["evidence_summary"] = {
+        "admitted_count": len(evidence),
+        "recent_count": len(recent_all),
+        "priority_segment_admitted_count": len(priority_segment["evidence_ids"]),
+        "clue_count": clue_count,
+        "rejected_count": rejected,
+    }
+    report["provenance"]["ai_status"] = "completed"
+    report["provenance"]["model"] = model
+    report["provenance"]["ai_summary"] = str(ai_result.get("summary") or "")[:500]
+    return report

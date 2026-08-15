@@ -2,3 +2,8 @@
 .pai/
 node_modules/
 dist/
+.runtime/
+__pycache__/
+*.pyc
+.env
+.env.*

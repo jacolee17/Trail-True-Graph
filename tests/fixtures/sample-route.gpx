@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Trail True Graph">
+  <trk>
+    <name>真实接入测试路线</name>
+    <trkseg>
+      <trkpt lat="30.000000" lon="120.000000">
+        <ele>100</ele>
+        <time>2026-08-10T01:00:00Z</time>
+      </trkpt>
+      <trkpt lat="30.010000" lon="120.010000">
+        <ele>180</ele>
+        <time>2026-08-10T01:30:00Z</time>
+      </trkpt>
+      <trkpt lat="30.020000" lon="120.020000">
+        <ele>120</ele>
+        <time>2026-08-10T02:00:00Z</time>
+      </trkpt>
+      <trkpt lat="30.030000" lon="120.030000">
+        <ele>240</ele>
+        <time>2026-08-10T02:30:00Z</time>
+      </trkpt>
+      <trkpt lat="30.040000" lon="120.040000">
+        <ele>160</ele>
+        <time>2026-08-10T03:00:00Z</time>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>
