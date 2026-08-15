@@ -1069,7 +1069,7 @@
 
     .route-marker {
       position: absolute;
-      z-index: 3;
+      z-index: 5;
       pointer-events: none;
       transform: translateX(-50%);
     }
@@ -1166,22 +1166,70 @@
       background: var(--forest);
     }
 
-    .track-termination {
+    .segment-boundary-axis {
+      height: 21px;
       position: absolute;
       top: 16px;
-      left: 64.27%;
-      z-index: 2;
-      color: var(--danger);
+      right: 0;
+      left: 0;
+      z-index: 4;
+      color: var(--muted);
       font-size: var(--font-assist);
-      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .segment-boundary {
+      height: 21px;
+      position: absolute;
+      top: 0;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 var(--space-1);
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: rgba(244,240,230,.9);
+      opacity: 0;
+      transform: translateX(-50%);
+      transition: opacity .12s ease;
+      white-space: nowrap;
+    }
+
+    .segment-boundary:first-child { transform: none; }
+    .segment-boundary:last-child { transform: translateX(-100%); }
+    .segment-boundary.visible { opacity: 1; }
+
+    .track-interruption {
+      width: 21px;
+      height: 21px;
+      position: absolute;
+      top: 47px;
+      left: 526.94px;
+      z-index: 5;
+      display: grid;
+      place-items: center;
+      border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line));
+      border-radius: 50%;
+      color: var(--danger);
+      background: rgba(244,240,230,.94);
       pointer-events: none;
       transform: translateX(-50%);
     }
 
-    .track-termination::after {
+    .track-interruption svg {
+      width: 13px;
+      height: 13px;
+      display: block;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .track-interruption::after {
       content: "";
       width: 1px;
-      height: 145px;
+      height: 34px;
       position: absolute;
       top: 21px;
       left: 50%;
@@ -1655,7 +1703,21 @@
                       <line x1="0" y1="142" x2="820" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1" vector-effect="non-scaling-stroke"/>
                     </g>
                   </svg>
-                  <span class="track-termination">21.2 km 轨迹终止</span>
+                  <div class="segment-boundary-axis" aria-label="路线分段边界">
+                    <span class="segment-boundary" style="left:21px">0 km</span>
+                    <span class="segment-boundary" style="left:259.65px">10 km</span>
+                    <span class="segment-boundary" style="left:378.98px">15 km</span>
+                    <span class="segment-boundary" style="left:498.30px">20 km</span>
+                    <span class="segment-boundary" style="left:617.63px">25 km</span>
+                    <span class="segment-boundary" style="left:736.95px">30 km</span>
+                    <span class="segment-boundary" style="left:799px">32.6 km</span>
+                  </div>
+                  <span class="track-interruption" role="img" aria-label="21.2 公里轨迹中断">
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M2 11 6 7"/>
+                      <path d="m7.5 8.5 1-3 2 2L14 4"/>
+                    </svg>
+                  </span>
                   <div id="main-cp-layer"></div>
                   <span class="route-marker route-endpoint start" style="left:21px" aria-label="起点，0公里">
                     <i class="route-endpoint-icon"></i>
@@ -1671,9 +1733,6 @@
                   <button class="risk-segment-hit" style="left:736.95px;width:62.05px;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，低风险" aria-pressed="false"></button>
                   <div class="profile-axis">
                     <span class="axis-start axis-endpoint" style="left:21px">起点 · 0 km</span>
-                    <span style="left:259.65px">10 km</span>
-                    <span style="left:498.30px">20 km</span>
-                    <span style="left:736.95px">30 km</span>
                     <span class="axis-finish axis-endpoint" style="left:799px">终点 · 32.6 km</span>
                   </div>
                 </div>
@@ -1789,6 +1848,7 @@
       const riskSegments = [...document.querySelectorAll("[data-segment]")];
       const routeEndpoints = [...document.querySelectorAll(".route-endpoint")];
       const routeDistanceLabels = [...document.querySelectorAll(".profile-axis span")];
+      const segmentBoundaryLabels = [...document.querySelectorAll(".segment-boundary")];
       const segmentEvidence = document.querySelector("#segment-evidence");
       const segmentDistance = document.querySelector("#segment-distance");
       const segmentTitle = document.querySelector("#segment-title");
@@ -1809,6 +1869,8 @@
       let toastTimer;
       let riskScrollTimer;
       let riskInitializeTimer;
+      let riskInitializeSettleTimer;
+      let riskInitializing = false;
       let historyDragStartX = 0;
       let historyDragStartScroll = 0;
       let historyDragged = false;
@@ -1992,6 +2054,21 @@
           );
           label.classList.toggle("visible", isVisible);
         });
+        segmentBoundaryLabels.forEach((label, index) => {
+          const anchor = Number.parseFloat(label.style.left);
+          const labelLeft = index === 0
+            ? anchor
+            : index === segmentBoundaryLabels.length - 1
+              ? anchor - label.offsetWidth
+              : anchor - label.offsetWidth / 2;
+          const isVisible = (
+            labelLeft >= riskViewport.scrollLeft + 4 &&
+            labelLeft + label.offsetWidth <= (
+              riskViewport.scrollLeft + riskViewport.clientWidth - 4
+            )
+          );
+          label.classList.toggle("visible", isVisible);
+        });
       };
 
       const centerRiskSegment = (index) => {
@@ -2033,17 +2110,29 @@
 
       const initializeRiskWorkbench = () => {
         clearTimeout(riskInitializeTimer);
+        clearTimeout(riskInitializeSettleTimer);
+        riskInitializing = true;
+
+        const settleHighestRisk = () => {
+          if (!riskViewport.clientWidth) {
+            initializeRiskWorkbench();
+            return;
+          }
+          selectRiskSegment(3, false);
+          centerRiskSegment(3);
+          updateMinimap();
+        };
+
         riskInitializeTimer = setTimeout(() => {
-          requestAnimationFrame(() => {
-            if (!riskViewport.clientWidth) {
-              initializeRiskWorkbench();
-              return;
-            }
-            selectRiskSegment(3, false);
-            centerRiskSegment(3);
-            updateMinimap();
-          });
+          requestAnimationFrame(settleHighestRisk);
         }, 80);
+
+        riskInitializeSettleTimer = setTimeout(() => {
+          requestAnimationFrame(() => {
+            settleHighestRisk();
+            riskInitializing = false;
+          });
+        }, 420);
       };
 
       const showScreen = (name) => {
@@ -2219,6 +2308,7 @@
       }, { passive: false });
       riskViewport.addEventListener("scroll", () => {
         updateMinimap();
+        if (riskInitializing) return;
         clearTimeout(riskScrollTimer);
         riskScrollTimer = setTimeout(() => {
           selectRiskSegment(nearestRiskSegment(), false);
