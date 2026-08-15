@@ -239,6 +239,35 @@ toward overlap statistics. `textual_only` remains contextual evidence.
 
 ## Candidate Evidence Protocol
 
+The Skill returns a result envelope. Empty and clue-only outcomes do not create
+malformed candidate objects.
+
+```json
+{
+  "schema_version": "trail-evidence-search-result/1.0",
+  "status": "candidate_found",
+  "candidates": [],
+  "clues": [],
+  "queries": ["site:2bulu.com 东甸子梁 麻田岭 徒步轨迹"]
+}
+```
+
+Allowed envelope statuses:
+
+```text
+candidate_found
+not_found
+source_unavailable
+clue_only
+invalid_input
+```
+
+`not_found`, `source_unavailable`, and `invalid_input` require an empty
+`candidates` array. `clue_only` requires an empty `candidates` array and may
+include uncited search terms or place-name clues in `clues`.
+
+Each item in `candidates` follows:
+
 ```json
 {
   "schema_version": "trail-evidence-candidate/1.0",
@@ -531,7 +560,8 @@ receive route and segment search packages
 
 ### Skill Outputs
 
-- `trail-evidence-candidate/1.0[]`
+- `trail-evidence-search-result/1.0`
+- `trail-evidence-candidate/1.0[]` inside `candidates`
 - Search queries used
 - Provider citation metadata
 - Explicit empty-result status
