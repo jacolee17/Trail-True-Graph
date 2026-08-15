@@ -1300,9 +1300,10 @@
     .segment-distance {
       display: block;
       color: var(--muted);
-      font-size: var(--font-assist);
+      font-family: var(--serif);
+      font-size: var(--font-title);
       font-weight: 700;
-      line-height: 1.3;
+      line-height: 1.2;
     }
 
     .segment-evidence-title {
@@ -1325,6 +1326,64 @@
       color: var(--muted);
       font-size: var(--font-assist);
       line-height: 1.55;
+    }
+
+    .segment-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: var(--space-2);
+      padding: var(--space-2) 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .segment-metric {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 13px minmax(0, 1fr);
+      gap: var(--space-1);
+      align-items: start;
+      padding: 0 var(--space-1);
+    }
+
+    .segment-metric:first-child { padding-left: 0; }
+    .segment-metric:last-child { padding-right: 0; }
+
+    .segment-metric + .segment-metric {
+      border-left: 1px solid var(--line);
+    }
+
+    .segment-metric svg {
+      width: 13px;
+      height: 13px;
+      margin-top: 2px;
+      display: block;
+      fill: none;
+      stroke: var(--forest);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .segment-metric-copy {
+      min-width: 0;
+      display: grid;
+      gap: 2px;
+    }
+
+    .segment-metric-label {
+      color: var(--muted);
+      font-size: var(--font-assist);
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .segment-metric-value {
+      color: var(--ink);
+      font-size: var(--font-body);
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: nowrap;
     }
 
     .segment-proof-list {
@@ -1364,24 +1423,6 @@
     .segment-proof.indirect i {
       color: #704f13;
       background: var(--amber-pale);
-    }
-
-    .segment-proof.physical i {
-      width: 21px;
-      height: 21px;
-      color: var(--forest);
-      background: var(--forest-pale);
-    }
-
-    .segment-proof.physical svg {
-      width: 13px;
-      height: 13px;
-      display: block;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 1.8;
     }
 
     @media (max-width: 520px) {
@@ -1682,15 +1723,39 @@
                   <span class="segment-level" id="segment-level">最高风险</span>
                 </div>
                 <p class="segment-summary" id="segment-summary">路线真实性不足与陡峭下降叠加，属于全程最高优先级风险。</p>
-                <div class="segment-proof-list">
-                  <div class="segment-proof physical">
-                    <i role="img" aria-label="体能负荷">
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <path d="M1 8h3l1.4-4 2.2 8L9.3 6l1.3 2H15"/>
-                      </svg>
-                    </i>
-                    <span>最大坡度 43%，连续下降 620 m。</span>
+                <div class="segment-metrics" aria-label="当前路段地形数据">
+                  <div class="segment-metric">
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M2 12 7 7l3 2 4-5"/>
+                      <path d="M2 14h12"/>
+                    </svg>
+                    <span class="segment-metric-copy">
+                      <span class="segment-metric-label">最大坡度</span>
+                      <strong class="segment-metric-value" id="segment-max-slope">43%</strong>
+                    </span>
                   </div>
+                  <div class="segment-metric">
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M8 13V3"/>
+                      <path d="m4.5 6.5 3.5-3.5 3.5 3.5"/>
+                    </svg>
+                    <span class="segment-metric-copy">
+                      <span class="segment-metric-label">爬升</span>
+                      <strong class="segment-metric-value" id="segment-gain">180 m</strong>
+                    </span>
+                  </div>
+                  <div class="segment-metric">
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M8 3v10"/>
+                      <path d="m4.5 9.5 3.5 3.5 3.5-3.5"/>
+                    </svg>
+                    <span class="segment-metric-copy">
+                      <span class="segment-metric-label">下降</span>
+                      <strong class="segment-metric-value" id="segment-loss">620 m</strong>
+                    </span>
+                  </div>
+                </div>
+                <div class="segment-proof-list">
                   <div class="segment-proof"><i>×</i><span>21.2 km 多条轨迹集中终止，没有形成连续通过。</span></div>
                   <div class="segment-proof"><i>×</i><span>最近三年无完整通过记录，旧轨迹不能证明当前可通。</span></div>
                   <div class="segment-proof indirect"><i>?</i><span>附近路线不能证明目标连接段存在。</span></div>
@@ -1729,6 +1794,9 @@
       const segmentTitle = document.querySelector("#segment-title");
       const segmentLevel = document.querySelector("#segment-level");
       const segmentSummary = document.querySelector("#segment-summary");
+      const segmentMaxSlope = document.querySelector("#segment-max-slope");
+      const segmentGain = document.querySelector("#segment-gain");
+      const segmentLoss = document.querySelector("#segment-loss");
       const mainCpLayer = document.querySelector("#main-cp-layer");
       const minimapCpLayer = document.querySelector("#minimap-cp-layer");
       const routeMinimap = document.querySelector("#route-minimap");
@@ -1769,6 +1837,9 @@
           conclusion: "有重复通过记录",
           level: "低风险",
           summary: "历史轨迹连续重合，路线连接清晰，可按常规节奏通过。",
+          maxSlope: 24,
+          gain: 780,
+          loss: 260,
           color: "#6d967e"
         },
         {
@@ -1776,6 +1847,9 @@
           conclusion: "需要谨慎通过",
           level: "中风险",
           summary: "路线存在，但坡度和地形暴露开始增加，应控制节奏并留意天气变化。",
+          maxSlope: 31,
+          gain: 620,
+          loss: 310,
           color: "#c38a24"
         },
         {
@@ -1783,6 +1857,9 @@
           conclusion: "连接段仍需核验",
           level: "高风险",
           summary: "历史轨迹开始稀疏，路线连续性下降，进入前应确认连接段是否可通。",
+          maxSlope: 36,
+          gain: 540,
+          loss: 480,
           color: "#d46b43"
         },
         {
@@ -1790,6 +1867,9 @@
           conclusion: "可能没路",
           level: "最高风险",
           summary: "路线真实性不足与陡峭下降叠加，属于全程最高优先级风险。",
+          maxSlope: 43,
+          gain: 180,
+          loss: 620,
           color: "#bd3c2f"
         },
         {
@@ -1797,6 +1877,9 @@
           conclusion: "路线存在，体能压力较高",
           level: "中风险",
           summary: "已有通过证据，但累计疲劳和连续下降会增加判断与落脚失误。",
+          maxSlope: 34,
+          gain: 560,
+          loss: 730,
           color: "#c38a24"
         },
         {
@@ -1804,6 +1887,9 @@
           conclusion: "出口明确",
           level: "低风险",
           summary: "路线向已验证出口收敛，重复通过记录完整。",
+          maxSlope: 18,
+          gain: 160,
+          loss: 460,
           color: "#6d967e"
         }
       ];
@@ -1930,6 +2016,9 @@
         segmentTitle.textContent = data.conclusion;
         segmentLevel.textContent = data.level;
         segmentSummary.textContent = data.summary;
+        segmentMaxSlope.textContent = `${data.maxSlope}%`;
+        segmentGain.textContent = `${data.gain} m`;
+        segmentLoss.textContent = `${data.loss} m`;
         if (shouldCenter) centerRiskSegment(index);
       };
 
