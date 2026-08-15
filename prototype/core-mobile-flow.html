@@ -1733,6 +1733,9 @@
                   <button class="risk-segment-hit" style="left:736.95px;width:62.05px;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，低风险" aria-pressed="false"></button>
                   <div class="profile-axis">
                     <span class="axis-start axis-endpoint" style="left:21px">起点 · 0 km</span>
+                    <span style="left:259.65px">10 km</span>
+                    <span style="left:498.30px">20 km</span>
+                    <span style="left:736.95px">30 km</span>
                     <span class="axis-finish axis-endpoint" style="left:799px">终点 · 32.6 km</span>
                   </div>
                 </div>
@@ -1888,6 +1891,14 @@
       const routeInset = 21;
       const routeContentWidth = 778;
       const profileHeightScale = 184 / 142;
+      const selectedSegmentBoundaries = [
+        [1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [5]
+      ];
       const routeCheckpoints = [
         { name: "CP 1", distance: 8, profileY: 43 },
         { name: "CP 2", distance: 18, profileY: 73 }
@@ -2067,7 +2078,13 @@
               riskViewport.scrollLeft + riskViewport.clientWidth - 4
             )
           );
-          label.classList.toggle("visible", isVisible);
+          const belongsToSelectedSegment = (
+            selectedSegmentBoundaries[activeRiskSegment]?.includes(index) ?? false
+          );
+          label.classList.toggle(
+            "visible",
+            belongsToSelectedSegment && isVisible
+          );
         });
       };
 
@@ -2097,9 +2114,16 @@
         segmentGain.textContent = `${data.gain} m`;
         segmentLoss.textContent = `${data.loss} m`;
         if (shouldCenter) centerRiskSegment(index);
+        updateMinimap();
       };
 
       const nearestRiskSegment = () => {
+        const maxScroll = riskViewport.scrollWidth - riskViewport.clientWidth;
+        if (riskViewport.scrollLeft <= 1) return 0;
+        if (riskViewport.scrollLeft >= maxScroll - 1) {
+          return riskSegments.length - 1;
+        }
+
         const viewportCenter = riskViewport.scrollLeft + riskViewport.clientWidth / 2;
         return riskSegments.reduce((nearest, segment, index) => {
           const center = segment.offsetLeft + segment.offsetWidth / 2;
@@ -2408,19 +2432,29 @@
         }
       });
 
+      const initializeReportAfterRestore = () => {
+        if (document.readyState === "complete") {
+          initializeRiskWorkbench();
+          return;
+        }
+        window.addEventListener("pageshow", initializeRiskWorkbench, {
+          once: true
+        });
+      };
+
       renderCheckpoints();
       const initial = window.location.hash.replace("#", "");
       if (["input", "report"].includes(initial)) {
         current = initial;
         screens.forEach((screen) => screen.classList.toggle("active", screen.dataset.screen === initial));
         dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === initial));
-        if (initial === "report") initializeRiskWorkbench();
+        if (initial === "report") initializeReportAfterRestore();
       } else if (initial === "detail") {
         current = "report";
         screens.forEach((screen) => screen.classList.toggle("active", screen.dataset.screen === "report"));
         dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === "report"));
         window.history.replaceState(null, "", "#report");
-        initializeRiskWorkbench();
+        initializeReportAfterRestore();
       }
     })();
   </script>
