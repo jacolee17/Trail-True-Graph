@@ -35,6 +35,12 @@
       --space-2: 13px;
       --space-3: 21px;
       --space-4: 34px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --screen-transition: 380ms;
+      --screen-easing: cubic-bezier(.32,.72,0,1);
     }
 
     * { box-sizing: border-box; }
@@ -76,7 +82,7 @@
       color: var(--gray-500);
       font-size: var(--font-assist);
       font-weight: 700;
-      letter-spacing: .14em;
+      letter-spacing: 0;
       text-transform: uppercase;
     }
 
@@ -136,7 +142,7 @@
       color: var(--ink);
       font-size: var(--font-assist);
       font-weight: 800;
-      letter-spacing: .02em;
+      letter-spacing: 0;
       pointer-events: none;
     }
 
@@ -195,13 +201,16 @@
     .screen {
       position: absolute;
       inset: 0;
+      overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-width: none;
       opacity: 0;
       visibility: hidden;
-      transform: translateX(24px);
-      transition: opacity .28s ease, transform .38s cubic-bezier(.2,.8,.2,1), visibility .28s;
+      pointer-events: none;
+      transform: translateX(100%);
+      transition: transform var(--screen-transition) var(--screen-easing);
+      will-change: transform;
       background:
         repeating-radial-gradient(ellipse at 110% 15%, transparent 0 23px, rgba(23,62,50,.035) 24px 25px),
         var(--paper);
@@ -213,10 +222,35 @@
       z-index: 10;
       opacity: 1;
       visibility: visible;
+      pointer-events: auto;
       transform: translateX(0);
     }
 
-    .screen.exit-left { transform: translateX(-24px); }
+    .screen.transitioning {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .screen.preparing {
+      transition: none;
+    }
+
+    .screen.enter-from-right {
+      z-index: 20;
+      transform: translateX(100%);
+    }
+
+    .screen.exit-to-left {
+      z-index: 10;
+      pointer-events: none;
+      transform: translateX(-24%);
+    }
+
+    .screen.exit-to-right {
+      z-index: 20;
+      pointer-events: none;
+      transform: translateX(100%);
+    }
 
     .screen[data-screen="report"] { background: var(--paper); }
 
@@ -229,7 +263,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      min-height: 36px;
+      min-height: 44px;
       margin-bottom: var(--space-3);
     }
 
@@ -260,7 +294,7 @@
       color: var(--ink-2);
       font-size: var(--font-body);
       font-weight: 700;
-      letter-spacing: .04em;
+      letter-spacing: 0;
     }
 
     .eyebrow {
@@ -268,7 +302,7 @@
       color: var(--forest-2);
       font-size: var(--font-assist);
       font-weight: 800;
-      letter-spacing: .2em;
+      letter-spacing: 0;
       text-transform: uppercase;
     }
 
@@ -277,7 +311,7 @@
     h1, h2 {
       font-family: var(--serif);
       font-weight: 700;
-      letter-spacing: -.04em;
+      letter-spacing: 0;
     }
 
     h1 {
@@ -309,13 +343,13 @@
       padding-left: var(--space-1);
       font-size: var(--font-assist);
       line-height: 1.4;
-      letter-spacing: .02em;
+      letter-spacing: 0;
       white-space: nowrap;
     }
 
     .model-selector {
       width: 100%;
-      min-height: 38px;
+      min-height: 44px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -430,7 +464,7 @@
       color: var(--forest);
       font-size: var(--font-assist);
       font-weight: 800;
-      letter-spacing: .06em;
+      letter-spacing: 0;
     }
 
     .file-icon::after {
@@ -471,7 +505,7 @@
 
     .file-copy strong {
       font-size: var(--font-title);
-      letter-spacing: -.02em;
+      letter-spacing: 0;
     }
 
     .file-copy span {
@@ -489,7 +523,7 @@
       cursor: pointer;
       font-size: var(--font-body);
       font-weight: 800;
-      letter-spacing: .02em;
+      letter-spacing: 0;
       transition: transform .18s ease, filter .18s ease;
     }
 
@@ -579,8 +613,8 @@
     }
 
     .history-all {
-      min-height: 28px;
-      padding: 0;
+      min-height: 44px;
+      padding: 0 var(--space-1);
       border: 0;
       color: var(--forest-2);
       background: transparent;
@@ -656,7 +690,7 @@
       color: var(--muted);
       font-size: var(--font-assist);
       font-weight: 700;
-      letter-spacing: .05em;
+      letter-spacing: 0;
     }
 
     .history-name {
@@ -751,7 +785,7 @@
 
     .model-option {
       width: 100%;
-      min-height: 40px;
+      min-height: 44px;
       display: grid;
       grid-template-columns: 1fr 20px;
       align-items: center;
@@ -845,7 +879,7 @@
       color: var(--muted);
       font-size: var(--font-assist);
       font-weight: 700;
-      letter-spacing: .08em;
+      letter-spacing: 0;
     }
 
     .analysis-progress {
@@ -935,19 +969,30 @@
     }
 
     .track-evidence-entry {
-      min-height: 21px;
+      min-height: 44px;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      margin-top: calc(-1 * var(--space-2));
       margin-bottom: var(--space-1);
+      position: relative;
       padding: 0 0 3px;
       border: 0;
-      border-bottom: 1px solid var(--gray-500);
       color: var(--gray-500);
       background: transparent;
       font-size: var(--font-assist);
       font-weight: 700;
       cursor: pointer;
+    }
+
+    .track-evidence-entry::after {
+      content: "";
+      height: 1px;
+      position: absolute;
+      right: 0;
+      bottom: var(--space-1);
+      left: 0;
+      background: var(--gray-500);
     }
 
     .track-evidence-entry:focus-visible {
@@ -1378,7 +1423,7 @@
       flex-direction: column;
       padding: var(--space-1) var(--space-3) var(--space-3);
       border-radius: 13px 13px 0 0;
-      background: #fffdfa;
+      background: var(--paper);
       box-shadow: 0 -13px 34px rgba(23,26,24,.18);
       transform: translateY(100%);
       transition: height .28s cubic-bezier(.2,.8,.2,1), transform .28s cubic-bezier(.2,.8,.2,1);
@@ -1395,9 +1440,9 @@
     }
 
     .track-evidence-handle {
-      width: 34px;
-      height: 21px;
-      flex: 0 0 21px;
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
       position: relative;
       align-self: center;
       border: 0;
@@ -1411,8 +1456,8 @@
       width: 34px;
       height: 4px;
       position: absolute;
-      top: 4px;
-      left: 0;
+      top: var(--space-1);
+      left: 5px;
       border-radius: 4px;
       background: var(--gray-200);
     }
@@ -1432,9 +1477,9 @@
     }
 
     .track-evidence-close {
-      width: 34px;
-      height: 34px;
-      flex: 0 0 34px;
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
       display: grid;
       place-items: center;
       border: 0;
@@ -1705,6 +1750,7 @@
       .phone {
         width: 100%;
         height: 100svh;
+        height: 100dvh;
         min-height: 620px;
         border: 0;
         border-radius: 0;
@@ -1712,8 +1758,26 @@
       }
 
       .phone::before { display: none; }
-      .status-bar { padding-top: env(safe-area-inset-top); }
-      .screen-inner { padding-top: calc(66px + env(safe-area-inset-top)); }
+      .status-bar {
+        height: calc(44px + var(--safe-top));
+        padding-top: var(--safe-top);
+        padding-right: calc(var(--space-3) + var(--safe-right));
+        padding-left: calc(var(--space-3) + var(--safe-left));
+      }
+      .screen-inner {
+        padding-top: calc(66px + var(--safe-top));
+        padding-right: calc(var(--space-3) + var(--safe-right));
+        padding-bottom: calc(var(--space-4) + var(--safe-bottom));
+        padding-left: calc(var(--space-3) + var(--safe-left));
+      }
+      .toast {
+        bottom: calc(28px + var(--safe-bottom));
+      }
+      .track-evidence-sheet {
+        padding-right: calc(var(--space-3) + var(--safe-right));
+        padding-bottom: calc(var(--space-3) + var(--safe-bottom));
+        padding-left: calc(var(--space-3) + var(--safe-left));
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2155,6 +2219,7 @@
       let riskCenteringTimer;
       let riskInitializing = false;
       let riskCentering = false;
+      let navigationInProgress = false;
       let historyDragStartX = 0;
       let historyDragStartScroll = 0;
       let historyDragged = false;
@@ -2589,6 +2654,8 @@
           updateMinimap();
         };
 
+        settleHighestRisk();
+
         riskInitializeTimer = setTimeout(() => {
           requestAnimationFrame(settleHighestRisk);
         }, 80);
@@ -2601,8 +2668,66 @@
         }, 420);
       };
 
-      const showScreen = (name) => {
-        if (name === current) return;
+      const navigationOrder = {
+        input: 0,
+        analysis: 1,
+        report: 2
+      };
+
+      const clearScreenTransitionClasses = (screen) => {
+        screen.classList.remove(
+          "transitioning",
+          "preparing",
+          "enter-from-right",
+          "exit-to-left",
+          "exit-to-right"
+        );
+      };
+
+      const waitForAnimationFrames = () => new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      const waitForScreenTransition = (screen) => new Promise((resolve) => {
+        let finished = false;
+        const complete = () => {
+          if (finished) return;
+          finished = true;
+          screen.removeEventListener("transitionend", onTransitionEnd);
+          clearTimeout(fallback);
+          resolve();
+        };
+        const onTransitionEnd = (event) => {
+          if (event.target === screen && event.propertyName === "transform") {
+            complete();
+          }
+        };
+        const fallback = setTimeout(complete, 460);
+        screen.addEventListener("transitionend", onTransitionEnd);
+      });
+
+      const completeNavigation = (name) => {
+        current = name;
+        dots.forEach((dot) => {
+          dot.classList.toggle("active", dot.dataset.dot === name);
+        });
+        window.history.replaceState(null, "", `#${name}`);
+        if (name !== "analysis") clearAnalysisTimers();
+        navigationInProgress = false;
+      };
+
+      const showScreenImmediately = (active, next, name) => {
+        screens.forEach((screen) => {
+          clearScreenTransitionClasses(screen);
+          screen.classList.toggle("active", screen === next);
+        });
+        active?.classList.remove("active");
+        next.scrollTop = 0;
+        completeNavigation(name);
+      };
+
+      const showScreen = async (name) => {
+        if (name === current || navigationInProgress) return;
         if (trackEvidenceLayer.classList.contains("open")) {
           closeTrackEvidence(false);
         }
@@ -2610,18 +2735,51 @@
         const next = document.querySelector(`.screen[data-screen="${name}"]`);
         if (!next) return;
 
-        active?.classList.add("exit-left");
-        active?.classList.remove("active");
-        next.classList.remove("exit-left");
-        next.classList.add("active");
+        navigationInProgress = true;
         next.scrollTop = 0;
-        current = name;
-
-        dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === name));
-        window.history.replaceState(null, "", `#${name}`);
-
-        if (name !== "analysis") clearAnalysisTimers();
         if (name === "report") initializeRiskWorkbench();
+
+        if (prefersReducedMotion.matches) {
+          showScreenImmediately(active, next, name);
+          return;
+        }
+
+        const isForward = (
+          navigationOrder[name] ?? 0
+        ) > (
+          navigationOrder[current] ?? 0
+        );
+
+        clearScreenTransitionClasses(active);
+        clearScreenTransitionClasses(next);
+        active.classList.add("transitioning");
+        next.classList.add(
+          "transitioning",
+          "preparing",
+          isForward ? "enter-from-right" : "exit-to-left"
+        );
+
+        await waitForAnimationFrames();
+        next.classList.remove("preparing");
+        void next.offsetWidth;
+
+        if (isForward) {
+          active.classList.add("exit-to-left");
+          next.classList.remove("enter-from-right");
+          next.classList.add("active");
+          await waitForScreenTransition(next);
+        } else {
+          next.classList.remove("exit-to-left");
+          next.classList.add("active");
+          active.classList.add("exit-to-right");
+          await waitForScreenTransition(active);
+        }
+
+        active.classList.remove("active");
+        clearScreenTransitionClasses(active);
+        clearScreenTransitionClasses(next);
+        next.classList.add("active");
+        completeNavigation(name);
       };
 
       const runAnalysis = (fileLabel = "高山穿越示例路线 · 1,842 个轨迹点") => {
