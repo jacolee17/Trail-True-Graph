@@ -943,6 +943,16 @@
       background: var(--forest-2);
     }
 
+    .analysis-step.failed {
+      color: var(--danger);
+    }
+
+    .analysis-step.failed .step-mark {
+      color: white;
+      border-color: var(--danger);
+      background: var(--danger);
+    }
+
     @keyframes breathe { 50% { transform: scale(.87); opacity: .7; } }
 
     .truth-note {
@@ -1556,6 +1566,8 @@
       align-items: start;
       padding: var(--space-2) 0;
       border-bottom: 1px solid var(--gray-200);
+      color: inherit;
+      text-decoration: none;
     }
 
     .track-evidence-direction-icon {
@@ -1845,15 +1857,12 @@
                 <span class="model-label">使用模型</span>
                 <span class="model-value">
                   <i class="online-dot" aria-hidden="true"></i>
-                  <span class="model-name">deepseek-v4</span>
+                  <span class="model-name">deepseek-v4-pro</span>
                   <span class="model-chevron" aria-hidden="true">⌄</span>
                 </span>
               </button>
               <div class="model-menu" id="model-menu" role="menu" aria-label="选择分析模型">
-                <button class="model-option selected" role="menuitemradio" aria-checked="true" data-model="deepseek-v4">deepseek-v4</button>
-                <button class="model-option" role="menuitemradio" aria-checked="false" data-model="gpt">gpt</button>
-                <button class="model-option" role="menuitemradio" aria-checked="false" data-model="kimi">kimi</button>
-                <button class="model-option" role="menuitemradio" aria-checked="false" data-model="gemini">gemini</button>
+                <button class="model-option selected" role="menuitemradio" aria-checked="true" data-model="deepseek-v4-pro">deepseek-v4-pro</button>
               </div>
             </div>
           </div>
@@ -1925,7 +1934,7 @@
             <div class="analysis-step"><i class="step-mark">2</i><span>核对历史轨迹证据</span></div>
             <div class="analysis-step"><i class="step-mark">3</i><span>识别地形与连续陡降</span></div>
             <div class="analysis-step"><i class="step-mark">4</i><span>执行风险优先级规则</span></div>
-            <div class="analysis-step"><i class="step-mark">5</i><span>生成行动结论</span></div>
+            <div class="analysis-step"><i class="step-mark">5</i><span>生成事实报告</span></div>
           </div>
 
           <p class="truth-note"><b>可信边界：</b>缺失即未知。附近有路线，不等于目标连接段有路。</p>
@@ -1948,22 +1957,22 @@
                 aria-controls="track-evidence-sheet"
                 aria-expanded="false"
               >
-                已分析 128 条轨迹 <span aria-hidden="true">›</span>
+                <span id="analyzed-track-count">已分析 0 条轨迹</span> <span aria-hidden="true">›</span>
               </button>
-              <strong class="route-name">高山穿越示例路线</strong>
-              <span class="route-meta">32.6 km · 累计爬升 2,840 m</span>
+              <strong class="route-name" id="report-route-name">高山穿越示例路线</strong>
+              <span class="route-meta" id="report-route-meta">32.6 km · 累计爬升 2,840 m</span>
             </div>
           </div>
 
           <article class="decision-panel">
-            <strong class="decision-title">不建议按原路线直接通过</strong>
+            <strong class="decision-title" id="decision-title">路线证据待核验</strong>
           </article>
 
           <section class="section-block">
             <div class="risk-workbench">
               <div class="risk-profile-viewport" id="risk-profile-viewport" tabindex="0" aria-label="路线风险剖面，可横向滑动浏览">
                 <div class="risk-profile-track">
-                  <svg class="risk-profile" viewBox="0 0 820 184" preserveAspectRatio="none" aria-label="按风险分段着色的完整路线海拔剖面">
+                  <svg class="risk-profile" id="risk-profile-svg" viewBox="0 0 820 184" preserveAspectRatio="none" aria-label="按风险分段着色的完整路线海拔剖面">
                     <defs>
                       <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0" stop-color="#2d6652" stop-opacity=".18"/>
@@ -1996,7 +2005,7 @@
                       <line x1="0" y1="142" x2="820" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1" vector-effect="non-scaling-stroke"/>
                     </g>
                   </svg>
-                  <div class="segment-boundary-axis" aria-label="路线分段边界">
+                  <div class="segment-boundary-axis" id="segment-boundary-axis" aria-label="路线分段边界">
                     <span class="segment-boundary" style="left:21px">0 km</span>
                     <span class="segment-boundary" style="left:259.65px">10 km</span>
                     <span class="segment-boundary" style="left:378.98px">15 km</span>
@@ -2024,7 +2033,7 @@
                   <button class="risk-segment-hit" style="left:498.30px;width:119.33px;--segment-color:#bd3c2f" data-segment="3" aria-label="20至25公里，最高风险" aria-pressed="true"></button>
                   <button class="risk-segment-hit" style="left:617.63px;width:119.32px;--segment-color:#c38a24" data-segment="4" aria-label="25至30公里，中风险" aria-pressed="false"></button>
                   <button class="risk-segment-hit" style="left:736.95px;width:62.05px;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，低风险" aria-pressed="false"></button>
-                  <div class="profile-axis">
+                  <div class="profile-axis" id="profile-axis">
                     <span class="axis-start axis-endpoint" style="left:21px">起点 · 0 km</span>
                     <span style="left:259.65px">10 km</span>
                     <span style="left:498.30px">20 km</span>
@@ -2045,7 +2054,7 @@
                 tabindex="0"
               >
                 <div class="route-minimap-art">
-                  <svg viewBox="0 0 820 55" preserveAspectRatio="none" aria-hidden="true">
+                  <svg id="minimap-profile-svg" viewBox="0 0 820 55" preserveAspectRatio="none" aria-hidden="true">
                     <defs>
                       <linearGradient id="minimapRiskStroke" x1="0" y1="0" x2="1" y2="0">
                         <stop offset="0" stop-color="#6d967e"/>
@@ -2146,11 +2155,11 @@
           </div>
           <div class="track-evidence-stats" aria-label="轨迹证据汇总">
             <div class="track-evidence-stat">
-              <strong>128 条</strong>
+              <strong id="track-total-count">0 条</strong>
               <span>全部轨迹</span>
             </div>
             <div class="track-evidence-stat">
-              <strong>17 条</strong>
+              <strong id="track-recent-count">0 条</strong>
               <span>近一年</span>
             </div>
             <div class="track-evidence-stat">
@@ -2182,10 +2191,14 @@
       const modelOptions = [...document.querySelectorAll("[data-model]")];
       const historyScroll = document.querySelector(".history-scroll");
       const riskViewport = document.querySelector("#risk-profile-viewport");
-      const riskSegments = [...document.querySelectorAll("[data-segment]")];
-      const routeEndpoints = [...document.querySelectorAll(".route-endpoint")];
-      const routeDistanceLabels = [...document.querySelectorAll(".profile-axis span")];
-      const segmentBoundaryLabels = [...document.querySelectorAll(".segment-boundary")];
+      const riskProfileSvg = document.querySelector("#risk-profile-svg");
+      const minimapProfileSvg = document.querySelector("#minimap-profile-svg");
+      const segmentBoundaryAxis = document.querySelector("#segment-boundary-axis");
+      const profileAxis = document.querySelector("#profile-axis");
+      let riskSegments = [...document.querySelectorAll("[data-segment]")];
+      let routeEndpoints = [...document.querySelectorAll(".route-endpoint")];
+      let routeDistanceLabels = [...document.querySelectorAll(".profile-axis span")];
+      let segmentBoundaryLabels = [...document.querySelectorAll(".segment-boundary")];
       const segmentEvidence = document.querySelector("#segment-evidence");
       const segmentDistance = document.querySelector("#segment-distance");
       const segmentTitle = document.querySelector("#segment-title");
@@ -2204,13 +2217,21 @@
       const trackEvidenceHandle = document.querySelector("#track-evidence-handle");
       const trackEvidenceScrim = document.querySelector(".track-evidence-scrim");
       const trackEvidenceClose = document.querySelector(".track-evidence-close");
+      const trackTotalCount = document.querySelector("#track-total-count");
+      const trackRecentCount = document.querySelector("#track-recent-count");
       const trackOverlapCount = document.querySelector("#track-overlap-count");
       const trackOverlapSegment = document.querySelector("#track-overlap-segment");
       const trackEvidenceRecords = document.querySelector("#track-evidence-records");
+      const analyzedTrackCount = document.querySelector("#analyzed-track-count");
+      const reportRouteName = document.querySelector("#report-route-name");
+      const reportRouteMeta = document.querySelector("#report-route-meta");
+      const decisionTitle = document.querySelector("#decision-title");
       const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       let current = "input";
-      let currentModel = "deepseek-v4";
+      let currentModel = "deepseek-v4-pro";
       let activeRiskSegment = 3;
+      let activeJobId = null;
+      let activeReport = null;
       let analysisTimers = [];
       let toastTimer;
       let riskScrollTimer;
@@ -2239,11 +2260,11 @@
       let evidenceReportScrollTop = 0;
       let evidenceProfileScrollLeft = 0;
 
-      const routeLength = 32.6;
+      let routeLength = 32.6;
       const routeInset = 21;
       const routeContentWidth = 778;
       const profileHeightScale = 184 / 142;
-      const selectedSegmentBoundaries = [
+      let selectedSegmentBoundaries = [
         [1],
         [1, 2],
         [2, 3],
@@ -2251,12 +2272,12 @@
         [4, 5],
         [5]
       ];
-      const routeCheckpoints = [
+      let routeCheckpoints = [
         { name: "CP 1", distance: 8, profileY: 43 },
         { name: "CP 2", distance: 18, profileY: 73 }
       ];
 
-      const riskSegmentData = [
+      let riskSegmentData = [
         {
           distance: "0–10 km",
           conclusion: "有重复通过记录",
@@ -2319,7 +2340,7 @@
         }
       ];
 
-      const trackEvidenceData = [
+      let trackEvidenceData = [
         {
           overlapCount: 42,
           records: [
@@ -2380,6 +2401,9 @@
         const segment = riskSegmentData[activeRiskSegment];
         if (!evidence || !segment) return;
 
+        const summary = activeReport?.evidence_summary;
+        trackTotalCount.textContent = `${summary?.admitted_count ?? 0} 条`;
+        trackRecentCount.textContent = `${summary?.recent_count ?? 0} 条`;
         trackOverlapCount.textContent = `${evidence.overlapCount} 条`;
         trackOverlapSegment.textContent = `重合 ${segment.distance}`;
         trackEvidenceRecords.replaceChildren();
@@ -2393,8 +2417,14 @@
         }
 
         evidence.records.forEach((record) => {
-          const row = document.createElement("div");
+          const row = document.createElement(record.url ? "a" : "div");
           row.className = "track-evidence-record";
+          if (record.url) {
+            row.href = record.url;
+            row.target = "_blank";
+            row.rel = "noreferrer";
+            row.setAttribute("aria-label", `查看来源：${record.sourceTitle}`);
+          }
 
           const icon = document.createElement("i");
           icon.className = "track-evidence-direction-icon";
@@ -2404,9 +2434,11 @@
           const copy = document.createElement("div");
           copy.className = "track-evidence-record-copy";
           const heading = document.createElement("strong");
-          heading.textContent = `${record.date} · ${record.type}`;
+          heading.textContent = `${record.date || "日期未知"} · ${record.type}`;
           const detail = document.createElement("span");
-          detail.textContent = `重合 ${record.range} · ${record.length}`;
+          detail.textContent = record.range
+            ? `重合 ${record.range} · ${record.length}`
+            : record.sourceTitle || "文字证据";
           copy.append(heading, detail);
 
           const direction = document.createElement("span");
@@ -2509,6 +2541,229 @@
         routeInset + distance / routeLength * routeContentWidth
       );
 
+      const priorityColor = {
+        normal: "#6d967e",
+        elevated: "#c38a24",
+        high: "#d46b43",
+        highest: "#bd3c2f"
+      };
+
+      const priorityLabel = {
+        normal: "事实记录",
+        elevated: "需要核验",
+        high: "重点核验",
+        highest: "最高优先级"
+      };
+
+      const formatMetric = (value, suffix) => (
+        Number.isFinite(value) ? `${Math.round(value)}${suffix}` : "暂无"
+      );
+
+      const profileGeometry = (points) => {
+        if (!points?.length) return { path: "M21 92 L799 92", yAt: () => 92 };
+        const elevations = points
+          .map((point) => point.elevation_m)
+          .filter(Number.isFinite);
+        const minimum = elevations.length ? Math.min(...elevations) : 0;
+        const maximum = elevations.length ? Math.max(...elevations) : 1;
+        const range = Math.max(1, maximum - minimum);
+        const projected = points.map((point) => {
+          const x = routeX((point.distance_m || 0) / 1000);
+          const elevation = Number.isFinite(point.elevation_m)
+            ? point.elevation_m
+            : minimum + range / 2;
+          const y = 132 - (elevation - minimum) / range * 100;
+          return { x, y };
+        });
+        const path = projected
+          .map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
+          .join(" ");
+        const yAt = (distance) => {
+          const target = routeX(distance);
+          return projected.reduce((nearest, point) => (
+            Math.abs(point.x - target) < Math.abs(nearest.x - target)
+              ? point
+              : nearest
+          ), projected[0]).y;
+        };
+        return { path, yAt };
+      };
+
+      const renderProfile = (report) => {
+        const segments = report.segments;
+        const geometry = profileGeometry(report.profile.points);
+        const stops = segments.flatMap((segment) => {
+          const start = Math.max(0, Math.min(1, segment.start_km / routeLength));
+          const end = Math.max(0, Math.min(1, segment.end_km / routeLength));
+          const color = priorityColor[segment.priority] || priorityColor.normal;
+          return [
+            `<stop offset="${start}" stop-color="${color}"/>`,
+            `<stop offset="${end}" stop-color="${color}"/>`
+          ];
+        }).join("");
+        const bands = segments.map((segment) => {
+          const x = routeX(segment.start_km);
+          const width = Math.max(1, routeX(segment.end_km) - x);
+          const color = priorityColor[segment.priority] || priorityColor.normal;
+          const opacity = segment.priority === "highest" ? ".15" : ".08";
+          return `<rect x="${x.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="142" fill="${color}" opacity="${opacity}"/>`;
+        }).join("");
+        riskProfileSvg.innerHTML = `
+          <defs>
+            <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2d6652" stop-opacity=".18"/>
+              <stop offset="1" stop-color="#2d6652" stop-opacity=".02"/>
+            </linearGradient>
+            <linearGradient id="riskStroke" x1="0" y1="0" x2="1" y2="0">${stops}</linearGradient>
+          </defs>
+          ${bands}
+          <path d="${geometry.path} L799 142 L21 142Z" fill="url(#terrainFill)"/>
+          <path d="${geometry.path}" fill="none" stroke="url(#riskStroke)" stroke-width="4" vector-effect="non-scaling-stroke"/>
+          <line x1="21" y1="142" x2="799" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
+        `;
+        minimapProfileSvg.innerHTML = `
+          <defs>
+            <linearGradient id="minimapRiskStroke" x1="0" y1="0" x2="1" y2="0">${stops}</linearGradient>
+          </defs>
+          <path d="${geometry.path}" transform="translate(0 3) scale(1 .34)" fill="none" stroke="url(#minimapRiskStroke)" stroke-width="8"/>
+        `;
+        return geometry;
+      };
+
+      const renderRouteControls = (report, geometry) => {
+        document.querySelectorAll(".risk-segment-hit").forEach((node) => node.remove());
+        segmentBoundaryAxis.replaceChildren();
+        profileAxis.replaceChildren();
+
+        report.segments.forEach((segment, index) => {
+          const boundary = document.createElement("span");
+          boundary.className = "segment-boundary";
+          boundary.style.left = `${routeX(segment.start_km)}px`;
+          boundary.textContent = `${segment.start_km} km`;
+          segmentBoundaryAxis.append(boundary);
+
+          const hit = document.createElement("button");
+          hit.className = "risk-segment-hit";
+          hit.style.left = `${routeX(segment.start_km)}px`;
+          hit.style.width = `${Math.max(1, routeX(segment.end_km) - routeX(segment.start_km))}px`;
+          hit.style.setProperty("--segment-color", priorityColor[segment.priority] || priorityColor.normal);
+          hit.dataset.segment = index;
+          hit.setAttribute("aria-label", `${segment.start_km}至${segment.end_km}公里，${segment.conclusion}`);
+          hit.setAttribute("aria-pressed", "false");
+          profileAxis.before(hit);
+        });
+        const finalBoundary = document.createElement("span");
+        finalBoundary.className = "segment-boundary";
+        finalBoundary.style.left = `${routeX(routeLength)}px`;
+        finalBoundary.textContent = `${routeLength} km`;
+        segmentBoundaryAxis.append(finalBoundary);
+
+        const axisDistances = [0];
+        for (let distance = 10; distance < routeLength; distance += 10) {
+          axisDistances.push(distance);
+        }
+        axisDistances.push(routeLength);
+        axisDistances.forEach((distance, index) => {
+          const label = document.createElement("span");
+          label.style.left = `${routeX(distance)}px`;
+          if (index === 0) {
+            label.className = "axis-start axis-endpoint";
+            label.textContent = "起点 · 0 km";
+          } else if (index === axisDistances.length - 1) {
+            label.className = "axis-finish axis-endpoint";
+            label.textContent = `终点 · ${routeLength} km`;
+          } else {
+            label.textContent = `${distance} km`;
+          }
+          profileAxis.append(label);
+        });
+
+        const startMarker = document.querySelector(".route-endpoint.start");
+        const finishMarker = document.querySelector(".route-endpoint.finish");
+        startMarker.style.left = `${routeX(0)}px`;
+        finishMarker.style.left = `${routeX(routeLength)}px`;
+        startMarker.setAttribute("aria-label", "起点，0公里");
+        finishMarker.setAttribute("aria-label", `终点，${routeLength}公里`);
+        document.querySelector(".track-interruption")?.classList.remove("visible");
+
+        routeCheckpoints = report.profile.markers
+          .filter((marker) => marker.type === "checkpoint")
+          .map((marker, index) => ({
+            name: marker.label || `CP ${index + 1}`,
+            distance: marker.distance_m / 1000,
+            profileY: geometry.yAt(marker.distance_m / 1000)
+          }));
+        renderCheckpoints();
+
+        riskSegments = [...document.querySelectorAll("[data-segment]")];
+        routeEndpoints = [...document.querySelectorAll(".route-endpoint")];
+        routeDistanceLabels = [...document.querySelectorAll(".profile-axis span")];
+        segmentBoundaryLabels = [...document.querySelectorAll(".segment-boundary")];
+        selectedSegmentBoundaries = report.segments.map((_, index) => {
+          const boundaries = [];
+          if (index > 0) boundaries.push(index);
+          if (index + 1 < report.segments.length) boundaries.push(index + 1);
+          return boundaries;
+        });
+      };
+
+      const applyReport = (report) => {
+        activeReport = report;
+        routeLength = Math.max(.1, report.route.distance_km);
+        reportRouteName.textContent = report.route.name;
+        reportRouteMeta.textContent = `${routeLength} km · 累计爬升 ${
+          Number.isFinite(report.route.ascent_m)
+            ? `${Math.round(report.route.ascent_m).toLocaleString()} m`
+            : "暂无高程"
+        }`;
+        decisionTitle.textContent = report.overall.conclusion;
+        const admittedCount = report.evidence_summary.admitted_count || 0;
+        analyzedTrackCount.textContent = `已分析 ${admittedCount} 条轨迹`;
+        riskSegmentData = report.segments.map((segment) => ({
+          id: segment.id,
+          distance: `${segment.start_km}–${segment.end_km} km`,
+          conclusion: segment.conclusion,
+          level: priorityLabel[segment.priority] || "事实记录",
+          summary: segment.summary,
+          maxSlope: segment.terrain.max_slope_percent,
+          gain: segment.terrain.ascent_m,
+          loss: segment.terrain.descent_m,
+          color: priorityColor[segment.priority] || priorityColor.normal
+        }));
+        trackEvidenceData = report.segments.map((segment) => {
+          const records = report.evidence
+            .filter((item) => item.segment_id === segment.id)
+            .map((item) => {
+              const overlap = item.overlap;
+              const hasRange = Number.isFinite(overlap.start_km) && Number.isFinite(overlap.end_km);
+              const direction = item.activity.direction === "reverse"
+                ? "反向"
+                : item.activity.direction === "same" ? "同向" : "未知";
+              return {
+                date: item.activity.date?.replaceAll("-", "."),
+                type: item.type,
+                range: hasRange ? `${overlap.start_km}–${overlap.end_km} km` : null,
+                length: Number.isFinite(overlap.length_km) ? `${overlap.length_km} km` : "",
+                direction,
+                url: item.source.url,
+                sourceTitle: item.source.title
+              };
+            });
+          return {
+            overlapCount: segment.route_existence.admitted_track_count || 0,
+            records
+          };
+        });
+        const geometry = renderProfile(report);
+        renderRouteControls(report, geometry);
+        const priorityId = report.overall.priority_segment_id;
+        activeRiskSegment = Math.max(
+          0,
+          report.segments.findIndex((segment) => segment.id === priorityId)
+        );
+        selectRiskSegment(activeRiskSegment, false);
+      };
+
       const renderCheckpoints = () => {
         mainCpLayer.replaceChildren();
         minimapCpLayer.replaceChildren();
@@ -2517,7 +2772,7 @@
           const mainMarker = document.createElement("span");
           mainMarker.className = "route-marker cp-marker";
           mainMarker.style.left = left;
-          mainMarker.style.top = `${checkpoint.profileY * profileHeightScale - 10.5}px`;
+          mainMarker.style.top = `${checkpoint.profileY - 10.5}px`;
           mainMarker.setAttribute("role", "img");
           mainMarker.setAttribute(
             "aria-label",
@@ -2529,7 +2784,7 @@
           const minimapMarker = document.createElement("span");
           minimapMarker.className = "minimap-cp";
           minimapMarker.style.left = left;
-          minimapMarker.style.top = `${Math.max(6, checkpoint.profileY * .34)}px`;
+          minimapMarker.style.top = `${Math.max(6, checkpoint.profileY / 184 * 55)}px`;
           minimapCpLayer.append(minimapMarker);
         });
       };
@@ -2610,15 +2865,33 @@
         riskSegments.forEach((segment, segmentIndex) => {
           segment.setAttribute("aria-pressed", String(segmentIndex === index));
         });
-        segmentEvidence.classList.toggle("critical", index === 3);
+        segmentEvidence.classList.toggle("critical", data.level === "最高优先级");
         segmentEvidence.style.setProperty("--segment-color", data.color);
         segmentDistance.textContent = data.distance;
         segmentTitle.textContent = data.conclusion;
         segmentLevel.textContent = data.level;
         segmentSummary.textContent = data.summary;
-        segmentMaxSlope.textContent = `${data.maxSlope}%`;
-        segmentGain.textContent = `${data.gain} m`;
-        segmentLoss.textContent = `${data.loss} m`;
+        segmentMaxSlope.textContent = formatMetric(data.maxSlope, "%");
+        segmentGain.textContent = formatMetric(data.gain, " m");
+        segmentLoss.textContent = formatMetric(data.loss, " m");
+        const proofList = segmentEvidence.querySelector(".segment-proof-list");
+        if (activeReport && proofList) {
+          const segmentId = data.id;
+          const facts = activeReport.evidence
+            .filter((item) => item.segment_id === segmentId)
+            .slice(0, 3);
+          proofList.replaceChildren();
+          facts.forEach((fact) => {
+            const row = document.createElement("div");
+            row.className = "segment-proof";
+            const marker = document.createElement("i");
+            marker.textContent = "·";
+            const text = document.createElement("span");
+            text.textContent = fact.excerpt;
+            row.append(marker, text);
+            proofList.append(row);
+          });
+        }
         renderTrackEvidence();
         if (shouldCenter) centerRiskSegment(index);
         updateMinimap();
@@ -2649,8 +2922,8 @@
             initializeRiskWorkbench();
             return;
           }
-          selectRiskSegment(3, false);
-          centerRiskSegment(3);
+          selectRiskSegment(activeRiskSegment, false);
+          centerRiskSegment(activeRiskSegment);
           updateMinimap();
         };
 
@@ -2711,7 +2984,10 @@
         dots.forEach((dot) => {
           dot.classList.toggle("active", dot.dataset.dot === name);
         });
-        window.history.replaceState(null, "", `#${name}`);
+        const nextUrl = new URL(window.location.href);
+        if (name === "input") nextUrl.searchParams.delete("report");
+        nextUrl.hash = name;
+        window.history.replaceState(null, "", nextUrl);
         if (name !== "analysis") clearAnalysisTimers();
         navigationInProgress = false;
       };
@@ -2782,40 +3058,107 @@
         completeNavigation(name);
       };
 
-      const runAnalysis = (fileLabel = "高山穿越示例路线 · 1,842 个轨迹点") => {
+      const updateAnalysisProgress = (progress) => {
+        const percent = Math.max(5, Math.min(100, progress?.percent || 5));
+        const activeIndex = percent < 30
+          ? 0
+          : percent < 55
+            ? 1
+            : percent < 75
+              ? 2
+              : percent < 90 ? 3 : 4;
+        analysisSteps.forEach((step, index) => {
+          step.classList.toggle("done", index < activeIndex || percent === 100);
+          step.classList.toggle("active", index === activeIndex && percent < 100);
+          step.classList.remove("failed");
+          step.querySelector(".step-mark").textContent = (
+            index < activeIndex || percent === 100 ? "✓" : index + 1
+          );
+        });
+        analysisBar.style.width = `${percent}%`;
+        analysisPercent.textContent = `${percent}%`;
+        if (progress?.message) {
+          document.querySelector("#analysis-file").textContent = progress.message;
+        }
+      };
+
+      const failAnalysis = (message) => {
+        const activeStep = analysisSteps.find((step) => step.classList.contains("active"));
+        activeStep?.classList.add("failed");
+        if (activeStep) activeStep.querySelector(".step-mark").textContent = "×";
+        showToast(message);
+        analysisTimers.push(setTimeout(() => showScreen("input"), 1600));
+      };
+
+      const pollAnalysisJob = async (jobId) => {
+        if (activeJobId !== jobId) return;
+        try {
+          const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`, {
+            cache: "no-store"
+          });
+          if (!response.ok) throw new Error("无法读取分析任务");
+          const job = await response.json();
+          updateAnalysisProgress(job.progress);
+          if (job.status === "failed") {
+            failAnalysis(job.error?.message || "路线分析失败");
+            return;
+          }
+          if (job.status === "succeeded" && job.report_id) {
+            const reportResponse = await fetch(
+              `/api/reports/${encodeURIComponent(job.report_id)}`,
+              { cache: "no-store" }
+            );
+            if (!reportResponse.ok) throw new Error("报告读取失败");
+            const report = await reportResponse.json();
+            applyReport(report);
+            const reportUrl = new URL(window.location.href);
+            reportUrl.searchParams.set("report", job.report_id);
+            window.history.replaceState(null, "", reportUrl);
+            updateAnalysisProgress({ percent: 100, message: "分析完成" });
+            if (job.warning) showToast(job.warning);
+            analysisTimers.push(setTimeout(() => showScreen("report"), 320));
+            return;
+          }
+          analysisTimers.push(setTimeout(() => pollAnalysisJob(jobId), 900));
+        } catch (error) {
+          failAnalysis(error.message || "后台连接失败");
+        }
+      };
+
+      const runAnalysis = async (file) => {
         clearAnalysisTimers();
-        document.querySelector("#analysis-file").textContent = fileLabel;
+        activeJobId = null;
+        document.querySelector("#analysis-file").textContent = `${file.name} · 正在上传`;
         analysisSteps.forEach((step, index) => {
           step.classList.toggle("active", index === 0);
-          step.classList.remove("done");
+          step.classList.remove("done", "failed");
           step.querySelector(".step-mark").textContent = index + 1;
         });
-        analysisBar.style.width = "20%";
-        analysisPercent.textContent = "20%";
+        analysisBar.style.width = "5%";
+        analysisPercent.textContent = "5%";
         showScreen("analysis");
 
-        analysisSteps.forEach((_, index) => {
-          const timer = setTimeout(() => {
-            analysisSteps.forEach((step, stepIndex) => {
-              step.classList.toggle("done", stepIndex < index);
-              step.classList.toggle("active", stepIndex === index);
-              if (stepIndex < index) step.querySelector(".step-mark").textContent = "✓";
-            });
-            const progress = Math.min(100, (index + 1) * 20);
-            analysisBar.style.width = `${progress}%`;
-            analysisPercent.textContent = `${progress}%`;
-          }, index * 430);
-          analysisTimers.push(timer);
-        });
-
-        analysisTimers.push(setTimeout(() => {
-          analysisSteps.forEach((step) => {
-            step.classList.remove("active");
-            step.classList.add("done");
-            step.querySelector(".step-mark").textContent = "✓";
+        try {
+          const content = await file.text();
+          const response = await fetch("/api/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              file_name: file.name,
+              content,
+              model: currentModel
+            })
           });
-          showScreen("report");
-        }, 2450));
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(payload.error?.message || "路线上传失败");
+          }
+          activeJobId = payload.job_id;
+          updateAnalysisProgress(payload.progress);
+          pollAnalysisJob(activeJobId);
+        } catch (error) {
+          failAnalysis(error.message || "路线文件读取失败");
+        }
       };
 
       modelSelector.addEventListener("click", () => {
@@ -2891,15 +3234,15 @@
         });
       });
 
-      riskSegments.forEach((segment, index) => {
-        segment.addEventListener("click", (event) => {
-          if (riskDragged) {
-            event.preventDefault();
-            riskDragged = false;
-            return;
-          }
-          selectRiskSegment(index);
-        });
+      riskViewport.addEventListener("click", (event) => {
+        const segment = event.target.closest("[data-segment]");
+        if (!segment) return;
+        if (riskDragged) {
+          event.preventDefault();
+          riskDragged = false;
+          return;
+        }
+        selectRiskSegment(Number(segment.dataset.segment));
       });
       riskViewport.addEventListener("pointerdown", (event) => {
         if (event.pointerType === "touch") return;
@@ -3101,7 +3444,7 @@
 
       document.querySelector("#choose-file").addEventListener("click", () => fileInput.click());
 
-      fileInput.addEventListener("change", () => {
+      fileInput.addEventListener("change", async () => {
         const file = fileInput.files?.[0];
         if (!file) return;
         const ext = file.name.split(".").pop()?.toLowerCase();
@@ -3110,7 +3453,8 @@
           fileInput.value = "";
           return;
         }
-        runAnalysis(`${file.name} · 本地交互演示`);
+        await runAnalysis(file);
+        fileInput.value = "";
       });
 
       document.addEventListener("click", (event) => {
@@ -3145,19 +3489,35 @@
 
       renderCheckpoints();
       renderTrackEvidence();
-      const initial = window.location.hash.replace("#", "");
-      if (["input", "report"].includes(initial)) {
+      const initializeFromLocation = async () => {
+        const reportId = new URL(window.location.href).searchParams.get("report");
+        let initial = window.location.hash.replace("#", "");
+        if (reportId) {
+          try {
+            const response = await fetch(
+              `/api/reports/${encodeURIComponent(reportId)}`,
+              { cache: "no-store" }
+            );
+            if (!response.ok) throw new Error("报告不存在");
+            applyReport(await response.json());
+            initial = "report";
+          } catch (error) {
+            showToast(error.message || "报告恢复失败");
+            initial = "input";
+          }
+        }
+        if (initial === "detail") initial = "report";
+        if (!["input", "report"].includes(initial)) initial = "input";
         current = initial;
-        screens.forEach((screen) => screen.classList.toggle("active", screen.dataset.screen === initial));
-        dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === initial));
+        screens.forEach((screen) => {
+          screen.classList.toggle("active", screen.dataset.screen === initial);
+        });
+        dots.forEach((dot) => {
+          dot.classList.toggle("active", dot.dataset.dot === initial);
+        });
         if (initial === "report") initializeReportAfterRestore();
-      } else if (initial === "detail") {
-        current = "report";
-        screens.forEach((screen) => screen.classList.toggle("active", screen.dataset.screen === "report"));
-        dots.forEach((dot) => dot.classList.toggle("active", dot.dataset.dot === "report"));
-        window.history.replaceState(null, "", "#report");
-        initializeReportAfterRestore();
-      }
+      };
+      initializeFromLocation();
     })();
   </script>
 </body>
