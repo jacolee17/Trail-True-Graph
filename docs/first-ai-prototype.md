@@ -25,12 +25,20 @@ The key is never returned to the browser or written by the application.
 ```text
 Browser uploads GPX/KML XML
 -> POST /api/analyze
--> background route parser and geometry analysis
--> DeepSeek V4 Pro Responses API with Web Search
--> source retrieval and excerpt validation
+-> normalization, deterministic geometry, and 200 m analysis grid
+-> private track-library matching
+-> 5 km trail-search-package/2.0 generation
+-> DeepSeek V4 Pro searches candidate pages and downloadable track files
+-> public download discovery and private-library import
+-> backend source validation and candidate GPX/KML geometry matching
 -> facts-only report JSON
 -> browser polls job and renders report
 ```
+
+The original GPX/KML is never sent to DeepSeek. The model receives only route
+metadata and backend-generated search packages. It cannot provide overlap
+kilometers. A candidate counts as traversal evidence only when the backend can
+download its GPX/KML and independently match it to the 200 m analysis grid.
 
 If the DeepSeek Responses API explicitly rejects V4 Pro web search, the
 adapter retries with V4 Flash and records the actual model in
@@ -58,6 +66,8 @@ Runtime data is private and Git-ignored:
 .runtime/uploads/
 .runtime/reports/
 .runtime/audit/
+.runtime/track-library/index.json
+.runtime/track-library/files/
 ```
 
 Audit files include the requested and actual model, search packages,
@@ -70,7 +80,10 @@ API key.
 GET  /api/health
 POST /api/analyze
 GET  /api/jobs/{job_id}
+GET  /api/jobs/{job_id}/logs?after={event_id}
 GET  /api/reports/{report_id}
+POST /api/library/tracks
+GET  /api/library/tracks
 ```
 
 Create a job:
@@ -90,6 +103,23 @@ restored directly:
 /?report={report_id}#report
 ```
 
+Import a private history track:
+
+```json
+{
+  "file_name": "history.gpx",
+  "content": "<gpx>...</gpx>",
+  "activity_date": "2026-08-01",
+  "source_url": "https://example.com/route/1",
+  "source_entity_id": "example:1"
+}
+```
+
+`activity_date` is inferred from the first GPX timestamp when available.
+Undated tracks are stored and geometrically matched but do not enter admitted
+or recent-track counts. The HTML prototype also supports multi-file import
+through `导入轨迹`.
+
 ## Test
 
 Run unit tests:
@@ -104,5 +134,6 @@ Run the deterministic end-to-end mode without spending model tokens:
 TRAIL_AI_MODE=mock ./scripts/start-prototype.sh
 ```
 
-Mock evidence uses local source pages but passes through the same URL,
-excerpt, deduplication, rule, report, and frontend pipeline.
+Mock evidence uses local source pages and downloadable GPX files but passes
+through the same URL, excerpt, geometry matching, deduplication, rule, report,
+and frontend pipeline.

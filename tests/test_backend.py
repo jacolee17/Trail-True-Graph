@@ -1,5 +1,6 @@
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -7,8 +8,191 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 
-from deepseek_client import _retrieve_and_match, merge_ai_result  # noqa: E402
-from route_engine import analyze_route  # noqa: E402
+from deepseek_client import (  # noqa: E402
+    DeepSeekClient,
+    _prompt,
+    _json_schema,
+    _retrieve_and_match,
+    discover_route_file_url,
+    merge_ai_result,
+)
+from app import MAX_AI_LOG_STRING, _safe_ai_payload  # noqa: E402
+from geo_anchors import build_anchor_queries, extract_geographic_anchors  # noqa: E402
+from route_engine import analyze_route, parse_route_geometry  # noqa: E402
+from similarity_engine import (  # noqa: E402
+    apply_library_matches,
+    match_library,
+    match_segment,
+)
+from track_library import TrackLibrary  # noqa: E402
+
+
+class GeographicAnchorTests(unittest.TestCase):
+    def test_extracts_ordered_place_anchors(self):
+        anchors = extract_geographic_anchors(
+            "鹏越野-麻田岭-东甸子梁-利华尖-安全沟梁-A队.gpx"
+        )
+
+        self.assertEqual(
+            anchors,
+            ["麻田岭", "东甸子梁", "利华尖", "安全沟梁"],
+        )
+
+    def test_removes_team_suffix_from_real_route_name(self):
+        self.assertEqual(
+            extract_geographic_anchors("鹏越野-麻田岭-东甸子梁越野A队"),
+            ["麻田岭", "东甸子梁"],
+        )
+
+    def test_builds_adjacent_anchor_queries_without_duplicates(self):
+        queries = build_anchor_queries(
+            "麻田岭-东甸子梁-利华尖",
+            ["麻田岭", "东甸子梁", "利华尖"],
+        )
+        values = [item["query"] for item in queries]
+
+        self.assertIn("麻田岭 东甸子梁 GPX", values)
+        self.assertIn("东甸子梁 利华尖 轨迹下载", values)
+        self.assertEqual(len(values), len(set(values)))
+
+
+class TrackLibraryTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.library = TrackLibrary(Path(self.temporary.name))
+        self.content = (ROOT / "tests/fixtures/sample-route.gpx").read_text()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_imports_persists_and_deduplicates_track(self):
+        first = self.library.import_track(
+            self.content,
+            "history.gpx",
+            activity_date="2026-08-01",
+            source_url="https://example.com/history",
+            source_entity_id="history:1",
+        )
+        second = self.library.import_track(
+            self.content,
+            "renamed.gpx",
+            activity_date="2026-08-01",
+        )
+
+        self.assertFalse(first["duplicate"])
+        self.assertTrue(second["duplicate"])
+        self.assertEqual(first["track_id"], second["track_id"])
+        self.assertEqual(len(self.library.list_tracks()), 1)
+        self.assertEqual(len(self.library.load_points(first)), 5)
+
+    def test_infers_activity_date_from_track_timestamp(self):
+        record = self.library.import_track(self.content, "history.gpx")
+
+        self.assertEqual(record["activity_date"], "2026-08-10")
+
+
+class SimilarityEngineTests(unittest.TestCase):
+    def setUp(self):
+        content = (ROOT / "tests/fixtures/sample-route.gpx").read_text()
+        self.report, self.packages = analyze_route(content, "sample-route.gpx")
+        self.points = parse_route_geometry(content, "sample-route.gpx")
+
+    def test_matches_contiguous_route_units(self):
+        overlap = match_segment(self.packages[0], self.points)
+
+        self.assertIsNotNone(overlap)
+        self.assertGreaterEqual(overlap["coverage_ratio"], 0.8)
+        self.assertTrue(overlap["continuous"])
+        self.assertEqual(overlap["method"], "backend_geometry_v2")
+
+    def test_rejects_far_track(self):
+        far = parse_route_geometry(
+            "<gpx><trk><trkseg>"
+            '<trkpt lat="10" lon="10"/>'
+            '<trkpt lat="10.1" lon="10.1"/>'
+            "</trkseg></trk></gpx>",
+            "far.gpx",
+        )
+
+        self.assertIsNone(match_segment(self.packages[0], far))
+
+    def test_does_not_stitch_separate_track_segments(self):
+        split_content = """<gpx version="1.1"><trk><name>分段轨迹</name>
+          <trkseg>
+            <trkpt lat="30.000000" lon="120.000000"/>
+            <trkpt lat="30.010000" lon="120.010000"/>
+            <trkpt lat="30.020000" lon="120.020000"/>
+          </trkseg>
+          <trkseg>
+            <trkpt lat="30.020000" lon="120.020000"/>
+            <trkpt lat="30.030000" lon="120.030000"/>
+            <trkpt lat="30.040000" lon="120.040000"/>
+          </trkseg>
+        </trk></gpx>"""
+        split_points = parse_route_geometry(split_content, "split.gpx")
+
+        overlap = match_segment(self.packages[0], split_points)
+
+        self.assertEqual(sum(point.break_before for point in split_points), 1)
+        self.assertGreaterEqual(overlap["coverage_ratio"], 0.8)
+        self.assertFalse(overlap["continuous"])
+        self.assertLess(overlap["continuous_ratio"], 0.8)
+
+    def test_applies_library_matches_without_stitching_tracks(self):
+        records = [
+            {
+                "track_id": "trk_a",
+                "name": "历史轨迹 A",
+                "activity_date": "2026-08-01",
+                "source_provider": "private_import",
+                "source_url": None,
+                "source_entity_id": None,
+            },
+            {
+                "track_id": "trk_b",
+                "name": "历史轨迹 B",
+                "activity_date": "2025-08-01",
+                "source_provider": "private_import",
+                "source_url": None,
+                "source_entity_id": None,
+            },
+        ]
+        result = match_library(
+            self.packages,
+            records,
+            lambda _record: self.points,
+        )
+        merged = apply_library_matches(self.report, result)
+
+        self.assertEqual(merged["route_library"]["matched_track_count"], 2)
+        self.assertEqual(
+            merged["segments"][0]["route_existence"]["continuous_track_count"],
+            2,
+        )
+        self.assertEqual(
+            merged["segments"][0]["route_status"],
+            "confirmed_traversed",
+        )
+
+    def test_track_without_date_is_matched_but_not_admitted(self):
+        record = {
+            "track_id": "trk_undated",
+            "name": "无日期轨迹",
+            "activity_date": None,
+            "source_provider": "private_import",
+            "source_url": None,
+            "source_entity_id": None,
+        }
+        result = match_library(
+            self.packages,
+            [record],
+            lambda _record: self.points,
+        )
+        merged = apply_library_matches(self.report, result)
+
+        self.assertEqual(merged["route_library"]["matched_track_count"], 1)
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
+        self.assertEqual(merged["evidence"], [])
 
 
 class RouteEngineTests(unittest.TestCase):
@@ -23,6 +207,10 @@ class RouteEngineTests(unittest.TestCase):
         self.assertEqual(report["route"]["descent_m"], 140)
         self.assertEqual(len(report["segments"]), 2)
         self.assertEqual(len(search_packages), 2)
+        self.assertEqual(search_packages[0]["schema_version"], "trail-search-package/2.0")
+        self.assertTrue(search_packages[0]["micro_segments"])
+        self.assertEqual(report["analysis_grid"]["micro_segment_length_m"], 200.0)
+        self.assertEqual(report["normalization"]["raw_point_count"], 5)
 
     def test_parses_kml_gx_track(self):
         content = """<?xml version="1.0"?>
@@ -43,11 +231,47 @@ class RouteEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "有效轨迹点少于 2 个"):
             analyze_route("<gpx version='1.1'></gpx>", "empty.gpx")
 
+    def test_track_name_takes_priority_over_waypoint_name(self):
+        content = """<?xml version="1.0"?>
+        <gpx version="1.1">
+          <wpt lat="30" lon="120"><name>终点</name></wpt>
+          <trk><name>麻田岭主路线</name><trkseg>
+            <trkpt lat="30" lon="120"/>
+            <trkpt lat="30.01" lon="120.01"/>
+          </trkseg></trk>
+        </gpx>"""
+        report, _ = analyze_route(content, "route.gpx")
+
+        self.assertEqual(report["route"]["name"], "麻田岭主路线")
+
+    def test_normalization_removes_duplicates_and_isolated_spikes(self):
+        content = """<gpx version="1.1"><trk><name>清洗测试</name><trkseg>
+          <trkpt lat="30.000000" lon="120.000000"/>
+          <trkpt lat="30.000001" lon="120.000001"/>
+          <trkpt lat="30.001000" lon="120.000000"/>
+          <trkpt lat="40.000000" lon="130.000000"/>
+          <trkpt lat="30.002000" lon="120.000000"/>
+          <trkpt lat="30.003000" lon="120.000000"/>
+        </trkseg></trk></gpx>"""
+
+        report, packages = analyze_route(content, "normalize.gpx")
+
+        self.assertEqual(report["normalization"]["duplicates_removed"], 1)
+        self.assertEqual(report["normalization"]["spikes_removed"], 1)
+        self.assertEqual(report["normalization"]["break_count"], 0)
+        self.assertEqual(report["route"]["point_count"], 4)
+        self.assertTrue(packages[0]["micro_segments"])
+
 
 class EvidenceAdmissionTests(unittest.TestCase):
     def setUp(self):
         content = (ROOT / "tests/fixtures/sample-route.gpx").read_text()
-        self.report, _ = analyze_route(content, "sample-route.gpx")
+        self.report, self.search_packages = analyze_route(
+            content, "sample-route.gpx"
+        )
+        self.candidate_points = parse_route_geometry(
+            content, "sample-route.gpx"
+        )
 
     @staticmethod
     def _candidate(number):
@@ -58,10 +282,9 @@ class EvidenceAdmissionTests(unittest.TestCase):
             "source_title": "测试轨迹 {}".format(number),
             "entity_id": "test:{}".format(number),
             "track_id": str(number),
+            "route_file_url": "https://example.com/track/{}.gpx".format(number),
             "activity_date": "2026-08-01",
             "direction": "same",
-            "overlap_start_km": 0,
-            "overlap_end_km": 5,
             "excerpt": "目标段完整通过记录。",
         }
 
@@ -77,7 +300,13 @@ class EvidenceAdmissionTests(unittest.TestCase):
                 }
             ],
         }
-        merged = merge_ai_result(self.report, ai_result, "deepseek-v4-pro")
+        merged = merge_ai_result(
+            self.report,
+            ai_result,
+            "deepseek-v4-pro",
+            self.search_packages,
+            route_file_loader=lambda _url, _candidate: self.candidate_points,
+        )
 
         self.assertEqual(merged["evidence_summary"]["admitted_count"], 2)
         self.assertEqual(
@@ -96,9 +325,15 @@ class EvidenceAdmissionTests(unittest.TestCase):
                 }
             ],
         }
-        merged = merge_ai_result(self.report, ai_result, "deepseek-v4-pro")
+        merged = merge_ai_result(
+            self.report,
+            ai_result,
+            "deepseek-v4-pro",
+            self.search_packages,
+        )
 
         self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
+        self.assertEqual(merged["evidence_summary"]["candidate_count"], 1)
         self.assertEqual(merged["evidence_summary"]["clue_count"], 1)
         self.assertEqual(
             merged["segments"][0]["route_status"], "insufficient_evidence"
@@ -117,8 +352,45 @@ class EvidenceAdmissionTests(unittest.TestCase):
                 }
             ],
         }
-        merged = merge_ai_result(self.report, ai_result, "deepseek-v4-pro")
+        merged = merge_ai_result(
+            self.report,
+            ai_result,
+            "deepseek-v4-pro",
+            self.search_packages,
+            route_file_loader=lambda _url, _candidate: self.candidate_points,
+        )
 
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 1)
+
+    @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
+    def test_same_track_across_segments_counts_as_one_track(self, _retrieve):
+        candidate = self._candidate(1)
+        ai_result = {
+            "summary": "同一轨迹覆盖两个分段",
+            "segments": [
+                {
+                    "segment_id": "seg_01",
+                    "search_summary": "覆盖第一段",
+                    "evidence": [candidate],
+                },
+                {
+                    "segment_id": "seg_02",
+                    "search_summary": "覆盖第二段",
+                    "evidence": [candidate],
+                },
+            ],
+        }
+
+        merged = merge_ai_result(
+            self.report,
+            ai_result,
+            "deepseek-v4-pro",
+            self.search_packages,
+            route_file_loader=lambda _url, _candidate: self.candidate_points,
+        )
+
+        self.assertEqual(len(merged["evidence"]), 2)
+        self.assertEqual(merged["evidence_summary"]["candidate_count"], 1)
         self.assertEqual(merged["evidence_summary"]["admitted_count"], 1)
 
     def test_blocks_private_evidence_urls(self):
@@ -128,6 +400,242 @@ class EvidenceAdmissionTests(unittest.TestCase):
                 "credentials",
             ),
             (False, False),
+        )
+
+    @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
+    def test_missing_date_stays_a_clue(self, _retrieve):
+        candidate = self._candidate(1)
+        candidate["activity_date"] = None
+        ai_result = {
+            "summary": "找到相关页面",
+            "segments": [
+                {
+                    "segment_id": "seg_01",
+                    "search_summary": "只有文字线索",
+                    "evidence": [candidate],
+                }
+            ],
+        }
+
+        merged = merge_ai_result(
+            self.report,
+            ai_result,
+            "deepseek-v4-pro",
+            self.search_packages,
+            route_file_loader=lambda _url, _candidate: self.candidate_points,
+        )
+
+        self.assertEqual(merged["evidence_summary"]["candidate_count"], 1)
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
+        self.assertEqual(merged["evidence_summary"]["clue_count"], 1)
+        self.assertEqual(merged["clues"][0]["reason"], "missing_date")
+
+    def test_unknown_segment_candidates_are_preserved_as_clues(self):
+        ai_result = {
+            "summary": "找到相关页面",
+            "segments": [
+                {
+                    "segment_id": "route-level-slug",
+                    "search_summary": "模型没有使用分段编号",
+                    "evidence": [self._candidate(1)],
+                }
+            ],
+        }
+
+        merged = merge_ai_result(
+            self.report,
+            ai_result,
+            "deepseek-v4-pro",
+            self.search_packages,
+        )
+
+        self.assertEqual(merged["evidence_summary"]["candidate_count"], 1)
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
+        self.assertEqual(merged["evidence_summary"]["clue_count"], 1)
+        self.assertEqual(merged["clues"][0]["reason"], "segment_unmatched")
+
+    @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
+    def test_candidate_without_route_file_stays_a_clue(self, _retrieve):
+        candidate = self._candidate(1)
+        candidate["route_file_url"] = None
+        ai_result = {
+            "summary": "找到网页",
+            "segments": [
+                {
+                    "segment_id": "seg_01",
+                    "search_summary": "网页没有轨迹文件",
+                    "evidence": [candidate],
+                }
+            ],
+        }
+
+        merged = merge_ai_result(
+            self.report,
+            ai_result,
+            "deepseek-v4-pro",
+            self.search_packages,
+        )
+
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
+        self.assertEqual(merged["clues"][0]["reason"], "missing_route_file")
+
+    @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
+    def test_non_overlapping_route_file_stays_a_clue(self, _retrieve):
+        candidate = self._candidate(1)
+        far_content = """<gpx version="1.1"><trk><trkseg>
+          <trkpt lat="10" lon="10"/><trkpt lat="10.01" lon="10.01"/>
+        </trkseg></trk></gpx>"""
+        far_points = parse_route_geometry(far_content, "far.gpx")
+        ai_result = {
+            "summary": "找到其他地区轨迹",
+            "segments": [
+                {
+                    "segment_id": "seg_01",
+                    "search_summary": "轨迹不重合",
+                    "evidence": [candidate],
+                }
+            ],
+        }
+
+        merged = merge_ai_result(
+            self.report,
+            ai_result,
+            "deepseek-v4-pro",
+            self.search_packages,
+            route_file_loader=lambda _url, _candidate: far_points,
+        )
+
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
+        self.assertEqual(merged["clues"][0]["reason"], "geometry_no_overlap")
+
+
+class DeepSeekClientTests(unittest.TestCase):
+    @patch(
+        "deepseek_client._fetch_public_url",
+        return_value=(
+            b'<html><a href="/downloads/history.gpx">download</a></html>',
+            "text/html",
+            "https://example.com/routes/1",
+        ),
+    )
+    @patch("deepseek_client._public_source_url", return_value=True)
+    def test_discovers_public_track_file_link(self, _public, _fetch):
+        self.assertEqual(
+            discover_route_file_url("https://example.com/routes/1"),
+            "https://example.com/downloads/history.gpx",
+        )
+
+    def test_ai_log_payload_redacts_secrets_and_large_strings(self):
+        value = _safe_ai_payload(
+            {
+                "authorization": "Bearer secret",
+                "deepseek_api_key": "secret",
+                "output": "x" * (MAX_AI_LOG_STRING + 10),
+            }
+        )
+
+        self.assertEqual(value["authorization"], "[redacted]")
+        self.assertEqual(value["deepseek_api_key"], "[redacted]")
+        self.assertTrue(value["output"].endswith("...[truncated]"))
+
+    def test_schema_restricts_segment_ids(self):
+        schema = _json_schema(["seg_01", "seg_02"])
+        segment = schema["properties"]["segments"]["items"]["properties"]
+        evidence = segment["evidence"]["items"]["properties"]
+
+        self.assertEqual(segment["segment_id"]["enum"], ["seg_01", "seg_02"])
+        self.assertEqual(evidence["segment_id"]["enum"], ["seg_01", "seg_02"])
+        self.assertIn("route_file_url", evidence)
+        self.assertNotIn("overlap_start_km", evidence)
+
+    def test_prompt_contains_search_packages_but_no_raw_gpx(self):
+        report = {"route": {"name": "测试路线", "distance_km": 1}}
+        packages = [{"segment_id": "seg_01", "micro_segments": []}]
+        prompt = _prompt(report, packages)
+
+        self.assertIn("原始 GPX 不会提供", prompt)
+        self.assertIn("seg_01", prompt)
+        self.assertNotIn("<gpx", prompt.lower())
+        self.assertNotIn("micro_segments", prompt)
+
+    def test_empty_search_output_triggers_synthesis_request(self):
+        client = DeepSeekClient()
+        client.api_key = "test-key"
+        search_response = {
+            "status": "completed",
+            "output": [
+                {"type": "reasoning", "content": "searched"},
+                {"type": "web_search_call", "id": "search_1"},
+            ],
+            "usage": {"total_tokens": 100},
+        }
+        final_json = {
+            "summary": "检索完成",
+            "segments": [
+                {
+                    "segment_id": "seg_01",
+                    "search_summary": "没有正式证据",
+                    "evidence": [],
+                }
+            ],
+        }
+        synthesis_response = {
+            "status": "completed",
+            "output": [
+                {
+                    "type": "message",
+                    "content": [
+                        {
+                            "type": "output_text",
+                            "text": json.dumps(final_json, ensure_ascii=False),
+                        }
+                    ],
+                }
+            ],
+        }
+        report = {
+            "route": {
+                "name": "测试路线",
+                "source_format": "gpx",
+                "point_count": 2,
+                "distance_km": 1,
+            }
+        }
+        search_package = {
+            "segment_id": "seg_01",
+            "start_km": 0,
+            "end_km": 1,
+        }
+
+        events = []
+        with patch.object(
+            client,
+            "_request",
+            side_effect=[search_response, synthesis_response],
+        ) as request:
+            result = client.search(
+                report,
+                [search_package],
+                event_callback=lambda kind, title, data: events.append(
+                    (kind, title, data)
+                ),
+            )
+
+        self.assertEqual(result, final_json)
+        self.assertEqual(request.call_count, 2)
+        search_payload = request.call_args_list[0].args[0]
+        self.assertNotIn("<gpx", search_payload["input"].lower())
+        synthesis_payload = request.call_args_list[1].args[0]
+        self.assertEqual(synthesis_payload["tool_choice"], "none")
+        self.assertEqual(
+            synthesis_payload["input"][-1]["content"],
+            "Use the completed web-search results above. "
+            "Do not search again. Return the final JSON now. "
+            "Use only these segment_id values: seg_01",
+        )
+        self.assertEqual(
+            [event[0] for event in events],
+            ["raw_response", "synthesis", "raw_response", "normalized"],
         )
 
 

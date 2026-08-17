@@ -82,13 +82,14 @@ geometry. Differences above configured tolerances trigger review.
 
 ## AI Input
 
-Every primary-model request receives two complementary inputs.
+The primary model receives only deterministic, backend-generated search
+packages. The original GPX/KML remains private to the geometry layer.
 
 ### Segment Search Package
 
 ```json
 {
-  "schema_version": "trail-search-package/1.0",
+  "schema_version": "trail-search-package/2.0",
   "route_id": "route_01",
   "segment_id": "seg_04",
   "start_km": 20,
@@ -98,6 +99,14 @@ Every primary-model request receives two complementary inputs.
   "bbox": [120.0, 30.0, 120.3, 30.3],
   "sampled_points": [
     { "latitude": 30.1, "longitude": 120.1, "distance_m": 20000 }
+  ],
+  "micro_segments": [
+    {
+      "id": "micro_0101",
+      "start_m": 20000,
+      "end_m": 20200,
+      "center": { "latitude": 30.11, "longitude": 120.11 }
+    }
   ],
   "place_names": ["麻田岭", "东甸子梁"],
   "terrain": {
@@ -114,12 +123,10 @@ must mark them as unverified.
 
 ### Original Route File
 
-The primary model also receives the original GPX or KML when its API supports
-file input. Otherwise it receives a short-lived, private read tool scoped to
-the analysis job.
-
-Original-file analysis is used for global review and omission detection. It is
-not the source of distance, elevation, slope, or segment metrics.
+The primary model never receives the original GPX/KML, an attachment, or a
+private file-read URL. It may return a public candidate page and an optional
+direct GPX/KML download URL. The backend downloads that candidate file and
+computes overlap against the 200 m analysis grid.
 
 ## Model Adapters
 
@@ -193,12 +200,12 @@ An item can become `admitted` only when it has:
 - A source title
 - A stable page `entity_id`; `track_id` may be null when the source exposes no
   track-specific identifier
-- An activity date, or an explicit `date_unknown`
+- An activity date
 - A target segment
 - A source excerpt
 - A successful excerpt-to-page match
-- No contradiction with backend geometry
-- A supported overlap method
+- A downloadable candidate GPX/KML
+- Backend-computed overlap on the 200 m analysis grid
 
 ### Clue-Only Rules
 
@@ -222,21 +229,17 @@ citing the same route page count once.
 
 ## Overlap Methods
 
-Every candidate declares one overlap method:
+The backend declares the overlap method after processing the candidate file:
 
 ```text
-geometry_verified
-place_and_geometry_supported
-textual_only
+backend_geometry_v1
 ```
 
-- `geometry_verified`: source geometry was retrieved and compared by backend.
-- `place_and_geometry_supported`: source text and known geometry jointly
-  support the target segment.
-- `textual_only`: text names a place or route but geometry is unavailable.
+- `backend_geometry_v1`: candidate geometry was retrieved and compared against
+  contiguous 200 m route units within the configured spatial tolerance.
 
-Only `geometry_verified` and `place_and_geometry_supported` evidence can count
-toward overlap statistics. `textual_only` remains contextual evidence.
+Text-only pages and candidate files without geometric overlap remain clues and
+cannot count toward overlap statistics.
 
 ## Candidate Evidence Protocol
 
@@ -555,8 +558,7 @@ receive route and segment search packages
 
 ### Skill Inputs
 
-- `trail-search-package/1.0`
-- Original GPX/KML attachment or scoped file-read tool
+- `trail-search-package/2.0`
 - Allowed source domains
 - Search time budget
 - Required result Schema

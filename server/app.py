@@ -13,24 +13,74 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict
-from urllib.parse import unquote, urlparse
+from urllib import request as urllib_request
+from urllib.parse import parse_qs, unquote, urlparse
 
-from deepseek_client import DeepSeekClient, merge_ai_result
+from deepseek_client import (
+    DeepSeekClient,
+    merge_ai_result,
+    retrieve_route_file_content,
+)
 from route_engine import analyze_route
+from similarity_engine import apply_library_matches, match_library
+from track_library import TrackLibrary
+
+# #region debug-point A-B-C:job-stages
+def _debug_event(hypothesis_id: str, message: str, data: Dict) -> None:
+    try:
+        payload = json.dumps(
+            {
+                "sessionId": "gpx-result-missing",
+                "runId": os.environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"),
+                "hypothesisId": hypothesis_id,
+                "location": "server/app.py",
+                "msg": "[DEBUG] " + message,
+                "data": data,
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        urllib_request.urlopen(
+            urllib_request.Request(
+                "http://127.0.0.1:7777/event",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            ),
+            timeout=0.5,
+        ).read()
+    except Exception:
+        pass
+# #endregion
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ROOT / ".runtime"
+RUNTIME = Path(os.environ.get("TRAIL_RUNTIME", str(ROOT / ".runtime"))).resolve()
 UPLOADS = RUNTIME / "uploads"
 REPORTS = RUNTIME / "reports"
 AUDIT = RUNTIME / "audit"
+TRACK_LIBRARY_ROOT = RUNTIME / "track-library"
 HOST = os.environ.get("TRAIL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TRAIL_PORT", "4180"))
 AI_MODE = os.environ.get("TRAIL_AI_MODE", "deepseek").strip().lower()
 MAX_BODY_BYTES = 9 * 1024 * 1024
+MAX_AI_LOG_EVENTS = 120
+MAX_AI_LOG_STRING = 12000
+MAX_AI_LOG_PAYLOAD_BYTES = 120000
+REDACTED_AI_FIELDS = {
+    "api_key",
+    "authorization",
+    "deepseek_api_key",
+    "input",
+    "instructions",
+    "prompt",
+    "raw_content",
+    "user",
+}
 
 JOBS: Dict[str, Dict] = {}
 JOBS_LOCK = threading.Lock()
+MOCK_TRACKS: Dict[str, str] = {}
 DEEPSEEK = DeepSeekClient()
+TRACK_LIBRARY = TrackLibrary(TRACK_LIBRARY_ROOT)
 
 STAGES = {
     "queued": (1, 8, 5, "等待分析任务"),
@@ -69,6 +119,58 @@ def _public_job(job: Dict) -> Dict:
     }
 
 
+def _safe_ai_payload(value, depth: int = 0):
+    if depth > 8:
+        return "[depth limit]"
+    if isinstance(value, dict):
+        return {
+            str(key): (
+                "[redacted]"
+                if str(key).lower() in REDACTED_AI_FIELDS
+                else _safe_ai_payload(item, depth + 1)
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_safe_ai_payload(item, depth + 1) for item in value[:100]]
+    if isinstance(value, str):
+        if value == DEEPSEEK.api_key and value:
+            return "[redacted]"
+        if len(value) > MAX_AI_LOG_STRING:
+            return value[:MAX_AI_LOG_STRING] + "\n...[truncated]"
+        return value
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return str(value)[:MAX_AI_LOG_STRING]
+
+
+def _append_ai_log(job_id: str, kind: str, title: str, data: Dict) -> None:
+    safe_data = _safe_ai_payload(data)
+    rendered = json.dumps(safe_data, ensure_ascii=False)
+    if len(rendered.encode("utf-8")) > MAX_AI_LOG_PAYLOAD_BYTES:
+        safe_data = {
+            "truncated": True,
+            "preview": rendered[:MAX_AI_LOG_PAYLOAD_BYTES],
+        }
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if not job:
+            return
+        events = job.setdefault("ai_logs", [])
+        next_id = events[-1]["id"] + 1 if events else 1
+        events.append(
+            {
+                "id": next_id,
+                "time": _now(),
+                "kind": kind,
+                "title": title,
+                "data": safe_data,
+            }
+        )
+        if len(events) > MAX_AI_LOG_EVENTS:
+            del events[:-MAX_AI_LOG_EVENTS]
+
+
 def _set_job(job_id: str, status: str, **changes) -> None:
     stage, total, percent, message = STAGES[status]
     with JOBS_LOCK:
@@ -84,7 +186,19 @@ def _set_job(job_id: str, status: str, **changes) -> None:
         job["updated_at"] = _now()
 
 
-def _mock_ai_result(report: Dict) -> Dict:
+def _mock_gpx(name: str, sampled_points: list) -> str:
+    points = "".join(
+        '<trkpt lat="{latitude}" lon="{longitude}"></trkpt>'.format(**point)
+        for point in sampled_points
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.1"><trk><name>{}</name><trkseg>{}</trkseg></trk></gpx>'
+    ).format(name, points)
+
+
+def _mock_ai_result(report: Dict, search_packages: list) -> Dict:
+    package_map = {package["segment_id"]: package for package in search_packages}
     segments = []
     for index, segment in enumerate(report["segments"]):
         evidence = []
@@ -95,6 +209,19 @@ def _mock_ai_result(report: Dict) -> Dict:
                         HOST, PORT, segment["id"], number + 1
                     )
                 )
+                route_file_url = (
+                    "http://{}:{}/api/mock-track/{}/{}".format(
+                        HOST, PORT, segment["id"], number + 1
+                    )
+                )
+                micro_segments = package_map[segment["id"]]["micro_segments"]
+                mock_points = [micro_segments[0]["start"]] + [
+                    unit["end"] for unit in micro_segments
+                ]
+                MOCK_TRACKS["{}/{}".format(segment["id"], number + 1)] = _mock_gpx(
+                    "本地端到端验证轨迹 {}".format(number + 1),
+                    mock_points,
+                )
                 evidence.append(
                     {
                         "segment_id": segment["id"],
@@ -103,10 +230,9 @@ def _mock_ai_result(report: Dict) -> Dict:
                         "source_title": "本地端到端验证轨迹 {}".format(number + 1),
                         "entity_id": "mock:{}:{}".format(segment["id"], number + 1),
                         "track_id": "mock-{}-{}".format(segment["id"], number + 1),
+                        "route_file_url": route_file_url,
                         "activity_date": "2026-08-01",
                         "direction": "same",
-                        "overlap_start_km": segment["start_km"],
-                        "overlap_end_km": segment["end_km"],
                         "excerpt": "这条公开测试轨迹完整覆盖目标路段。",
                     }
                 )
@@ -124,6 +250,25 @@ def _mock_ai_result(report: Dict) -> Dict:
     return {"summary": "本地 Mock 仅用于端到端验证。", "segments": segments}
 
 
+def _download_and_store_candidate(url: str, candidate: Dict):
+    content, file_name = retrieve_route_file_content(url)
+    record = TRACK_LIBRARY.import_track(
+        content,
+        file_name,
+        activity_date=candidate.get("activity_date"),
+        source_url=candidate.get("source_url"),
+        source_entity_id=candidate.get("entity_id"),
+        source_provider="public_web",
+    )
+    candidate["track_id"] = record["track_id"]
+    return TRACK_LIBRARY.load_points(record)
+
+
+def _match_private_library(search_packages: list) -> Dict:
+    records = TRACK_LIBRARY.list_tracks()
+    return match_library(search_packages, records, TRACK_LIBRARY.load_points)
+
+
 def _process_job(job_id: str) -> None:
     try:
         with JOBS_LOCK:
@@ -132,7 +277,47 @@ def _process_job(job_id: str) -> None:
         content = upload_path.read_text(encoding="utf-8")
 
         _set_job(job_id, "parsing")
+        _append_ai_log(
+            job_id,
+            "stage",
+            "解析路线文件",
+            {"file_name": job["file_name"], "size_chars": len(content)},
+        )
         report, search_packages = analyze_route(content, job["file_name"])
+        _append_ai_log(
+            job_id,
+            "anchors",
+            "地理锚点与检索词",
+            report["search_context"],
+        )
+        _append_ai_log(
+            job_id,
+            "geometry",
+            "路线解析完成",
+            {
+                "route_name": report["route"]["name"],
+                "point_count": report["route"]["point_count"],
+                "distance_km": report["route"]["distance_km"],
+                "segment_count": len(report["segments"]),
+                "micro_segment_count": report["analysis_grid"]["micro_segment_count"],
+                "normalization": report["normalization"],
+            },
+        )
+        # #region debug-point A-B:parse-result
+        _debug_event(
+            "A-B",
+            "Route parsed successfully",
+            {
+                "jobId": job_id,
+                "fileName": job["file_name"],
+                "fileChars": len(content),
+                "pointCount": report["route"]["point_count"],
+                "distanceKm": report["route"]["distance_km"],
+                "segmentCount": len(report["segments"]),
+                "hasElevation": report["route"]["has_elevation"],
+            },
+        )
+        # #endregion
         report_id = "rpt_" + uuid.uuid4().hex[:16]
         report["report_id"] = report_id
         report["job_id"] = job_id
@@ -140,28 +325,130 @@ def _process_job(job_id: str) -> None:
             package["route_id"] = report_id
 
         _set_job(job_id, "geometry_analyzing")
+        initial_library_result = _match_private_library(search_packages)
+        _append_ai_log(
+            job_id,
+            "library",
+            "私有轨迹库预匹配",
+            {
+                "track_count": initial_library_result["library_track_count"],
+                "matched_track_count": initial_library_result["matched_track_count"],
+                "skipped": initial_library_result["skipped"],
+            },
+        )
+        warning = None
         if AI_MODE == "mock":
             _set_job(job_id, "evidence_searching")
-            ai_result = _mock_ai_result(report)
+            _append_ai_log(
+                job_id,
+                "request",
+                "Mock AI 开始",
+                {"model": "deepseek-v4-pro:mock"},
+            )
+            ai_result = _mock_ai_result(report, search_packages)
+            _append_ai_log(job_id, "normalized", "Mock AI 返回", ai_result)
             _set_job(job_id, "evidence_validating")
-            report = merge_ai_result(report, ai_result, "deepseek-v4-pro:mock")
+            report = merge_ai_result(
+                report,
+                ai_result,
+                "deepseek-v4-pro:mock",
+                search_packages,
+            )
+            _append_ai_log(
+                job_id,
+                "admission",
+                "证据规则处理完成",
+                report["evidence_summary"],
+            )
         elif DEEPSEEK.configured:
             _set_job(job_id, "evidence_searching")
-            ai_result = DEEPSEEK.search(report, search_packages, content)
-            _write_json(
-                AUDIT / (job_id + ".json"),
+            _append_ai_log(
+                job_id,
+                "request",
+                "DeepSeek 开始联网搜索",
                 {
-                    "job_id": job_id,
-                    "requested_model": DEEPSEEK.model,
-                    "actual_model": DEEPSEEK.last_model,
-                    "search_packages": search_packages,
-                    "normalized_result": ai_result,
-                    "raw_response": DEEPSEEK.last_response,
-                    "created_at": _now(),
+                    "model": DEEPSEEK.model,
+                    "segments": [item["segment_id"] for item in search_packages],
+                    "search_package_schema": "trail-search-package/2.0",
+                    "raw_gpx_sent": False,
                 },
             )
-            _set_job(job_id, "evidence_validating")
-            report = merge_ai_result(report, ai_result, DEEPSEEK.last_model)
+            # #region debug-point C:search-start
+            _debug_event(
+                "C",
+                "DeepSeek search started",
+                {
+                    "jobId": job_id,
+                    "model": DEEPSEEK.model,
+                    "searchPackageCount": len(search_packages),
+                    "rawGpxSent": False,
+                },
+            )
+            # #endregion
+            try:
+                ai_result = DEEPSEEK.search(
+                    report,
+                    search_packages,
+                    event_callback=lambda kind, title, data: _append_ai_log(
+                        job_id, kind, title, data
+                    ),
+                )
+                _write_json(
+                    AUDIT / (job_id + ".json"),
+                    {
+                        "job_id": job_id,
+                        "requested_model": DEEPSEEK.model,
+                        "actual_model": DEEPSEEK.last_model,
+                        "search_packages": search_packages,
+                        "normalized_result": ai_result,
+                        "raw_response": DEEPSEEK.last_response,
+                        "created_at": _now(),
+                    },
+                )
+                _set_job(job_id, "evidence_validating")
+                report = merge_ai_result(
+                    report,
+                    ai_result,
+                    DEEPSEEK.last_model,
+                    search_packages,
+                    route_file_loader=_download_and_store_candidate,
+                )
+                _append_ai_log(
+                    job_id,
+                    "admission",
+                    "证据规则处理完成",
+                    report["evidence_summary"],
+                )
+            except Exception as ai_error:
+                report["provenance"]["ai_status"] = "failed"
+                report["provenance"]["ai_error"] = str(ai_error)
+                report["overall"] = {
+                    "conclusion": "路线几何已完成，公开轨迹证据检索失败",
+                    "summary": "距离、高程与分段数据可用；AI 证据未写入本报告。",
+                    "priority_segment_id": report["segments"][0]["id"],
+                }
+                warning = "DeepSeek 检索失败，当前展示确定性几何结果"
+                _append_ai_log(
+                    job_id,
+                    "error",
+                    "AI 检索失败",
+                    {
+                        "error_type": type(ai_error).__name__,
+                        "message": str(ai_error),
+                    },
+                )
+                # #region debug-point C:graceful-degradation
+                _debug_event(
+                    "C",
+                    "AI failed; geometry report retained",
+                    {
+                        "jobId": job_id,
+                        "errorType": type(ai_error).__name__,
+                        "errorMessage": str(ai_error),
+                        "segmentCount": len(report["segments"]),
+                    },
+                )
+                # #endregion
         else:
             report["provenance"]["ai_status"] = "not_configured"
             report["overall"] = {
@@ -169,13 +456,43 @@ def _process_job(job_id: str) -> None:
                 "summary": "后台未读取到 DEEPSEEK_API_KEY，本报告不包含 AI 轨迹证据。",
                 "priority_segment_id": report["segments"][0]["id"],
             }
+            _append_ai_log(
+                job_id,
+                "error",
+                "DeepSeek 未配置",
+                {"message": "当前只生成路线几何结果"},
+            )
+
+        library_result = _match_private_library(search_packages)
+        report = apply_library_matches(report, library_result)
+        _append_ai_log(
+            job_id,
+            "library",
+            "私有轨迹库比对完成",
+            {
+                "track_count": library_result["library_track_count"],
+                "matched_track_count": library_result["matched_track_count"],
+                "skipped": library_result["skipped"],
+                "matches": [
+                    {
+                        "track_id": item["track"]["track_id"],
+                        "name": item["track"]["name"],
+                        "matched_segments": len(item["segments"]),
+                    }
+                    for item in library_result["matches"]
+                ],
+            },
+        )
 
         _set_job(job_id, "report_building")
         report["provenance"]["generated_at"] = _now()
         _write_json(REPORTS / (report_id + ".json"), report)
-        warning = None
         if report["provenance"]["ai_status"] == "not_configured":
-            warning = "DeepSeek 未配置，当前只展示确定性几何结果"
+            warning = (
+                "DeepSeek 未配置，已展示私有轨迹库与确定性几何结果"
+                if report["route_library"]["matched_track_count"]
+                else "DeepSeek 未配置，当前只展示确定性几何结果"
+            )
         _set_job(
             job_id,
             "succeeded",
@@ -183,7 +500,25 @@ def _process_job(job_id: str) -> None:
             report=report,
             warning=warning,
         )
+        _append_ai_log(
+            job_id,
+            "complete",
+            "报告生成完成",
+            {"report_id": report_id, "warning": warning},
+        )
     except Exception as error:
+        # #region debug-point A-B-C:job-failed
+        _debug_event(
+            "A-B-C",
+            "Analysis job failed",
+            {
+                "jobId": job_id,
+                "errorType": type(error).__name__,
+                "errorMessage": str(error),
+                "statusBeforeFailure": JOBS.get(job_id, {}).get("status"),
+            },
+        )
+        # #endregion
         traceback.print_exc()
         _set_job(
             job_id,
@@ -193,6 +528,12 @@ def _process_job(job_id: str) -> None:
                 "message": str(error),
                 "retryable": True,
             },
+        )
+        _append_ai_log(
+            job_id,
+            "error",
+            "任务失败",
+            {"error_type": type(error).__name__, "message": str(error)},
         )
 
 
@@ -229,7 +570,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-        if parsed.path != "/api/analyze":
+        if parsed.path not in {"/api/analyze", "/api/library/tracks"}:
             self._error(HTTPStatus.NOT_FOUND, "NOT_FOUND", "接口不存在")
             return
         content_length = int(self.headers.get("Content-Length", "0"))
@@ -258,6 +599,25 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if parsed.path == "/api/library/tracks":
+            try:
+                record = TRACK_LIBRARY.import_track(
+                    content,
+                    Path(file_name).name,
+                    activity_date=payload.get("activity_date"),
+                    source_url=payload.get("source_url"),
+                    source_entity_id=payload.get("source_entity_id"),
+                )
+            except ValueError as error:
+                self._error(
+                    HTTPStatus.BAD_REQUEST,
+                    "INVALID_LIBRARY_TRACK",
+                    str(error),
+                )
+                return
+            self._json(record, HTTPStatus.OK if record["duplicate"] else HTTPStatus.CREATED)
+            return
+
         job_id = "job_" + uuid.uuid4().hex[:16]
         upload_path = UPLOADS / (job_id + Path(file_name).suffix.lower())
         upload_path.parent.mkdir(parents=True, exist_ok=True)
@@ -271,6 +631,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             "report_id": None,
             "error": None,
             "warning": None,
+            "ai_logs": [],
             "updated_at": _now(),
         }
         with JOBS_LOCK:
@@ -283,6 +644,11 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
         if path == "/api/health":
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            return
+        if path == "/api/library/tracks":
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -317,8 +683,36 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 }
             )
             return
-        if path.startswith("/api/jobs/"):
-            job_id = path.rsplit("/", 1)[-1]
+        if path == "/api/library/tracks":
+            tracks = TRACK_LIBRARY.list_tracks()
+            self._json({"count": len(tracks), "tracks": tracks})
+            return
+        job_parts = path.strip("/").split("/")
+        if (
+            len(job_parts) == 4
+            and job_parts[:2] == ["api", "jobs"]
+            and job_parts[3] == "logs"
+        ):
+            job_id = job_parts[2]
+            try:
+                after = max(0, int(parse_qs(parsed.query).get("after", ["0"])[0]))
+            except ValueError:
+                after = 0
+            with JOBS_LOCK:
+                job = JOBS.get(job_id)
+                events = (
+                    [event for event in job.get("ai_logs", []) if event["id"] > after]
+                    if job
+                    else None
+                )
+                status = job.get("status") if job else None
+            if events is None:
+                self._error(HTTPStatus.NOT_FOUND, "JOB_NOT_FOUND", "任务不存在")
+            else:
+                self._json({"job_id": job_id, "status": status, "events": events})
+            return
+        if len(job_parts) == 3 and job_parts[:2] == ["api", "jobs"]:
+            job_id = job_parts[2]
             with JOBS_LOCK:
                 job = JOBS.get(job_id)
                 response = _public_job(job) if job else None
@@ -343,6 +737,18 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             ).encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path.startswith("/api/mock-track/") and AI_MODE == "mock":
+            key = path.removeprefix("/api/mock-track/")
+            body = MOCK_TRACKS.get(key, "").encode("utf-8")
+            if not body:
+                self._error(HTTPStatus.NOT_FOUND, "MOCK_TRACK_NOT_FOUND", "轨迹不存在")
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/gpx+xml; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -377,6 +783,7 @@ def main() -> None:
     UPLOADS.mkdir(parents=True, exist_ok=True)
     REPORTS.mkdir(parents=True, exist_ok=True)
     AUDIT.mkdir(parents=True, exist_ok=True)
+    TRACK_LIBRARY_ROOT.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer((HOST, PORT), TrailRequestHandler)
     print("Trail True Graph running at http://{}:{}/".format(HOST, PORT))
     print(

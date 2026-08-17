@@ -69,11 +69,18 @@
     }
 
     .prototype-shell {
-      width: min(100%, 393px);
+      width: min(100%, 1047px);
       position: relative;
+      display: grid;
+      grid-template-columns: 393px minmax(420px, 620px);
+      grid-template-rows: auto 852px;
+      gap: 0 var(--space-4);
+      align-items: start;
     }
 
     .prototype-label {
+      grid-column: 1;
+      grid-row: 1;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -107,6 +114,8 @@
     }
 
     .phone {
+      grid-column: 1;
+      grid-row: 2;
       width: 393px;
       height: 852px;
       position: relative;
@@ -115,6 +124,185 @@
       border-radius: 46px;
       background: var(--paper);
       box-shadow: var(--shadow), 0 0 0 1px rgba(255,255,255,.4);
+    }
+
+    .ai-log-panel {
+      height: 852px;
+      min-width: 0;
+      grid-column: 2;
+      grid-row: 2;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 8px;
+      color: #e8ece8;
+      background: #171a18;
+      box-shadow: 0 21px 55px rgba(23,26,24,.18);
+    }
+
+    .ai-log-head {
+      min-height: 55px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding: 0 var(--space-2);
+      border-bottom: 1px solid rgba(255,255,255,.1);
+      background: #202421;
+    }
+
+    .ai-log-heading {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+
+    .ai-log-live {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #6d967e;
+      box-shadow: 0 0 0 4px rgba(109,150,126,.12);
+    }
+
+    .ai-log-live.active {
+      background: #8fbd99;
+      animation: log-pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes log-pulse {
+      50% { opacity: .45; }
+    }
+
+    .ai-log-title {
+      display: grid;
+      gap: 2px;
+    }
+
+    .ai-log-title strong {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: var(--font-body);
+      letter-spacing: 0;
+    }
+
+    .ai-log-title span {
+      overflow: hidden;
+      color: #9da49f;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: var(--font-assist);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ai-log-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .ai-log-action {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      color: #bbc2bd;
+      background: transparent;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: var(--font-body);
+      cursor: pointer;
+    }
+
+    .ai-log-action:hover,
+    .ai-log-action[aria-pressed="true"] {
+      color: white;
+      background: rgba(255,255,255,.08);
+    }
+
+    .ai-log-stream {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-color: #626a64 transparent;
+      scrollbar-width: thin;
+    }
+
+    .ai-log-empty {
+      padding: var(--space-3);
+      color: #8d948f;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: var(--font-body);
+      line-height: 1.7;
+    }
+
+    .ai-log-event {
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+
+    .ai-log-event summary {
+      min-height: 55px;
+      display: grid;
+      grid-template-columns: 55px minmax(0, 1fr) auto;
+      gap: var(--space-1);
+      align-items: center;
+      padding: 0 var(--space-2);
+      list-style: none;
+      cursor: pointer;
+    }
+
+    .ai-log-event summary::-webkit-details-marker { display: none; }
+
+    .ai-log-time,
+    .ai-log-kind {
+      color: #7f8882;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: var(--font-assist);
+    }
+
+    .ai-log-event-title {
+      overflow: hidden;
+      color: #e8ece8;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: var(--font-body);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ai-log-kind { text-transform: uppercase; }
+    .ai-log-event[data-kind="error"] .ai-log-kind { color: #e88475; }
+    .ai-log-event[data-kind="complete"] .ai-log-kind,
+    .ai-log-event[data-kind="admission"] .ai-log-kind { color: #8fbd99; }
+    .ai-log-event[data-kind="raw_response"] .ai-log-kind,
+    .ai-log-event[data-kind="normalized"] .ai-log-kind { color: #d1ad61; }
+
+    .ai-log-json {
+      margin: 0;
+      padding: 0 var(--space-2) var(--space-2) 76px;
+      overflow-x: auto;
+      color: #b9c1bb;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: var(--font-assist);
+      line-height: 1.65;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .ai-log-foot {
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding: 0 var(--space-2);
+      border-top: 1px solid rgba(255,255,255,.1);
+      color: #7f8882;
+      background: #202421;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      font-size: var(--font-assist);
     }
 
     .phone::before {
@@ -623,6 +811,12 @@
       cursor: pointer;
     }
 
+    .history-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
     .history-scroll {
       display: flex;
       gap: var(--space-2);
@@ -1049,6 +1243,11 @@
       line-height: 1;
     }
 
+    .decision-panel.unknown {
+      background: var(--gray-500);
+      box-shadow: 0 16px 36px rgba(23,26,24,.12);
+    }
+
     .decision-title {
       display: block;
       max-width: 280px;
@@ -1273,6 +1472,8 @@
       pointer-events: none;
       transform: translateX(-50%);
     }
+
+    .track-interruption[hidden] { display: none; }
 
     .track-interruption svg {
       width: 13px;
@@ -1792,6 +1993,15 @@
       }
     }
 
+    @media (max-width: 999px) {
+      .prototype-shell {
+        width: min(100%, 393px);
+        display: block;
+      }
+
+      .ai-log-panel { display: none; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         scroll-behavior: auto !important;
@@ -1867,6 +2077,7 @@
             </div>
           </div>
           <input id="route-file" type="file" accept=".gpx,.kml" hidden>
+          <input id="library-file" type="file" accept=".gpx,.kml" multiple hidden>
 
           <button class="live-track-row" id="live-track">
             <span class="live-icon">◎</span>
@@ -1880,7 +2091,10 @@
           <section class="history-section" aria-label="历史查询">
             <div class="history-head">
               <h3>历史查询</h3>
-              <button class="history-all" id="history-all">查看全部</button>
+              <div class="history-actions">
+                <button class="history-all" id="library-import">导入轨迹</button>
+                <button class="history-all" id="history-all">查看全部</button>
+              </div>
             </div>
             <div class="history-scroll" role="group" aria-label="历史路线，可横向滑动浏览" tabindex="0">
               <button class="history-card" data-history-report>
@@ -1957,7 +2171,7 @@
                 aria-controls="track-evidence-sheet"
                 aria-expanded="false"
               >
-                <span id="analyzed-track-count">已分析 0 条轨迹</span> <span aria-hidden="true">›</span>
+                <span id="analyzed-track-count">暂未找到相关线索</span> <span aria-hidden="true">›</span>
               </button>
               <strong class="route-name" id="report-route-name">高山穿越示例路线</strong>
               <span class="route-meta" id="report-route-meta">32.6 km · 累计爬升 2,840 m</span>
@@ -2156,24 +2370,62 @@
           <div class="track-evidence-stats" aria-label="轨迹证据汇总">
             <div class="track-evidence-stat">
               <strong id="track-total-count">0 条</strong>
-              <span>全部轨迹</span>
+              <span>相关线索</span>
             </div>
             <div class="track-evidence-stat">
               <strong id="track-recent-count">0 条</strong>
-              <span>近一年</span>
+              <span>可核验轨迹</span>
             </div>
             <div class="track-evidence-stat">
-              <strong id="track-overlap-count">8 条</strong>
-              <span id="track-overlap-segment">重合 20–25 km</span>
+              <strong id="track-overlap-count">0 条</strong>
+              <span id="track-overlap-segment">近一年</span>
             </div>
           </div>
-          <span class="track-evidence-list-label">目标段重合记录</span>
+          <span class="track-evidence-list-label">公开来源</span>
           <div class="track-evidence-records" id="track-evidence-records"></div>
         </section>
       </div>
 
       <div class="toast" role="status" aria-live="polite"></div>
     </section>
+
+    <aside class="ai-log-panel" aria-label="AI 实时日志">
+      <header class="ai-log-head">
+        <div class="ai-log-heading">
+          <i class="ai-log-live" id="ai-log-live" aria-hidden="true"></i>
+          <span class="ai-log-title">
+            <strong>AI LIVE LOG</strong>
+            <span id="ai-log-job">等待分析任务</span>
+          </span>
+        </div>
+        <div class="ai-log-actions">
+          <button
+            class="ai-log-action"
+            id="ai-log-follow"
+            type="button"
+            title="暂停自动滚动"
+            aria-label="暂停自动滚动"
+            aria-pressed="false"
+          >Ⅱ</button>
+          <button
+            class="ai-log-action"
+            id="ai-log-clear"
+            type="button"
+            title="清空当前显示"
+            aria-label="清空当前显示"
+          >⌫</button>
+        </div>
+      </header>
+      <div class="ai-log-stream" id="ai-log-stream" aria-live="polite">
+        <p class="ai-log-empty" id="ai-log-empty">
+          上传路线后，这里会显示 DeepSeek 搜索、原始返回、最终 JSON 和证据处理结果。
+        </p>
+      </div>
+      <footer class="ai-log-foot">
+        <span id="ai-log-status">IDLE</span>
+        <span>500 ms polling · secrets redacted</span>
+      </footer>
+    </aside>
   </main>
 
   <script>
@@ -2182,6 +2434,8 @@
       const dots = [...document.querySelectorAll(".flow-dot")];
       const toast = document.querySelector(".toast");
       const fileInput = document.querySelector("#route-file");
+      const libraryFileInput = document.querySelector("#library-file");
+      const libraryImport = document.querySelector("#library-import");
       const analysisSteps = [...document.querySelectorAll(".analysis-step")];
       const analysisBar = document.querySelector("#analysis-bar");
       const analysisPercent = document.querySelector("#analysis-percent");
@@ -2225,14 +2479,27 @@
       const analyzedTrackCount = document.querySelector("#analyzed-track-count");
       const reportRouteName = document.querySelector("#report-route-name");
       const reportRouteMeta = document.querySelector("#report-route-meta");
+      const decisionPanel = document.querySelector(".decision-panel");
       const decisionTitle = document.querySelector("#decision-title");
+      const aiLogLive = document.querySelector("#ai-log-live");
+      const aiLogJob = document.querySelector("#ai-log-job");
+      const aiLogFollow = document.querySelector("#ai-log-follow");
+      const aiLogClear = document.querySelector("#ai-log-clear");
+      const aiLogStream = document.querySelector("#ai-log-stream");
+      const aiLogEmpty = document.querySelector("#ai-log-empty");
+      const aiLogStatus = document.querySelector("#ai-log-status");
       const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       let current = "input";
       let currentModel = "deepseek-v4-pro";
       let activeRiskSegment = 3;
       let activeJobId = null;
       let activeReport = null;
+      let clueRecords = [];
       let analysisTimers = [];
+      let aiLogTimer = null;
+      let aiLogCursor = 0;
+      let aiLogFollowEnabled = true;
+      let aiLogJobId = null;
       let toastTimer;
       let riskScrollTimer;
       let riskInitializeTimer;
@@ -2402,21 +2669,22 @@
         if (!evidence || !segment) return;
 
         const summary = activeReport?.evidence_summary;
-        trackTotalCount.textContent = `${summary?.admitted_count ?? 0} 条`;
-        trackRecentCount.textContent = `${summary?.recent_count ?? 0} 条`;
-        trackOverlapCount.textContent = `${evidence.overlapCount} 条`;
-        trackOverlapSegment.textContent = `重合 ${segment.distance}`;
+        trackTotalCount.textContent = `${summary?.candidate_count ?? 0} 条`;
+        trackRecentCount.textContent = `${summary?.admitted_count ?? 0} 条`;
+        trackOverlapCount.textContent = `${summary?.recent_count ?? 0} 条`;
+        trackOverlapSegment.textContent = "近一年";
         trackEvidenceRecords.replaceChildren();
 
-        if (!evidence.records.length) {
+        const records = evidence.records.length ? evidence.records : clueRecords;
+        if (!records.length) {
           const empty = document.createElement("p");
           empty.className = "track-evidence-empty";
-          empty.textContent = "当前分段没有重合轨迹记录。";
+          empty.textContent = "暂时没有找到相关公开记录。";
           trackEvidenceRecords.append(empty);
           return;
         }
 
-        evidence.records.forEach((record) => {
+        records.forEach((record) => {
           const row = document.createElement(record.url ? "a" : "div");
           row.className = "track-evidence-record";
           if (record.url) {
@@ -2429,20 +2697,22 @@
           const icon = document.createElement("i");
           icon.className = "track-evidence-direction-icon";
           icon.setAttribute("aria-hidden", "true");
-          icon.textContent = record.direction === "同向" ? "↗" : "↙";
+          icon.textContent = record.status === "线索"
+            ? "·"
+            : record.direction === "同向" ? "↗" : "↙";
 
           const copy = document.createElement("div");
           copy.className = "track-evidence-record-copy";
           const heading = document.createElement("strong");
-          heading.textContent = `${record.date || "日期未知"} · ${record.type}`;
+          heading.textContent = record.heading || `${record.date || "日期未知"} · ${record.type}`;
           const detail = document.createElement("span");
-          detail.textContent = record.range
+          detail.textContent = record.detail || (record.range
             ? `重合 ${record.range} · ${record.length}`
-            : record.sourceTitle || "文字证据";
+            : record.sourceTitle || "相关公开页面");
           copy.append(heading, detail);
 
           const direction = document.createElement("span");
-          direction.textContent = record.direction;
+          direction.textContent = record.status || record.direction;
           row.append(icon, copy, direction);
           trackEvidenceRecords.append(row);
         });
@@ -2511,6 +2781,99 @@
         analysisTimers = [];
       };
 
+      const resetAiLog = (jobId = null) => {
+        clearTimeout(aiLogTimer);
+        aiLogTimer = null;
+        aiLogCursor = 0;
+        aiLogJobId = jobId;
+        aiLogStream.querySelectorAll(".ai-log-event").forEach((node) => node.remove());
+        aiLogEmpty.hidden = false;
+        aiLogJob.textContent = jobId || "正在创建任务";
+        aiLogStatus.textContent = jobId ? "CONNECTING" : "UPLOADING";
+        aiLogLive.classList.toggle("active", Boolean(jobId));
+      };
+
+      const appendAiLogEvents = (events) => {
+        if (!events.length) return;
+        aiLogEmpty.hidden = true;
+        events.forEach((event) => {
+          aiLogCursor = Math.max(aiLogCursor, event.id);
+          const item = document.createElement("details");
+          item.className = "ai-log-event";
+          item.dataset.kind = event.kind;
+          item.open = ["raw_response", "normalized", "error"].includes(event.kind);
+
+          const summary = document.createElement("summary");
+          const time = document.createElement("time");
+          time.className = "ai-log-time";
+          time.dateTime = event.time;
+          time.textContent = new Date(event.time).toLocaleTimeString("zh-CN", {
+            hour12: false,
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          });
+          const title = document.createElement("strong");
+          title.className = "ai-log-event-title";
+          title.textContent = event.title;
+          const kind = document.createElement("span");
+          kind.className = "ai-log-kind";
+          kind.textContent = event.kind;
+          summary.append(time, title, kind);
+
+          const body = document.createElement("pre");
+          body.className = "ai-log-json";
+          body.textContent = JSON.stringify(event.data, null, 2);
+          item.append(summary, body);
+          aiLogStream.append(item);
+        });
+        if (aiLogFollowEnabled) {
+          aiLogStream.scrollTop = aiLogStream.scrollHeight;
+        }
+      };
+
+      const pollAiLogs = async (jobId, finalPass = false) => {
+        if (aiLogJobId !== jobId) return;
+        try {
+          const response = await fetch(
+            `/api/jobs/${encodeURIComponent(jobId)}/logs?after=${aiLogCursor}`,
+            { cache: "no-store" }
+          );
+          if (!response.ok) {
+            if (response.status === 404) {
+              aiLogStatus.textContent = "LOG UNAVAILABLE";
+              aiLogLive.classList.remove("active");
+              return;
+            }
+            throw new Error("日志接口不可用");
+          }
+          const payload = await response.json();
+          appendAiLogEvents(payload.events || []);
+          aiLogStatus.textContent = String(payload.status || "running").toUpperCase();
+          const terminal = ["succeeded", "failed"].includes(payload.status);
+          if (terminal && finalPass) {
+            aiLogLive.classList.remove("active");
+            return;
+          }
+          aiLogTimer = setTimeout(
+            () => pollAiLogs(jobId, terminal),
+            terminal ? 700 : 500
+          );
+        } catch (error) {
+          aiLogStatus.textContent = "RECONNECTING";
+          aiLogTimer = setTimeout(() => pollAiLogs(jobId, finalPass), 1000);
+        }
+      };
+
+      const startAiLogPolling = (jobId) => {
+        if (!jobId) return;
+        if (aiLogJobId !== jobId) resetAiLog(jobId);
+        clearTimeout(aiLogTimer);
+        aiLogLive.classList.add("active");
+        aiLogJob.textContent = jobId;
+        pollAiLogs(jobId);
+      };
+
       const openModelMenu = () => {
         modelMenu.classList.add("open");
         modelSelector.setAttribute("aria-expanded", "true");
@@ -2543,6 +2906,7 @@
 
       const priorityColor = {
         normal: "#6d967e",
+        unknown: "#626a64",
         elevated: "#c38a24",
         high: "#d46b43",
         highest: "#bd3c2f"
@@ -2550,6 +2914,7 @@
 
       const priorityLabel = {
         normal: "事实记录",
+        unknown: "待核实",
         elevated: "需要核验",
         high: "重点核验",
         highest: "最高优先级"
@@ -2684,7 +3049,8 @@
         finishMarker.style.left = `${routeX(routeLength)}px`;
         startMarker.setAttribute("aria-label", "起点，0公里");
         finishMarker.setAttribute("aria-label", `终点，${routeLength}公里`);
-        document.querySelector(".track-interruption")?.classList.remove("visible");
+        const interruption = document.querySelector(".track-interruption");
+        if (interruption) interruption.hidden = true;
 
         routeCheckpoints = report.profile.markers
           .filter((marker) => marker.type === "checkpoint")
@@ -2717,8 +3083,24 @@
             : "暂无高程"
         }`;
         decisionTitle.textContent = report.overall.conclusion;
-        const admittedCount = report.evidence_summary.admitted_count || 0;
-        analyzedTrackCount.textContent = `已分析 ${admittedCount} 条轨迹`;
+        decisionPanel.classList.toggle(
+          "unknown",
+          report.segments.every(
+            (segment) => segment.route_status === "insufficient_evidence"
+          )
+        );
+        const candidateCount = report.evidence_summary.candidate_count
+          ?? report.evidence_summary.clue_count
+          ?? 0;
+        const admittedCount = report.evidence_summary.admitted_count ?? 0;
+        const clueCount = report.evidence_summary.clue_count ?? 0;
+        analyzedTrackCount.textContent = admittedCount
+          ? `已比对 ${admittedCount} 条轨迹${
+              clueCount ? ` · ${clueCount} 条线索` : ""
+            }`
+          : candidateCount
+            ? `找到 ${candidateCount} 条相关线索`
+            : "暂未找到相关线索";
         riskSegmentData = report.segments.map((segment) => ({
           id: segment.id,
           distance: `${segment.start_km}–${segment.end_km} km`,
@@ -2731,7 +3113,7 @@
           color: priorityColor[segment.priority] || priorityColor.normal
         }));
         trackEvidenceData = report.segments.map((segment) => {
-          const records = report.evidence
+          const records = (report.evidence || [])
             .filter((item) => item.segment_id === segment.id)
             .map((item) => {
               const overlap = item.overlap;
@@ -2754,6 +3136,14 @@
             records
           };
         });
+        clueRecords = (report.clues || []).map((clue) => ({
+          heading: clue.source.title || "相关公开页面",
+          detail: clue.excerpt || "这条记录还缺少日期或明确的重合路段。",
+          status: "线索",
+          direction: "未知",
+          url: clue.source.url,
+          sourceTitle: clue.source.title
+        }));
         const geometry = renderProfile(report);
         renderRouteControls(report, geometry);
         const priorityId = report.overall.priority_segment_id;
@@ -3128,6 +3518,7 @@
       const runAnalysis = async (file) => {
         clearAnalysisTimers();
         activeJobId = null;
+        resetAiLog();
         document.querySelector("#analysis-file").textContent = `${file.name} · 正在上传`;
         analysisSteps.forEach((step, index) => {
           step.classList.toggle("active", index === 0);
@@ -3154,6 +3545,7 @@
             throw new Error(payload.error?.message || "路线上传失败");
           }
           activeJobId = payload.job_id;
+          startAiLogPolling(activeJobId);
           updateAnalysisProgress(payload.progress);
           pollAnalysisJob(activeJobId);
         } catch (error) {
@@ -3161,9 +3553,53 @@
         }
       };
 
+      const importLibraryFiles = async (files) => {
+        let imported = 0;
+        let duplicates = 0;
+        for (const file of files) {
+          const ext = file.name.split(".").pop()?.toLowerCase();
+          if (!["gpx", "kml"].includes(ext)) continue;
+          const response = await fetch("/api/library/tracks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              file_name: file.name,
+              content: await file.text()
+            })
+          });
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(payload.error?.message || `${file.name} 导入失败`);
+          }
+          if (payload.duplicate) duplicates += 1;
+          else imported += 1;
+        }
+        showToast(
+          `轨迹库新增 ${imported} 条${
+            duplicates ? ` · 已存在 ${duplicates} 条` : ""
+          }`
+        );
+      };
+
       modelSelector.addEventListener("click", () => {
         if (modelMenu.classList.contains("open")) closeModelMenu();
         else openModelMenu();
+      });
+      aiLogFollow.addEventListener("click", () => {
+        aiLogFollowEnabled = !aiLogFollowEnabled;
+        aiLogFollow.setAttribute("aria-pressed", String(!aiLogFollowEnabled));
+        aiLogFollow.setAttribute(
+          "aria-label",
+          aiLogFollowEnabled ? "暂停自动滚动" : "继续自动滚动"
+        );
+        aiLogFollow.title = aiLogFollowEnabled ? "暂停自动滚动" : "继续自动滚动";
+        aiLogFollow.textContent = aiLogFollowEnabled ? "Ⅱ" : "▶";
+        if (aiLogFollowEnabled) aiLogStream.scrollTop = aiLogStream.scrollHeight;
+      });
+      aiLogClear.addEventListener("click", () => {
+        aiLogStream.querySelectorAll(".ai-log-event").forEach((node) => node.remove());
+        aiLogEmpty.hidden = false;
+        aiLogEmpty.textContent = "当前显示已清空；后续新日志仍会继续出现。";
       });
       modelOptions.forEach((option) => {
         option.addEventListener("click", () => selectModel(option.dataset.model));
@@ -3182,6 +3618,18 @@
       });
       document.querySelector("#history-all").addEventListener("click", () => {
         showToast("当前展示最近 3 条查询记录");
+      });
+      libraryImport.addEventListener("click", () => libraryFileInput.click());
+      libraryFileInput.addEventListener("change", async () => {
+        const files = [...(libraryFileInput.files || [])];
+        if (!files.length) return;
+        try {
+          await importLibraryFiles(files);
+        } catch (error) {
+          showToast(error.message || "历史轨迹导入失败");
+        } finally {
+          libraryFileInput.value = "";
+        }
       });
       historyScroll.addEventListener("pointerdown", (event) => {
         if (event.pointerType === "touch") return;
@@ -3499,7 +3947,9 @@
               { cache: "no-store" }
             );
             if (!response.ok) throw new Error("报告不存在");
-            applyReport(await response.json());
+            const report = await response.json();
+            applyReport(report);
+            startAiLogPolling(report.job_id);
             initial = "report";
           } catch (error) {
             showToast(error.message || "报告恢复失败");
@@ -3510,7 +3960,13 @@
         if (!["input", "report"].includes(initial)) initial = "input";
         current = initial;
         screens.forEach((screen) => {
+          clearScreenTransitionClasses(screen);
+          screen.classList.add("preparing");
           screen.classList.toggle("active", screen.dataset.screen === initial);
+        });
+        void document.querySelector(`.screen[data-screen="${initial}"]`)?.offsetWidth;
+        requestAnimationFrame(() => {
+          screens.forEach((screen) => screen.classList.remove("preparing"));
         });
         dots.forEach((dot) => {
           dot.classList.toggle("active", dot.dataset.dot === initial);
