@@ -7,8 +7,10 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional, Sequence
 
 try:
+    from report_semantics import refresh_report_semantics
     from route_engine import RoutePoint
 except ModuleNotFoundError:
+    from .report_semantics import refresh_report_semantics
     from .route_engine import RoutePoint
 
 OVERLAP_TOLERANCE_M = 80.0
@@ -269,19 +271,10 @@ def apply_library_matches(report: Dict, result: Dict) -> Dict:
         }
         if len(continuous_ids) >= 2 and recent_ids:
             status = "confirmed_traversed"
-            conclusion = "有重复通过记录"
-            summary = "私有轨迹库中有多条轨迹连续覆盖这一段。"
-            priority = "normal"
         elif track_ids:
             status = "partially_supported"
-            conclusion = "找到部分对应轨迹"
-            summary = "私有轨迹库中有轨迹覆盖这一段的部分或大部分。"
-            priority = "elevated"
         else:
             status = segment.get("route_status", "insufficient_evidence")
-            conclusion = segment.get("conclusion", "暂时没找到对应轨迹")
-            summary = segment.get("summary", "这一段暂时没有找到能对上的轨迹。")
-            priority = segment.get("priority", "unknown")
         latest = max(
             (
                 item["activity"]["date"]
@@ -291,9 +284,6 @@ def apply_library_matches(report: Dict, result: Dict) -> Dict:
             default=None,
         )
         segment["route_status"] = status
-        segment["conclusion"] = conclusion
-        segment["summary"] = summary
-        segment["priority"] = priority
         covered_units = {
             unit_id
             for item in items
@@ -352,48 +342,4 @@ def apply_library_matches(report: Dict, result: Dict) -> Dict:
         "latest_activity_date": max(matched_dates, default=None),
         "skipped_track_count": len(result["skipped"]),
     }
-    ranked = sorted(
-        report["segments"],
-        key=lambda item: (
-            {
-                "possible_no_route": 4,
-                "insufficient_evidence": 3,
-                "partially_supported": 2,
-                "confirmed_traversed": 1,
-            }.get(item["route_status"], 0),
-            item["terrain"].get("max_slope_percent") or 0,
-            item["terrain"].get("descent_m") or 0,
-        ),
-        reverse=True,
-    )
-    priority = ranked[0]
-    if all(
-        item["route_status"] == "insufficient_evidence"
-        for item in report["segments"]
-    ):
-        conclusion = "暂时没找到能和这条路线完整对上的轨迹"
-    elif any(
-        item["route_status"] == "confirmed_traversed"
-        for item in report["segments"]
-    ):
-        conclusion = "部分路段有多条轨迹连续通过"
-    else:
-        conclusion = "找到部分与路线对应的历史轨迹"
-    report["overall"] = {
-        "conclusion": conclusion,
-        "summary": "{} km–{} km：{}".format(
-            priority["start_km"],
-            priority["end_km"],
-            priority["summary"],
-        ),
-        "priority_segment_id": priority["id"],
-    }
-    evidence_summary["priority_segment_admitted_count"] = len(
-        {
-            item["source"].get("track_id") or item["source"].get("entity_id")
-            for item in evidence
-            if item["segment_id"] == priority["id"]
-            and item.get("status") == "admitted"
-        }
-    )
-    return report
+    return refresh_report_semantics(report)

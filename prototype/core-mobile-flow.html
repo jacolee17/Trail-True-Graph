@@ -2041,7 +2041,7 @@
           </svg>
           <h1>你的轨迹<br>有没有人走过</h1>
           <div class="hero-support">
-            <p class="lead">AI 交叉分析轨迹数据库和等高线，分析分段路况、坡度和风险</p>
+            <p class="lead">AI 交叉分析轨迹数据库和等高线，核对分段路况、坡度和轨迹证据</p>
           </div>
 
           <div class="source-card">
@@ -2101,7 +2101,7 @@
                 <span class="history-date">最近分析 · 08/14</span>
                 <strong class="history-name">高山穿越示例路线</strong>
                 <span class="history-meta">32.6 km · 爬升 2,840 m</span>
-                <span class="history-result">不建议直接通过</span>
+                <span class="history-result">存在待核实路段</span>
               </button>
               <button class="history-card caution" data-history-report>
                 <span class="history-date">08/09</span>
@@ -2147,7 +2147,7 @@
             <div class="analysis-step active"><i class="step-mark">1</i><span>解析路线与海拔</span></div>
             <div class="analysis-step"><i class="step-mark">2</i><span>核对历史轨迹证据</span></div>
             <div class="analysis-step"><i class="step-mark">3</i><span>识别地形与连续陡降</span></div>
-            <div class="analysis-step"><i class="step-mark">4</i><span>执行风险优先级规则</span></div>
+            <div class="analysis-step"><i class="step-mark">4</i><span>生成分段事实</span></div>
             <div class="analysis-step"><i class="step-mark">5</i><span>生成事实报告</span></div>
           </div>
 
@@ -2155,7 +2155,7 @@
         </div>
       </section>
 
-      <section class="screen" data-screen="report" aria-label="风险报告">
+      <section class="screen" data-screen="report" aria-label="路线分析报告">
         <div class="screen-inner report-inner">
           <nav class="top-nav">
             <button class="nav-btn" data-go="input" aria-label="返回路线输入">‹</button>
@@ -2184,9 +2184,9 @@
 
           <section class="section-block">
             <div class="risk-workbench">
-              <div class="risk-profile-viewport" id="risk-profile-viewport" tabindex="0" aria-label="路线风险剖面，可横向滑动浏览">
+              <div class="risk-profile-viewport" id="risk-profile-viewport" tabindex="0" aria-label="路线地形与证据剖面，可横向滑动浏览">
                 <div class="risk-profile-track">
-                  <svg class="risk-profile" id="risk-profile-svg" viewBox="0 0 820 184" preserveAspectRatio="none" aria-label="按风险分段着色的完整路线海拔剖面">
+                  <svg class="risk-profile" id="risk-profile-svg" viewBox="0 0 820 184" preserveAspectRatio="none" aria-label="按轨迹证据状态着色的完整路线海拔剖面">
                     <defs>
                       <linearGradient id="terrainFill" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0" stop-color="#2d6652" stop-opacity=".18"/>
@@ -2241,12 +2241,12 @@
                   <span class="route-marker route-endpoint finish" style="left:799px" aria-label="终点，32.6公里">
                     <i class="route-endpoint-icon"></i>
                   </span>
-                  <button class="risk-segment-hit" style="left:21px;width:238.65px;--segment-color:#6d967e" data-segment="0" aria-label="0至10公里，低风险" aria-pressed="false"></button>
-                  <button class="risk-segment-hit" style="left:259.65px;width:119.33px;--segment-color:#c38a24" data-segment="1" aria-label="10至15公里，中风险" aria-pressed="false"></button>
-                  <button class="risk-segment-hit" style="left:378.98px;width:119.32px;--segment-color:#d46b43" data-segment="2" aria-label="15至20公里，高风险" aria-pressed="false"></button>
-                  <button class="risk-segment-hit" style="left:498.30px;width:119.33px;--segment-color:#bd3c2f" data-segment="3" aria-label="20至25公里，最高风险" aria-pressed="true"></button>
-                  <button class="risk-segment-hit" style="left:617.63px;width:119.32px;--segment-color:#c38a24" data-segment="4" aria-label="25至30公里，中风险" aria-pressed="false"></button>
-                  <button class="risk-segment-hit" style="left:736.95px;width:62.05px;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，低风险" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:21px;width:238.65px;--segment-color:#6d967e" data-segment="0" aria-label="0至10公里，有重复通过记录" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:259.65px;width:119.33px;--segment-color:#c38a24" data-segment="1" aria-label="10至15公里，找到部分对应轨迹" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:378.98px;width:119.32px;--segment-color:#626a64" data-segment="2" aria-label="15至20公里，暂无逐段轨迹文件证据" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:498.30px;width:119.33px;--segment-color:#626a64" data-segment="3" aria-label="20至25公里，暂无逐段轨迹文件证据" aria-pressed="true"></button>
+                  <button class="risk-segment-hit" style="left:617.63px;width:119.32px;--segment-color:#c38a24" data-segment="4" aria-label="25至30公里，找到部分对应轨迹" aria-pressed="false"></button>
+                  <button class="risk-segment-hit" style="left:736.95px;width:62.05px;--segment-color:#6d967e" data-segment="5" aria-label="30至32.6公里，有重复通过记录" aria-pressed="false"></button>
                   <div class="profile-axis" id="profile-axis">
                     <span class="axis-start axis-endpoint" style="left:21px">起点 · 0 km</span>
                     <span style="left:259.65px">10 km</span>
@@ -2294,15 +2294,15 @@
                 <div class="minimap-cp-layer" id="minimap-cp-layer"></div>
                 <span class="minimap-window" id="minimap-window"></span>
               </div>
-              <article class="segment-evidence critical" id="segment-evidence" aria-live="polite">
+              <article class="segment-evidence" id="segment-evidence" aria-live="polite">
                 <div class="segment-evidence-head">
                   <div class="segment-heading-copy">
                     <span class="segment-distance" id="segment-distance">20–25 km</span>
-                    <strong class="segment-evidence-title" id="segment-title">可能没路</strong>
+                    <strong class="segment-evidence-title" id="segment-title">暂无逐段轨迹文件证据</strong>
                   </div>
-                  <span class="segment-level" id="segment-level">最高风险</span>
+                  <span class="segment-level" id="segment-level">暂无轨迹文件</span>
                 </div>
-                <p class="segment-summary" id="segment-summary">路线真实性不足与陡峭下降叠加，属于全程最高优先级风险。</p>
+                <p class="segment-summary" id="segment-summary">地形指标已计算，轨迹文件证据尚未形成逐段结论。</p>
                 <div class="segment-metrics" aria-label="当前路段地形数据">
                   <div class="segment-metric">
                     <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -2548,8 +2548,8 @@
         {
           distance: "0–10 km",
           conclusion: "有重复通过记录",
-          level: "低风险",
-          summary: "历史轨迹连续重合，路线连接清晰，可按常规节奏通过。",
+          level: "重复通过",
+          summary: "多条独立轨迹连续覆盖这一段。",
           maxSlope: 24,
           gain: 780,
           loss: 260,
@@ -2557,9 +2557,9 @@
         },
         {
           distance: "10–15 km",
-          conclusion: "需要谨慎通过",
-          level: "中风险",
-          summary: "路线存在，但坡度和地形暴露开始增加，应控制节奏并留意天气变化。",
+          conclusion: "找到部分对应轨迹",
+          level: "部分重合",
+          summary: "已有轨迹文件与这一段形成部分几何重合。",
           maxSlope: 31,
           gain: 620,
           loss: 310,
@@ -2567,9 +2567,9 @@
         },
         {
           distance: "15–20 km",
-          conclusion: "连接段仍需核验",
-          level: "高风险",
-          summary: "历史轨迹开始稀疏，路线连续性下降，进入前应确认连接段是否可通。",
+          conclusion: "暂无逐段轨迹文件证据",
+          level: "暂无轨迹文件",
+          summary: "地形指标已计算，暂时没有可逐段比对的轨迹文件。",
           maxSlope: 36,
           gain: 540,
           loss: 480,
@@ -2577,9 +2577,9 @@
         },
         {
           distance: "20–25 km",
-          conclusion: "可能没路",
-          level: "最高风险",
-          summary: "路线真实性不足与陡峭下降叠加，属于全程最高优先级风险。",
+          conclusion: "暂无逐段轨迹文件证据",
+          level: "暂无轨迹文件",
+          summary: "地形指标已计算，暂时没有可逐段比对的轨迹文件。",
           maxSlope: 43,
           gain: 180,
           loss: 620,
@@ -2587,9 +2587,9 @@
         },
         {
           distance: "25–30 km",
-          conclusion: "路线存在，体能压力较高",
-          level: "中风险",
-          summary: "已有通过证据，但累计疲劳和连续下降会增加判断与落脚失误。",
+          conclusion: "找到部分对应轨迹",
+          level: "部分重合",
+          summary: "已有轨迹文件与这一段形成部分几何重合。",
           maxSlope: 34,
           gain: 560,
           loss: 730,
@@ -2597,9 +2597,9 @@
         },
         {
           distance: "30–32.6 km",
-          conclusion: "出口明确",
-          level: "低风险",
-          summary: "路线向已验证出口收敛，重复通过记录完整。",
+          conclusion: "有重复通过记录",
+          level: "重复通过",
+          summary: "多条独立轨迹连续覆盖这一段。",
           maxSlope: 18,
           gain: 160,
           loss: 460,
@@ -2675,7 +2675,7 @@
         trackOverlapSegment.textContent = "近一年";
         trackEvidenceRecords.replaceChildren();
 
-        const records = evidence.records.length ? evidence.records : clueRecords;
+        const records = [...evidence.records, ...clueRecords];
         if (!records.length) {
           const empty = document.createElement("p");
           empty.className = "track-evidence-empty";
@@ -2913,11 +2913,11 @@
       };
 
       const priorityLabel = {
-        normal: "事实记录",
-        unknown: "待核实",
-        elevated: "需要核验",
-        high: "重点核验",
-        highest: "最高优先级"
+        normal: "重复通过",
+        unknown: "暂无轨迹文件",
+        elevated: "部分重合",
+        high: "连接异常",
+        highest: "异常叠加"
       };
 
       const formatMetric = (value, suffix) => (
@@ -3138,8 +3138,8 @@
         });
         clueRecords = (report.clues || []).map((clue) => ({
           heading: clue.source.title || "相关公开页面",
-          detail: clue.excerpt || "这条记录还缺少日期或明确的重合路段。",
-          status: "线索",
+          detail: clue.excerpt || "该网页与路线区域相关，尚无轨迹文件可做逐段比对。",
+          status: "全路线线索",
           direction: "未知",
           url: clue.source.url,
           sourceTitle: clue.source.title

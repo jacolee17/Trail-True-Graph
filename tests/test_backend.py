@@ -203,14 +203,28 @@ class RouteEngineTests(unittest.TestCase):
         self.assertEqual(report["route"]["name"], "真实接入测试路线")
         self.assertEqual(report["route"]["point_count"], 5)
         self.assertEqual(report["route"]["distance_km"], 5.9)
-        self.assertEqual(report["route"]["ascent_m"], 200)
-        self.assertEqual(report["route"]["descent_m"], 140)
+        self.assertEqual(report["route"]["ascent_m"], 198)
+        self.assertEqual(report["route"]["descent_m"], 138)
+        self.assertEqual(report["route"]["raw_ascent_m"], 200)
+        self.assertEqual(report["route"]["raw_descent_m"], 140)
+        self.assertEqual(report["route"]["elevation_balance_residual_m"], 0)
+        self.assertEqual(
+            report["provenance"]["elevation_method"],
+            "distance-resample-25m/1.0",
+        )
         self.assertEqual(len(report["segments"]), 2)
         self.assertEqual(len(search_packages), 2)
         self.assertEqual(search_packages[0]["schema_version"], "trail-search-package/2.0")
         self.assertTrue(search_packages[0]["micro_segments"])
         self.assertEqual(report["analysis_grid"]["micro_segment_length_m"], 200.0)
         self.assertEqual(report["normalization"]["raw_point_count"], 5)
+        self.assertLessEqual(
+            abs(
+                sum(segment["terrain"]["ascent_m"] for segment in report["segments"])
+                - report["route"]["ascent_m"]
+            ),
+            1,
+        )
 
     def test_parses_kml_gx_track(self):
         content = """<?xml version="1.0"?>
@@ -261,6 +275,57 @@ class RouteEngineTests(unittest.TestCase):
         self.assertEqual(report["normalization"]["break_count"], 0)
         self.assertEqual(report["route"]["point_count"], 4)
         self.assertTrue(packages[0]["micro_segments"])
+
+    def test_dense_small_climbs_are_not_discarded(self):
+        points = "".join(
+            '<trkpt lat="30.{:06d}" lon="120"><ele>{}</ele></trkpt>'.format(
+                index * 9,
+                100 + index,
+            )
+            for index in range(21)
+        )
+        report, _ = analyze_route(
+            "<gpx><trk><trkseg>{}</trkseg></trk></gpx>".format(points),
+            "small-climbs.gpx",
+        )
+
+        self.assertGreater(report["route"]["ascent_m"], 15)
+        self.assertEqual(report["route"]["descent_m"], 0)
+        self.assertEqual(report["route"]["elevation_balance_residual_m"], 0)
+
+    def test_centered_window_limits_single_point_slope_spike(self):
+        content = """<gpx><trk><trkseg>
+          <trkpt lat="30.0000" lon="120"><ele>100</ele></trkpt>
+          <trkpt lat="30.0009" lon="120"><ele>100</ele></trkpt>
+          <trkpt lat="30.0018" lon="120"><ele>200</ele></trkpt>
+          <trkpt lat="30.0027" lon="120"><ele>100</ele></trkpt>
+          <trkpt lat="30.0036" lon="120"><ele>100</ele></trkpt>
+        </trkseg></trk></gpx>"""
+        report, _ = analyze_route(content, "spike.gpx")
+
+        self.assertLess(report["terrain_summary"]["max_slope_percent"], 110)
+        self.assertEqual(
+            report["provenance"]["slope_method"],
+            "centered-window-100m/1.0",
+        )
+
+    def test_elevation_metrics_do_not_cross_track_breaks(self):
+        content = """<gpx><trk>
+          <trkseg>
+            <trkpt lat="30.0000" lon="120"><ele>100</ele></trkpt>
+            <trkpt lat="30.0010" lon="120"><ele>110</ele></trkpt>
+          </trkseg>
+          <trkseg>
+            <trkpt lat="30.0010" lon="120"><ele>1000</ele></trkpt>
+            <trkpt lat="30.0020" lon="120"><ele>1010</ele></trkpt>
+          </trkseg>
+        </trk></gpx>"""
+        report, _ = analyze_route(content, "break.gpx")
+
+        self.assertEqual(report["normalization"]["break_count"], 1)
+        self.assertLess(report["route"]["ascent_m"], 30)
+        self.assertEqual(report["route"]["descent_m"], 0)
+        self.assertEqual(report["route"]["elevation_balance_residual_m"], 0)
 
 
 class EvidenceAdmissionTests(unittest.TestCase):
@@ -430,7 +495,7 @@ class EvidenceAdmissionTests(unittest.TestCase):
         self.assertEqual(merged["evidence_summary"]["clue_count"], 1)
         self.assertEqual(merged["clues"][0]["reason"], "missing_date")
 
-    def test_unknown_segment_candidates_are_preserved_as_clues(self):
+    def test_legacy_segment_assignment_is_removed_from_clue(self):
         ai_result = {
             "summary": "找到相关页面",
             "segments": [
@@ -452,7 +517,8 @@ class EvidenceAdmissionTests(unittest.TestCase):
         self.assertEqual(merged["evidence_summary"]["candidate_count"], 1)
         self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
         self.assertEqual(merged["evidence_summary"]["clue_count"], 1)
-        self.assertEqual(merged["clues"][0]["reason"], "segment_unmatched")
+        self.assertIsNone(merged["clues"][0]["segment_id"])
+        self.assertEqual(merged["clues"][0]["segment_ids"], [])
 
     @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
     def test_candidate_without_route_file_stays_a_clue(self, _retrieve):
@@ -478,6 +544,30 @@ class EvidenceAdmissionTests(unittest.TestCase):
 
         self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
         self.assertEqual(merged["clues"][0]["reason"], "missing_route_file")
+
+    @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
+    def test_route_level_candidate_never_inherits_segment(self, _retrieve):
+        candidate = self._candidate(1)
+        candidate["route_file_url"] = None
+        anchor = self.report["search_context"]["geographic_anchors"][0]
+        candidate["matched_anchors"] = [anchor, "模型自造地点"]
+        for key in ("segment_id", "type", "direction"):
+            candidate.pop(key, None)
+        merged = merge_ai_result(
+            self.report,
+            {"summary": "找到网页", "candidates": [candidate]},
+            "deepseek-v4-pro",
+            self.search_packages,
+            route_file_discoverer=lambda _url: None,
+        )
+
+        self.assertIsNone(merged["clues"][0]["segment_id"])
+        self.assertEqual(merged["clues"][0]["segment_ids"], [])
+        self.assertEqual(merged["clues"][0]["matched_anchors"], [anchor])
+        self.assertEqual(
+            merged["overall"]["evidence_focus_segment_id"],
+            None,
+        )
 
     @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
     def test_non_overlapping_route_file_stays_a_clue(self, _retrieve):
@@ -538,15 +628,14 @@ class DeepSeekClientTests(unittest.TestCase):
         self.assertEqual(value["deepseek_api_key"], "[redacted]")
         self.assertTrue(value["output"].endswith("...[truncated]"))
 
-    def test_schema_restricts_segment_ids(self):
+    def test_schema_returns_route_level_candidates(self):
         schema = _json_schema(["seg_01", "seg_02"])
-        segment = schema["properties"]["segments"]["items"]["properties"]
-        evidence = segment["evidence"]["items"]["properties"]
+        candidate = schema["properties"]["candidates"]["items"]["properties"]
 
-        self.assertEqual(segment["segment_id"]["enum"], ["seg_01", "seg_02"])
-        self.assertEqual(evidence["segment_id"]["enum"], ["seg_01", "seg_02"])
-        self.assertIn("route_file_url", evidence)
-        self.assertNotIn("overlap_start_km", evidence)
+        self.assertNotIn("segments", schema["properties"])
+        self.assertNotIn("segment_id", candidate)
+        self.assertIn("route_file_url", candidate)
+        self.assertIn("matched_anchors", candidate)
 
     def test_prompt_contains_search_packages_but_no_raw_gpx(self):
         report = {"route": {"name": "测试路线", "distance_km": 1}}
@@ -554,9 +643,10 @@ class DeepSeekClientTests(unittest.TestCase):
         prompt = _prompt(report, packages)
 
         self.assertIn("原始 GPX 不会提供", prompt)
-        self.assertIn("seg_01", prompt)
+        self.assertIn("不得返回或推断 segment_id", prompt)
         self.assertNotIn("<gpx", prompt.lower())
         self.assertNotIn("micro_segments", prompt)
+        self.assertNotIn('"segment_id"', prompt)
 
     def test_empty_search_output_triggers_synthesis_request(self):
         client = DeepSeekClient()
@@ -571,13 +661,7 @@ class DeepSeekClientTests(unittest.TestCase):
         }
         final_json = {
             "summary": "检索完成",
-            "segments": [
-                {
-                    "segment_id": "seg_01",
-                    "search_summary": "没有正式证据",
-                    "evidence": [],
-                }
-            ],
+            "candidates": [],
         }
         synthesis_response = {
             "status": "completed",
@@ -630,8 +714,8 @@ class DeepSeekClientTests(unittest.TestCase):
         self.assertEqual(
             synthesis_payload["input"][-1]["content"],
             "Use the completed web-search results above. "
-            "Do not search again. Return the final JSON now. "
-            "Use only these segment_id values: seg_01",
+            "Do not search again. Return the final route-level "
+            "JSON now. Do not assign candidates to segments.",
         )
         self.assertEqual(
             [event[0] for event in events],

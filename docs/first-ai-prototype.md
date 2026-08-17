@@ -25,20 +25,28 @@ The key is never returned to the browser or written by the application.
 ```text
 Browser uploads GPX/KML XML
 -> POST /api/analyze
--> normalization, deterministic geometry, and 200 m analysis grid
+-> normalization and 25 m elevation resampling
+-> 100 m centered-window slope metrics and 200 m analysis grid
 -> private track-library matching
--> 5 km trail-search-package/2.0 generation
--> DeepSeek V4 Pro searches candidate pages and downloadable track files
+-> route-level geographic anchors and search queries
+-> DeepSeek V4 Pro searches route-level candidates and downloadable track files
 -> public download discovery and private-library import
 -> backend source validation and candidate GPX/KML geometry matching
 -> facts-only report JSON
 -> browser polls job and renders report
 ```
 
-The original GPX/KML is never sent to DeepSeek. The model receives only route
-metadata and backend-generated search packages. It cannot provide overlap
+The original GPX/KML is never sent to DeepSeek. The model receives route
+metadata, geographic anchors, generated queries, and a route-level bounding
+box. It cannot assign candidates to 5 km segments or provide overlap
 kilometers. A candidate counts as traversal evidence only when the backend can
 download its GPX/KML and independently match it to the 200 m analysis grid.
+Web pages without geometry remain route-level clues.
+
+Product ascent/descent uses elevation interpolated every 25 m. Product slope
+uses a centered 100 m horizontal window. Raw point-to-point ascent/descent is
+retained for audit, together with an elevation-balance residual and method
+versions in report provenance.
 
 If the DeepSeek Responses API explicitly rejects V4 Pro web search, the
 adapter retries with V4 Flash and records the actual model in

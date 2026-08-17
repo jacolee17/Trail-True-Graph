@@ -199,9 +199,8 @@ def _mock_gpx(name: str, sampled_points: list) -> str:
 
 def _mock_ai_result(report: Dict, search_packages: list) -> Dict:
     package_map = {package["segment_id"]: package for package in search_packages}
-    segments = []
+    candidates = []
     for index, segment in enumerate(report["segments"]):
-        evidence = []
         if index in {0, 1}:
             for number in range(2):
                 source_url = (
@@ -222,32 +221,19 @@ def _mock_ai_result(report: Dict, search_packages: list) -> Dict:
                     "本地端到端验证轨迹 {}".format(number + 1),
                     mock_points,
                 )
-                evidence.append(
+                candidates.append(
                     {
-                        "segment_id": segment["id"],
-                        "type": "partial_overlap",
                         "source_url": source_url,
                         "source_title": "本地端到端验证轨迹 {}".format(number + 1),
                         "entity_id": "mock:{}:{}".format(segment["id"], number + 1),
                         "track_id": "mock-{}-{}".format(segment["id"], number + 1),
                         "route_file_url": route_file_url,
                         "activity_date": "2026-08-01",
-                        "direction": "same",
                         "excerpt": "这条公开测试轨迹完整覆盖目标路段。",
+                        "matched_anchors": [],
                     }
                 )
-        segments.append(
-            {
-                "segment_id": segment["id"],
-                "search_summary": (
-                    "本地测试来源用于验证引用准入流程。"
-                    if evidence
-                    else "没有生成模拟证据，保持证据不足。"
-                ),
-                "evidence": evidence,
-            }
-        )
-    return {"summary": "本地 Mock 仅用于端到端验证。", "segments": segments}
+    return {"summary": "本地 Mock 仅用于端到端验证。", "candidates": candidates}
 
 
 def _download_and_store_candidate(url: str, candidate: Dict):
@@ -298,6 +284,18 @@ def _process_job(job_id: str) -> None:
                 "route_name": report["route"]["name"],
                 "point_count": report["route"]["point_count"],
                 "distance_km": report["route"]["distance_km"],
+                "ascent_m": report["route"]["ascent_m"],
+                "descent_m": report["route"]["descent_m"],
+                "raw_ascent_m": report["route"]["raw_ascent_m"],
+                "raw_descent_m": report["route"]["raw_descent_m"],
+                "elevation_balance_residual_m": report["route"][
+                    "elevation_balance_residual_m"
+                ],
+                "terrain_summary": report["terrain_summary"],
+                "geometry_methods": {
+                    "elevation": report["provenance"]["elevation_method"],
+                    "slope": report["provenance"]["slope_method"],
+                },
                 "segment_count": len(report["segments"]),
                 "micro_segment_count": report["analysis_grid"]["micro_segment_count"],
                 "normalization": report["normalization"],

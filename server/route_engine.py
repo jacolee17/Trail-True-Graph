@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import bisect
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -11,12 +12,15 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 try:
     from geo_anchors import build_anchor_queries, extract_geographic_anchors
+    from report_semantics import refresh_report_semantics, terrain_focus
 except ModuleNotFoundError:
     from .geo_anchors import build_anchor_queries, extract_geographic_anchors
+    from .report_semantics import refresh_report_semantics, terrain_focus
 
 EARTH_RADIUS_M = 6_371_000
-ELEVATION_NOISE_M = 3.0
-MIN_SLOPE_DISTANCE_M = 8.0
+ELEVATION_SAMPLE_INTERVAL_M = 25.0
+SLOPE_WINDOW_M = 100.0
+SLOPE_THRESHOLDS = (15, 20, 25, 30)
 SEGMENT_LENGTH_KM = 5.0
 MICRO_SEGMENT_LENGTH_M = 200.0
 PROFILE_POINT_LIMIT = 120
@@ -33,6 +37,15 @@ class RoutePoint:
     elevation: Optional[float]
     timestamp: Optional[str]
     cumulative_distance_m: float = 0.0
+    break_before: bool = False
+
+
+@dataclass
+class TerrainSample:
+    distance_m: float
+    elevation_m: float
+    grade_percent: float = 0.0
+    component_id: int = 0
     break_before: bool = False
 
 
@@ -215,13 +228,6 @@ def _haversine_m(a: RoutePoint, b: RoutePoint) -> float:
     return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(value)))
 
 
-def _elevation_delta(a: RoutePoint, b: RoutePoint) -> Optional[float]:
-    if a.elevation is None or b.elevation is None:
-        return None
-    delta = b.elevation - a.elevation
-    return delta if abs(delta) >= ELEVATION_NOISE_M else 0.0
-
-
 def _with_distances(points: Sequence[RoutePoint]) -> List[RoutePoint]:
     cumulative = 0.0
     normalized: List[RoutePoint] = []
@@ -284,6 +290,122 @@ def _normalize_route_points(
     }
 
 
+def _continuous_components(
+    points: Sequence[RoutePoint],
+) -> List[List[RoutePoint]]:
+    components: List[List[RoutePoint]] = []
+    for point in points:
+        if point.break_before or not components:
+            components.append([point])
+        else:
+            components[-1].append(point)
+    return [component for component in components if len(component) >= 2]
+
+
+def _interpolate_component_elevation(
+    component: Sequence[RoutePoint],
+    component_distances: Sequence[float],
+    distance_m: float,
+) -> Optional[float]:
+    if distance_m <= component[0].cumulative_distance_m:
+        return component[0].elevation
+    if distance_m >= component[-1].cumulative_distance_m:
+        return component[-1].elevation
+    index = max(
+        0,
+        min(
+            len(component) - 2,
+            bisect.bisect_right(component_distances, distance_m) - 1,
+        ),
+    )
+    previous, point = component[index], component[index + 1]
+    start = previous.cumulative_distance_m
+    end = point.cumulative_distance_m
+    if end <= start or previous.elevation is None or point.elevation is None:
+        return None
+    ratio = (distance_m - start) / (end - start)
+    return previous.elevation + (point.elevation - previous.elevation) * ratio
+
+
+def _terrain_samples(points: Sequence[RoutePoint]) -> List[TerrainSample]:
+    samples: List[TerrainSample] = []
+    for component_id, component in enumerate(_continuous_components(points)):
+        if any(point.elevation is None for point in component):
+            continue
+        start_m = component[0].cumulative_distance_m
+        end_m = component[-1].cumulative_distance_m
+        component_distances = [
+            point.cumulative_distance_m for point in component
+        ]
+        if end_m <= start_m:
+            continue
+        distances = [start_m]
+        distance = start_m + ELEVATION_SAMPLE_INTERVAL_M
+        while distance < end_m:
+            distances.append(distance)
+            distance += ELEVATION_SAMPLE_INTERVAL_M
+        if not math.isclose(distances[-1], end_m):
+            distances.append(end_m)
+
+        component_samples = []
+        half_window = SLOPE_WINDOW_M / 2
+        for index, sample_distance in enumerate(distances):
+            elevation = _interpolate_component_elevation(
+                component,
+                component_distances,
+                sample_distance,
+            )
+            if elevation is None:
+                continue
+            window_start = max(start_m, sample_distance - half_window)
+            window_end = min(end_m, sample_distance + half_window)
+            start_elevation = _interpolate_component_elevation(
+                component,
+                component_distances,
+                window_start,
+            )
+            end_elevation = _interpolate_component_elevation(
+                component,
+                component_distances,
+                window_end,
+            )
+            grade = 0.0
+            if (
+                start_elevation is not None
+                and end_elevation is not None
+                and window_end > window_start
+            ):
+                grade = (
+                    (end_elevation - start_elevation)
+                    / (window_end - window_start)
+                    * 100
+                )
+            component_samples.append(
+                TerrainSample(
+                    distance_m=sample_distance,
+                    elevation_m=elevation,
+                    grade_percent=grade,
+                    component_id=component_id,
+                    break_before=index == 0 and bool(samples),
+                )
+            )
+        samples.extend(component_samples)
+    return samples
+
+
+def _percentile(values: Sequence[float], percentile: float) -> Optional[float]:
+    if not values:
+        return None
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * percentile
+    lower = math.floor(position)
+    upper = math.ceil(position)
+    if lower == upper:
+        return ordered[lower]
+    fraction = position - lower
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
+
+
 def _point_at_distance(
     points: Sequence[RoutePoint], distance_m: float
 ) -> RoutePoint:
@@ -322,7 +444,7 @@ def _coordinate(point: RoutePoint) -> Dict[str, float]:
 
 def _micro_segments(
     points: Sequence[RoutePoint],
-    metric_points: Optional[Sequence[RoutePoint]] = None,
+    terrain_samples: Optional[Sequence[TerrainSample]] = None,
 ) -> List[Dict]:
     total_distance = points[-1].cumulative_distance_m
     count = max(1, math.ceil(total_distance / MICRO_SEGMENT_LENGTH_M))
@@ -346,8 +468,8 @@ def _micro_segments(
                 "start": _coordinate(start),
                 "center": _coordinate(center),
                 "end": _coordinate(end),
-                "terrain": _segment_metrics(
-                    metric_points or points,
+                "terrain": _terrain_metrics(
+                    terrain_samples or [],
                     start_m / 1000,
                     end_m / 1000,
                 ),
@@ -362,45 +484,88 @@ def parse_route_geometry(content: str, file_name: str) -> List[RoutePoint]:
     return points
 
 
-def _segment_metrics(
-    points: Sequence[RoutePoint], start_km: float, end_km: float
-) -> Dict[str, Optional[float]]:
+def _terrain_metrics(
+    samples: Sequence[TerrainSample],
+    start_km: float,
+    end_km: float,
+) -> Dict:
     start_m, end_m = start_km * 1000, end_km * 1000
-    selected = [
-        point
-        for point in points
-        if start_m <= point.cumulative_distance_m <= end_m
+    ascent = descent = 0.0
+    selected_grades = [
+        abs(sample.grade_percent)
+        for sample in samples
+        if start_m <= sample.distance_m <= end_m
     ]
-    if points and start_m > 0:
-        before = max(
-            (point for point in points if point.cumulative_distance_m < start_m),
-            key=lambda point: point.cumulative_distance_m,
-            default=None,
-        )
-        if before:
-            selected.insert(0, before)
+    threshold_spans = {str(value): 0.0 for value in SLOPE_THRESHOLDS}
+    current_spans = {str(value): 0.0 for value in SLOPE_THRESHOLDS}
 
-    ascent = descent = max_slope = 0.0
-    has_elevation = False
-    for previous, point in zip(selected, selected[1:]):
-        if point.break_before:
+    for previous, sample in zip(samples, samples[1:]):
+        if sample.break_before or sample.component_id != previous.component_id:
+            for key in current_spans:
+                current_spans[key] = 0.0
             continue
-        distance = point.cumulative_distance_m - previous.cumulative_distance_m
-        delta = _elevation_delta(previous, point)
-        if delta is None:
+        interval_start = max(start_m, previous.distance_m)
+        interval_end = min(end_m, sample.distance_m)
+        overlap = interval_end - interval_start
+        interval_length = sample.distance_m - previous.distance_m
+        if overlap <= 0 or interval_length <= 0:
+            if sample.distance_m > end_m:
+                for key in current_spans:
+                    current_spans[key] = 0.0
             continue
-        has_elevation = True
+        delta = (
+            sample.elevation_m - previous.elevation_m
+        ) * overlap / interval_length
         if delta > 0:
             ascent += delta
-        elif delta < 0:
+        else:
             descent += abs(delta)
-        if distance >= MIN_SLOPE_DISTANCE_M:
-            max_slope = max(max_slope, abs(delta / distance * 100))
+        for threshold in SLOPE_THRESHOLDS:
+            key = str(threshold)
+            if abs(previous.grade_percent) >= threshold:
+                current_spans[key] += overlap
+                threshold_spans[key] = max(
+                    threshold_spans[key],
+                    current_spans[key],
+                )
+            else:
+                current_spans[key] = 0.0
 
+    has_elevation = bool(selected_grades)
     return {
-        "max_slope_percent": round(max_slope) if has_elevation else None,
+        "max_slope_percent": (
+            round(max(selected_grades), 1) if has_elevation else None
+        ),
+        "grade_abs_p50_percent": (
+            round(_percentile(selected_grades, 0.50), 1)
+            if has_elevation
+            else None
+        ),
+        "grade_abs_p75_percent": (
+            round(_percentile(selected_grades, 0.75), 1)
+            if has_elevation
+            else None
+        ),
+        "grade_abs_p90_percent": (
+            round(_percentile(selected_grades, 0.90), 1)
+            if has_elevation
+            else None
+        ),
+        "grade_abs_p95_percent": (
+            round(_percentile(selected_grades, 0.95), 1)
+            if has_elevation
+            else None
+        ),
+        "grade_abs_p99_percent": (
+            round(_percentile(selected_grades, 0.99), 1)
+            if has_elevation
+            else None
+        ),
         "ascent_m": round(ascent) if has_elevation else None,
         "descent_m": round(descent) if has_elevation else None,
+        "continuous_steep_m": {
+            key: round(value) for key, value in threshold_spans.items()
+        },
     }
 
 
@@ -450,23 +615,26 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
     distance_km = points[-1].cumulative_distance_m / 1000
     if distance_km <= 0:
         raise ValueError("标准化后路线长度为 0，无法分析")
-    micro_segments = _micro_segments(points, metric_points)
+    terrain_samples = _terrain_samples(metric_points)
+    micro_segments = _micro_segments(points, terrain_samples)
     anchors = extract_geographic_anchors(route_name)
     anchor_queries = build_anchor_queries(route_name, anchors)
 
-    ascent = descent = 0.0
-    has_elevation = False
+    raw_ascent = raw_descent = 0.0
     for previous, point in zip(metric_points, metric_points[1:]):
         if point.break_before:
             continue
-        delta = _elevation_delta(previous, point)
-        if delta is None:
+        if previous.elevation is None or point.elevation is None:
             continue
-        has_elevation = True
+        delta = point.elevation - previous.elevation
         if delta > 0:
-            ascent += delta
+            raw_ascent += delta
         elif delta < 0:
-            descent += abs(delta)
+            raw_descent += abs(delta)
+    route_terrain = _terrain_metrics(terrain_samples, 0, distance_km)
+    has_elevation = bool(terrain_samples)
+    ascent = route_terrain["ascent_m"]
+    descent = route_terrain["descent_m"]
 
     segment_count = max(1, math.ceil(distance_km / SEGMENT_LENGTH_KM))
     segments = []
@@ -475,17 +643,18 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
         start_km = index * SEGMENT_LENGTH_KM
         end_km = min((index + 1) * SEGMENT_LENGTH_KM, distance_km)
         segment_id = "seg_{:02d}".format(index + 1)
-        terrain = _segment_metrics(metric_points, start_km, end_km)
+        terrain = _terrain_metrics(terrain_samples, start_km, end_km)
         segments.append(
             {
                 "id": segment_id,
                 "start_km": round(start_km, 1),
                 "end_km": round(end_km, 1),
                 "route_status": "insufficient_evidence",
-                "conclusion": "公开轨迹证据待核验",
-                "priority": "normal",
-                "summary": "已完成轨迹几何计算，历史通过证据尚未形成可核验结论。",
+                "conclusion": "暂无逐段轨迹文件证据",
+                "priority": "unknown",
+                "summary": "这一段的地形指标已计算，暂时没有可逐段比对的轨迹文件。",
                 "terrain": terrain,
+                "terrain_focus": terrain_focus(terrain),
                 "route_existence": {
                     "admitted_track_count": 0,
                     "recent_track_count": 0,
@@ -529,6 +698,28 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
         (point.timestamp for point in metric_points if point.timestamp),
         None,
     )
+    component_samples = {}
+    for sample in terrain_samples:
+        component_samples.setdefault(sample.component_id, []).append(sample)
+    component_net_change = sum(
+        values[-1].elevation_m - values[0].elevation_m
+        for values in component_samples.values()
+    )
+    elevations = [
+        point.elevation for point in metric_points if point.elevation is not None
+    ]
+    start_elevation = next(
+        (point.elevation for point in metric_points if point.elevation is not None),
+        None,
+    )
+    finish_elevation = next(
+        (
+            point.elevation
+            for point in reversed(metric_points)
+            if point.elevation is not None
+        ),
+        None,
+    )
     report = {
         "schema_version": "trail-report/1.0",
         "report_id": "",
@@ -541,14 +732,22 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
             "distance_km": round(distance_km, 1),
             "ascent_m": round(ascent) if has_elevation else None,
             "descent_m": round(descent) if has_elevation else None,
+            "raw_ascent_m": round(raw_ascent) if has_elevation else None,
+            "raw_descent_m": round(raw_descent) if has_elevation else None,
+            "start_elevation_m": start_elevation,
+            "finish_elevation_m": finish_elevation,
+            "min_elevation_m": min(elevations) if elevations else None,
+            "max_elevation_m": max(elevations) if elevations else None,
+            "elevation_balance_residual_m": (
+                round(ascent - descent - component_net_change, 1)
+                if has_elevation
+                else None
+            ),
             "has_elevation": has_elevation,
             "started_at": started_at,
         },
-        "overall": {
-            "conclusion": "历史轨迹证据待 AI 核验",
-            "summary": "路线距离与高程指标已由后台计算，公开通过证据尚未完成检索。",
-            "priority_segment_id": segments[0]["id"],
-        },
+        "terrain_summary": route_terrain,
+        "overall": {},
         "profile": {
             "sample_interval_m": (
                 round(
@@ -588,11 +787,13 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
         "evidence": [],
         "clues": [],
         "provenance": {
-            "geometry_engine_version": "python-stdlib/2.0",
-            "evidence_policy_version": "route-existence/2.0",
+            "geometry_engine_version": "python-stdlib/3.0",
+            "elevation_method": "distance-resample-25m/1.0",
+            "slope_method": "centered-window-100m/1.0",
+            "evidence_policy_version": "route-existence/3.0",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "ai_status": "pending",
             "model": "deepseek-v4-pro",
         },
     }
-    return report, search_packages
+    return refresh_report_semantics(report), search_packages
