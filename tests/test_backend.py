@@ -25,6 +25,10 @@ from similarity_engine import (  # noqa: E402
     match_segment,
 )
 from track_library import TrackLibrary  # noqa: E402
+from web_page_extractor import (  # noqa: E402
+    PublicPageExtractor,
+    _network_route_file_urls,
+)
 
 
 class GeographicAnchorTests(unittest.TestCase):
@@ -491,11 +495,13 @@ class EvidenceAdmissionTests(unittest.TestCase):
         )
 
         self.assertEqual(merged["evidence_summary"]["candidate_count"], 1)
-        self.assertEqual(merged["evidence_summary"]["admitted_count"], 0)
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 1)
+        self.assertEqual(merged["evidence_summary"]["recent_count"], 0)
         self.assertEqual(merged["evidence_summary"]["clue_count"], 1)
-        self.assertEqual(merged["clues"][0]["reason"], "missing_date")
+        self.assertIn("missing_date", merged["clues"][0]["reasons"])
 
-    def test_legacy_segment_assignment_is_removed_from_clue(self):
+    @patch("deepseek_client._retrieve_and_match", return_value=(False, False))
+    def test_legacy_segment_assignment_is_removed_from_clue(self, _retrieve):
         ai_result = {
             "summary": "找到相关页面",
             "segments": [
@@ -569,6 +575,42 @@ class EvidenceAdmissionTests(unittest.TestCase):
             None,
         )
 
+    def test_verified_page_route_file_enters_geometry_matching(self):
+        candidate = self._candidate(1)
+        candidate["route_file_url"] = None
+        page_result = {
+            "status": "verified",
+            "method": "browser_rendered",
+            "retrieved_at": "2026-08-18T00:00:00+00:00",
+            "requested_url": candidate["source_url"],
+            "final_url": candidate["source_url"],
+            "title": candidate["source_title"],
+            "text": "must stay internal",
+            "content_hash": "sha256:test",
+            "excerpt_matched": True,
+            "route_file_urls": ["https://example.com/files/route.gpx"],
+            "snapshot_path": None,
+            "block_reason": None,
+        }
+
+        merged = merge_ai_result(
+            self.report,
+            {"summary": "找到网页和轨迹", "candidates": [candidate]},
+            "deepseek-v4-pro",
+            self.search_packages,
+            route_file_loader=lambda _url, _candidate: self.candidate_points,
+            page_extractor=lambda _url, _excerpt, _callback: page_result,
+        )
+
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 1)
+        self.assertEqual(merged["evidence_summary"]["verified_web_clue_count"], 1)
+        self.assertEqual(
+            merged["evidence_summary"]["discovered_route_file_count"],
+            1,
+        )
+        self.assertNotIn("text", merged["clues"][0]["web_validation"])
+        self.assertIsNone(merged["clues"][0]["segment_id"])
+
     @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
     def test_non_overlapping_route_file_stays_a_clue(self, _retrieve):
         candidate = self._candidate(1)
@@ -614,6 +656,145 @@ class DeepSeekClientTests(unittest.TestCase):
             discover_route_file_url("https://example.com/routes/1"),
             "https://example.com/downloads/history.gpx",
         )
+
+    def test_direct_page_match_does_not_start_browser(self):
+        browser_calls = []
+        extractor = PublicPageExtractor(
+            lambda _url: (
+                "<html><body>麻田岭公开徒步记录</body></html>".encode(),
+                "text/html",
+                "https://example.com/route",
+            ),
+            lambda _url: True,
+            browser_renderer=lambda url: browser_calls.append(url),
+        )
+
+        result = extractor.extract(
+            "https://example.com/route",
+            "麻田岭公开徒步记录",
+        )
+
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["method"], "direct_http")
+        self.assertEqual(browser_calls, [])
+
+    def test_browser_fallback_verifies_body_and_discovers_gpx(self):
+        extractor = PublicPageExtractor(
+            lambda _url: (
+                b"<html><body>Loading...</body></html>",
+                "text/html",
+                "https://example.com/route",
+            ),
+            lambda _url: True,
+            browser_renderer=lambda _url: (
+                (
+                    '<html><body>麻田岭公开徒步记录'
+                    '<a href="/files/route.gpx">GPX</a>'
+                    "</body></html>"
+                ).encode(),
+                "text/html",
+                "https://example.com/route",
+            ),
+        )
+
+        result = extractor.extract(
+            "https://example.com/route",
+            "麻田岭公开徒步记录",
+        )
+
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["method"], "browser_rendered")
+        self.assertEqual(
+            result["route_file_urls"],
+            ["https://example.com/files/route.gpx"],
+        )
+
+    def test_browser_does_not_upgrade_search_text_without_body_match(self):
+        extractor = PublicPageExtractor(
+            lambda _url: (
+                b"<html><body>Loading...</body></html>",
+                "text/html",
+                "https://example.com/route",
+            ),
+            lambda _url: True,
+            browser_renderer=lambda _url: (
+                b"<html><body>Other public route</body></html>",
+                "text/html",
+                "https://example.com/route",
+            ),
+        )
+
+        result = extractor.extract(
+            "https://example.com/route",
+            "Search result claimed text",
+        )
+
+        self.assertEqual(result["status"], "unverified")
+        self.assertFalse(result["excerpt_matched"])
+
+    def test_browser_marks_challenge_page_blocked(self):
+        extractor = PublicPageExtractor(
+            lambda _url: (
+                b"<html><body>Loading...</body></html>",
+                "text/html",
+                "https://example.com/route",
+            ),
+            lambda _url: True,
+            browser_renderer=lambda _url: (
+                b"<html><body>Verify you are human CAPTCHA</body></html>",
+                "text/html",
+                "https://example.com/route",
+            ),
+        )
+
+        result = extractor.extract(
+            "https://example.com/route",
+            "麻田岭公开徒步记录",
+        )
+
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["method"], "browser_rendered")
+
+    def test_network_log_discovers_only_route_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            netlog = Path(directory) / "network.json"
+            netlog.write_text(
+                json.dumps(
+                    {
+                        "events": [
+                            {"params": {"url": "https://cdn.test/route.gpx?x=1"}},
+                            {"params": {"url": "https://cdn.test/app.js"}},
+                        ]
+                    }
+                )
+            )
+
+            self.assertEqual(
+                _network_route_file_urls(netlog),
+                ["https://cdn.test/route.gpx?x=1"],
+            )
+
+    def test_snapshot_stores_hash_not_page_body_or_secret(self):
+        with tempfile.TemporaryDirectory() as directory:
+            extractor = PublicPageExtractor(
+                lambda _url: (
+                    b"<html><body>Route text API_KEY=secret-value</body></html>",
+                    "text/html",
+                    "https://example.com/route",
+                ),
+                lambda _url: True,
+                snapshot_dir=Path(directory),
+            )
+
+            result = extractor.extract(
+                "https://example.com/route",
+                "Route text",
+            )
+            snapshot = Path(result["snapshot_path"]).read_text()
+
+            self.assertNotIn("secret-value", snapshot)
+            self.assertNotIn("Route text", snapshot)
+            self.assertIn("content_hash", snapshot)
 
     def test_ai_log_payload_redacts_secrets_and_large_strings(self):
         value = _safe_ai_payload(
@@ -721,6 +902,17 @@ class DeepSeekClientTests(unittest.TestCase):
             [event[0] for event in events],
             ["raw_response", "synthesis", "raw_response", "normalized"],
         )
+
+
+class FrontendEvidenceContractTests(unittest.TestCase):
+    def test_phone_report_separates_web_and_track_counts(self):
+        html = (ROOT / "prototype/core-mobile-flow.html").read_text()
+
+        self.assertIn("已核验网页旁证", html)
+        self.assertIn("待核实搜索结果", html)
+        self.assertIn("可逐段比对轨迹", html)
+        self.assertIn("verified_web_clue_count", html)
+        self.assertIn("search_result_only_count", html)
 
 
 if __name__ == "__main__":

@@ -1173,6 +1173,7 @@
     }
 
     .track-evidence-entry {
+      max-width: 100%;
       min-height: 44px;
       display: inline-flex;
       align-items: center;
@@ -1186,7 +1187,13 @@
       background: transparent;
       font-size: var(--font-assist);
       font-weight: 700;
+      line-height: 1.45;
+      text-align: left;
       cursor: pointer;
+    }
+
+    .track-evidence-entry > span:first-child {
+      overflow-wrap: anywhere;
     }
 
     .track-evidence-entry::after {
@@ -2370,15 +2377,15 @@
           <div class="track-evidence-stats" aria-label="轨迹证据汇总">
             <div class="track-evidence-stat">
               <strong id="track-total-count">0 条</strong>
-              <span>相关线索</span>
+              <span>已核验网页</span>
             </div>
             <div class="track-evidence-stat">
               <strong id="track-recent-count">0 条</strong>
-              <span>可核验轨迹</span>
+              <span>待核实结果</span>
             </div>
             <div class="track-evidence-stat">
               <strong id="track-overlap-count">0 条</strong>
-              <span id="track-overlap-segment">近一年</span>
+              <span id="track-overlap-segment">已比对轨迹</span>
             </div>
           </div>
           <span class="track-evidence-list-label">公开来源</span>
@@ -2669,10 +2676,13 @@
         if (!evidence || !segment) return;
 
         const summary = activeReport?.evidence_summary;
-        trackTotalCount.textContent = `${summary?.candidate_count ?? 0} 条`;
-        trackRecentCount.textContent = `${summary?.admitted_count ?? 0} 条`;
-        trackOverlapCount.textContent = `${summary?.recent_count ?? 0} 条`;
-        trackOverlapSegment.textContent = "近一年";
+        trackTotalCount.textContent = `${summary?.verified_web_clue_count ?? 0} 条`;
+        trackRecentCount.textContent = `${
+          (summary?.search_result_only_count ?? 0)
+          + (summary?.blocked_web_clue_count ?? 0)
+        } 条`;
+        trackOverlapCount.textContent = `${summary?.admitted_count ?? 0} 条`;
+        trackOverlapSegment.textContent = "已比对轨迹";
         trackEvidenceRecords.replaceChildren();
 
         const records = [...evidence.records, ...clueRecords];
@@ -2697,7 +2707,7 @@
           const icon = document.createElement("i");
           icon.className = "track-evidence-direction-icon";
           icon.setAttribute("aria-hidden", "true");
-          icon.textContent = record.status === "线索"
+          icon.textContent = record.status !== "轨迹证据"
             ? "·"
             : record.direction === "同向" ? "↗" : "↙";
 
@@ -3089,18 +3099,17 @@
             (segment) => segment.route_status === "insufficient_evidence"
           )
         );
-        const candidateCount = report.evidence_summary.candidate_count
-          ?? report.evidence_summary.clue_count
-          ?? 0;
         const admittedCount = report.evidence_summary.admitted_count ?? 0;
-        const clueCount = report.evidence_summary.clue_count ?? 0;
-        analyzedTrackCount.textContent = admittedCount
-          ? `已比对 ${admittedCount} 条轨迹${
-              clueCount ? ` · ${clueCount} 条线索` : ""
-            }`
-          : candidateCount
-            ? `找到 ${candidateCount} 条相关线索`
-            : "暂未找到相关线索";
+        const verifiedWebCount =
+          report.evidence_summary.verified_web_clue_count ?? 0;
+        const pendingWebCount =
+          (report.evidence_summary.search_result_only_count ?? 0)
+          + (report.evidence_summary.blocked_web_clue_count ?? 0);
+        const evidenceParts = [];
+        if (verifiedWebCount) evidenceParts.push(`${verifiedWebCount} 条已核验网页旁证`);
+        if (pendingWebCount) evidenceParts.push(`${pendingWebCount} 条待核实搜索结果`);
+        evidenceParts.push(`${admittedCount} 条可逐段比对轨迹`);
+        analyzedTrackCount.textContent = evidenceParts.join(" · ");
         riskSegmentData = report.segments.map((segment) => ({
           id: segment.id,
           distance: `${segment.start_km}–${segment.end_km} km`,
@@ -3127,6 +3136,7 @@
                 range: hasRange ? `${overlap.start_km}–${overlap.end_km} km` : null,
                 length: Number.isFinite(overlap.length_km) ? `${overlap.length_km} km` : "",
                 direction,
+                status: "轨迹证据",
                 url: item.source.url,
                 sourceTitle: item.source.title
               };
@@ -3136,14 +3146,32 @@
             records
           };
         });
-        clueRecords = (report.clues || []).map((clue) => ({
-          heading: clue.source.title || "相关公开页面",
-          detail: clue.excerpt || "该网页与路线区域相关，尚无轨迹文件可做逐段比对。",
-          status: "全路线线索",
-          direction: "未知",
-          url: clue.source.url,
-          sourceTitle: clue.source.title
-        }));
+        clueRecords = (report.clues || []).map((clue) => {
+          const validation = clue.web_validation || {};
+          const methodLabel = validation.method === "browser_rendered"
+            ? "浏览器正文"
+            : validation.method === "direct_http"
+              ? "网页正文"
+              : "搜索结果";
+          const status = clue.status === "verified_web_clue"
+            ? "已核验网页旁证"
+            : clue.status === "blocked_web_clue"
+              ? "页面受限"
+              : "待核实搜索结果";
+          const routeFileCount = clue.route_file_discovery?.count ?? 0;
+          return {
+            heading: clue.source.title || "相关公开页面",
+            detail: `${
+              clue.excerpt || "该页面与路线区域相关。"
+            } · ${methodLabel}${
+              routeFileCount ? ` · 发现 ${routeFileCount} 个轨迹文件入口` : " · 未发现可下载轨迹"
+            }`,
+            status,
+            direction: "未知",
+            url: clue.source.url,
+            sourceTitle: clue.source.title
+          };
+        });
         const geometry = renderProfile(report);
         renderRouteControls(report, geometry);
         const priorityId = report.overall.priority_segment_id;

@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from deepseek_client import (
     DeepSeekClient,
+    extract_public_page,
     merge_ai_result,
     retrieve_route_file_content,
 )
@@ -410,6 +411,18 @@ def _process_job(job_id: str) -> None:
                     DEEPSEEK.last_model,
                     search_packages,
                     route_file_loader=_download_and_store_candidate,
+                    page_extractor=lambda url, excerpt, callback: extract_public_page(
+                        url,
+                        excerpt,
+                        callback,
+                        AUDIT / "page-snapshots",
+                    ),
+                    event_callback=lambda kind, title, data: _append_ai_log(
+                        job_id,
+                        kind,
+                        title,
+                        data,
+                    ),
                 )
                 _append_ai_log(
                     job_id,

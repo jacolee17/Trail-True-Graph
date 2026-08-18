@@ -334,7 +334,8 @@ def apply_library_matches(report: Dict, result: Dict) -> Dict:
     evidence_summary["recent_count"] = len(recent_ids)
     evidence_summary["candidate_count"] = max(
         evidence_summary.get("candidate_count", 0),
-        len(admitted_ids) + evidence_summary.get("clue_count", 0),
+        len(admitted_ids),
+        evidence_summary.get("clue_count", 0),
     )
     report["route_library"] = {
         "track_count": result["library_track_count"],

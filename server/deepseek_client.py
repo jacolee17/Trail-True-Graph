@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import ipaddress
 import json
 import os
@@ -13,16 +12,18 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
-from urllib.parse import unquote, urljoin, urlparse
+from urllib.parse import urlparse
 
 try:
     from report_semantics import refresh_report_semantics
     from route_engine import RoutePoint, parse_route_geometry
     from similarity_engine import match_segment
+    from web_page_extractor import PublicPageExtractor, parse_page
 except ModuleNotFoundError:
     from .report_semantics import refresh_report_semantics
     from .route_engine import RoutePoint, parse_route_geometry
     from .similarity_engine import match_segment
+    from .web_page_extractor import PublicPageExtractor, parse_page
 
 DEFAULT_ENDPOINT = "https://api.deepseek.com/responses"
 DEFAULT_MODEL = "deepseek-v4-pro"
@@ -357,24 +358,6 @@ class DeepSeekClient:
             raise RuntimeError("无法连接 DeepSeek API: {}".format(error.reason)) from error
 
 
-def _plain_text(content: bytes, content_type: str) -> str:
-    decoded = content.decode("utf-8", errors="ignore")
-    if "html" not in content_type.lower() and "<html" not in decoded[:500].lower():
-        return re.sub(r"\s+", " ", decoded).strip()
-    decoded = re.sub(
-        r"<(script|style)\b[^>]*>.*?</\1>",
-        " ",
-        decoded,
-        flags=re.I | re.S,
-    )
-    decoded = re.sub(r"<[^>]+>", " ", decoded)
-    return re.sub(r"\s+", " ", html.unescape(decoded)).strip()
-
-
-def _normalize_for_match(value: str) -> str:
-    return re.sub(r"[\W_]+", "", value, flags=re.UNICODE).lower()
-
-
 def _public_source_url(url: str) -> bool:
     parsed = urlparse(url)
     if (
@@ -450,15 +433,24 @@ def _fetch_public_url(
 
 
 def _retrieve_and_match(url: str, excerpt: str) -> Tuple[bool, bool]:
-    try:
-        body, content_type, _ = _fetch_public_url(url)
-        text = _plain_text(body, content_type)
-    except Exception:
-        return False, False
-    normalized_excerpt = _normalize_for_match(excerpt)
-    if len(normalized_excerpt) < 8:
-        return True, False
-    return True, normalized_excerpt in _normalize_for_match(text)
+    result = extract_public_page(url, excerpt)
+    return (
+        result["method"] != "search_result_only",
+        bool(result["excerpt_matched"]),
+    )
+
+
+def extract_public_page(
+    url: str,
+    excerpt: str,
+    event_callback: EventCallback = None,
+    snapshot_dir=None,
+) -> Dict:
+    return PublicPageExtractor(
+        _fetch_public_url,
+        _public_source_url,
+        snapshot_dir=snapshot_dir,
+    ).extract(url, excerpt, event_callback)
 
 
 def discover_route_file_url(page_url: str) -> Optional[str]:
@@ -466,24 +458,11 @@ def discover_route_file_url(page_url: str) -> Optional[str]:
         body, content_type, final_url = _fetch_public_url(page_url)
     except Exception:
         return None
-    text = body.decode("utf-8", errors="ignore")
-    if "html" not in content_type.lower() and "<html" not in text[:500].lower():
-        return None
-    candidates = re.findall(
-        r"""(?i)(?:href|src|url|download_url|downloadUrl)\s*[:=]\s*
-        ["']([^"']+\.(?:gpx|kml)(?:\?[^"']*)?)["']""",
-        text,
-        flags=re.X,
-    )
-    candidates += re.findall(
-        r"""(?i)["'](https?://[^"']+\.(?:gpx|kml)(?:\?[^"']*)?)["']""",
-        text,
-    )
-    for candidate in candidates:
-        normalized = unquote(candidate.replace("\\/", "/").replace("&amp;", "&"))
-        absolute = urljoin(final_url, normalized)
-        if _public_source_url(absolute):
-            return absolute
+    page = parse_page(body, content_type, final_url)
+    for candidate in page["route_file_urls"]:
+        extension = urlparse(candidate).path.lower()
+        if extension.endswith((".gpx", ".kml")) and _public_source_url(candidate):
+            return candidate
     return None
 
 
@@ -528,6 +507,8 @@ def merge_ai_result(
     search_packages: Optional[List[Dict]] = None,
     route_file_loader: Optional[Callable] = None,
     route_file_discoverer: Callable[[str], Optional[str]] = discover_route_file_url,
+    page_extractor: Optional[Callable] = None,
+    event_callback: EventCallback = None,
 ) -> Dict:
     if route_file_loader is None:
         route_file_loader = lambda url, _candidate: _retrieve_route_file(url)
@@ -538,6 +519,10 @@ def merge_ai_result(
     candidate_identities = set()
     candidate_observation_count = 0
     clue_by_identity: Dict[Tuple[str, str], Dict] = {}
+    verified_web_identities = set()
+    search_result_only_identities = set()
+    blocked_web_identities = set()
+    discovered_route_file_urls = set()
     allowed_anchors = {
         str(anchor)
         for anchor in report.get("search_context", {}).get(
@@ -556,7 +541,12 @@ def merge_ai_result(
         ).strip()
         return source_url, identity
 
-    def add_clue(candidate: Dict, reason: str) -> None:
+    def add_clue(
+        candidate: Dict,
+        reason: str,
+        web_validation: Optional[Dict] = None,
+        route_file_urls: Optional[List[str]] = None,
+    ) -> None:
         source_url = str(candidate.get("source_url") or "").strip()
         source_title = str(candidate.get("source_title") or "").strip()
         entity_id = str(candidate.get("entity_id") or "").strip()
@@ -568,12 +558,20 @@ def merge_ai_result(
         if existing:
             if reason not in existing["reasons"]:
                 existing["reasons"].append(reason)
+            if web_validation:
+                existing["web_validation"] = web_validation
             return
+        validation_status = (web_validation or {}).get("status")
+        clue_status = {
+            "verified": "verified_web_clue",
+            "blocked": "blocked_web_clue",
+            "unverified": "search_result_only",
+        }.get(validation_status, "search_result_only")
         clue = {
             "id": "clue_{:03d}".format(len(clues) + 1),
             "segment_id": None,
             "segment_ids": [],
-            "status": "clue",
+            "status": clue_status,
             "reason": reason,
             "reasons": [reason],
             "source": {
@@ -594,6 +592,17 @@ def merge_ai_result(
                 for anchor in candidate.get("matched_anchors", [])
                 if str(anchor).strip() in allowed_anchors
             ][:12],
+            "web_validation": web_validation
+            or {
+                "status": "unverified",
+                "method": "search_result_only",
+                "excerpt_matched": False,
+            },
+            "route_file_discovery": {
+                "count": len(route_file_urls or []),
+                "urls": list(route_file_urls or [])[:24],
+                "selected_url": candidate.get("route_file_url"),
+            },
         }
         clues.append(clue)
         clue_by_identity[clue_identity] = clue
@@ -629,30 +638,128 @@ def merge_ai_result(
         entity_id = str(candidate.get("entity_id") or "").strip()
         excerpt = str(candidate.get("excerpt") or "").strip()
         if not url or not title or not entity_id or not excerpt:
+            search_result_only_identities.add(identity)
             add_clue(candidate, "source_incomplete")
             continue
-        retrieved, excerpt_matched = _retrieve_and_match(url, excerpt)
-        if not retrieved or not excerpt_matched:
-            add_clue(candidate, "source_unverified")
+        if page_extractor is None:
+            retrieved, excerpt_matched = _retrieve_and_match(url, excerpt)
+            web_validation = {
+                "status": (
+                    "verified"
+                    if retrieved and excerpt_matched
+                    else "unverified"
+                ),
+                "method": (
+                    "direct_http"
+                    if retrieved
+                    else "search_result_only"
+                ),
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "requested_url": url,
+                "final_url": url,
+                "title": title,
+                "content_hash": None,
+                "excerpt_matched": excerpt_matched,
+                "route_file_urls": [],
+                "snapshot_path": None,
+                "block_reason": None,
+            }
+        else:
+            web_validation = page_extractor(url, excerpt, event_callback)
+        web_validation = {
+            key: value
+            for key, value in web_validation.items()
+            if key not in {"text", "raw_html", "title"}
+        }
+        validation_identity = (
+            str(web_validation.get("final_url") or url).rstrip("/"),
+            entity_id,
+        )
+        validation_status = web_validation.get("status")
+        if validation_status == "verified":
+            verified_web_identities.add(validation_identity)
+        elif validation_status == "blocked":
+            blocked_web_identities.add(validation_identity)
+        else:
+            search_result_only_identities.add(validation_identity)
+        if (
+            validation_status != "verified"
+            or not web_validation.get("excerpt_matched")
+        ):
+            reason = (
+                "source_blocked"
+                if validation_status == "blocked"
+                else "source_unverified"
+            )
+            add_clue(candidate, reason, web_validation)
             continue
         activity_date = _valid_date(candidate.get("activity_date"))
         route_file_url = str(candidate.get("route_file_url") or "").strip()
+        route_file_urls = [
+            str(item)
+            for item in web_validation.get("route_file_urls", [])
+            if isinstance(item, str)
+        ]
+        discovered_route_file_urls.update(route_file_urls)
         if not route_file_url:
+            route_file_url = next(
+                (
+                    item
+                    for item in route_file_urls
+                    if urlparse(item).path.lower().endswith((".gpx", ".kml"))
+                ),
+                "",
+            )
+        if not route_file_url and not route_file_urls:
             route_file_url = route_file_discoverer(url) or ""
             if route_file_url:
+                discovered_route_file_urls.add(route_file_url)
                 candidate = {**candidate, "route_file_url": route_file_url}
-            else:
-                add_clue(candidate, "missing_route_file")
-                if activity_date is None:
-                    add_clue(candidate, "missing_date")
-                continue
+        if not route_file_url:
+            reason = (
+                "unsupported_route_file_format"
+                if route_file_urls
+                else "missing_route_file"
+            )
+            add_clue(candidate, reason, web_validation, route_file_urls)
+            if activity_date is None:
+                add_clue(candidate, "missing_date", web_validation, route_file_urls)
+            continue
+        candidate = {**candidate, "route_file_url": route_file_url}
+        discovered_route_file_urls.add(route_file_url)
+        if event_callback:
+            event_callback(
+                "route_file",
+                "发现公开轨迹文件",
+                {"page_url": url, "route_file_url": route_file_url},
+            )
         try:
             candidate_points = route_file_loader(route_file_url, candidate)
-        except Exception:
-            add_clue(candidate, "route_file_unavailable")
-            continue
-        if activity_date is None:
-            add_clue(candidate, "missing_date")
+            if event_callback:
+                event_callback(
+                    "route_file",
+                    "轨迹文件下载并解析完成",
+                    {
+                        "route_file_url": route_file_url,
+                        "point_count": len(candidate_points),
+                    },
+                )
+        except Exception as error:
+            add_clue(
+                candidate,
+                "route_file_unavailable",
+                web_validation,
+                route_file_urls or [route_file_url],
+            )
+            if event_callback:
+                event_callback(
+                    "route_file",
+                    "轨迹文件无法解析",
+                    {
+                        "route_file_url": route_file_url,
+                        "error": type(error).__name__,
+                    },
+                )
             continue
         matched_any = False
         for search_package in search_packages or []:
@@ -689,6 +796,8 @@ def merge_ai_result(
                 "validation": {
                     "url_retrieved": True,
                     "excerpt_matched": True,
+                    "web_method": web_validation.get("method"),
+                    "content_hash": web_validation.get("content_hash"),
                     "identity_deduplicated": True,
                     "geometry_conflict": False,
                 },
@@ -700,8 +809,36 @@ def merge_ai_result(
             }
             evidence.append(item)
             segment_map[segment_id]["evidence_ids"].append(evidence_id)
+        if event_callback:
+            event_callback(
+                "geometry_match",
+                "候选轨迹空间比对完成",
+                {
+                    "route_file_url": route_file_url,
+                    "matched": matched_any,
+                },
+            )
         if not matched_any:
-            add_clue(candidate, "geometry_no_overlap")
+            add_clue(
+                candidate,
+                "geometry_no_overlap",
+                web_validation,
+                route_file_urls or [route_file_url],
+            )
+        else:
+            add_clue(
+                candidate,
+                "track_file_matched",
+                web_validation,
+                route_file_urls or [route_file_url],
+            )
+            if activity_date is None:
+                add_clue(
+                    candidate,
+                    "missing_date",
+                    web_validation,
+                    route_file_urls or [route_file_url],
+                )
 
     recent_cutoff = datetime.now(timezone.utc).date() - timedelta(days=365)
     for segment in report["segments"]:
@@ -778,6 +915,10 @@ def merge_ai_result(
         "recent_count": len(recent_identities),
         "priority_segment_admitted_count": 0,
         "clue_count": len(clues),
+        "verified_web_clue_count": len(verified_web_identities),
+        "search_result_only_count": len(search_result_only_identities),
+        "blocked_web_clue_count": len(blocked_web_identities),
+        "discovered_route_file_count": len(discovered_route_file_urls),
         "rejected_count": rejected,
     }
     report["provenance"]["ai_status"] = "completed"
