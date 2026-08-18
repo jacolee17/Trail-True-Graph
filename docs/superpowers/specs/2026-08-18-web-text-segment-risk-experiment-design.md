@@ -4,11 +4,12 @@ Date: 2026-08-18
 
 ## Goal
 
-Add an experimental DeepSeek analysis to the HTML prototype that classifies
-risk segments using only public web-page text or search-returned excerpts.
+Add an experimental DeepSeek analysis that classifies target cumulative
+distance segments using public web-page text or search-returned excerpts.
 
-This analysis is independent from target-route geometry and track evidence.
-It must not change the formal 5 km segment status.
+The inference compares route names, named waypoints, total mileage, source
+mileage ranges, and activity descriptions. It never becomes formal track
+geometry evidence.
 
 ## Input
 
@@ -17,9 +18,15 @@ The backend uses sources in this order:
 1. Actual page body with a matched excerpt.
 2. Search-returned excerpt when the page body cannot be verified.
 
-Each model input includes its verification status. The model receives no target
-GPX, coordinates, elevation, slope, geometry package, or 5 km segment data.
-Full page bodies remain in memory and are not written into the report.
+Each model input includes its verification status. The backend also sends:
+
+- target route name;
+- geographic anchors extracted from the route name;
+- target total mileage;
+- target cumulative distance segments such as 0-5 and 5-10 km.
+
+The model receives no raw GPX, coordinates, elevation, slope, or target route
+shape. Full page bodies remain in memory and are not written into the report.
 
 ## Model
 
@@ -27,15 +34,16 @@ The public evidence search continues to use `deepseek-v4-pro`. The text-only
 classification uses `deepseek-v4-flash` with low reasoning effort and no web
 search tools.
 
-The model may segment only by:
+The model first segments each source by:
 
 - named nodes explicitly present in a source;
 - mileage ranges explicitly present in a source;
 - a whole route described by one source.
 
-It cannot combine different sources into a continuous route. The backend
-forces every returned segment to `cannot_map_to_target_5km`, removes invented
-source URLs, limits output size, and removes advice clauses.
+It then returns zero or more existing target `segment_id` values with a written
+mapping basis. It cannot combine different sources into a continuous route.
+The backend removes invented segment IDs and source URLs, limits output size,
+and removes advice clauses.
 
 ## Report Contract
 
@@ -45,13 +53,19 @@ The report adds `web_text_risk`:
 {
   "status": "completed",
   "model": "deepseek-v4-flash",
-  "scope": "web_text_only",
+  "scope": "web_text_to_cumulative_segments",
   "input_source_count": 8,
   "input_verified_source_count": 2,
   "input_search_excerpt_count": 6,
   "overall_level": "moderate",
   "overall_summary": "...",
-  "segments": [],
+  "segments": [
+    {
+      "mapping_status": "approximate_target_segments",
+      "target_segment_ids": ["seg_03", "seg_04"],
+      "mapping_basis": "..."
+    }
+  ],
   "conflicts": [],
   "limitations": []
 }
@@ -60,23 +74,21 @@ The report adds `web_text_risk`:
 Failure or absence of sources produces `not_available` or `failed`. It does not
 fail the route analysis job.
 
+Mapped target segments receive a `text_inference` object. Formal
+`route_status` remains unchanged. Track geometry always takes precedence.
+
 ## Prototype
 
-The report page shows an unframed `AI 网页文本分段` section between the formal
-route conclusion and geometry profile. It displays:
-
-- the model and source-type counts;
-- the text-only overall level;
-- source-defined segments and factual basis;
-- source links;
-- the fixed boundary `无法对应目标 5 km 段`.
-
-The geometry profile and formal track-evidence drawer remain unchanged.
+The frontend is restored exactly to commit `51d0293`. No new panel, control,
+style, or JavaScript renderer is added. Existing segment conclusions may show
+`网页文本推断：中等风险` or `网页文本推断：较高风险`. Their summaries state
+that the mapping is approximate and is not track geometry overlap.
 
 ## Verification
 
 - Unit tests cover source filtering, no-GPX model input, low-reasoning model
-  configuration, URL allowlisting, forced no-5km mapping, and advice removal.
+  configuration, URL and segment allowlisting, geometry-evidence precedence,
+  and advice removal.
 - A real upload must complete even when pages are blocked.
-- Mobile verification uses a 393 x 852 viewport and checks overflow, segment
-  rendering, source links, and continued geometry-profile presence.
+- Git comparison must show no frontend difference from `51d0293`.
+- Mobile verification uses the unchanged frontend at 393 x 852.

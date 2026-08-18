@@ -22,6 +22,7 @@ from deepseek_client import (
     merge_ai_result,
     retrieve_route_file_content,
 )
+from report_semantics import apply_web_text_segment_inference
 from route_engine import analyze_route
 from similarity_engine import apply_library_matches, match_library
 from track_library import TrackLibrary
@@ -393,13 +394,13 @@ def _process_job(job_id: str) -> None:
                 "input_source_count": 0,
                 "input_verified_source_count": 0,
                 "input_search_excerpt_count": 0,
-                "scope": "web_text_only",
+                "scope": "web_text_to_cumulative_segments",
                 "overall_level": "unknown",
                 "overall_summary": "Mock 模式不执行网页文本风险推理。",
                 "segments": [],
                 "conflicts": [],
                 "limitations": [
-                    "未使用目标 GPX、坐标、高程、坡度或几何分段。"
+                    "未使用原始 GPX、坐标、高程或坡度；只使用累计里程段。"
                 ],
             }
         elif DEEPSEEK.configured:
@@ -478,6 +479,7 @@ def _process_job(job_id: str) -> None:
                 )
                 try:
                     report["web_text_risk"] = DEEPSEEK.infer_web_text_risk(
+                        report,
                         page_results,
                         event_callback=lambda kind, title, data: _append_ai_log(
                             job_id,
@@ -499,7 +501,7 @@ def _process_job(job_id: str) -> None:
                         ),
                         "input_verified_source_count": 0,
                         "input_search_excerpt_count": 0,
-                        "scope": "web_text_only",
+                        "scope": "web_text_to_cumulative_segments",
                         "overall_level": "unknown",
                         "overall_summary": "网页正文已核验，文本分段推理失败。",
                         "segments": [],
@@ -532,13 +534,13 @@ def _process_job(job_id: str) -> None:
                     "input_source_count": 0,
                     "input_verified_source_count": 0,
                     "input_search_excerpt_count": 0,
-                    "scope": "web_text_only",
+                    "scope": "web_text_to_cumulative_segments",
                     "overall_level": "unknown",
                     "overall_summary": "公开网页检索失败，没有正文可供文本分段。",
                     "segments": [],
                     "conflicts": [],
                     "limitations": [
-                        "未使用目标 GPX、坐标、高程、坡度或几何分段。"
+                        "未使用原始 GPX、坐标、高程或坡度；只使用累计里程段。"
                     ],
                 }
                 _append_ai_log(
@@ -581,18 +583,19 @@ def _process_job(job_id: str) -> None:
                 "input_source_count": 0,
                 "input_verified_source_count": 0,
                 "input_search_excerpt_count": 0,
-                "scope": "web_text_only",
+                "scope": "web_text_to_cumulative_segments",
                 "overall_level": "unknown",
                 "overall_summary": "DeepSeek 未配置，未执行网页文本分段。",
                 "segments": [],
                 "conflicts": [],
                 "limitations": [
-                    "未使用目标 GPX、坐标、高程、坡度或几何分段。"
+                    "未使用原始 GPX、坐标、高程或坡度；只使用累计里程段。"
                 ],
             }
 
         library_result = _match_private_library(search_packages)
         report = apply_library_matches(report, library_result)
+        report = apply_web_text_segment_inference(report)
         _append_ai_log(
             job_id,
             "library",

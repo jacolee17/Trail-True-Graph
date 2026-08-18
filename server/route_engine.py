@@ -796,13 +796,13 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
             "input_source_count": 0,
             "input_verified_source_count": 0,
             "input_search_excerpt_count": 0,
-            "scope": "web_text_only",
+            "scope": "web_text_to_cumulative_segments",
             "overall_level": "unknown",
             "overall_summary": "等待已核验网页正文。",
             "segments": [],
             "conflicts": [],
             "limitations": [
-                "该实验不使用目标 GPX、坐标、高程、坡度或几何分段。"
+                "该实验不使用原始 GPX、坐标、高程或坡度；只使用累计里程段。"
             ],
         },
         "provenance": {

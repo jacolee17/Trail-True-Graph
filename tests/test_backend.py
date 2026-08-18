@@ -20,6 +20,7 @@ from deepseek_client import (  # noqa: E402
 )
 from app import MAX_AI_LOG_STRING, _safe_ai_payload  # noqa: E402
 from geo_anchors import build_anchor_queries, extract_geographic_anchors  # noqa: E402
+from report_semantics import apply_web_text_segment_inference  # noqa: E402
 from route_engine import analyze_route, parse_route_geometry  # noqa: E402
 from similarity_engine import (  # noqa: E402
     apply_library_matches,
@@ -837,9 +838,17 @@ class DeepSeekClientTests(unittest.TestCase):
 
         self.assertEqual(fact, "最后1.5公里下坡很陡")
 
-    def test_web_text_risk_uses_only_verified_body_and_forces_no_5km_mapping(self):
+    def test_web_text_risk_maps_only_allowed_target_segments(self):
         client = DeepSeekClient()
         client.api_key = "test-key"
+        report = {
+            "route": {"name": "测试路线", "distance_km": 10},
+            "search_context": {"geographic_anchors": ["甲地", "乙地"]},
+            "segments": [
+                {"id": "seg_01", "start_km": 0, "end_km": 5},
+                {"id": "seg_02", "start_km": 5, "end_km": 10},
+            ],
+        }
         model_result = {
             "scope": "model-value",
             "overall_level": "moderate",
@@ -855,7 +864,9 @@ class DeepSeekClientTests(unittest.TestCase):
                         "https://example.com/verified",
                         "https://invented.example/route",
                     ],
-                    "mapping_status": "source_defined_only",
+                    "mapping_status": "approximate_target_segments",
+                    "target_segment_ids": ["seg_02", "invented_segment"],
+                    "mapping_basis": "来源里程7.5-9公里落在目标5-10公里段。",
                 }
             ],
             "conflicts": [],
@@ -884,13 +895,15 @@ class DeepSeekClientTests(unittest.TestCase):
         ]
 
         with patch.object(client, "_request", return_value=response) as request:
-            result = client.infer_web_text_risk(pages)
+            result = client.infer_web_text_risk(report, pages)
 
         prompt = request.call_args.args[0]["input"]
         payload = request.call_args.args[0]
         self.assertIn("最后1.5公里下坡很陡", prompt)
         self.assertNotIn("该文字不得进入模型", prompt)
         self.assertNotIn("<gpx", prompt.lower())
+        self.assertIn('"segment_id": "seg_02"', prompt)
+        self.assertNotIn("coordinates", prompt)
         self.assertEqual(payload["model"], "deepseek-v4-flash")
         self.assertEqual(payload["reasoning"], {"effort": "low"})
         self.assertEqual(payload["tool_choice"], "none")
@@ -899,11 +912,109 @@ class DeepSeekClientTests(unittest.TestCase):
         self.assertEqual(result["input_search_excerpt_count"], 0)
         self.assertEqual(
             result["segments"][0]["mapping_status"],
-            "cannot_map_to_target_5km",
+            "approximate_target_segments",
+        )
+        self.assertEqual(
+            result["segments"][0]["target_segment_ids"],
+            ["seg_02"],
         )
         self.assertEqual(
             result["segments"][0]["source_urls"],
             ["https://example.com/verified"],
+        )
+
+    def test_applies_text_mapping_without_changing_route_evidence_status(self):
+        report = {
+            "segments": [
+                {
+                    "id": "seg_01",
+                    "start_km": 0,
+                    "end_km": 5,
+                    "route_status": "insufficient_evidence",
+                    "terrain": {},
+                    "terrain_focus": {"level": "normal", "facts": []},
+                    "priority": "unknown",
+                },
+                {
+                    "id": "seg_02",
+                    "start_km": 5,
+                    "end_km": 10,
+                    "route_status": "confirmed_traversed",
+                    "terrain": {},
+                    "terrain_focus": {"level": "normal", "facts": []},
+                    "priority": "normal",
+                },
+            ],
+            "overall": {"priority_segment_id": "seg_01"},
+            "web_text_risk": {
+                "status": "completed",
+                "segments": [
+                    {
+                        "risk_level": "high",
+                        "mapping_status": "approximate_target_segments",
+                        "target_segment_ids": ["seg_01", "seg_02"],
+                        "facts": ["7.5至9公里为陡下坡"],
+                        "source_urls": ["https://example.com/route"],
+                        "mapping_basis": "路线节点与总里程相近。",
+                    }
+                ],
+            },
+        }
+
+        result = apply_web_text_segment_inference(report)
+
+        self.assertEqual(
+            result["segments"][0]["conclusion"],
+            "网页文本推断：较高风险",
+        )
+        self.assertEqual(
+            result["segments"][0]["route_status"],
+            "insufficient_evidence",
+        )
+        self.assertNotIn("text_inference", result["segments"][1])
+        self.assertEqual(
+            result["overall"]["priority_segment_id"],
+            "seg_01",
+        )
+
+    def test_applies_unknown_risk_mapping_as_information_gap(self):
+        report = {
+            "segments": [
+                {
+                    "id": "seg_01",
+                    "start_km": 0,
+                    "end_km": 5,
+                    "route_status": "insufficient_evidence",
+                    "terrain": {},
+                    "terrain_focus": {"level": "normal", "facts": []},
+                    "priority": "unknown",
+                }
+            ],
+            "overall": {"priority_segment_id": "seg_01"},
+            "web_text_risk": {
+                "status": "completed",
+                "segments": [
+                    {
+                        "risk_level": "unknown",
+                        "mapping_status": "approximate_target_segments",
+                        "target_segment_ids": ["seg_01"],
+                        "facts": ["路线全程约30公里"],
+                        "source_urls": ["https://example.com/route"],
+                        "mapping_basis": "路线节点和总里程相近。",
+                    }
+                ],
+            },
+        }
+
+        result = apply_web_text_segment_inference(report)
+
+        self.assertEqual(
+            result["segments"][0]["conclusion"],
+            "网页文本推断：风险信息不足",
+        )
+        self.assertIn(
+            "可能有相关路线描述",
+            result["overall"]["conclusion"],
         )
 
     def test_prompt_contains_search_packages_but_no_raw_gpx(self):
@@ -1001,8 +1112,8 @@ class FrontendEvidenceContractTests(unittest.TestCase):
         self.assertIn("可逐段比对轨迹", html)
         self.assertIn("verified_web_clue_count", html)
         self.assertIn("search_result_only_count", html)
-        self.assertIn("AI 网页文本分段", html)
-        self.assertIn("无法对应目标 5 km 段", html)
+        self.assertNotIn("AI 网页文本分段", html)
+        self.assertNotIn("web-text-risk", html)
 
 
 if __name__ == "__main__":

@@ -183,6 +183,19 @@
 - iPhone 14 Pro verification confirmed eleven rendered text segments, source
   links, the fixed mapping boundary, no horizontal overflow, no console errors,
   and the original geometry profile below the experiment.
+- Replaced the separate frontend experiment with cumulative-distance mapping:
+  - restored `prototype/core-mobile-flow.html` exactly to commit `51d0293`;
+  - DeepSeek now receives route name, anchors, total mileage, and target
+    cumulative distance segments, but no raw GPX, coordinates, elevation,
+    slope, or route shape;
+  - route names, named waypoints, source mileage, total mileage, and activity
+    descriptions may produce `approximate_target_segments`;
+  - backend allowlists target segment IDs and keeps geometry evidence above
+    text inference;
+  - unknown risk remains unknown instead of being guessed.
+- Real report `rpt_3202f314c17f4aeb` inferred that a 30+ km source route sharing
+  麻田岭 and 东甸子梁 approximately covered `seg_01` through `seg_07`. The
+  source contained no terrain or difficulty facts, so its risk stayed unknown.
 
 ## Verification Conclusion
 Confirmed root cause: DeepSeek completed its web-search tool sequence without

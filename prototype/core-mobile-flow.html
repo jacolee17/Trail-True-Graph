@@ -1268,123 +1268,6 @@
 
     .report-inner .section-block { margin-top: var(--space-4); }
 
-    .web-text-risk {
-      margin-top: var(--space-4);
-      padding-top: var(--space-3);
-      border-top: 1px solid var(--line);
-    }
-
-    .web-text-risk[hidden] { display: none; }
-
-    .web-text-risk-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--space-2);
-    }
-
-    .web-text-risk-head strong {
-      font-family: var(--serif);
-      font-size: var(--font-title);
-      line-height: 1.3;
-    }
-
-    .web-text-risk-head span,
-    .web-text-risk-scope {
-      color: var(--muted);
-      font-size: var(--font-assist);
-      font-weight: 700;
-    }
-
-    .web-text-risk-summary {
-      margin: var(--space-2) 0 0;
-      color: var(--ink);
-      font-size: var(--font-body);
-      line-height: 1.55;
-    }
-
-    .web-text-risk-list {
-      margin-top: var(--space-2);
-      border-bottom: 1px solid var(--line);
-    }
-
-    .web-text-risk-item {
-      display: grid;
-      grid-template-columns: 5px minmax(0, 1fr);
-      gap: var(--space-2);
-      padding: var(--space-2) 0;
-      border-top: 1px solid var(--line);
-    }
-
-    .web-text-risk-mark {
-      width: 5px;
-      min-height: 100%;
-      background: var(--gray-500);
-    }
-
-    .web-text-risk-item[data-level="low"] .web-text-risk-mark {
-      background: var(--forest);
-    }
-
-    .web-text-risk-item[data-level="moderate"] .web-text-risk-mark {
-      background: var(--amber);
-    }
-
-    .web-text-risk-item[data-level="high"] .web-text-risk-mark {
-      background: var(--danger);
-    }
-
-    .web-text-risk-item-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--space-2);
-    }
-
-    .web-text-risk-item-head strong {
-      min-width: 0;
-      font-family: var(--serif);
-      font-size: var(--font-body);
-      line-height: 1.4;
-      overflow-wrap: anywhere;
-    }
-
-    .web-text-risk-level {
-      flex: none;
-      color: var(--muted);
-      font-size: var(--font-assist);
-      font-weight: 700;
-    }
-
-    .web-text-risk-facts {
-      margin: var(--space-1) 0 0;
-      color: var(--ink-2);
-      font-size: var(--font-assist);
-      line-height: 1.55;
-    }
-
-    .web-text-risk-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-2);
-      margin-top: var(--space-1);
-      color: var(--muted);
-      font-size: var(--font-assist);
-    }
-
-    .web-text-risk-meta a {
-      color: var(--forest);
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-
-    .web-text-risk-scope {
-      display: block;
-      margin-top: var(--space-2);
-      line-height: 1.5;
-    }
-
     .section-title-row {
       display: flex;
       align-items: baseline;
@@ -2306,18 +2189,6 @@
             <strong class="decision-title" id="decision-title">路线证据待核验</strong>
           </article>
 
-          <section class="web-text-risk" id="web-text-risk" hidden>
-            <div class="web-text-risk-head">
-              <strong>AI 网页文本分段</strong>
-              <span id="web-text-risk-model">实验推断</span>
-            </div>
-            <p class="web-text-risk-summary" id="web-text-risk-summary"></p>
-            <div class="web-text-risk-list" id="web-text-risk-list"></div>
-            <span class="web-text-risk-scope">
-              仅依据网页正文或搜索返回文本。不能映射到目标路线的 5 km 几何分段。
-            </span>
-          </section>
-
           <section class="section-block">
             <div class="risk-workbench">
               <div class="risk-profile-viewport" id="risk-profile-viewport" tabindex="0" aria-label="路线地形与证据剖面，可横向滑动浏览">
@@ -2617,10 +2488,6 @@
       const reportRouteMeta = document.querySelector("#report-route-meta");
       const decisionPanel = document.querySelector(".decision-panel");
       const decisionTitle = document.querySelector("#decision-title");
-      const webTextRisk = document.querySelector("#web-text-risk");
-      const webTextRiskModel = document.querySelector("#web-text-risk-model");
-      const webTextRiskSummary = document.querySelector("#web-text-risk-summary");
-      const webTextRiskList = document.querySelector("#web-text-risk-list");
       const aiLogLive = document.querySelector("#ai-log-live");
       const aiLogJob = document.querySelector("#ai-log-job");
       const aiLogFollow = document.querySelector("#ai-log-follow");
@@ -3243,73 +3110,6 @@
         if (pendingWebCount) evidenceParts.push(`${pendingWebCount} 条待核实搜索结果`);
         evidenceParts.push(`${admittedCount} 条可逐段比对轨迹`);
         analyzedTrackCount.textContent = evidenceParts.join(" · ");
-        const textRisk = report.web_text_risk || {};
-        const textRiskLabels = {
-          low: "低",
-          moderate: "中",
-          high: "高",
-          unknown: "未知"
-        };
-        const textRiskReady =
-          textRisk.status === "completed"
-          && Array.isArray(textRisk.segments)
-          && textRisk.segments.length > 0;
-        webTextRisk.hidden = !textRiskReady;
-        webTextRiskList.replaceChildren();
-        if (textRiskReady) {
-          webTextRiskModel.textContent =
-            `${textRisk.model || "DeepSeek"} · ${
-              textRisk.input_verified_source_count || 0
-            } 正文 · ${textRisk.input_search_excerpt_count || 0} 搜索摘录`;
-          webTextRiskSummary.textContent =
-            `${textRiskLabels[textRisk.overall_level] || "未知"}：${
-              textRisk.overall_summary || "网页正文没有形成总体判断。"
-            }`;
-          textRisk.segments.forEach((segment) => {
-            const item = document.createElement("article");
-            item.className = "web-text-risk-item";
-            item.dataset.level = segment.risk_level || "unknown";
-
-            const mark = document.createElement("i");
-            mark.className = "web-text-risk-mark";
-            mark.setAttribute("aria-hidden", "true");
-
-            const body = document.createElement("div");
-            const head = document.createElement("div");
-            head.className = "web-text-risk-item-head";
-            const label = document.createElement("strong");
-            label.textContent = segment.label || "来源路线";
-            const level = document.createElement("span");
-            level.className = "web-text-risk-level";
-            level.textContent = `${textRiskLabels[segment.risk_level] || "未知"}风险`;
-            head.append(label, level);
-
-            const facts = document.createElement("p");
-            facts.className = "web-text-risk-facts";
-            facts.textContent = (segment.facts || []).join("；")
-              || "网页正文没有提供更多分段事实。";
-
-            const meta = document.createElement("div");
-            meta.className = "web-text-risk-meta";
-            const mapping = document.createElement("span");
-            mapping.textContent = segment.mapping_status === "cannot_map_to_target_5km"
-              ? "无法对应目标 5 km 段"
-              : "仅为来源路线分段";
-            meta.append(mapping);
-            const sourceUrl = (segment.source_urls || [])[0];
-            if (sourceUrl) {
-              const source = document.createElement("a");
-              source.href = sourceUrl;
-              source.target = "_blank";
-              source.rel = "noreferrer";
-              source.textContent = "查看来源";
-              meta.append(source);
-            }
-            body.append(head, facts, meta);
-            item.append(mark, body);
-            webTextRiskList.append(item);
-          });
-        }
         riskSegmentData = report.segments.map((segment) => ({
           id: segment.id,
           distance: `${segment.start_km}–${segment.end_km} km`,

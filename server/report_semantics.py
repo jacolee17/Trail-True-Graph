@@ -5,6 +5,26 @@ from __future__ import annotations
 from typing import Dict, List
 
 
+TEXT_RISK_RANK = {
+    "unknown": 0,
+    "low": 1,
+    "moderate": 2,
+    "high": 3,
+}
+
+TEXT_RISK_LABEL = {
+    "unknown": "风险信息不足",
+    "low": "较低风险",
+    "moderate": "中等风险",
+    "high": "较高风险",
+}
+
+
+def _format_km(value) -> str:
+    number = float(value)
+    return str(int(number)) if number.is_integer() else str(number)
+
+
 def terrain_focus(terrain: Dict) -> Dict:
     p95 = terrain.get("grade_abs_p95_percent") or 0
     max_slope = terrain.get("max_slope_percent") or 0
@@ -109,4 +129,133 @@ def refresh_report_semantics(report: Dict) -> Dict:
             and item.get("status") == "admitted"
         }
     )
+    return report
+
+
+def apply_web_text_segment_inference(report: Dict) -> Dict:
+    text_result = report.get("web_text_risk") or {}
+    if text_result.get("status") != "completed":
+        return report
+
+    target_segments = {
+        segment.get("id"): segment
+        for segment in report.get("segments", [])
+        if segment.get("id")
+    }
+    mapped_by_target: Dict[str, List[Dict]] = {}
+    for inference in text_result.get("segments", []):
+        if (
+            not isinstance(inference, dict)
+            or inference.get("mapping_status")
+            != "approximate_target_segments"
+        ):
+            continue
+        for segment_id in inference.get("target_segment_ids", []):
+            if segment_id in target_segments:
+                mapped_by_target.setdefault(segment_id, []).append(inference)
+
+    applied_segments = []
+    for segment_id, inferences in mapped_by_target.items():
+        segment = target_segments[segment_id]
+        if segment.get("route_status") != "insufficient_evidence":
+            continue
+        strongest = max(
+            inferences,
+            key=lambda item: TEXT_RISK_RANK.get(
+                item.get("risk_level", "unknown"),
+                0,
+            ),
+        )
+        risk_level = strongest.get("risk_level", "unknown")
+        facts = [
+            fact
+            for item in inferences
+            for fact in item.get("facts", [])
+            if fact
+        ]
+        urls = sorted(
+            {
+                url
+                for item in inferences
+                for url in item.get("source_urls", [])
+                if url
+            }
+        )
+        segment["text_inference"] = {
+            "status": "approximate_text_mapping",
+            "risk_level": risk_level,
+            "source_count": len(urls),
+            "source_urls": urls,
+            "facts": facts[:8],
+            "mapping_basis": strongest.get("mapping_basis", ""),
+        }
+        segment["conclusion"] = "网页文本推断：{}".format(
+            TEXT_RISK_LABEL[risk_level]
+        )
+        fact_summary = facts[0] if facts else strongest.get("mapping_basis", "")
+        if fact_summary.startswith("原文："):
+            fact_summary = fact_summary[3:].strip()
+        fact_copy = (
+            "原文事实：{}。".format(fact_summary)
+            if fact_summary
+            else ""
+        )
+        segment["summary"] = (
+            "按路线名称、途经节点和总里程推断，这些网页描述大致覆盖本段。"
+            "{}这不是轨迹几何重合。".format(fact_copy)
+        )
+        applied_segments.append(segment)
+
+    text_result["applied_target_segment_count"] = len(applied_segments)
+    if not applied_segments:
+        return report
+
+    known_risk_segments = [
+        segment
+        for segment in applied_segments
+        if segment["text_inference"]["risk_level"] != "unknown"
+    ]
+    if known_risk_segments:
+        focus = max(
+            known_risk_segments,
+            key=lambda segment: (
+                TEXT_RISK_RANK.get(
+                    segment.get("text_inference", {}).get(
+                        "risk_level",
+                        "unknown",
+                    ),
+                    0,
+                ),
+                _terrain_rank(segment),
+            ),
+        )
+        risk_label = TEXT_RISK_LABEL[
+            focus["text_inference"]["risk_level"]
+        ]
+        conclusion = "网页文本推断：{}–{} km 为{}".format(
+            _format_km(focus["start_km"]),
+            _format_km(focus["end_km"]),
+            risk_label,
+        )
+        priority_segment_id = focus["id"]
+    else:
+        start_km = min(segment["start_km"] for segment in applied_segments)
+        end_km = max(segment["end_km"] for segment in applied_segments)
+        conclusion = (
+            "网页文本推断：{}–{} km 可能有相关路线描述，风险信息不足"
+        ).format(_format_km(start_km), _format_km(end_km))
+        priority_segment_id = report.get("overall", {}).get(
+            "priority_segment_id",
+            applied_segments[0]["id"],
+        )
+    report["overall"] = {
+        **report.get("overall", {}),
+        "conclusion": conclusion,
+        "summary": (
+            "按网页路线名称、途经节点、总里程和活动描述推断覆盖段；"
+            "未使用候选轨迹坐标，不代表几何重合。"
+        ),
+        "text_inference_focus_segment_id": priority_segment_id,
+        "priority_segment_id": priority_segment_id,
+    }
     return report
