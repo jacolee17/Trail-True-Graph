@@ -60,6 +60,7 @@ UPLOADS = RUNTIME / "uploads"
 REPORTS = RUNTIME / "reports"
 AUDIT = RUNTIME / "audit"
 TRACK_LIBRARY_ROOT = RUNTIME / "track-library"
+EXAMPLES = ROOT / "server" / "examples"
 HOST = os.environ.get("TRAIL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TRAIL_PORT", "4180"))
 AI_MODE = os.environ.get("TRAIL_AI_MODE", "deepseek").strip().lower()
@@ -854,7 +855,11 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             return
         if path.startswith("/api/reports/"):
             report_id = path.rsplit("/", 1)[-1]
-            report_path = REPORTS / (report_id + ".json")
+            report_path = (
+                EXAMPLES / "example.json"
+                if report_id == "example"
+                else REPORTS / (report_id + ".json")
+            )
             if not report_path.exists():
                 self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
             else:

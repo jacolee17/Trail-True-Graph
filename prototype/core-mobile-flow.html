@@ -2104,11 +2104,11 @@
               </div>
             </div>
             <div class="history-scroll" role="group" aria-label="历史路线，可横向滑动浏览" tabindex="0">
-              <button class="history-card" data-history-report>
-                <span class="history-date">最近分析 · 08/14</span>
-                <strong class="history-name">高山穿越示例路线</strong>
-                <span class="history-meta">32.6 km · 爬升 2,840 m</span>
-                <span class="history-result">存在待核实路段</span>
+              <button class="history-card" data-history-report="example">
+                <span class="history-date">示例路线</span>
+                <strong class="history-name">麻田岭—东甸子梁越野A队</strong>
+                <span class="history-meta">47.8 km · 爬升 2,337 m</span>
+                <span class="history-result">网页文本推断已完成</span>
               </button>
               <button class="history-card caution" data-history-report>
                 <span class="history-date">08/09</span>
@@ -3700,11 +3700,28 @@
         });
       });
       document.querySelectorAll("[data-history-report]").forEach((card) => {
-        card.addEventListener("click", (event) => {
+        card.addEventListener("click", async (event) => {
           if (historyDragged) {
             event.preventDefault();
             historyDragged = false;
             return;
+          }
+          const reportId = card.dataset.historyReport;
+          if (reportId) {
+            try {
+              const response = await fetch(
+                `/api/reports/${encodeURIComponent(reportId)}`,
+                { cache: "no-store" }
+              );
+              if (!response.ok) throw new Error("示例报告读取失败");
+              applyReport(await response.json());
+              const reportUrl = new URL(window.location.href);
+              reportUrl.searchParams.set("report", reportId);
+              window.history.replaceState(null, "", reportUrl);
+            } catch (error) {
+              showToast(error.message || "示例报告读取失败");
+              return;
+            }
           }
           showScreen("report");
         });

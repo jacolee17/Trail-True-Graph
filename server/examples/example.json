@@ -1,0 +1,1352 @@
+{
+  "schema_version": "trail-report/1.0",
+  "report_id": "example",
+  "job_id": null,
+  "route": {
+    "name": "鹏越野-麻田岭-东甸子梁越野A队",
+    "source_format": "gpx",
+    "point_count": 21773,
+    "raw_point_count": 37320,
+    "distance_km": 47.8,
+    "ascent_m": 2337,
+    "descent_m": 2825,
+    "raw_ascent_m": 2397,
+    "raw_descent_m": 2885,
+    "start_elevation_m": 1876.0,
+    "finish_elevation_m": 1388.0,
+    "min_elevation_m": 1148.0,
+    "max_elevation_m": 2178.0,
+    "elevation_balance_residual_m": 0.0,
+    "has_elevation": true,
+    "started_at": null
+  },
+  "terrain_summary": {
+    "max_slope_percent": 68.2,
+    "grade_abs_p50_percent": 7.0,
+    "grade_abs_p75_percent": 13.7,
+    "grade_abs_p90_percent": 24.0,
+    "grade_abs_p95_percent": 33.0,
+    "grade_abs_p99_percent": 47.0,
+    "ascent_m": 2337,
+    "descent_m": 2825,
+    "continuous_steep_m": {
+      "15": 750,
+      "20": 650,
+      "25": 600,
+      "30": 600
+    }
+  },
+  "overall": {
+    "conclusion": "网页文本推断：0–35 km 可能有相关路线描述，风险信息不足",
+    "summary": "按网页路线名称、途经节点、总里程和活动描述推断覆盖段；未使用候选轨迹坐标，不代表几何重合。",
+    "terrain_focus_segment_id": "seg_07",
+    "evidence_focus_segment_id": null,
+    "priority_segment_id": "seg_07",
+    "text_inference_focus_segment_id": "seg_07"
+  },
+  "profile": {
+    "sample_interval_m": 398,
+    "points": [
+      {
+        "distance_m": 0,
+        "elevation_m": 1876.0
+      },
+      {
+        "distance_m": 545,
+        "elevation_m": 1885.0
+      },
+      {
+        "distance_m": 906,
+        "elevation_m": 1955.0
+      },
+      {
+        "distance_m": 1256,
+        "elevation_m": 2027.0
+      },
+      {
+        "distance_m": 1677,
+        "elevation_m": 2075.0
+      },
+      {
+        "distance_m": 2150,
+        "elevation_m": 2071.0
+      },
+      {
+        "distance_m": 2606,
+        "elevation_m": 2106.0
+      },
+      {
+        "distance_m": 3288,
+        "elevation_m": 2106.0
+      },
+      {
+        "distance_m": 3765,
+        "elevation_m": 2091.0
+      },
+      {
+        "distance_m": 4276,
+        "elevation_m": 2092.0
+      },
+      {
+        "distance_m": 5017,
+        "elevation_m": 2076.0
+      },
+      {
+        "distance_m": 5417,
+        "elevation_m": 2074.0
+      },
+      {
+        "distance_m": 5784,
+        "elevation_m": 2085.0
+      },
+      {
+        "distance_m": 6134,
+        "elevation_m": 2076.0
+      },
+      {
+        "distance_m": 6638,
+        "elevation_m": 2046.0
+      },
+      {
+        "distance_m": 7235,
+        "elevation_m": 2029.0
+      },
+      {
+        "distance_m": 7899,
+        "elevation_m": 2002.0
+      },
+      {
+        "distance_m": 8412,
+        "elevation_m": 1972.0
+      },
+      {
+        "distance_m": 8701,
+        "elevation_m": 1998.0
+      },
+      {
+        "distance_m": 9092,
+        "elevation_m": 2024.0
+      },
+      {
+        "distance_m": 9480,
+        "elevation_m": 2019.0
+      },
+      {
+        "distance_m": 9903,
+        "elevation_m": 2019.0
+      },
+      {
+        "distance_m": 10332,
+        "elevation_m": 2026.0
+      },
+      {
+        "distance_m": 10763,
+        "elevation_m": 2066.0
+      },
+      {
+        "distance_m": 11130,
+        "elevation_m": 2108.0
+      },
+      {
+        "distance_m": 11560,
+        "elevation_m": 2131.0
+      },
+      {
+        "distance_m": 12045,
+        "elevation_m": 2151.0
+      },
+      {
+        "distance_m": 12558,
+        "elevation_m": 2170.0
+      },
+      {
+        "distance_m": 13163,
+        "elevation_m": 2170.0
+      },
+      {
+        "distance_m": 13747,
+        "elevation_m": 2162.0
+      },
+      {
+        "distance_m": 14273,
+        "elevation_m": 2169.0
+      },
+      {
+        "distance_m": 14678,
+        "elevation_m": 2135.0
+      },
+      {
+        "distance_m": 15145,
+        "elevation_m": 2098.0
+      },
+      {
+        "distance_m": 15660,
+        "elevation_m": 2089.0
+      },
+      {
+        "distance_m": 16010,
+        "elevation_m": 2062.0
+      },
+      {
+        "distance_m": 16358,
+        "elevation_m": 2048.0
+      },
+      {
+        "distance_m": 16769,
+        "elevation_m": 2005.0
+      },
+      {
+        "distance_m": 17161,
+        "elevation_m": 1984.0
+      },
+      {
+        "distance_m": 17555,
+        "elevation_m": 1940.0
+      },
+      {
+        "distance_m": 17832,
+        "elevation_m": 1891.0
+      },
+      {
+        "distance_m": 18154,
+        "elevation_m": 1797.0
+      },
+      {
+        "distance_m": 18497,
+        "elevation_m": 1740.0
+      },
+      {
+        "distance_m": 18881,
+        "elevation_m": 1633.0
+      },
+      {
+        "distance_m": 19135,
+        "elevation_m": 1598.0
+      },
+      {
+        "distance_m": 19434,
+        "elevation_m": 1561.0
+      },
+      {
+        "distance_m": 19720,
+        "elevation_m": 1509.0
+      },
+      {
+        "distance_m": 20305,
+        "elevation_m": 1475.0
+      },
+      {
+        "distance_m": 20917,
+        "elevation_m": 1435.0
+      },
+      {
+        "distance_m": 21600,
+        "elevation_m": 1387.0
+      },
+      {
+        "distance_m": 22322,
+        "elevation_m": 1344.0
+      },
+      {
+        "distance_m": 22965,
+        "elevation_m": 1306.0
+      },
+      {
+        "distance_m": 23607,
+        "elevation_m": 1276.0
+      },
+      {
+        "distance_m": 23994,
+        "elevation_m": 1248.0
+      },
+      {
+        "distance_m": 24492,
+        "elevation_m": 1223.0
+      },
+      {
+        "distance_m": 25027,
+        "elevation_m": 1208.0
+      },
+      {
+        "distance_m": 25429,
+        "elevation_m": 1191.0
+      },
+      {
+        "distance_m": 25796,
+        "elevation_m": 1177.0
+      },
+      {
+        "distance_m": 26181,
+        "elevation_m": 1165.0
+      },
+      {
+        "distance_m": 26533,
+        "elevation_m": 1149.0
+      },
+      {
+        "distance_m": 26895,
+        "elevation_m": 1159.0
+      },
+      {
+        "distance_m": 27238,
+        "elevation_m": 1170.0
+      },
+      {
+        "distance_m": 27528,
+        "elevation_m": 1205.0
+      },
+      {
+        "distance_m": 27911,
+        "elevation_m": 1284.0
+      },
+      {
+        "distance_m": 28261,
+        "elevation_m": 1385.0
+      },
+      {
+        "distance_m": 28550,
+        "elevation_m": 1427.0
+      },
+      {
+        "distance_m": 28816,
+        "elevation_m": 1382.0
+      },
+      {
+        "distance_m": 29146,
+        "elevation_m": 1417.0
+      },
+      {
+        "distance_m": 29449,
+        "elevation_m": 1419.0
+      },
+      {
+        "distance_m": 29753,
+        "elevation_m": 1456.0
+      },
+      {
+        "distance_m": 30018,
+        "elevation_m": 1472.0
+      },
+      {
+        "distance_m": 30244,
+        "elevation_m": 1522.0
+      },
+      {
+        "distance_m": 30523,
+        "elevation_m": 1566.0
+      },
+      {
+        "distance_m": 30865,
+        "elevation_m": 1595.0
+      },
+      {
+        "distance_m": 31238,
+        "elevation_m": 1632.0
+      },
+      {
+        "distance_m": 31558,
+        "elevation_m": 1676.0
+      },
+      {
+        "distance_m": 31871,
+        "elevation_m": 1709.0
+      },
+      {
+        "distance_m": 32227,
+        "elevation_m": 1757.0
+      },
+      {
+        "distance_m": 32693,
+        "elevation_m": 1909.0
+      },
+      {
+        "distance_m": 32981,
+        "elevation_m": 1936.0
+      },
+      {
+        "distance_m": 33187,
+        "elevation_m": 1998.0
+      },
+      {
+        "distance_m": 33489,
+        "elevation_m": 1999.0
+      },
+      {
+        "distance_m": 33802,
+        "elevation_m": 1948.0
+      },
+      {
+        "distance_m": 34248,
+        "elevation_m": 1961.0
+      },
+      {
+        "distance_m": 34663,
+        "elevation_m": 1987.0
+      },
+      {
+        "distance_m": 35193,
+        "elevation_m": 1951.0
+      },
+      {
+        "distance_m": 35644,
+        "elevation_m": 1900.0
+      },
+      {
+        "distance_m": 36049,
+        "elevation_m": 1906.0
+      },
+      {
+        "distance_m": 36381,
+        "elevation_m": 1920.0
+      },
+      {
+        "distance_m": 36775,
+        "elevation_m": 1934.0
+      },
+      {
+        "distance_m": 37149,
+        "elevation_m": 1947.0
+      },
+      {
+        "distance_m": 37554,
+        "elevation_m": 1914.0
+      },
+      {
+        "distance_m": 37959,
+        "elevation_m": 1898.0
+      },
+      {
+        "distance_m": 38357,
+        "elevation_m": 1897.0
+      },
+      {
+        "distance_m": 38685,
+        "elevation_m": 1937.0
+      },
+      {
+        "distance_m": 39130,
+        "elevation_m": 1899.0
+      },
+      {
+        "distance_m": 39389,
+        "elevation_m": 1952.0
+      },
+      {
+        "distance_m": 39622,
+        "elevation_m": 1866.0
+      },
+      {
+        "distance_m": 39909,
+        "elevation_m": 1731.0
+      },
+      {
+        "distance_m": 40180,
+        "elevation_m": 1653.0
+      },
+      {
+        "distance_m": 40604,
+        "elevation_m": 1563.0
+      },
+      {
+        "distance_m": 41014,
+        "elevation_m": 1550.0
+      },
+      {
+        "distance_m": 41445,
+        "elevation_m": 1544.0
+      },
+      {
+        "distance_m": 41833,
+        "elevation_m": 1571.0
+      },
+      {
+        "distance_m": 42143,
+        "elevation_m": 1600.0
+      },
+      {
+        "distance_m": 42488,
+        "elevation_m": 1616.0
+      },
+      {
+        "distance_m": 42759,
+        "elevation_m": 1670.0
+      },
+      {
+        "distance_m": 43043,
+        "elevation_m": 1745.0
+      },
+      {
+        "distance_m": 43453,
+        "elevation_m": 1907.0
+      },
+      {
+        "distance_m": 43867,
+        "elevation_m": 1912.0
+      },
+      {
+        "distance_m": 44246,
+        "elevation_m": 1938.0
+      },
+      {
+        "distance_m": 44526,
+        "elevation_m": 1886.0
+      },
+      {
+        "distance_m": 44829,
+        "elevation_m": 1812.0
+      },
+      {
+        "distance_m": 45077,
+        "elevation_m": 1746.0
+      },
+      {
+        "distance_m": 45355,
+        "elevation_m": 1685.0
+      },
+      {
+        "distance_m": 45626,
+        "elevation_m": 1632.0
+      },
+      {
+        "distance_m": 45925,
+        "elevation_m": 1551.0
+      },
+      {
+        "distance_m": 46247,
+        "elevation_m": 1499.0
+      },
+      {
+        "distance_m": 46507,
+        "elevation_m": 1445.0
+      },
+      {
+        "distance_m": 46863,
+        "elevation_m": 1406.0
+      },
+      {
+        "distance_m": 47331,
+        "elevation_m": 1388.0
+      },
+      {
+        "distance_m": 47768,
+        "elevation_m": 1388.0
+      }
+    ],
+    "markers": [
+      {
+        "type": "start",
+        "label": "起点",
+        "distance_m": 0
+      },
+      {
+        "type": "finish",
+        "label": "终点",
+        "distance_m": 47768
+      }
+    ]
+  },
+  "normalization": {
+    "raw_point_count": 37320,
+    "normalized_point_count": 21773,
+    "duplicates_removed": 15547,
+    "spikes_removed": 0,
+    "break_count": 0
+  },
+  "analysis_grid": {
+    "micro_segment_length_m": 200.0,
+    "micro_segment_count": 239
+  },
+  "search_context": {
+    "geographic_anchors": [
+      "麻田岭",
+      "东甸子梁"
+    ],
+    "queries": [
+      {
+        "query": "麻田岭 东甸子梁 GPX",
+        "kind": "anchor_pair_gpx"
+      },
+      {
+        "query": "麻田岭 东甸子梁 轨迹下载",
+        "kind": "anchor_pair_track"
+      },
+      {
+        "query": "麻田岭 东甸子梁 KML",
+        "kind": "route_kml"
+      },
+      {
+        "query": "麻田岭 东甸子梁 两步路",
+        "kind": "provider"
+      },
+      {
+        "query": "鹏越野-麻田岭-东甸子梁越野A队 GPX",
+        "kind": "route_name"
+      }
+    ]
+  },
+  "segments": [
+    {
+      "id": "seg_01",
+      "start_km": 0.0,
+      "end_km": 5.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "网页文本推断：风险信息不足",
+      "priority": "unknown",
+      "summary": "按路线名称、途经节点和总里程推断，这些网页描述大致覆盖本段。原文事实：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天。这不是轨迹几何重合。",
+      "terrain": {
+        "max_slope_percent": 34.2,
+        "grade_abs_p50_percent": 5.0,
+        "grade_abs_p75_percent": 9.0,
+        "grade_abs_p90_percent": 16.0,
+        "grade_abs_p95_percent": 25.2,
+        "grade_abs_p99_percent": 33.0,
+        "ascent_m": 289,
+        "descent_m": 87,
+        "continuous_steep_m": {
+          "15": 500,
+          "20": 425,
+          "25": 200,
+          "30": 100
+        }
+      },
+      "terrain_focus": {
+        "level": "notable",
+        "facts": [
+          "P95坡度25.2%",
+          "100米窗口最大坡度34.2%",
+          "连续≥20%约425米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": [],
+      "text_inference": {
+        "status": "approximate_text_mapping",
+        "risk_level": "unknown",
+        "source_count": 1,
+        "source_urls": [
+          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+        ],
+        "facts": [
+          "原文：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天",
+          "在茶山村露营或住农家，下车后徒步向麻田岭进发",
+          "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
+        ],
+        "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      }
+    },
+    {
+      "id": "seg_02",
+      "start_km": 5.0,
+      "end_km": 10.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "网页文本推断：风险信息不足",
+      "priority": "unknown",
+      "summary": "按路线名称、途经节点和总里程推断，这些网页描述大致覆盖本段。原文事实：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天。这不是轨迹几何重合。",
+      "terrain": {
+        "max_slope_percent": 29.0,
+        "grade_abs_p50_percent": 5.0,
+        "grade_abs_p75_percent": 10.7,
+        "grade_abs_p90_percent": 15.0,
+        "grade_abs_p95_percent": 19.0,
+        "grade_abs_p99_percent": 28.0,
+        "ascent_m": 164,
+        "descent_m": 227,
+        "continuous_steep_m": {
+          "15": 175,
+          "20": 125,
+          "25": 75,
+          "30": 0
+        }
+      },
+      "terrain_focus": {
+        "level": "normal",
+        "facts": [
+          "P95坡度19.0%",
+          "100米窗口最大坡度29.0%",
+          "连续≥20%约125米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": [],
+      "text_inference": {
+        "status": "approximate_text_mapping",
+        "risk_level": "unknown",
+        "source_count": 1,
+        "source_urls": [
+          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+        ],
+        "facts": [
+          "原文：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天",
+          "在茶山村露营或住农家，下车后徒步向麻田岭进发",
+          "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
+        ],
+        "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      }
+    },
+    {
+      "id": "seg_03",
+      "start_km": 10.0,
+      "end_km": 15.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "网页文本推断：风险信息不足",
+      "priority": "unknown",
+      "summary": "按路线名称、途经节点和总里程推断，这些网页描述大致覆盖本段。原文事实：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天。这不是轨迹几何重合。",
+      "terrain": {
+        "max_slope_percent": 20.3,
+        "grade_abs_p50_percent": 5.0,
+        "grade_abs_p75_percent": 9.0,
+        "grade_abs_p90_percent": 11.0,
+        "grade_abs_p95_percent": 15.8,
+        "grade_abs_p99_percent": 20.0,
+        "ascent_m": 206,
+        "descent_m": 112,
+        "continuous_steep_m": {
+          "15": 200,
+          "20": 50,
+          "25": 0,
+          "30": 0
+        }
+      },
+      "terrain_focus": {
+        "level": "normal",
+        "facts": [
+          "P95坡度15.8%",
+          "100米窗口最大坡度20.3%",
+          "连续≥20%约50米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": [],
+      "text_inference": {
+        "status": "approximate_text_mapping",
+        "risk_level": "unknown",
+        "source_count": 1,
+        "source_urls": [
+          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+        ],
+        "facts": [
+          "原文：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天",
+          "在茶山村露营或住农家，下车后徒步向麻田岭进发",
+          "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
+        ],
+        "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      }
+    },
+    {
+      "id": "seg_04",
+      "start_km": 15.0,
+      "end_km": 20.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "网页文本推断：风险信息不足",
+      "priority": "unknown",
+      "summary": "按路线名称、途经节点和总里程推断，这些网页描述大致覆盖本段。原文事实：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天。这不是轨迹几何重合。",
+      "terrain": {
+        "max_slope_percent": 44.1,
+        "grade_abs_p50_percent": 11.0,
+        "grade_abs_p75_percent": 16.0,
+        "grade_abs_p90_percent": 25.2,
+        "grade_abs_p95_percent": 30.0,
+        "grade_abs_p99_percent": 39.0,
+        "ascent_m": 11,
+        "descent_m": 631,
+        "continuous_steep_m": {
+          "15": 650,
+          "20": 425,
+          "25": 250,
+          "30": 100
+        }
+      },
+      "terrain_focus": {
+        "level": "high",
+        "facts": [
+          "P95坡度30.0%",
+          "100米窗口最大坡度44.1%",
+          "连续≥20%约425米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": [],
+      "text_inference": {
+        "status": "approximate_text_mapping",
+        "risk_level": "unknown",
+        "source_count": 1,
+        "source_urls": [
+          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+        ],
+        "facts": [
+          "原文：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天",
+          "在茶山村露营或住农家，下车后徒步向麻田岭进发",
+          "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
+        ],
+        "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      }
+    },
+    {
+      "id": "seg_05",
+      "start_km": 20.0,
+      "end_km": 25.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "网页文本推断：风险信息不足",
+      "priority": "unknown",
+      "summary": "按路线名称、途经节点和总里程推断，这些网页描述大致覆盖本段。原文事实：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天。这不是轨迹几何重合。",
+      "terrain": {
+        "max_slope_percent": 12.0,
+        "grade_abs_p50_percent": 5.9,
+        "grade_abs_p75_percent": 8.0,
+        "grade_abs_p90_percent": 9.1,
+        "grade_abs_p95_percent": 10.0,
+        "grade_abs_p99_percent": 11.0,
+        "ascent_m": 2,
+        "descent_m": 283,
+        "continuous_steep_m": {
+          "15": 0,
+          "20": 0,
+          "25": 0,
+          "30": 0
+        }
+      },
+      "terrain_focus": {
+        "level": "normal",
+        "facts": [
+          "P95坡度10.0%",
+          "100米窗口最大坡度12.0%"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": [],
+      "text_inference": {
+        "status": "approximate_text_mapping",
+        "risk_level": "unknown",
+        "source_count": 1,
+        "source_urls": [
+          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+        ],
+        "facts": [
+          "原文：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天",
+          "在茶山村露营或住农家，下车后徒步向麻田岭进发",
+          "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
+        ],
+        "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      }
+    },
+    {
+      "id": "seg_06",
+      "start_km": 25.0,
+      "end_km": 30.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "网页文本推断：风险信息不足",
+      "priority": "unknown",
+      "summary": "按路线名称、途经节点和总里程推断，这些网页描述大致覆盖本段。原文事实：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天。这不是轨迹几何重合。",
+      "terrain": {
+        "max_slope_percent": 50.9,
+        "grade_abs_p50_percent": 6.0,
+        "grade_abs_p75_percent": 16.0,
+        "grade_abs_p90_percent": 24.6,
+        "grade_abs_p95_percent": 33.0,
+        "grade_abs_p99_percent": 44.0,
+        "ascent_m": 422,
+        "descent_m": 159,
+        "continuous_steep_m": {
+          "15": 675,
+          "20": 250,
+          "25": 225,
+          "30": 175
+        }
+      },
+      "terrain_focus": {
+        "level": "high",
+        "facts": [
+          "P95坡度33.0%",
+          "100米窗口最大坡度50.9%",
+          "连续≥20%约250米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": [],
+      "text_inference": {
+        "status": "approximate_text_mapping",
+        "risk_level": "unknown",
+        "source_count": 1,
+        "source_urls": [
+          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+        ],
+        "facts": [
+          "原文：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天",
+          "在茶山村露营或住农家，下车后徒步向麻田岭进发",
+          "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
+        ],
+        "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      }
+    },
+    {
+      "id": "seg_07",
+      "start_km": 30.0,
+      "end_km": 35.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "网页文本推断：风险信息不足",
+      "priority": "unknown",
+      "summary": "按路线名称、途经节点和总里程推断，这些网页描述大致覆盖本段。原文事实：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天。这不是轨迹几何重合。",
+      "terrain": {
+        "max_slope_percent": 68.2,
+        "grade_abs_p50_percent": 10.0,
+        "grade_abs_p75_percent": 17.0,
+        "grade_abs_p90_percent": 25.0,
+        "grade_abs_p95_percent": 37.9,
+        "grade_abs_p99_percent": 63.0,
+        "ascent_m": 592,
+        "descent_m": 91,
+        "continuous_steep_m": {
+          "15": 375,
+          "20": 325,
+          "25": 300,
+          "30": 275
+        }
+      },
+      "terrain_focus": {
+        "level": "high",
+        "facts": [
+          "P95坡度37.9%",
+          "100米窗口最大坡度68.2%",
+          "连续≥20%约325米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": [],
+      "text_inference": {
+        "status": "approximate_text_mapping",
+        "risk_level": "unknown",
+        "source_count": 1,
+        "source_urls": [
+          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+        ],
+        "facts": [
+          "原文：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天",
+          "在茶山村露营或住农家，下车后徒步向麻田岭进发",
+          "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
+        ],
+        "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      }
+    },
+    {
+      "id": "seg_08",
+      "start_km": 35.0,
+      "end_km": 40.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "暂无逐段轨迹文件证据",
+      "priority": "unknown",
+      "summary": "这一段的地形指标已计算，暂时没有可逐段比对的轨迹文件。",
+      "terrain": {
+        "max_slope_percent": 58.0,
+        "grade_abs_p50_percent": 11.0,
+        "grade_abs_p75_percent": 17.3,
+        "grade_abs_p90_percent": 38.0,
+        "grade_abs_p95_percent": 43.7,
+        "grade_abs_p99_percent": 50.0,
+        "ascent_m": 245,
+        "descent_m": 525,
+        "continuous_steep_m": {
+          "15": 575,
+          "20": 575,
+          "25": 550,
+          "30": 550
+        }
+      },
+      "terrain_focus": {
+        "level": "high",
+        "facts": [
+          "P95坡度43.7%",
+          "100米窗口最大坡度58.0%",
+          "连续≥20%约575米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": []
+    },
+    {
+      "id": "seg_09",
+      "start_km": 40.0,
+      "end_km": 45.0,
+      "route_status": "insufficient_evidence",
+      "conclusion": "暂无逐段轨迹文件证据",
+      "priority": "unknown",
+      "summary": "这一段的地形指标已计算，暂时没有可逐段比对的轨迹文件。",
+      "terrain": {
+        "max_slope_percent": 56.0,
+        "grade_abs_p50_percent": 9.2,
+        "grade_abs_p75_percent": 24.4,
+        "grade_abs_p90_percent": 36.8,
+        "grade_abs_p95_percent": 43.0,
+        "grade_abs_p99_percent": 52.0,
+        "ascent_m": 404,
+        "descent_m": 339,
+        "continuous_steep_m": {
+          "15": 750,
+          "20": 525,
+          "25": 475,
+          "30": 450
+        }
+      },
+      "terrain_focus": {
+        "level": "high",
+        "facts": [
+          "P95坡度43.0%",
+          "100米窗口最大坡度56.0%",
+          "连续≥20%约525米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": []
+    },
+    {
+      "id": "seg_10",
+      "start_km": 45.0,
+      "end_km": 47.8,
+      "route_status": "insufficient_evidence",
+      "conclusion": "暂无逐段轨迹文件证据",
+      "priority": "unknown",
+      "summary": "这一段的地形指标已计算，暂时没有可逐段比对的轨迹文件。",
+      "terrain": {
+        "max_slope_percent": 39.5,
+        "grade_abs_p50_percent": 11.0,
+        "grade_abs_p75_percent": 19.8,
+        "grade_abs_p90_percent": 29.8,
+        "grade_abs_p95_percent": 36.3,
+        "grade_abs_p99_percent": 39.0,
+        "ascent_m": 3,
+        "descent_m": 371,
+        "continuous_steep_m": {
+          "15": 625,
+          "20": 300,
+          "25": 200,
+          "30": 100
+        }
+      },
+      "terrain_focus": {
+        "level": "high",
+        "facts": [
+          "P95坡度36.3%",
+          "100米窗口最大坡度39.5%",
+          "连续≥20%约300米"
+        ]
+      },
+      "route_existence": {
+        "admitted_track_count": 0,
+        "recent_track_count": 0,
+        "latest_activity_date": null,
+        "coverage_ratio": 0.0,
+        "longest_continuous_km": 0,
+        "continuous_track_count": 0,
+        "continuous_traversal_status": "insufficient_evidence"
+      },
+      "evidence_ids": []
+    }
+  ],
+  "evidence_summary": {
+    "candidate_count": 3,
+    "candidate_observation_count": 3,
+    "admitted_count": 0,
+    "recent_count": 0,
+    "priority_segment_admitted_count": 0,
+    "clue_count": 3,
+    "verified_web_clue_count": 0,
+    "search_result_only_count": 3,
+    "blocked_web_clue_count": 0,
+    "discovered_route_file_count": 0,
+    "rejected_count": 0
+  },
+  "evidence": [],
+  "clues": [
+    {
+      "id": "clue_001",
+      "segment_id": null,
+      "segment_ids": [],
+      "status": "search_result_only",
+      "reason": "source_unverified",
+      "reasons": [
+        "source_unverified"
+      ],
+      "source": {
+        "provider": "public_web",
+        "url": "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf",
+        "title": "Columbia 玩转户外全天候",
+        "entity_id": "columbia-100-routes-dongdianziliang-chashan",
+        "track_id": null,
+        "route_file_url": "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+      },
+      "activity": {
+        "date": null,
+        "direction": "unknown"
+      },
+      "excerpt": "麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村 此徒步线路全程大概30多公里，完成全程大概需要1.5天的时间。在茶山村露营或住农家 ... 下车整顿装备，系好鞋带便可开始徒步向麻田岭进发。",
+      "matched_anchors": [
+        "麻田岭",
+        "东甸子梁"
+      ],
+      "web_validation": {
+        "status": "unverified",
+        "method": "browser_rendered",
+        "retrieved_at": "2026-08-18T07:59:51.725217+00:00",
+        "requested_url": "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf",
+        "final_url": "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf",
+        "content_hash": null,
+        "excerpt_matched": false,
+        "route_file_urls": [],
+        "snapshot_path": null,
+        "block_reason": null,
+        "source_title": "哥伦比亚（中国）官方网上商城",
+        "text_source": "search_excerpt"
+      },
+      "route_file_discovery": {
+        "count": 0,
+        "urls": [],
+        "selected_url": "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+      }
+    },
+    {
+      "id": "clue_002",
+      "segment_id": null,
+      "segment_ids": [],
+      "status": "search_result_only",
+      "reason": "source_unverified",
+      "reasons": [
+        "source_unverified"
+      ],
+      "source": {
+        "provider": "public_web",
+        "url": "https://www.openstreetmap.org/user/Nikolai%20E/traces/4845315",
+        "title": "查看轨迹___.zip - OpenStreetMap",
+        "entity_id": "osm-trace-4845315",
+        "track_id": "4845315",
+        "route_file_url": "https://www.openstreetmap.org/trace/4845315/data"
+      },
+      "activity": {
+        "date": null,
+        "direction": "unknown"
+      },
+      "excerpt": "文件名： ___.zip (下载)；点： 42,282；描述： 麻田岭参考；标签： 参考",
+      "matched_anchors": [
+        "麻田岭"
+      ],
+      "web_validation": {
+        "status": "unverified",
+        "method": "search_result_only",
+        "retrieved_at": "2026-08-18T08:00:04.742387+00:00",
+        "requested_url": "https://www.openstreetmap.org/user/Nikolai%20E/traces/4845315",
+        "final_url": "https://www.openstreetmap.org/user/Nikolai%20E/traces/4845315",
+        "content_hash": null,
+        "excerpt_matched": false,
+        "route_file_urls": [],
+        "snapshot_path": null,
+        "block_reason": null,
+        "source_title": "查看轨迹___.zip - OpenStreetMap",
+        "text_source": "search_excerpt"
+      },
+      "route_file_discovery": {
+        "count": 0,
+        "urls": [],
+        "selected_url": "https://www.openstreetmap.org/trace/4845315/data"
+      }
+    },
+    {
+      "id": "clue_003",
+      "segment_id": null,
+      "segment_ids": [],
+      "status": "search_result_only",
+      "reason": "source_unverified",
+      "reasons": [
+        "source_unverified"
+      ],
+      "source": {
+        "provider": "public_web",
+        "url": "https://www.jinchutou.com/shtml/ae483c4dcbd6622dd8272d64cfdc8864.html",
+        "title": "经典徒步线路-东甸子梁-茶山 - 金锄头文库",
+        "entity_id": "jinchutou-dongdianziliang-chashan-ae483c4d",
+        "track_id": null,
+        "route_file_url": null
+      },
+      "activity": {
+        "date": null,
+        "direction": "unknown"
+      },
+      "excerpt": "经典徒步线路-东甸子梁-茶山.pdf 12页；东甸子梁-茶山两日重装穿越攻略。",
+      "matched_anchors": [
+        "东甸子梁"
+      ],
+      "web_validation": {
+        "status": "unverified",
+        "method": "search_result_only",
+        "retrieved_at": "2026-08-18T08:00:19.431934+00:00",
+        "requested_url": "https://www.jinchutou.com/shtml/ae483c4dcbd6622dd8272d64cfdc8864.html",
+        "final_url": "https://www.jinchutou.com/shtml/ae483c4dcbd6622dd8272d64cfdc8864.html",
+        "content_hash": null,
+        "excerpt_matched": false,
+        "route_file_urls": [],
+        "snapshot_path": null,
+        "block_reason": null,
+        "source_title": "经典徒步线路-东甸子梁-茶山 - 金锄头文库",
+        "text_source": "search_excerpt"
+      },
+      "route_file_discovery": {
+        "count": 0,
+        "urls": [],
+        "selected_url": null
+      }
+    }
+  ],
+  "web_text_risk": {
+    "scope": "web_text_to_cumulative_segments",
+    "overall_level": "unknown",
+    "overall_summary": "网页文本信息严重不足：仅提供路线名称、节点名称及总里程（30余公里），未描述地形、坡度、表面、天气暴露或补给等风险因素。两条来源相互独立，无法合成连续轨迹，且无法准确映射到目标47.8公里路线。",
+    "segments": [
+      {
+        "label": "麻田岭-东甸子梁-茶山村-松树岭村或双窑村-口前村（全程约30多公里）",
+        "boundary_type": "whole_source_route",
+        "risk_level": "unknown",
+        "risk_dimensions": [
+          "unknown"
+        ],
+        "facts": [
+          "原文：麻田岭- 东甸子梁- 茶山村- 松树岭村或双窑村- 口前村，全程大概30多公里，完成全程大概需要1.5天",
+          "在茶山村露营或住农家，下车后徒步向麻田岭进发",
+          "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
+        ],
+        "source_urls": [
+          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+        ],
+        "target_segment_ids": [
+          "seg_01",
+          "seg_02",
+          "seg_03",
+          "seg_04",
+          "seg_05",
+          "seg_06",
+          "seg_07"
+        ],
+        "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。",
+        "mapping_status": "approximate_target_segments"
+      },
+      {
+        "label": "东甸子梁-茶山两日重装穿越",
+        "boundary_type": "whole_source_route",
+        "risk_level": "unknown",
+        "risk_dimensions": [
+          "unknown"
+        ],
+        "facts": [
+          "原文标题：经典徒步线路-东甸子梁-茶山.pdf，12页，简介：东甸子梁-茶山两日重装穿越攻略",
+          "无具体里程、节点顺序或地形描述，仅表明为“两日重装穿越”"
+        ],
+        "source_urls": [
+          "https://www.jinchutou.com/shtml/ae483c4dcbd6622dd8272d64cfdc8864.html"
+        ],
+        "target_segment_ids": [],
+        "mapping_basis": "原文未提供总里程或节点里程信息，且未提及麻田岭，无法确定其覆盖目标路线哪些累计里程段。",
+        "mapping_status": "unassigned"
+      }
+    ],
+    "conflicts": [
+      "两条来源路线节点不完全一致：来源1包含麻田岭、东甸子梁、茶山等，来源2仅提到东甸子梁和茶山，无法确定同一路线的不同描述或不同路线。",
+      "来源1总里程约30多公里，目标总里程47.8公里，明显短于目标，覆盖关系仅为近似推断。"
+    ],
+    "limitations": [
+      "所有输入均为搜索摘录，verification_status为search_excerpt，非官方核验正文，内容极简。",
+      "无法获得源路线的详细地形、坡度、表面状态、天气暴露、补给点等风险因子。",
+      "目标路线的累计里程段仅基于总距离划分，源路线没有对应里程标记，无法确认精确位置。",
+      "两条来源无法拼接成一条连续路线，任何连续覆盖推断均不成立。"
+    ],
+    "status": "completed",
+    "model": "deepseek-v4-flash",
+    "input_source_count": 2,
+    "input_verified_source_count": 0,
+    "input_search_excerpt_count": 2,
+    "applied_target_segment_count": 7
+  },
+  "provenance": {
+    "geometry_engine_version": "python-stdlib/3.0",
+    "elevation_method": "distance-resample-25m/1.0",
+    "slope_method": "centered-window-100m/1.0",
+    "evidence_policy_version": "route-existence/3.0",
+    "generated_at": "2026-08-18T08:01:03.503672+00:00",
+    "ai_status": "completed",
+    "model": "deepseek-v4-pro",
+    "ai_summary": "未找到名为“鹏越野-麻田岭-东甸子梁越野A队”的准确GPX文件；搜索结果中也没有该队伍或“鹏越野”赛事的专项轨迹。较相关的可下载路线资料有：哥伦比亚“东甸子梁-茶山”攻略PDF（含麻田岭-东甸子梁-茶山村路线），以及OpenStreetMap上一条描述为“麻田岭参考”的GPX轨迹；另有一篇金锄头文库的东甸子梁-茶山路线PDF页面可供参考。"
+  },
+  "route_library": {
+    "track_count": 0,
+    "matched_track_count": 0,
+    "latest_activity_date": null,
+    "skipped_track_count": 0
+  }
+}

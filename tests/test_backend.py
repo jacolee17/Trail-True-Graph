@@ -1115,6 +1115,25 @@ class FrontendEvidenceContractTests(unittest.TestCase):
         self.assertNotIn("AI 网页文本分段", html)
         self.assertNotIn("web-text-risk", html)
 
+    def test_example_history_card_uses_stable_report(self):
+        html = (
+            ROOT / "prototype" / "core-mobile-flow.html"
+        ).read_text(encoding="utf-8")
+        report = json.loads(
+            (
+                ROOT / "server" / "examples" / "example.json"
+            ).read_text(encoding="utf-8")
+        )
+
+        self.assertIn('data-history-report="example"', html)
+        self.assertIn("/api/reports/${encodeURIComponent(reportId)}", html)
+        self.assertEqual(report["report_id"], "example")
+        self.assertIsNone(report["job_id"])
+        self.assertEqual(
+            report["route"]["name"],
+            "鹏越野-麻田岭-东甸子梁越野A队",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
