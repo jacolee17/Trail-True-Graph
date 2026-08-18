@@ -42,7 +42,9 @@
     "terrain_focus_segment_id": "seg_07",
     "evidence_focus_segment_id": null,
     "priority_segment_id": "seg_07",
-    "text_inference_focus_segment_id": "seg_07"
+    "text_inference_focus_segment_id": "seg_07",
+    "presentation_priority": "high",
+    "presentation_focus_segment_id": "seg_07"
   },
   "profile": {
     "sample_interval_m": 398,
@@ -640,6 +642,10 @@
           "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
         ],
         "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      },
+      "presentation": {
+        "priority": "elevated",
+        "level": "地形关注"
       }
     },
     {
@@ -697,6 +703,10 @@
           "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
         ],
         "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      },
+      "presentation": {
+        "priority": "unknown",
+        "level": "相关路线描述"
       }
     },
     {
@@ -754,6 +764,10 @@
           "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
         ],
         "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      },
+      "presentation": {
+        "priority": "unknown",
+        "level": "相关路线描述"
       }
     },
     {
@@ -811,6 +825,10 @@
           "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
         ],
         "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      },
+      "presentation": {
+        "priority": "high",
+        "level": "地形突出"
       }
     },
     {
@@ -867,6 +885,10 @@
           "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
         ],
         "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      },
+      "presentation": {
+        "priority": "unknown",
+        "level": "相关路线描述"
       }
     },
     {
@@ -924,6 +946,10 @@
           "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
         ],
         "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      },
+      "presentation": {
+        "priority": "high",
+        "level": "地形突出"
       }
     },
     {
@@ -981,6 +1007,10 @@
           "来源为哥伦比亚（中国）官方网上商城的PDF摘录，仅提供路线列表和总里程，无难度、地形或风险描述"
         ],
         "mapping_basis": "原文明确给出起点麻田岭并包含东甸子梁，且全程约30多公里（估计31-39公里），对照目标总里程47.8公里，按里程比例推断该来源路线大致覆盖前35公里左右，对应seg_01至seg_07。"
+      },
+      "presentation": {
+        "priority": "high",
+        "level": "地形突出"
       }
     },
     {
@@ -1024,7 +1054,11 @@
         "continuous_track_count": 0,
         "continuous_traversal_status": "insufficient_evidence"
       },
-      "evidence_ids": []
+      "evidence_ids": [],
+      "presentation": {
+        "priority": "high",
+        "level": "地形突出"
+      }
     },
     {
       "id": "seg_09",
@@ -1067,7 +1101,11 @@
         "continuous_track_count": 0,
         "continuous_traversal_status": "insufficient_evidence"
       },
-      "evidence_ids": []
+      "evidence_ids": [],
+      "presentation": {
+        "priority": "high",
+        "level": "地形突出"
+      }
     },
     {
       "id": "seg_10",
@@ -1110,7 +1148,11 @@
         "continuous_track_count": 0,
         "continuous_traversal_status": "insufficient_evidence"
       },
-      "evidence_ids": []
+      "evidence_ids": [],
+      "presentation": {
+        "priority": "high",
+        "level": "地形突出"
+      }
     }
   ],
   "evidence_summary": {

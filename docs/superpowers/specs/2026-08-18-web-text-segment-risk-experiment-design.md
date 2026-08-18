@@ -80,9 +80,20 @@ Mapped target segments receive a `text_inference` object. Formal
 ## Prototype
 
 The frontend is restored exactly to commit `51d0293`. No new panel, control,
-style, or JavaScript renderer is added. Existing segment conclusions may show
-`网页文本推断：中等风险` or `网页文本推断：较高风险`. Their summaries state
-that the mapping is approximate and is not track geometry overlap.
+or style is added. Existing segment conclusions may show `网页文本推断：中等风险`
+or `网页文本推断：较高风险`. Their summaries state that the mapping is
+approximate and is not track geometry overlap.
+
+The report adds a presentation adapter for the existing backed-up UI:
+
+- track traversal and geometry overlap keep their established visual states;
+- web-text risk may raise visual emphasis without changing route evidence;
+- high deterministic terrain uses the existing terrain emphasis color;
+- ordinary terrain with insufficient information stays neutral.
+
+The adapter supplies `segment.presentation.priority`,
+`segment.presentation.level`, and `overall.presentation_priority`. The
+frontend reads these fields through the existing color palette and layout.
 
 ## Verification
 

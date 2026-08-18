@@ -20,7 +20,10 @@ from deepseek_client import (  # noqa: E402
 )
 from app import MAX_AI_LOG_STRING, _safe_ai_payload  # noqa: E402
 from geo_anchors import build_anchor_queries, extract_geographic_anchors  # noqa: E402
-from report_semantics import apply_web_text_segment_inference  # noqa: E402
+from report_semantics import (  # noqa: E402
+    apply_report_presentation,
+    apply_web_text_segment_inference,
+)
 from route_engine import analyze_route, parse_route_geometry  # noqa: E402
 from similarity_engine import (  # noqa: E402
     apply_library_matches,
@@ -1017,6 +1020,51 @@ class DeepSeekClientTests(unittest.TestCase):
             result["overall"]["conclusion"],
         )
 
+    def test_presentation_uses_terrain_without_claiming_route_failure(self):
+        report = {
+            "segments": [
+                {
+                    "id": "seg_01",
+                    "route_status": "insufficient_evidence",
+                    "terrain": {
+                        "max_slope_percent": 45,
+                        "grade_abs_p95_percent": 31,
+                        "ascent_m": 300,
+                    },
+                    "terrain_focus": {"level": "high", "facts": []},
+                    "priority": "unknown",
+                    "conclusion": "网页文本推断：风险信息不足",
+                },
+                {
+                    "id": "seg_02",
+                    "route_status": "insufficient_evidence",
+                    "terrain": {},
+                    "terrain_focus": {"level": "normal", "facts": []},
+                    "priority": "unknown",
+                    "conclusion": "暂无逐段轨迹文件证据",
+                },
+            ],
+            "overall": {
+                "conclusion": "风险信息不足",
+                "priority_segment_id": "seg_01",
+            },
+        }
+
+        result = apply_report_presentation(report)
+
+        self.assertEqual(
+            result["segments"][0]["presentation"],
+            {"priority": "high", "level": "地形突出"},
+        )
+        self.assertEqual(
+            result["segments"][0]["route_status"],
+            "insufficient_evidence",
+        )
+        self.assertEqual(
+            result["overall"]["presentation_priority"],
+            "high",
+        )
+
     def test_prompt_contains_search_packages_but_no_raw_gpx(self):
         report = {"route": {"name": "测试路线", "distance_km": 1}}
         packages = [{"segment_id": "seg_01", "micro_segments": []}]
@@ -1127,6 +1175,8 @@ class FrontendEvidenceContractTests(unittest.TestCase):
 
         self.assertIn('data-history-report="example"', html)
         self.assertIn("/api/reports/${encodeURIComponent(reportId)}", html)
+        self.assertIn("segment.presentation?.priority", html)
+        self.assertIn("report.overall.presentation_priority", html)
         self.assertEqual(report["report_id"], "example")
         self.assertIsNone(report["job_id"])
         self.assertEqual(

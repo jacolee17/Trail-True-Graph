@@ -259,3 +259,87 @@ def apply_web_text_segment_inference(report: Dict) -> Dict:
         "priority_segment_id": priority_segment_id,
     }
     return report
+
+
+def apply_report_presentation(report: Dict) -> Dict:
+    """Map independent facts into the visual vocabulary of the backed-up UI."""
+    display_rank = {
+        "unknown": 0,
+        "normal": 1,
+        "elevated": 2,
+        "high": 3,
+        "highest": 4,
+    }
+    for segment in report.get("segments", []):
+        route_status = segment.get("route_status", "insufficient_evidence")
+        terrain_level = segment.get("terrain_focus", {}).get("level", "normal")
+        text_level = segment.get("text_inference", {}).get(
+            "risk_level",
+            "unknown",
+        )
+        if route_status == "confirmed_traversed":
+            display_priority = "normal"
+            display_level = "重复通过"
+        elif route_status == "partially_supported":
+            display_priority = "elevated"
+            display_level = "部分重合"
+        elif route_status == "possible_no_route":
+            display_priority = (
+                "highest" if terrain_level == "high" else "high"
+            )
+            display_level = (
+                "异常叠加"
+                if display_priority == "highest"
+                else "连接异常"
+            )
+        elif text_level == "high":
+            display_priority = (
+                "highest" if terrain_level == "high" else "high"
+            )
+            display_level = "文本高风险"
+        elif text_level == "moderate":
+            display_priority = (
+                "high" if terrain_level == "high" else "elevated"
+            )
+            display_level = "文本中风险"
+        elif terrain_level == "high":
+            display_priority = "high"
+            display_level = "地形突出"
+        elif terrain_level == "notable":
+            display_priority = "elevated"
+            display_level = "地形关注"
+        else:
+            display_priority = "unknown"
+            display_level = (
+                "相关路线描述"
+                if segment.get("text_inference")
+                else "暂无轨迹文件"
+            )
+        segment["presentation"] = {
+            "priority": display_priority,
+            "level": display_level,
+        }
+
+    segments = report.get("segments", [])
+    if not segments:
+        return report
+    focus = max(
+        segments,
+        key=lambda segment: (
+            display_rank.get(
+                segment.get("presentation", {}).get("priority", "unknown"),
+                0,
+            ),
+            _terrain_rank(segment),
+        ),
+    )
+    overall = report.setdefault("overall", {})
+    overall["presentation_priority"] = focus["presentation"]["priority"]
+    overall["presentation_focus_segment_id"] = focus["id"]
+    if overall.get("text_inference_focus_segment_id"):
+        overall["priority_segment_id"] = overall[
+            "text_inference_focus_segment_id"
+        ]
+    else:
+        overall["priority_segment_id"] = focus["id"]
+    return report

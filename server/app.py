@@ -22,7 +22,10 @@ from deepseek_client import (
     merge_ai_result,
     retrieve_route_file_content,
 )
-from report_semantics import apply_web_text_segment_inference
+from report_semantics import (
+    apply_report_presentation,
+    apply_web_text_segment_inference,
+)
 from route_engine import analyze_route
 from similarity_engine import apply_library_matches, match_library
 from track_library import TrackLibrary
@@ -597,6 +600,7 @@ def _process_job(job_id: str) -> None:
         library_result = _match_private_library(search_packages)
         report = apply_library_matches(report, library_result)
         report = apply_web_text_segment_inference(report)
+        report = apply_report_presentation(report)
         _append_ai_log(
             job_id,
             "library",

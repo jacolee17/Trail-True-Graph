@@ -196,6 +196,12 @@
 - Real report `rpt_3202f314c17f4aeb` inferred that a 30+ km source route sharing
   麻田岭 and 东甸子梁 approximately covered `seg_01` through `seg_07`. The
   source contained no terrain or difficulty facts, so its risk stayed unknown.
+- Added a report presentation adapter after finding that all
+  `insufficient_evidence` segments were rendered with the same neutral style.
+  The adapter keeps route evidence, web-text risk, and deterministic terrain
+  separate, then maps them into the backed-up UI's existing color vocabulary.
+  The example now restores the emphasized decision panel, multi-level profile
+  colors, and the 30-35 km focus without claiming the route is missing.
 
 ## Verification Conclusion
 Confirmed root cause: DeepSeek completed its web-search tool sequence without

@@ -2930,6 +2930,10 @@
         highest: "异常叠加"
       };
 
+      const presentationPriority = (segment) => (
+        segment.presentation?.priority || segment.priority
+      );
+
       const formatMetric = (value, suffix) => (
         Number.isFinite(value) ? `${Math.round(value)}${suffix}` : "暂无"
       );
@@ -2970,7 +2974,8 @@
         const stops = segments.flatMap((segment) => {
           const start = Math.max(0, Math.min(1, segment.start_km / routeLength));
           const end = Math.max(0, Math.min(1, segment.end_km / routeLength));
-          const color = priorityColor[segment.priority] || priorityColor.normal;
+          const color = priorityColor[presentationPriority(segment)]
+            || priorityColor.normal;
           return [
             `<stop offset="${start}" stop-color="${color}"/>`,
             `<stop offset="${end}" stop-color="${color}"/>`
@@ -2979,7 +2984,8 @@
         const bands = segments.map((segment) => {
           const x = routeX(segment.start_km);
           const width = Math.max(1, routeX(segment.end_km) - x);
-          const color = priorityColor[segment.priority] || priorityColor.normal;
+          const color = priorityColor[presentationPriority(segment)]
+            || priorityColor.normal;
           const opacity = segment.priority === "highest" ? ".15" : ".08";
           return `<rect x="${x.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="142" fill="${color}" opacity="${opacity}"/>`;
         }).join("");
@@ -3021,7 +3027,10 @@
           hit.className = "risk-segment-hit";
           hit.style.left = `${routeX(segment.start_km)}px`;
           hit.style.width = `${Math.max(1, routeX(segment.end_km) - routeX(segment.start_km))}px`;
-          hit.style.setProperty("--segment-color", priorityColor[segment.priority] || priorityColor.normal);
+          hit.style.setProperty(
+            "--segment-color",
+            priorityColor[presentationPriority(segment)] || priorityColor.normal
+          );
           hit.dataset.segment = index;
           hit.setAttribute("aria-label", `${segment.start_km}至${segment.end_km}公里，${segment.conclusion}`);
           hit.setAttribute("aria-pressed", "false");
@@ -3095,9 +3104,16 @@
         decisionTitle.textContent = report.overall.conclusion;
         decisionPanel.classList.toggle(
           "unknown",
-          report.segments.every(
-            (segment) => segment.route_status === "insufficient_evidence"
-          )
+          (
+            report.overall.presentation_priority
+            || (
+              report.segments.every(
+                (segment) => segment.route_status === "insufficient_evidence"
+              )
+                ? "unknown"
+                : "high"
+            )
+          ) === "unknown"
         );
         const admittedCount = report.evidence_summary.admitted_count ?? 0;
         const verifiedWebCount =
@@ -3114,12 +3130,16 @@
           id: segment.id,
           distance: `${segment.start_km}–${segment.end_km} km`,
           conclusion: segment.conclusion,
-          level: priorityLabel[segment.priority] || "事实记录",
+          level: segment.presentation?.level
+            || priorityLabel[segment.priority]
+            || "事实记录",
           summary: segment.summary,
           maxSlope: segment.terrain.max_slope_percent,
           gain: segment.terrain.ascent_m,
           loss: segment.terrain.descent_m,
-          color: priorityColor[segment.priority] || priorityColor.normal
+          color: priorityColor[
+            segment.presentation?.priority || segment.priority
+          ] || priorityColor.normal
         }));
         trackEvidenceData = report.segments.map((segment) => {
           const records = (report.evidence || [])
