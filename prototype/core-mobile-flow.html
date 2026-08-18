@@ -2537,7 +2537,9 @@
       let routeLength = 32.6;
       const routeInset = 21;
       const routeContentWidth = 778;
-      const profileHeightScale = 184 / 142;
+      const profileHeight = 184;
+      const profilePlotTop = 28;
+      const profilePlotBottom = 153;
       let selectedSegmentBoundaries = [
         [1],
         [1, 2],
@@ -2951,7 +2953,9 @@
           const elevation = Number.isFinite(point.elevation_m)
             ? point.elevation_m
             : minimum + range / 2;
-          const y = 132 - (elevation - minimum) / range * 100;
+          const y = profilePlotBottom
+            - (elevation - minimum) / range
+            * (profilePlotBottom - profilePlotTop);
           return { x, y };
         });
         const path = projected
@@ -2987,7 +2991,7 @@
           const color = priorityColor[presentationPriority(segment)]
             || priorityColor.normal;
           const opacity = segment.priority === "highest" ? ".15" : ".08";
-          return `<rect x="${x.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="142" fill="${color}" opacity="${opacity}"/>`;
+          return `<rect x="${x.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="${profileHeight}" fill="${color}" opacity="${opacity}"/>`;
         }).join("");
         riskProfileSvg.innerHTML = `
           <defs>
@@ -2998,9 +3002,9 @@
             <linearGradient id="riskStroke" x1="0" y1="0" x2="1" y2="0">${stops}</linearGradient>
           </defs>
           ${bands}
-          <path d="${geometry.path} L799 142 L21 142Z" fill="url(#terrainFill)"/>
+          <path d="${geometry.path} L799 ${profileHeight} L21 ${profileHeight}Z" fill="url(#terrainFill)"/>
           <path d="${geometry.path}" fill="none" stroke="url(#riskStroke)" stroke-width="4" vector-effect="non-scaling-stroke"/>
-          <line x1="21" y1="142" x2="799" y2="142" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
+          <line x1="21" y1="${profileHeight}" x2="799" y2="${profileHeight}" stroke="rgba(23,39,32,.18)" stroke-width="1"/>
         `;
         minimapProfileSvg.innerHTML = `
           <defs>

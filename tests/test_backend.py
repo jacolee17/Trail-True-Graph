@@ -1177,6 +1177,10 @@ class FrontendEvidenceContractTests(unittest.TestCase):
         self.assertIn("/api/reports/${encodeURIComponent(reportId)}", html)
         self.assertIn("segment.presentation?.priority", html)
         self.assertIn("report.overall.presentation_priority", html)
+        self.assertIn("const profileHeight = 184", html)
+        self.assertIn("const profilePlotTop = 28", html)
+        self.assertIn("const profilePlotBottom = 153", html)
+        self.assertNotIn('height="142" fill="${color}"', html)
         self.assertEqual(report["report_id"], "example")
         self.assertIsNone(report["job_id"])
         self.assertEqual(
