@@ -169,6 +169,20 @@
   evidence drawer independently scrolls and displays separate verified-page,
   pending-result, and matched-track counts.
 - Regression suite passed: 41/41 tests.
+- Added an experimental `web_text_risk` report layer:
+  - DeepSeek Pro still performs public evidence search;
+  - DeepSeek Flash classifies only page text or search-returned excerpts;
+  - the second call has web search disabled and receives no target GPX,
+    coordinates, elevation, slope, geometry package, or 5 km segment data;
+  - verified page bodies and search excerpts are counted separately;
+  - every AI segment is forced to `cannot_map_to_target_5km`;
+  - invented source URLs and advice clauses are removed by the backend.
+- Real report `rpt_357b9f727a5041e0` used two verified page bodies and six
+  search excerpts. DeepSeek produced eleven source-defined segments with an
+  overall moderate text-only level. No segment was mapped to target geometry.
+- iPhone 14 Pro verification confirmed eleven rendered text segments, source
+  links, the fixed mapping boundary, no horizontal overflow, no console errors,
+  and the original geometry profile below the experiment.
 
 ## Verification Conclusion
 Confirmed root cause: DeepSeek completed its web-search tool sequence without

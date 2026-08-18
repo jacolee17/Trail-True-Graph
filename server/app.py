@@ -336,6 +336,34 @@ def _process_job(job_id: str) -> None:
             },
         )
         warning = None
+        page_results = []
+        candidate_by_url = {}
+
+        def extract_and_collect_page(url: str, excerpt: str, callback):
+            result = extract_public_page(
+                url,
+                excerpt,
+                callback,
+                AUDIT / "page-snapshots",
+            )
+            candidate = candidate_by_url.get(url, {})
+            result["source_title"] = (
+                result.get("title")
+                or candidate.get("source_title")
+                or "相关公开页面"
+            )
+            if (
+                result.get("status") == "verified"
+                and result.get("excerpt_matched")
+                and result.get("text")
+            ):
+                result["text_source"] = "page_body"
+            else:
+                result["text"] = excerpt
+                result["text_source"] = "search_excerpt"
+            page_results.append(result)
+            return result
+
         if AI_MODE == "mock":
             _set_job(job_id, "evidence_searching")
             _append_ai_log(
@@ -359,6 +387,21 @@ def _process_job(job_id: str) -> None:
                 "证据规则处理完成",
                 report["evidence_summary"],
             )
+            report["web_text_risk"] = {
+                "status": "not_available",
+                "model": "deepseek-v4-pro:mock",
+                "input_source_count": 0,
+                "input_verified_source_count": 0,
+                "input_search_excerpt_count": 0,
+                "scope": "web_text_only",
+                "overall_level": "unknown",
+                "overall_summary": "Mock 模式不执行网页文本风险推理。",
+                "segments": [],
+                "conflicts": [],
+                "limitations": [
+                    "未使用目标 GPX、坐标、高程、坡度或几何分段。"
+                ],
+            }
         elif DEEPSEEK.configured:
             _set_job(job_id, "evidence_searching")
             _append_ai_log(
@@ -391,6 +434,14 @@ def _process_job(job_id: str) -> None:
                     event_callback=lambda kind, title, data: _append_ai_log(
                         job_id, kind, title, data
                     ),
+                    retry_empty_candidates=True,
+                )
+                candidate_by_url.update(
+                    {
+                        str(item.get("source_url") or ""): item
+                        for item in ai_result.get("candidates", [])
+                        if isinstance(item, dict)
+                    }
                 )
                 _write_json(
                     AUDIT / (job_id + ".json"),
@@ -411,12 +462,7 @@ def _process_job(job_id: str) -> None:
                     DEEPSEEK.last_model,
                     search_packages,
                     route_file_loader=_download_and_store_candidate,
-                    page_extractor=lambda url, excerpt, callback: extract_public_page(
-                        url,
-                        excerpt,
-                        callback,
-                        AUDIT / "page-snapshots",
-                    ),
+                    page_extractor=extract_and_collect_page,
                     event_callback=lambda kind, title, data: _append_ai_log(
                         job_id,
                         kind,
@@ -430,6 +476,47 @@ def _process_job(job_id: str) -> None:
                     "证据规则处理完成",
                     report["evidence_summary"],
                 )
+                try:
+                    report["web_text_risk"] = DEEPSEEK.infer_web_text_risk(
+                        page_results,
+                        event_callback=lambda kind, title, data: _append_ai_log(
+                            job_id,
+                            kind,
+                            title,
+                            data,
+                        ),
+                    )
+                except Exception as text_risk_error:
+                    report["web_text_risk"] = {
+                        "status": "failed",
+                        "model": DEEPSEEK.last_model,
+                        "input_source_count": len(
+                            [
+                                item
+                                for item in page_results
+                                if item.get("status") == "verified"
+                            ]
+                        ),
+                        "input_verified_source_count": 0,
+                        "input_search_excerpt_count": 0,
+                        "scope": "web_text_only",
+                        "overall_level": "unknown",
+                        "overall_summary": "网页正文已核验，文本分段推理失败。",
+                        "segments": [],
+                        "conflicts": [],
+                        "limitations": [
+                            "文本推理失败不影响几何报告和轨迹证据。"
+                        ],
+                    }
+                    _append_ai_log(
+                        job_id,
+                        "error",
+                        "网页文本分段失败",
+                        {
+                            "error_type": type(text_risk_error).__name__,
+                            "message": str(text_risk_error),
+                        },
+                    )
             except Exception as ai_error:
                 report["provenance"]["ai_status"] = "failed"
                 report["provenance"]["ai_error"] = str(ai_error)
@@ -439,6 +526,21 @@ def _process_job(job_id: str) -> None:
                     "priority_segment_id": report["segments"][0]["id"],
                 }
                 warning = "DeepSeek 检索失败，当前展示确定性几何结果"
+                report["web_text_risk"] = {
+                    "status": "not_available",
+                    "model": None,
+                    "input_source_count": 0,
+                    "input_verified_source_count": 0,
+                    "input_search_excerpt_count": 0,
+                    "scope": "web_text_only",
+                    "overall_level": "unknown",
+                    "overall_summary": "公开网页检索失败，没有正文可供文本分段。",
+                    "segments": [],
+                    "conflicts": [],
+                    "limitations": [
+                        "未使用目标 GPX、坐标、高程、坡度或几何分段。"
+                    ],
+                }
                 _append_ai_log(
                     job_id,
                     "error",
@@ -473,6 +575,21 @@ def _process_job(job_id: str) -> None:
                 "DeepSeek 未配置",
                 {"message": "当前只生成路线几何结果"},
             )
+            report["web_text_risk"] = {
+                "status": "not_available",
+                "model": None,
+                "input_source_count": 0,
+                "input_verified_source_count": 0,
+                "input_search_excerpt_count": 0,
+                "scope": "web_text_only",
+                "overall_level": "unknown",
+                "overall_summary": "DeepSeek 未配置，未执行网页文本分段。",
+                "segments": [],
+                "conflicts": [],
+                "limitations": [
+                    "未使用目标 GPX、坐标、高程、坡度或几何分段。"
+                ],
+            }
 
         library_result = _match_private_library(search_packages)
         report = apply_library_matches(report, library_result)

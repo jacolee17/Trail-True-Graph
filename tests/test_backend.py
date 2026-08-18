@@ -13,6 +13,8 @@ from deepseek_client import (  # noqa: E402
     _prompt,
     _json_schema,
     _retrieve_and_match,
+    _fact_only_text,
+    _web_text_facts,
     discover_route_file_url,
     merge_ai_result,
 )
@@ -818,6 +820,92 @@ class DeepSeekClientTests(unittest.TestCase):
         self.assertIn("route_file_url", candidate)
         self.assertIn("matched_anchors", candidate)
 
+    def test_web_text_fact_selection_excludes_unrelated_copy(self):
+        selected = _web_text_facts(
+            "页面导航与广告。路线全程20公里，爬升600米。"
+            "普通版权声明。最后1.5公里下坡很陡。"
+        )
+
+        self.assertIn("路线全程20公里", selected)
+        self.assertIn("下坡很陡", selected)
+        self.assertNotIn("版权声明", selected)
+
+    def test_web_text_output_removes_advice_but_keeps_risk_fact(self):
+        fact = _fact_only_text(
+            "最后1.5公里下坡很陡，注意防滑，建议携带登山杖。"
+        )
+
+        self.assertEqual(fact, "最后1.5公里下坡很陡")
+
+    def test_web_text_risk_uses_only_verified_body_and_forces_no_5km_mapping(self):
+        client = DeepSeekClient()
+        client.api_key = "test-key"
+        model_result = {
+            "scope": "model-value",
+            "overall_level": "moderate",
+            "overall_summary": "网页描述野路与局部陡降。",
+            "segments": [
+                {
+                    "label": "7.5-9公里",
+                    "boundary_type": "source_mileage",
+                    "risk_level": "moderate",
+                    "risk_dimensions": ["descent", "surface"],
+                    "facts": ["最后1.5公里下坡很陡。"],
+                    "source_urls": [
+                        "https://example.com/verified",
+                        "https://invented.example/route",
+                    ],
+                    "mapping_status": "source_defined_only",
+                }
+            ],
+            "conflicts": [],
+            "limitations": [],
+        }
+        response = {
+            "output_text": json.dumps(model_result, ensure_ascii=False)
+        }
+        pages = [
+            {
+                "status": "verified",
+                "excerpt_matched": True,
+                "source_title": "已核验页面",
+                "final_url": "https://example.com/verified",
+                "text": "路线约9公里，最后1.5公里下坡很陡。",
+                "text_source": "page_body",
+            },
+            {
+                "status": "unverified",
+                "excerpt_matched": False,
+                "source_title": "未核验页面",
+                "final_url": "https://example.com/unverified",
+                "text": "该文字不得进入模型。",
+                "text_source": "unmatched_page",
+            },
+        ]
+
+        with patch.object(client, "_request", return_value=response) as request:
+            result = client.infer_web_text_risk(pages)
+
+        prompt = request.call_args.args[0]["input"]
+        payload = request.call_args.args[0]
+        self.assertIn("最后1.5公里下坡很陡", prompt)
+        self.assertNotIn("该文字不得进入模型", prompt)
+        self.assertNotIn("<gpx", prompt.lower())
+        self.assertEqual(payload["model"], "deepseek-v4-flash")
+        self.assertEqual(payload["reasoning"], {"effort": "low"})
+        self.assertEqual(payload["tool_choice"], "none")
+        self.assertEqual(result["input_source_count"], 1)
+        self.assertEqual(result["input_verified_source_count"], 1)
+        self.assertEqual(result["input_search_excerpt_count"], 0)
+        self.assertEqual(
+            result["segments"][0]["mapping_status"],
+            "cannot_map_to_target_5km",
+        )
+        self.assertEqual(
+            result["segments"][0]["source_urls"],
+            ["https://example.com/verified"],
+        )
+
     def test_prompt_contains_search_packages_but_no_raw_gpx(self):
         report = {"route": {"name": "测试路线", "distance_km": 1}}
         packages = [{"segment_id": "seg_01", "micro_segments": []}]
@@ -913,6 +1001,8 @@ class FrontendEvidenceContractTests(unittest.TestCase):
         self.assertIn("可逐段比对轨迹", html)
         self.assertIn("verified_web_clue_count", html)
         self.assertIn("search_result_only_count", html)
+        self.assertIn("AI 网页文本分段", html)
+        self.assertIn("无法对应目标 5 km 段", html)
 
 
 if __name__ == "__main__":

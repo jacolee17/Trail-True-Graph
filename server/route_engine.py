@@ -790,6 +790,21 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
         },
         "evidence": [],
         "clues": [],
+        "web_text_risk": {
+            "status": "pending",
+            "model": None,
+            "input_source_count": 0,
+            "input_verified_source_count": 0,
+            "input_search_excerpt_count": 0,
+            "scope": "web_text_only",
+            "overall_level": "unknown",
+            "overall_summary": "等待已核验网页正文。",
+            "segments": [],
+            "conflicts": [],
+            "limitations": [
+                "该实验不使用目标 GPX、坐标、高程、坡度或几何分段。"
+            ],
+        },
         "provenance": {
             "geometry_engine_version": "python-stdlib/3.0",
             "elevation_method": "distance-resample-25m/1.0",
