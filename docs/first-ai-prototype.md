@@ -12,6 +12,14 @@ export DEEPSEEK_API_KEY
 ./scripts/start-prototype.sh
 ```
 
+For Doubao Seed 2.1 Pro:
+
+```bash
+read -s ARK_API_KEY
+export ARK_API_KEY
+./scripts/start-prototype.sh
+```
+
 Open:
 
 ```text
@@ -29,19 +37,25 @@ Browser uploads GPX/KML XML
 -> 100 m centered-window slope metrics and 200 m analysis grid
 -> private track-library matching
 -> route-level geographic anchors and search queries
--> DeepSeek V4 Pro searches route-level candidates and downloadable track files
+-> selected AI provider searches route-level candidates and downloadable files
 -> public download discovery and private-library import
 -> backend source validation and candidate GPX/KML geometry matching
--> facts-only report JSON
+-> AI editorial risk scoring over web facts and deterministic terrain metrics
+-> report JSON with separate risk inference and traversal evidence
 -> browser polls job and renders report
 ```
 
-The original GPX/KML is never sent to DeepSeek. The model receives route
+The original GPX/KML is never sent to an AI provider. The search model receives route
 metadata, geographic anchors, generated queries, and a route-level bounding
 box. It cannot assign candidates to 5 km segments or provide overlap
 kilometers. A candidate counts as traversal evidence only when the backend can
 download its GPX/KML and independently match it to the 200 m analysis grid.
 Web pages without geometry remain route-level clues.
+
+The editorial model receives route totals, deterministic 5 km terrain
+statistics, traversal-evidence status, and validated page text or labeled
+search excerpts. It may produce approximate segment risk and four 0-10 scores,
+but cannot alter `route_status`, track counts, coverage, or geometry.
 
 Product ascent/descent uses elevation interpolated every 25 m. Product slope
 uses a centered 100 m horizontal window. Raw point-to-point ascent/descent is
@@ -76,6 +90,7 @@ Runtime data is private and Git-ignored:
 .runtime/audit/
 .runtime/track-library/index.json
 .runtime/track-library/files/
+.runtime/search-cache/
 ```
 
 Audit files include the requested and actual model, search packages,
@@ -102,6 +117,13 @@ Create a job:
   "content": "<gpx>...</gpx>",
   "model": "deepseek-v4-pro"
 }
+```
+
+Supported request model values:
+
+```text
+deepseek-v4-pro
+doubao-seed-2.1-pro
 ```
 
 The browser polls until `succeeded` or `failed`. Completed reports can be

@@ -19,6 +19,20 @@ TEXT_RISK_LABEL = {
     "high": "较高风险",
 }
 
+EDITORIAL_PRIORITY = {
+    "low": "normal",
+    "moderate": "elevated",
+    "high": "high",
+    "critical": "highest",
+}
+
+EDITORIAL_LABEL = {
+    "low": "较低风险",
+    "moderate": "中等风险",
+    "high": "高风险",
+    "critical": "最高风险",
+}
+
 
 def _format_km(value) -> str:
     number = float(value)
@@ -261,6 +275,66 @@ def apply_web_text_segment_inference(report: Dict) -> Dict:
     return report
 
 
+def apply_editorial_risk(report: Dict) -> Dict:
+    editorial = report.get("editorial_risk") or {}
+    if editorial.get("status") != "completed":
+        return report
+    segment_map = {
+        item.get("id"): item
+        for item in report.get("segments", [])
+        if item.get("id")
+    }
+    applied = []
+    for assessment in editorial.get("segments", []):
+        segment = segment_map.get(assessment.get("segment_id"))
+        if not segment:
+            continue
+        segment["editorial_risk"] = assessment
+        segment["conclusion"] = (
+            assessment.get("conclusion")
+            or EDITORIAL_LABEL.get(
+                assessment.get("risk_level"),
+                "风险待判断",
+            )
+        )
+        segment["summary"] = assessment.get("rationale") or (
+            "AI 将网页路线旁证与确定性地形、体能数据综合判断。"
+        )
+        applied.append(segment)
+
+    scores = editorial.get("scores") or {}
+    overall_score = scores.get("overall")
+    overall = report.setdefault("overall", {})
+    if overall_score is not None:
+        overall["conclusion"] = "综合风险 {} / 10".format(overall_score)
+        overall["summary"] = (
+            editorial.get("conclusion")
+            or editorial.get("summary")
+            or ""
+        )
+        overall["editorial_scores"] = scores
+        overall["editorial_method"] = "editorial_inference"
+    if applied:
+        focus = max(
+            applied,
+            key=lambda item: (
+                {
+                    "low": 0,
+                    "moderate": 1,
+                    "high": 2,
+                    "critical": 3,
+                }.get(
+                    item.get("editorial_risk", {}).get("risk_level"),
+                    0,
+                ),
+                _terrain_rank(item),
+            ),
+        )
+        overall["editorial_focus_segment_id"] = focus["id"]
+        overall["priority_segment_id"] = focus["id"]
+    return report
+
+
 def apply_report_presentation(report: Dict) -> Dict:
     """Map independent facts into the visual vocabulary of the backed-up UI."""
     display_rank = {
@@ -277,7 +351,11 @@ def apply_report_presentation(report: Dict) -> Dict:
             "risk_level",
             "unknown",
         )
-        if route_status == "confirmed_traversed":
+        editorial_level = segment.get("editorial_risk", {}).get("risk_level")
+        if editorial_level in EDITORIAL_PRIORITY:
+            display_priority = EDITORIAL_PRIORITY[editorial_level]
+            display_level = EDITORIAL_LABEL[editorial_level]
+        elif route_status == "confirmed_traversed":
             display_priority = "normal"
             display_level = "重复通过"
         elif route_status == "partially_supported":
@@ -336,7 +414,11 @@ def apply_report_presentation(report: Dict) -> Dict:
     overall = report.setdefault("overall", {})
     overall["presentation_priority"] = focus["presentation"]["priority"]
     overall["presentation_focus_segment_id"] = focus["id"]
-    if overall.get("text_inference_focus_segment_id"):
+    if overall.get("editorial_focus_segment_id"):
+        overall["priority_segment_id"] = overall[
+            "editorial_focus_segment_id"
+        ]
+    elif overall.get("text_inference_focus_segment_id"):
         overall["priority_segment_id"] = overall[
             "text_inference_focus_segment_id"
         ]

@@ -17,17 +17,21 @@ from urllib.parse import urlparse
 try:
     from report_semantics import refresh_report_semantics
     from route_engine import RoutePoint, parse_route_geometry
+    from search_cache import merge_candidates
     from similarity_engine import match_segment
     from web_page_extractor import PublicPageExtractor, parse_page
 except ModuleNotFoundError:
     from .report_semantics import refresh_report_semantics
     from .route_engine import RoutePoint, parse_route_geometry
+    from .search_cache import merge_candidates
     from .similarity_engine import match_segment
     from .web_page_extractor import PublicPageExtractor, parse_page
 
 DEFAULT_ENDPOINT = "https://api.deepseek.com/responses"
 DEFAULT_MODEL = "deepseek-v4-pro"
 DEFAULT_TEXT_RISK_MODEL = "deepseek-v4-flash"
+DEFAULT_ARK_ENDPOINT = "https://ark.cn-beijing.volces.com/api/v3/responses"
+DEFAULT_DOUBAO_MODEL = "doubao-seed-2-1-pro-260628"
 MAX_EVIDENCE_ITEMS = 24
 MAX_WEB_TEXT_SOURCES = 8
 MAX_WEB_TEXT_SOURCE_CHARS = 2000
@@ -204,6 +208,86 @@ def _web_text_risk_schema() -> Dict:
     }
 
 
+def _editorial_risk_schema() -> Dict:
+    score = {"type": "number", "minimum": 0, "maximum": 10}
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": [
+            "scope",
+            "conclusion",
+            "summary",
+            "scores",
+            "segments",
+            "limitations",
+        ],
+        "properties": {
+            "scope": {"type": "string"},
+            "conclusion": {"type": "string"},
+            "summary": {"type": "string"},
+            "scores": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "road_condition",
+                    "terrain",
+                    "endurance",
+                    "overall",
+                ],
+                "properties": {
+                    "road_condition": score,
+                    "terrain": score,
+                    "endurance": score,
+                    "overall": score,
+                },
+            },
+            "segments": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": [
+                        "segment_id",
+                        "risk_level",
+                        "road_condition_level",
+                        "conclusion",
+                        "rationale",
+                        "factual_basis",
+                        "source_urls",
+                        "mapping_basis",
+                    ],
+                    "properties": {
+                        "segment_id": {"type": "string"},
+                        "risk_level": {
+                            "type": "string",
+                            "enum": ["low", "moderate", "high", "critical"],
+                        },
+                        "road_condition_level": {
+                            "type": "string",
+                            "enum": ["low", "moderate", "high", "unknown"],
+                        },
+                        "conclusion": {"type": "string"},
+                        "rationale": {"type": "string"},
+                        "factual_basis": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "source_urls": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "mapping_basis": {"type": "string"},
+                    },
+                },
+            },
+            "limitations": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
+        },
+    }
+
+
 def _web_text_facts(text: str) -> str:
     keywords = (
         "路线",
@@ -330,6 +414,77 @@ def _web_text_risk_prompt(sources: List[Dict], report: Dict) -> str:
     ).strip()
 
 
+def _editorial_risk_prompt(sources: List[Dict], report: Dict) -> str:
+    route = report.get("route", {})
+    target = {
+        "route": {
+            "name": route.get("name"),
+            "distance_km": route.get("distance_km"),
+            "ascent_m": route.get("ascent_m"),
+            "descent_m": route.get("descent_m"),
+            "raw_ascent_m": route.get("raw_ascent_m"),
+            "raw_descent_m": route.get("raw_descent_m"),
+        },
+        "terrain_summary": report.get("terrain_summary", {}),
+        "segments": [
+            {
+                "segment_id": item.get("id"),
+                "start_km": item.get("start_km"),
+                "end_km": item.get("end_km"),
+                "terrain": item.get("terrain", {}),
+                "route_status": item.get(
+                    "route_status",
+                    "insufficient_evidence",
+                ),
+                "route_existence": item.get("route_existence", {}),
+            }
+            for item in report.get("segments", [])
+        ],
+    }
+    return """
+你是户外路线编辑型风险分析器。请参考专业路线复盘的判断方式，将公开路线
+网页、活动描述和后台确定性地形数据综合成用户可读的风险结论。
+
+允许：
+1. 根据路线名称、途经节点、来源总里程和活动描述，将网页路线近似归入目标
+   5km 分段；mapping_basis 必须说明依据。
+2. 将“目标线连续通过证据不足”计入路况不确定性，但不能写成已经证明没路。
+3. 耦合路况不确定性、坡度、累计升降和后程体能负荷。
+4. 输出路况、地形、体能、综合四项 0-10 分，保留一位小数。
+
+评分锚点：
+- 0-3：低；4-5.9：中；6-7.9：高；8-10：很高。
+- 路况分反映连续通过证据与找路不确定性，不是“无路概率”。
+- 有多条区域/节点网页路线旁证、但目标线没有几何闭环时，路况通常为6-8；
+  只有明确封路、断路、重复终止或可核验连接异常等负证据，路况才可高于8。
+- 不能把“0条几何匹配”表述为“没有公开路线”；输入网页仍是区域路线旁证。
+- 地形分只依据输入坡度与连续陡坡。
+- 体能分只依据距离、累计升降及后程反复爬升。
+- 综合分不是简单平均，应突出“证据不足 + 恶劣地形”的叠加段。
+- 校准范例：约48km、累计爬升约2400m、P95约33%、最大坡度约68%，
+  核心区有多条网页路线旁证但中后段目标线不闭环，可对应路况约7.5、
+  地形约8.5、体能约8.5、综合约8.2。该范例只用于校准尺度，实际分数
+  仍须依据本次输入。
+
+硬规则：
+1. 只能引用输入事实和 URL，不得补充常识、天气或地貌。
+2. 网页只提供区域/节点旁证；不得声称完成轨迹几何重合。
+3. route_status 和 route_existence 是后台事实，不得修改。
+4. 每个分段列出不超过5条 factual_basis；没有来源网页时 source_urls 为空。
+5. 坡度输入单位是百分比，禁止改写为角度。
+6. 不提供行动建议。输出中文 JSON。
+
+目标路线事实：
+{target}
+
+网页正文或搜索摘录：
+{sources}
+""".format(
+        target=json.dumps(target, ensure_ascii=False),
+        sources=json.dumps(sources, ensure_ascii=False),
+    ).strip()
+
+
 def _prompt(report: Dict, search_packages: List[Dict]) -> str:
     route = report["route"]
     search_context = report.get("search_context", {})
@@ -415,22 +570,37 @@ def _parse_json_text(text: str) -> Dict:
     except json.JSONDecodeError:
         start, end = cleaned.find("{"), cleaned.rfind("}")
         if start < 0 or end <= start:
-            raise ValueError("DeepSeek 未返回可解析的 JSON")
+            raise ValueError("AI 未返回可解析的 JSON")
         value = json.loads(cleaned[start : end + 1])
     if not isinstance(value, dict) or not (
         isinstance(value.get("candidates"), list)
         or isinstance(value.get("segments"), list)
     ):
-        raise ValueError("DeepSeek JSON 缺少 candidates")
+        raise ValueError("AI JSON 缺少 candidates 或 segments")
     return value
 
 
 class DeepSeekClient:
-    def __init__(self) -> None:
-        self.api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
-        self.endpoint = os.environ.get("DEEPSEEK_API_URL", DEFAULT_ENDPOINT)
-        self.model = os.environ.get("DEEPSEEK_MODEL", DEFAULT_MODEL)
-        self.text_risk_model = os.environ.get(
+    def __init__(
+        self,
+        provider_name: str = "deepseek",
+        api_key: Optional[str] = None,
+        endpoint: Optional[str] = None,
+        model: Optional[str] = None,
+        text_risk_model: Optional[str] = None,
+    ) -> None:
+        self.provider_name = provider_name
+        self.api_key = (
+            api_key
+            if api_key is not None
+            else os.environ.get("DEEPSEEK_API_KEY", "").strip()
+        )
+        self.endpoint = endpoint or os.environ.get(
+            "DEEPSEEK_API_URL",
+            DEFAULT_ENDPOINT,
+        )
+        self.model = model or os.environ.get("DEEPSEEK_MODEL", DEFAULT_MODEL)
+        self.text_risk_model = text_risk_model or os.environ.get(
             "DEEPSEEK_TEXT_RISK_MODEL",
             DEFAULT_TEXT_RISK_MODEL,
         )
@@ -440,6 +610,11 @@ class DeepSeekClient:
     @property
     def configured(self) -> bool:
         return bool(self.api_key)
+
+    def _thinking_fields(self, low: bool = False) -> Dict:
+        if self.provider_name == "doubao":
+            return {"thinking": {"type": "enabled"}}
+        return {"reasoning": {"effort": "low" if low else "medium"}}
 
     def search(
         self,
@@ -565,14 +740,14 @@ class DeepSeekClient:
             "final_response": response,
         }
         result = _parse_json_text(output_text)
-        if retry_empty_candidates and not result.get("candidates"):
+        if retry_empty_candidates and len(result.get("candidates", [])) < 6:
             retry_payload = {
                 **payload,
                 "model": self.last_model,
                 "input": _prompt(report, search_packages)
                 + """
 
-上一轮没有形成候选。请重新联网搜索，重点返回可访问的活动页、游记、
+上一轮候选不足。请重新联网搜索，重点返回可访问的活动页、游记、
 社区路线描述和轨迹详情页。候选不要求有 GPX/KML 下载，route_file_url
 可以为 null；但 source_url、标题和网页返回的原文摘录必须真实存在。
 """,
@@ -617,10 +792,31 @@ class DeepSeekClient:
                 }
                 retry_response = self._request(retry_synthesis)
                 retry_text = _extract_output_text(retry_response)
-            retry_result = _parse_json_text(retry_text)
             self.last_response["empty_candidate_retry"] = retry_response
+            try:
+                retry_result = _parse_json_text(retry_text)
+            except (ValueError, json.JSONDecodeError):
+                retry_result = {"summary": "", "candidates": []}
+                if event_callback:
+                    event_callback(
+                        "cache",
+                        "补充搜索未形成结构化结果，保留首轮候选",
+                        {
+                            "first_candidate_count": len(
+                                result.get("candidates", [])
+                            )
+                        },
+                    )
             if retry_result.get("candidates"):
-                result = retry_result
+                result = {
+                    "summary": retry_result.get("summary")
+                    or result.get("summary")
+                    or "",
+                    "candidates": merge_candidates(
+                        result.get("candidates", []),
+                        retry_result.get("candidates", []),
+                    ),
+                }
         if event_callback:
             event_callback("normalized", "最终 JSON", result)
         return result
@@ -687,7 +883,6 @@ class DeepSeekClient:
             "model": self.text_risk_model,
             "input": _web_text_risk_prompt(sources, report),
             "tool_choice": "none",
-            "reasoning": {"effort": "low"},
             "max_output_tokens": 8000,
             "text": {
                 "format": {
@@ -697,6 +892,7 @@ class DeepSeekClient:
                     "schema": _web_text_risk_schema(),
                 }
             },
+            **self._thinking_fields(low=True),
         }
         if event_callback:
             event_callback(
@@ -739,9 +935,9 @@ class DeepSeekClient:
                     }
                 ],
                 "tool_choice": "none",
-                "reasoning": {"effort": "low"},
                 "max_output_tokens": 8000,
                 "text": payload["text"],
+                **self._thinking_fields(low=True),
             }
             response = self._request(synthesis_payload, timeout=90)
             output_text = _extract_output_text(response)
@@ -860,6 +1056,200 @@ class DeepSeekClient:
             )
         return result
 
+    def infer_editorial_risk(
+        self,
+        report: Dict,
+        page_results: List[Dict],
+        event_callback: EventCallback = None,
+    ) -> Dict:
+        if not self.configured:
+            raise RuntimeError("未配置 {} API Key".format(self.provider_name))
+        sources = []
+        verified_count = 0
+        excerpt_count = 0
+        for page in page_results:
+            text_source = page.get("text_source")
+            verified = (
+                page.get("status") == "verified"
+                and page.get("excerpt_matched")
+                and text_source == "page_body"
+            )
+            if not verified and text_source != "search_excerpt":
+                continue
+            facts = _web_text_facts(str(page.get("text") or ""))
+            if not facts:
+                continue
+            verified_count += int(verified)
+            excerpt_count += int(not verified)
+            sources.append(
+                {
+                    "source_title": str(page.get("source_title") or "")[:200],
+                    "source_url": str(page.get("final_url") or "")[:1000],
+                    "verification_status": (
+                        "verified_page_body"
+                        if verified
+                        else "search_excerpt"
+                    ),
+                    "page_text": facts,
+                }
+            )
+            if len(sources) >= MAX_WEB_TEXT_SOURCES:
+                break
+
+        payload = {
+            "model": self.text_risk_model,
+            "input": _editorial_risk_prompt(sources, report),
+            "tool_choice": "none",
+            "max_output_tokens": 16000,
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": "trail_editorial_risk",
+                    "strict": True,
+                    "schema": _editorial_risk_schema(),
+                }
+            },
+            **self._thinking_fields(low=True),
+        }
+        if event_callback:
+            event_callback(
+                "editorial_risk",
+                "AI 开始综合风险推理",
+                {
+                    "provider": self.provider_name,
+                    "model": self.text_risk_model,
+                    "source_count": len(sources),
+                    "verified_source_count": verified_count,
+                    "search_excerpt_count": excerpt_count,
+                    "terrain_metrics_sent": True,
+                    "raw_gpx_sent": False,
+                    "coordinates_sent": False,
+                },
+            )
+        response = self._request(payload, timeout=120)
+        if event_callback:
+            event_callback(
+                "raw_response",
+                "AI 综合风险原始返回",
+                {
+                    "provider": self.provider_name,
+                    "model": self.text_risk_model,
+                    "response": response,
+                },
+            )
+        output_text = _extract_output_text(response)
+        if not output_text.strip():
+            synthesis = {
+                "model": self.text_risk_model,
+                "input": payload["input"]
+                + "\n\n请使用以上完整输入，直接返回 trail_editorial_risk JSON。",
+                "tool_choice": "none",
+                "max_output_tokens": 16000,
+                "text": payload["text"],
+                **self._thinking_fields(low=True),
+            }
+            response = self._request(synthesis, timeout=120)
+            if event_callback:
+                event_callback(
+                    "raw_response",
+                    "AI 综合风险整理返回",
+                    {
+                        "provider": self.provider_name,
+                        "model": self.text_risk_model,
+                        "response": response,
+                    },
+                )
+            output_text = _extract_output_text(response)
+        result = _parse_json_text(output_text)
+        if report.get("segments") and not result.get("segments"):
+            raise ValueError("AI 综合风险结果缺少分段判断")
+        allowed_urls = {item["source_url"] for item in sources}
+        allowed_segments = {
+            str(item.get("id"))
+            for item in report.get("segments", [])
+            if item.get("id")
+        }
+
+        scores = result.get("scores") or {}
+        result["scores"] = {
+            key: round(
+                max(0.0, min(10.0, float(scores.get(key, 0) or 0))),
+                1,
+            )
+            for key in ("road_condition", "terrain", "endurance", "overall")
+        }
+        normalized_segments = []
+        for item in result.get("segments", [])[: len(allowed_segments)]:
+            if not isinstance(item, dict):
+                continue
+            segment_id = str(item.get("segment_id") or "")
+            if segment_id not in allowed_segments:
+                continue
+            normalized_segments.append(
+                {
+                    "segment_id": segment_id,
+                    "risk_level": (
+                        item.get("risk_level")
+                        if item.get("risk_level")
+                        in {"low", "moderate", "high", "critical"}
+                        else "moderate"
+                    ),
+                    "road_condition_level": (
+                        item.get("road_condition_level")
+                        if item.get("road_condition_level")
+                        in {"low", "moderate", "high", "unknown"}
+                        else "unknown"
+                    ),
+                    "conclusion": str(item.get("conclusion") or "")[:160],
+                    "rationale": str(item.get("rationale") or "")[:500],
+                    "factual_basis": [
+                        _fact_only_text(value)
+                        for value in item.get("factual_basis", [])
+                        if _fact_only_text(value)
+                    ][:10],
+                    "source_urls": [
+                        value
+                        for value in item.get("source_urls", [])
+                        if value in allowed_urls
+                    ][:8],
+                    "mapping_basis": str(item.get("mapping_basis") or "")[:500],
+                    "method": "editorial_inference",
+                }
+            )
+        result.update(
+            {
+                "status": "completed",
+                "scope": "editorial_risk",
+                "model": self.text_risk_model,
+                "provider": self.provider_name,
+                "conclusion": str(result.get("conclusion") or "")[:180],
+                "summary": str(result.get("summary") or "")[:600],
+                "segments": normalized_segments,
+                "limitations": [
+                    str(value)[:300]
+                    for value in result.get("limitations", [])
+                    if str(value).strip()
+                ][:12],
+                "input_source_count": len(sources),
+                "input_verified_source_count": verified_count,
+                "input_search_excerpt_count": excerpt_count,
+                "method": "editorial_inference",
+            }
+        )
+        self.last_model = self.text_risk_model
+        if event_callback:
+            event_callback(
+                "editorial_risk",
+                "AI 综合风险推理完成",
+                {
+                    "provider": self.provider_name,
+                    "model": self.text_risk_model,
+                    "scores": result["scores"],
+                    "segment_count": len(normalized_segments),
+                },
+            )
+        return result
+
     def _request(self, payload: Dict, timeout: int = 180) -> Dict:
         request = urllib.request.Request(
             self.endpoint,
@@ -877,10 +1267,31 @@ class DeepSeekClient:
         except urllib.error.HTTPError as error:
             body = error.read().decode("utf-8", errors="replace")[:1200]
             raise RuntimeError(
-                "DeepSeek API 返回 HTTP {}: {}".format(error.code, body)
+                "{} API 返回 HTTP {}: {}".format(
+                    self.provider_name,
+                    error.code,
+                    body,
+                )
             ) from error
         except urllib.error.URLError as error:
-            raise RuntimeError("无法连接 DeepSeek API: {}".format(error.reason)) from error
+            raise RuntimeError(
+                "无法连接 {} API: {}".format(
+                    self.provider_name,
+                    error.reason,
+                )
+            ) from error
+
+
+class DoubaoClient(DeepSeekClient):
+    def __init__(self) -> None:
+        model = os.environ.get("DOUBAO_MODEL", DEFAULT_DOUBAO_MODEL)
+        super().__init__(
+            provider_name="doubao",
+            api_key=os.environ.get("ARK_API_KEY", "").strip(),
+            endpoint=os.environ.get("ARK_API_URL", DEFAULT_ARK_ENDPOINT),
+            model=model,
+            text_risk_model=model,
+        )
 
 
 def _public_source_url(url: str) -> bool:
@@ -1162,7 +1573,15 @@ def merge_ai_result(
         title = str(candidate.get("source_title") or "").strip()
         entity_id = str(candidate.get("entity_id") or "").strip()
         excerpt = str(candidate.get("excerpt") or "").strip()
-        if not url or not title or not entity_id or not excerpt:
+        explicit_route_file_url = str(
+            candidate.get("route_file_url") or ""
+        ).strip()
+        if (
+            not url
+            or not title
+            or not entity_id
+            or (not excerpt and not explicit_route_file_url)
+        ):
             search_result_only_identities.add(identity)
             add_clue(candidate, "source_incomplete")
             continue
@@ -1207,19 +1626,8 @@ def merge_ai_result(
             blocked_web_identities.add(validation_identity)
         else:
             search_result_only_identities.add(validation_identity)
-        if (
-            validation_status != "verified"
-            or not web_validation.get("excerpt_matched")
-        ):
-            reason = (
-                "source_blocked"
-                if validation_status == "blocked"
-                else "source_unverified"
-            )
-            add_clue(candidate, reason, web_validation)
-            continue
         activity_date = _valid_date(candidate.get("activity_date"))
-        route_file_url = str(candidate.get("route_file_url") or "").strip()
+        route_file_url = explicit_route_file_url
         route_file_urls = [
             str(item)
             for item in web_validation.get("route_file_urls", [])
@@ -1237,9 +1645,30 @@ def merge_ai_result(
             )
         if not route_file_url and not route_file_urls:
             route_file_url = route_file_discoverer(url) or ""
-            if route_file_url:
-                discovered_route_file_urls.add(route_file_url)
-                candidate = {**candidate, "route_file_url": route_file_url}
+        if route_file_url:
+            discovered_route_file_urls.add(route_file_url)
+            candidate = {**candidate, "route_file_url": route_file_url}
+
+        page_verified = (
+            validation_status == "verified"
+            and web_validation.get("excerpt_matched")
+        )
+        if (
+            not page_verified
+        ):
+            reason = (
+                "source_blocked"
+                if validation_status == "blocked"
+                else "source_unverified"
+            )
+            add_clue(
+                candidate,
+                reason,
+                web_validation,
+                route_file_urls or ([route_file_url] if route_file_url else []),
+            )
+            if not route_file_url:
+                continue
         if not route_file_url:
             reason = (
                 "unsupported_route_file_format"
@@ -1320,14 +1749,22 @@ def merge_ai_result(
                 "excerpt": excerpt[:500],
                 "validation": {
                     "url_retrieved": True,
-                    "excerpt_matched": True,
+                    "excerpt_matched": bool(
+                        web_validation.get("excerpt_matched")
+                    ),
+                    "page_verified": page_verified,
+                    "route_file_retrieved": True,
                     "web_method": web_validation.get("method"),
                     "content_hash": web_validation.get("content_hash"),
                     "identity_deduplicated": True,
                     "geometry_conflict": False,
                 },
                 "models": {
-                    "primary": "deepseek",
+                    "primary": (
+                        "doubao"
+                        if "doubao" in model.lower()
+                        else "deepseek"
+                    ),
                     "reviewer": None,
                     "agreement": "not_reviewed",
                 },

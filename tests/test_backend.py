@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "server"))
 
 from deepseek_client import (  # noqa: E402
     DeepSeekClient,
+    DoubaoClient,
     _prompt,
     _json_schema,
     _retrieve_and_match,
@@ -21,9 +22,11 @@ from deepseek_client import (  # noqa: E402
 from app import MAX_AI_LOG_STRING, _safe_ai_payload  # noqa: E402
 from geo_anchors import build_anchor_queries, extract_geographic_anchors  # noqa: E402
 from report_semantics import (  # noqa: E402
+    apply_editorial_risk,
     apply_report_presentation,
     apply_web_text_segment_inference,
 )
+from search_cache import EvidenceSearchCache, merge_candidates  # noqa: E402
 from route_engine import analyze_route, parse_route_geometry  # noqa: E402
 from similarity_engine import (  # noqa: E402
     apply_library_matches,
@@ -99,6 +102,45 @@ class TrackLibraryTests(unittest.TestCase):
         record = self.library.import_track(self.content, "history.gpx")
 
         self.assertEqual(record["activity_date"], "2026-08-10")
+
+
+class EvidenceSearchCacheTests(unittest.TestCase):
+    def test_persists_and_merges_candidates_without_losing_richer_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = EvidenceSearchCache(Path(directory))
+            report = {
+                "route": {"name": "甲地-乙地"},
+                "search_context": {"geographic_anchors": ["甲地", "乙地"]},
+            }
+            cached = {
+                "summary": "首次",
+                "candidates": [
+                    {
+                        "source_url": "https://example.com/track#detail",
+                        "entity_id": "track-1",
+                        "route_file_url": "https://example.com/track.gpx",
+                    }
+                ],
+            }
+            cache.save("deepseek", "model-a", report, cached)
+            loaded = cache.load("deepseek", "model-a", report)
+            merged = merge_candidates(
+                loaded["candidates"],
+                [
+                    {
+                        "source_url": "https://example.com/track",
+                        "entity_id": "track-1",
+                        "source_title": "路线正文",
+                    }
+                ],
+            )
+
+            self.assertEqual(len(merged), 1)
+            self.assertEqual(
+                merged[0]["route_file_url"],
+                "https://example.com/track.gpx",
+            )
+            self.assertEqual(merged[0]["source_title"], "路线正文")
 
 
 class SimilarityEngineTests(unittest.TestCase):
@@ -617,6 +659,42 @@ class EvidenceAdmissionTests(unittest.TestCase):
         self.assertNotIn("text", merged["clues"][0]["web_validation"])
         self.assertIsNone(merged["clues"][0]["segment_id"])
 
+    def test_explicit_route_file_is_matched_when_page_is_unverified(self):
+        candidate = self._candidate(1)
+        page_result = {
+            "status": "unverified",
+            "method": "search_result_only",
+            "retrieved_at": "2026-09-07T00:00:00+00:00",
+            "requested_url": candidate["source_url"],
+            "final_url": candidate["source_url"],
+            "title": candidate["source_title"],
+            "text": candidate["excerpt"],
+            "content_hash": None,
+            "excerpt_matched": False,
+            "route_file_urls": [],
+            "snapshot_path": None,
+            "block_reason": None,
+        }
+
+        merged = merge_ai_result(
+            self.report,
+            {"summary": "找到公开轨迹", "candidates": [candidate]},
+            "deepseek-v4-pro",
+            self.search_packages,
+            route_file_loader=lambda _url, _candidate: self.candidate_points,
+            page_extractor=lambda _url, _excerpt, _callback: page_result,
+        )
+
+        self.assertEqual(merged["evidence_summary"]["admitted_count"], 1)
+        self.assertEqual(
+            merged["evidence_summary"]["search_result_only_count"],
+            1,
+        )
+        self.assertFalse(merged["evidence"][0]["validation"]["page_verified"])
+        self.assertTrue(
+            merged["evidence"][0]["validation"]["route_file_retrieved"]
+        )
+
     @patch("deepseek_client._retrieve_and_match", return_value=(True, True))
     def test_non_overlapping_route_file_stays_a_clue(self, _retrieve):
         candidate = self._candidate(1)
@@ -926,6 +1004,153 @@ class DeepSeekClientTests(unittest.TestCase):
             ["https://example.com/verified"],
         )
 
+    def test_doubao_uses_ark_responses_contract(self):
+        with patch.dict(
+            "os.environ",
+            {
+                "ARK_API_KEY": "ark-test-key",
+                "DOUBAO_MODEL": "doubao-seed-2-1-pro-260628",
+            },
+        ):
+            client = DoubaoClient()
+
+        self.assertTrue(client.configured)
+        self.assertEqual(client.provider_name, "doubao")
+        self.assertEqual(
+            client.endpoint,
+            "https://ark.cn-beijing.volces.com/api/v3/responses",
+        )
+        self.assertEqual(
+            client._thinking_fields(),
+            {"thinking": {"type": "enabled"}},
+        )
+
+    def test_editorial_risk_uses_terrain_and_allowlists_citations(self):
+        client = DeepSeekClient()
+        client.api_key = "test-key"
+        report = {
+            "route": {
+                "name": "测试路线",
+                "distance_km": 10,
+                "ascent_m": 800,
+                "descent_m": 700,
+            },
+            "terrain_summary": {"grade_abs_p95_percent": 31},
+            "segments": [
+                {
+                    "id": "seg_01",
+                    "start_km": 0,
+                    "end_km": 5,
+                    "terrain": {"max_slope_percent": 42},
+                    "route_status": "insufficient_evidence",
+                    "route_existence": {"admitted_track_count": 0},
+                }
+            ],
+        }
+        model_result = {
+            "scope": "editorial_risk",
+            "conclusion": "路况不确定性与陡坡叠加",
+            "summary": "目标段缺少连续通过证据，同时坡度突出。",
+            "scores": {
+                "road_condition": 7.5,
+                "terrain": 8.5,
+                "endurance": 6.0,
+                "overall": 8.2,
+            },
+            "segments": [
+                {
+                    "segment_id": "seg_01",
+                    "risk_level": "critical",
+                    "road_condition_level": "high",
+                    "conclusion": "危险未知段",
+                    "rationale": "证据不足与最大坡度42%叠加。",
+                    "factual_basis": ["最大坡度42%"],
+                    "source_urls": [
+                        "https://example.com/route",
+                        "https://invented.example/route",
+                    ],
+                    "mapping_basis": "网页节点与目标路线同名。",
+                }
+            ],
+            "limitations": ["网页旁证不等于几何重合。"],
+        }
+        pages = [
+            {
+                "status": "verified",
+                "excerpt_matched": True,
+                "source_title": "路线页面",
+                "final_url": "https://example.com/route",
+                "text": "路线全程10公里，局部陡坡。",
+                "text_source": "page_body",
+            }
+        ]
+        with patch.object(
+            client,
+            "_request",
+            return_value={"output_text": json.dumps(model_result)},
+        ) as request:
+            result = client.infer_editorial_risk(report, pages)
+
+        prompt = request.call_args.args[0]["input"]
+        self.assertIn('"max_slope_percent": 42', prompt)
+        self.assertNotIn("<gpx", prompt.lower())
+        self.assertEqual(result["scores"]["overall"], 8.2)
+        self.assertEqual(
+            result["segments"][0]["source_urls"],
+            ["https://example.com/route"],
+        )
+
+    def test_editorial_risk_is_primary_without_changing_route_status(self):
+        report = {
+            "overall": {"conclusion": "旧结论"},
+            "segments": [
+                {
+                    "id": "seg_01",
+                    "route_status": "insufficient_evidence",
+                    "terrain": {},
+                    "terrain_focus": {"level": "high", "facts": []},
+                }
+            ],
+            "editorial_risk": {
+                "status": "completed",
+                "conclusion": "中后段风险叠加",
+                "summary": "网页旁证与坡度共同判断。",
+                "scores": {
+                    "road_condition": 7.5,
+                    "terrain": 8.5,
+                    "endurance": 8.5,
+                    "overall": 8.2,
+                },
+                "segments": [
+                    {
+                        "segment_id": "seg_01",
+                        "risk_level": "critical",
+                        "conclusion": "危险未知段",
+                        "rationale": "证据不足与陡坡叠加。",
+                    }
+                ],
+            },
+        }
+
+        result = apply_editorial_risk(report)
+
+        self.assertEqual(
+            result["overall"]["conclusion"],
+            "综合风险 8.2 / 10",
+        )
+        self.assertEqual(
+            result["overall"]["summary"],
+            "中后段风险叠加",
+        )
+        self.assertEqual(
+            result["segments"][0]["route_status"],
+            "insufficient_evidence",
+        )
+        self.assertEqual(
+            result["segments"][0]["editorial_risk"]["risk_level"],
+            "critical",
+        )
+
     def test_applies_text_mapping_without_changing_route_evidence_status(self):
         report = {
             "segments": [
@@ -1150,6 +1375,55 @@ class DeepSeekClientTests(unittest.TestCase):
             ["raw_response", "synthesis", "raw_response", "normalized"],
         )
 
+    def test_invalid_sparse_retry_keeps_first_candidates(self):
+        client = DeepSeekClient()
+        client.api_key = "test-key"
+        first = {
+            "output_text": json.dumps(
+                {
+                    "summary": "首轮",
+                    "candidates": [
+                        {
+                            "source_url": "https://example.com/route",
+                            "source_title": "路线",
+                            "entity_id": "route-1",
+                            "track_id": None,
+                            "route_file_url": None,
+                            "activity_date": None,
+                            "excerpt": "路线全程20公里",
+                            "matched_anchors": [],
+                        }
+                    ],
+                }
+            )
+        }
+        invalid_retry = {"output_text": "not json", "output": []}
+        events = []
+        with patch.object(
+            client,
+            "_request",
+            side_effect=[first, invalid_retry],
+        ):
+            result = client.search(
+                {
+                    "route": {"name": "测试路线", "distance_km": 20},
+                    "search_context": {},
+                },
+                [],
+                event_callback=lambda kind, title, data: events.append(
+                    (kind, title, data)
+                ),
+                retry_empty_candidates=True,
+            )
+
+        self.assertEqual(len(result["candidates"]), 1)
+        self.assertTrue(
+            any(
+                event[1].startswith("补充搜索未形成结构化结果")
+                for event in events
+            )
+        )
+
 
 class FrontendEvidenceContractTests(unittest.TestCase):
     def test_phone_report_separates_web_and_track_counts(self):
@@ -1181,6 +1455,7 @@ class FrontendEvidenceContractTests(unittest.TestCase):
         self.assertIn("const profilePlotTop = 28", html)
         self.assertIn("const profilePlotBottom = 153", html)
         self.assertNotIn('height="142" fill="${color}"', html)
+        self.assertIn('data-model="doubao-seed-2.1-pro"', html)
         self.assertEqual(report["report_id"], "example")
         self.assertIsNone(report["job_id"])
         self.assertEqual(

@@ -212,3 +212,32 @@ geometry report.
 The secondary title defect was caused by selecting the first arbitrary GPX
 `name` element. The parser now prioritizes `trk/name` or `rte/name`, then
 `metadata/name`.
+
+## Editorial Risk and Provider Follow-up
+
+- Added a separate `editorial_risk` layer that can approximately map named
+  places and source mileage to target 5 km segments, combine web context with
+  deterministic terrain and endurance metrics, and return four 0-10 scores.
+- Kept `route_status`, matched-track count, coverage, continuous passage, and
+  page-verification state independent from editorial inference. Missing
+  geometry evidence is described as uncertainty, not proof that no route
+  exists.
+- Calibrated road-condition scoring so regional route clues without a target
+  geometry loop normally score 6-8. Scores above 8 require stronger evidence
+  such as closures, repeated termination, or broken connections.
+- Added the Doubao Seed 2.1 Pro provider through the Volcengine Ark Responses
+  API. Protocol and model-selection tests pass; a live request remains blocked
+  until `ARK_API_KEY` is configured.
+- Added a versioned 30-day evidence-search cache and canonical candidate
+  merging. Sparse searches trigger one supplement pass, and invalid supplement
+  JSON no longer discards valid first-pass candidates.
+- Changed route-file admission order so an explicit public GPX/KML URL can be
+  downloaded and geometry-matched even when its surrounding web page cannot be
+  text-verified. The two verification states remain separately reported.
+- Real DeepSeek calibration produced road condition 7.0, terrain 8.5,
+  endurance 8.5, and overall risk 8.3, close to the reference editorial report
+  while preserving the zero-admitted-track evidence result.
+- The backed-up phone layout remains unchanged apart from the Doubao model
+  option. Browser verification at 393 x 852 retained the 184 px profile,
+  focused 30-35 km, and showed no horizontal overflow.
+- Regression suite passed: 54/54 tests.

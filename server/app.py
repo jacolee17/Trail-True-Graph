@@ -18,15 +18,18 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from deepseek_client import (
     DeepSeekClient,
+    DoubaoClient,
     extract_public_page,
     merge_ai_result,
     retrieve_route_file_content,
 )
 from report_semantics import (
+    apply_editorial_risk,
     apply_report_presentation,
     apply_web_text_segment_inference,
 )
 from route_engine import analyze_route
+from search_cache import EvidenceSearchCache, merge_candidates
 from similarity_engine import apply_library_matches, match_library
 from track_library import TrackLibrary
 
@@ -63,6 +66,7 @@ UPLOADS = RUNTIME / "uploads"
 REPORTS = RUNTIME / "reports"
 AUDIT = RUNTIME / "audit"
 TRACK_LIBRARY_ROOT = RUNTIME / "track-library"
+SEARCH_CACHE_ROOT = RUNTIME / "search-cache"
 EXAMPLES = ROOT / "server" / "examples"
 HOST = os.environ.get("TRAIL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TRAIL_PORT", "4180"))
@@ -72,6 +76,7 @@ MAX_AI_LOG_EVENTS = 120
 MAX_AI_LOG_STRING = 12000
 MAX_AI_LOG_PAYLOAD_BYTES = 120000
 REDACTED_AI_FIELDS = {
+    "ark_api_key",
     "api_key",
     "authorization",
     "deepseek_api_key",
@@ -86,13 +91,20 @@ JOBS: Dict[str, Dict] = {}
 JOBS_LOCK = threading.Lock()
 MOCK_TRACKS: Dict[str, str] = {}
 DEEPSEEK = DeepSeekClient()
+DOUBAO = DoubaoClient()
 TRACK_LIBRARY = TrackLibrary(TRACK_LIBRARY_ROOT)
+SEARCH_CACHE = EvidenceSearchCache(SEARCH_CACHE_ROOT)
+MODEL_PROVIDERS = {
+    "deepseek-v4-pro": DEEPSEEK,
+    "doubao-seed-2.1-pro": DOUBAO,
+    "doubao-seed-2-1-pro-260628": DOUBAO,
+}
 
 STAGES = {
     "queued": (1, 8, 5, "等待分析任务"),
     "parsing": (2, 8, 16, "解析 GPX / KML"),
     "geometry_analyzing": (3, 8, 32, "计算距离、高程与分段"),
-    "evidence_searching": (4, 8, 52, "DeepSeek 正在检索公开轨迹证据"),
+    "evidence_searching": (4, 8, 52, "AI 正在检索公开轨迹证据"),
     "evidence_validating": (5, 8, 72, "重新访问来源并核对引用"),
     "report_building": (6, 8, 88, "按事实规则生成报告"),
     "succeeded": (8, 8, 100, "分析完成"),
@@ -116,6 +128,7 @@ def _write_json(path: Path, value: Dict) -> None:
 def _public_job(job: Dict) -> Dict:
     return {
         "job_id": job["job_id"],
+        "model": job.get("model"),
         "status": job["status"],
         "progress": job["progress"],
         "report_id": job.get("report_id"),
@@ -140,7 +153,7 @@ def _safe_ai_payload(value, depth: int = 0):
     if isinstance(value, list):
         return [_safe_ai_payload(item, depth + 1) for item in value[:100]]
     if isinstance(value, str):
-        if value == DEEPSEEK.api_key and value:
+        if value in {DEEPSEEK.api_key, DOUBAO.api_key} and value:
             return "[redacted]"
         if len(value) > MAX_AI_LOG_STRING:
             return value[:MAX_AI_LOG_STRING] + "\n...[truncated]"
@@ -265,6 +278,8 @@ def _process_job(job_id: str) -> None:
     try:
         with JOBS_LOCK:
             job = dict(JOBS[job_id])
+        requested_model = job.get("model", "deepseek-v4-pro")
+        ai_provider = MODEL_PROVIDERS.get(requested_model, DEEPSEEK)
         upload_path = Path(job["upload_path"])
         content = upload_path.read_text(encoding="utf-8")
 
@@ -276,6 +291,8 @@ def _process_job(job_id: str) -> None:
             {"file_name": job["file_name"], "size_chars": len(content)},
         )
         report, search_packages = analyze_route(content, job["file_name"])
+        report["provenance"]["requested_model"] = requested_model
+        report["provenance"]["provider"] = ai_provider.provider_name
         _append_ai_log(
             job_id,
             "anchors",
@@ -407,14 +424,26 @@ def _process_job(job_id: str) -> None:
                     "未使用原始 GPX、坐标、高程或坡度；只使用累计里程段。"
                 ],
             }
-        elif DEEPSEEK.configured:
+            report["editorial_risk"] = {
+                "status": "not_available",
+                "model": "mock",
+                "provider": "mock",
+                "scope": "editorial_risk",
+                "conclusion": "Mock 模式未执行综合风险推理",
+                "summary": "",
+                "scores": {},
+                "segments": [],
+                "limitations": [],
+            }
+        elif ai_provider.configured:
             _set_job(job_id, "evidence_searching")
             _append_ai_log(
                 job_id,
                 "request",
-                "DeepSeek 开始联网搜索",
+                "{} 开始联网搜索".format(ai_provider.provider_name),
                 {
-                    "model": DEEPSEEK.model,
+                    "provider": ai_provider.provider_name,
+                    "model": ai_provider.model,
                     "segments": [item["segment_id"] for item in search_packages],
                     "search_package_schema": "trail-search-package/2.0",
                     "raw_gpx_sent": False,
@@ -423,23 +452,72 @@ def _process_job(job_id: str) -> None:
             # #region debug-point C:search-start
             _debug_event(
                 "C",
-                "DeepSeek search started",
+                "AI search started",
                 {
                     "jobId": job_id,
-                    "model": DEEPSEEK.model,
+                    "model": ai_provider.model,
                     "searchPackageCount": len(search_packages),
                     "rawGpxSent": False,
                 },
             )
             # #endregion
             try:
-                ai_result = DEEPSEEK.search(
+                cached_result = SEARCH_CACHE.load(
+                    ai_provider.provider_name,
+                    ai_provider.model,
                     report,
-                    search_packages,
-                    event_callback=lambda kind, title, data: _append_ai_log(
-                        job_id, kind, title, data
-                    ),
-                    retry_empty_candidates=True,
+                )
+                try:
+                    ai_result = ai_provider.search(
+                        report,
+                        search_packages,
+                        event_callback=lambda kind, title, data: _append_ai_log(
+                            job_id, kind, title, data
+                        ),
+                        retry_empty_candidates=True,
+                    )
+                except Exception:
+                    if not cached_result:
+                        raise
+                    ai_result = cached_result
+                    _append_ai_log(
+                        job_id,
+                        "cache",
+                        "联网检索失败，使用历史候选",
+                        {
+                            "cached_count": len(
+                                cached_result.get("candidates", [])
+                            )
+                        },
+                    )
+                if cached_result:
+                    ai_result = {
+                        "summary": ai_result.get("summary")
+                        or cached_result.get("summary")
+                        or "",
+                        "candidates": merge_candidates(
+                            cached_result.get("candidates", []),
+                            ai_result.get("candidates", []),
+                        ),
+                    }
+                    _append_ai_log(
+                        job_id,
+                        "cache",
+                        "合并历史检索候选",
+                        {
+                            "cached_count": len(
+                                cached_result.get("candidates", [])
+                            ),
+                            "merged_count": len(
+                                ai_result.get("candidates", [])
+                            ),
+                        },
+                    )
+                SEARCH_CACHE.save(
+                    ai_provider.provider_name,
+                    ai_provider.model,
+                    report,
+                    ai_result,
                 )
                 candidate_by_url.update(
                     {
@@ -452,11 +530,12 @@ def _process_job(job_id: str) -> None:
                     AUDIT / (job_id + ".json"),
                     {
                         "job_id": job_id,
-                        "requested_model": DEEPSEEK.model,
-                        "actual_model": DEEPSEEK.last_model,
+                        "provider": ai_provider.provider_name,
+                        "requested_model": ai_provider.model,
+                        "actual_model": ai_provider.last_model,
                         "search_packages": search_packages,
                         "normalized_result": ai_result,
-                        "raw_response": DEEPSEEK.last_response,
+                        "raw_response": ai_provider.last_response,
                         "created_at": _now(),
                     },
                 )
@@ -464,7 +543,7 @@ def _process_job(job_id: str) -> None:
                 report = merge_ai_result(
                     report,
                     ai_result,
-                    DEEPSEEK.last_model,
+                    ai_provider.last_model,
                     search_packages,
                     route_file_loader=_download_and_store_candidate,
                     page_extractor=extract_and_collect_page,
@@ -482,7 +561,7 @@ def _process_job(job_id: str) -> None:
                     report["evidence_summary"],
                 )
                 try:
-                    report["web_text_risk"] = DEEPSEEK.infer_web_text_risk(
+                    report["editorial_risk"] = ai_provider.infer_editorial_risk(
                         report,
                         page_results,
                         event_callback=lambda kind, title, data: _append_ai_log(
@@ -493,9 +572,10 @@ def _process_job(job_id: str) -> None:
                         ),
                     )
                 except Exception as text_risk_error:
-                    report["web_text_risk"] = {
+                    report["editorial_risk"] = {
                         "status": "failed",
-                        "model": DEEPSEEK.last_model,
+                        "model": ai_provider.last_model,
+                        "provider": ai_provider.provider_name,
                         "input_source_count": len(
                             [
                                 item
@@ -505,9 +585,10 @@ def _process_job(job_id: str) -> None:
                         ),
                         "input_verified_source_count": 0,
                         "input_search_excerpt_count": 0,
-                        "scope": "web_text_to_cumulative_segments",
-                        "overall_level": "unknown",
-                        "overall_summary": "网页正文已核验，文本分段推理失败。",
+                        "scope": "editorial_risk",
+                        "conclusion": "AI 综合风险推理失败",
+                        "summary": "网页证据与几何报告仍可查看。",
+                        "scores": {},
                         "segments": [],
                         "conflicts": [],
                         "limitations": [
@@ -531,7 +612,7 @@ def _process_job(job_id: str) -> None:
                     "summary": "距离、高程与分段数据可用；AI 证据未写入本报告。",
                     "priority_segment_id": report["segments"][0]["id"],
                 }
-                warning = "DeepSeek 检索失败，当前展示确定性几何结果"
+                warning = "AI 检索失败，当前展示确定性几何结果"
                 report["web_text_risk"] = {
                     "status": "not_available",
                     "model": None,
@@ -546,6 +627,17 @@ def _process_job(job_id: str) -> None:
                     "limitations": [
                         "未使用原始 GPX、坐标、高程或坡度；只使用累计里程段。"
                     ],
+                }
+                report["editorial_risk"] = {
+                    "status": "failed",
+                    "model": ai_provider.last_model,
+                    "provider": ai_provider.provider_name,
+                    "scope": "editorial_risk",
+                    "conclusion": "AI 综合风险推理失败",
+                    "summary": "当前仅展示确定性几何结果。",
+                    "scores": {},
+                    "segments": [],
+                    "limitations": ["公开网页检索失败。"],
                 }
                 _append_ai_log(
                     job_id,
@@ -572,14 +664,17 @@ def _process_job(job_id: str) -> None:
             report["provenance"]["ai_status"] = "not_configured"
             report["overall"] = {
                 "conclusion": "路线几何已完成，公开轨迹证据未检索",
-                "summary": "后台未读取到 DEEPSEEK_API_KEY，本报告不包含 AI 轨迹证据。",
+                "summary": "所选模型未配置 API Key，本报告不包含 AI 轨迹证据。",
                 "priority_segment_id": report["segments"][0]["id"],
             }
             _append_ai_log(
                 job_id,
                 "error",
-                "DeepSeek 未配置",
-                {"message": "当前只生成路线几何结果"},
+                "所选模型未配置",
+                {
+                    "model": requested_model,
+                    "message": "当前只生成路线几何结果",
+                },
             )
             report["web_text_risk"] = {
                 "status": "not_available",
@@ -596,10 +691,22 @@ def _process_job(job_id: str) -> None:
                     "未使用原始 GPX、坐标、高程或坡度；只使用累计里程段。"
                 ],
             }
+            report["editorial_risk"] = {
+                "status": "not_available",
+                "model": None,
+                "provider": ai_provider.provider_name,
+                "scope": "editorial_risk",
+                "conclusion": "所选模型未配置",
+                "summary": "当前仅展示确定性几何结果。",
+                "scores": {},
+                "segments": [],
+                "limitations": ["未调用外部模型。"],
+            }
 
         library_result = _match_private_library(search_packages)
         report = apply_library_matches(report, library_result)
         report = apply_web_text_segment_inference(report)
+        report = apply_editorial_risk(report)
         report = apply_report_presentation(report)
         _append_ai_log(
             job_id,
@@ -625,9 +732,9 @@ def _process_job(job_id: str) -> None:
         _write_json(REPORTS / (report_id + ".json"), report)
         if report["provenance"]["ai_status"] == "not_configured":
             warning = (
-                "DeepSeek 未配置，已展示私有轨迹库与确定性几何结果"
+                "所选模型未配置，已展示私有轨迹库与确定性几何结果"
                 if report["route_library"]["matched_track_count"]
-                else "DeepSeek 未配置，当前只展示确定性几何结果"
+                else "所选模型未配置，当前只展示确定性几何结果"
             )
         _set_job(
             job_id,
@@ -724,6 +831,9 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             return
         file_name = str(payload.get("file_name") or "").strip()
         content = payload.get("content")
+        requested_model = str(
+            payload.get("model") or "deepseek-v4-pro"
+        ).strip()
         if (
             not file_name.lower().endswith((".gpx", ".kml"))
             or not isinstance(content, str)
@@ -732,6 +842,16 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 HTTPStatus.BAD_REQUEST,
                 "UNSUPPORTED_ROUTE_FORMAT",
                 "请选择 GPX 或 KML 路线文件",
+            )
+            return
+        if (
+            parsed.path == "/api/analyze"
+            and requested_model not in MODEL_PROVIDERS
+        ):
+            self._error(
+                HTTPStatus.BAD_REQUEST,
+                "UNSUPPORTED_MODEL",
+                "不支持所选分析模型",
             )
             return
 
@@ -762,6 +882,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             "job_id": job_id,
             "file_name": Path(file_name).name,
             "upload_path": str(upload_path),
+            "model": requested_model,
             "status": "queued",
             "progress": {},
             "report_id": None,
@@ -814,8 +935,19 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "ai_mode": AI_MODE,
-                    "ai_configured": AI_MODE == "mock" or DEEPSEEK.configured,
+                    "ai_configured": AI_MODE == "mock"
+                    or any(item.configured for item in MODEL_PROVIDERS.values()),
                     "model": DEEPSEEK.model,
+                    "models": {
+                        alias: {
+                            "provider": provider.provider_name,
+                            "configured": provider.configured,
+                            "model": provider.model,
+                        }
+                        for alias, provider in MODEL_PROVIDERS.items()
+                        if alias
+                        in {"deepseek-v4-pro", "doubao-seed-2.1-pro"}
+                    },
                 }
             )
             return
@@ -924,13 +1056,19 @@ def main() -> None:
     REPORTS.mkdir(parents=True, exist_ok=True)
     AUDIT.mkdir(parents=True, exist_ok=True)
     TRACK_LIBRARY_ROOT.mkdir(parents=True, exist_ok=True)
+    SEARCH_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer((HOST, PORT), TrailRequestHandler)
     print("Trail True Graph running at http://{}:{}/".format(HOST, PORT))
     print(
-        "AI mode: {} | configured: {} | model: {}".format(
+        "AI mode: {} | configured: {} | providers: {}".format(
             AI_MODE,
-            AI_MODE == "mock" or DEEPSEEK.configured,
-            DEEPSEEK.model,
+            AI_MODE == "mock"
+            or any(item.configured for item in MODEL_PROVIDERS.values()),
+            ", ".join(
+                "{}={}".format(alias, provider.configured)
+                for alias, provider in MODEL_PROVIDERS.items()
+                if alias in {"deepseek-v4-pro", "doubao-seed-2.1-pro"}
+            ),
         )
     )
     server.serve_forever()

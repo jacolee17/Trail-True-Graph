@@ -805,6 +805,17 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
                 "该实验不使用原始 GPX、坐标、高程或坡度；只使用累计里程段。"
             ],
         },
+        "editorial_risk": {
+            "status": "pending",
+            "model": None,
+            "provider": None,
+            "scope": "editorial_risk",
+            "conclusion": "等待 AI 综合风险推理。",
+            "summary": "",
+            "scores": {},
+            "segments": [],
+            "limitations": [],
+        },
         "provenance": {
             "geometry_engine_version": "python-stdlib/3.0",
             "elevation_method": "distance-resample-25m/1.0",
