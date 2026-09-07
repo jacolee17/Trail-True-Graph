@@ -28,6 +28,7 @@ from report_semantics import (
     apply_report_presentation,
     apply_web_text_segment_inference,
 )
+from place_node_mapper import empty_place_node_mapping
 from route_engine import analyze_route
 from search_cache import EvidenceSearchCache, merge_candidates
 from similarity_engine import apply_library_matches, match_library
@@ -374,6 +375,7 @@ def _process_job(job_id: str) -> None:
                 or candidate.get("source_title")
                 or "相关公开页面"
             )
+            result["activity_date"] = candidate.get("activity_date")
             if (
                 result.get("status") == "verified"
                 and result.get("excerpt_matched")
@@ -408,6 +410,12 @@ def _process_job(job_id: str) -> None:
                 "admission",
                 "证据规则处理完成",
                 report["evidence_summary"],
+            )
+            report["place_node_mapping"] = empty_place_node_mapping(
+                report,
+                provider="mock",
+                model="deepseek-v4-pro:mock",
+                limitation="Mock 模式不执行地名节点与目标里程映射。",
             )
             report["web_text_risk"] = {
                 "status": "not_available",
@@ -561,6 +569,40 @@ def _process_job(job_id: str) -> None:
                     report["evidence_summary"],
                 )
                 try:
+                    report["place_node_mapping"] = (
+                        ai_provider.infer_place_node_mapping(
+                            report,
+                            page_results,
+                            event_callback=lambda kind, title, data: (
+                                _append_ai_log(
+                                    job_id,
+                                    kind,
+                                    title,
+                                    data,
+                                )
+                            ),
+                        )
+                    )
+                except Exception as mapping_error:
+                    report["place_node_mapping"] = empty_place_node_mapping(
+                        report,
+                        status="failed",
+                        provider=ai_provider.provider_name,
+                        model=ai_provider.text_risk_model,
+                        limitation=(
+                            "地名节点映射失败；分段账本按无映射旁证处理。"
+                        ),
+                    )
+                    _append_ai_log(
+                        job_id,
+                        "error",
+                        "地名节点与目标里程映射失败",
+                        {
+                            "error_type": type(mapping_error).__name__,
+                            "message": str(mapping_error),
+                        },
+                    )
+                try:
                     report["editorial_risk"] = ai_provider.infer_editorial_risk(
                         report,
                         page_results,
@@ -613,6 +655,13 @@ def _process_job(job_id: str) -> None:
                     "priority_segment_id": report["segments"][0]["id"],
                 }
                 warning = "AI 检索失败，当前展示确定性几何结果"
+                report["place_node_mapping"] = empty_place_node_mapping(
+                    report,
+                    status="failed",
+                    provider=ai_provider.provider_name,
+                    model=ai_provider.last_model,
+                    limitation="公开网页检索失败，无法建立地名节点映射。",
+                )
                 report["web_text_risk"] = {
                     "status": "not_available",
                     "model": None,
@@ -675,6 +724,12 @@ def _process_job(job_id: str) -> None:
                     "model": requested_model,
                     "message": "当前只生成路线几何结果",
                 },
+            )
+            report["place_node_mapping"] = empty_place_node_mapping(
+                report,
+                provider=ai_provider.provider_name,
+                model=ai_provider.model,
+                limitation="所选模型未配置，未执行地名节点映射。",
             )
             report["web_text_risk"] = {
                 "status": "not_available",

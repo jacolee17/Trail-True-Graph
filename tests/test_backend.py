@@ -20,11 +20,16 @@ from deepseek_client import (  # noqa: E402
     merge_ai_result,
 )
 from app import MAX_AI_LOG_STRING, _safe_ai_payload  # noqa: E402
+from editorial_scoring import calibrate_editorial_risk  # noqa: E402
 from geo_anchors import build_anchor_queries, extract_geographic_anchors  # noqa: E402
 from report_semantics import (  # noqa: E402
     apply_editorial_risk,
     apply_report_presentation,
     apply_web_text_segment_inference,
+)
+from place_node_mapper import (  # noqa: E402
+    empty_place_node_mapping,
+    normalize_place_node_mapping,
 )
 from search_cache import EvidenceSearchCache, merge_candidates  # noqa: E402
 from route_engine import analyze_route, parse_route_geometry  # noqa: E402
@@ -143,6 +148,201 @@ class EvidenceSearchCacheTests(unittest.TestCase):
             self.assertEqual(merged[0]["source_title"], "路线正文")
 
 
+class PlaceNodeMappingTests(unittest.TestCase):
+    def setUp(self):
+        self.report = {
+            "segments": [
+                {"id": "seg_01", "start_km": 0, "end_km": 5},
+                {"id": "seg_02", "start_km": 5, "end_km": 10},
+                {"id": "seg_03", "start_km": 10, "end_km": 15},
+            ]
+        }
+        self.sources = [
+            {
+                "source_url": "https://example.com/core-a",
+                "source_title": "核心路线 A",
+                "activity_date": "2025-06-22",
+            },
+            {
+                "source_url": "https://example.com/core-b",
+                "source_title": "核心路线 B",
+                "activity_date": "2024-06-15",
+            },
+            {
+                "source_url": "https://example.com/outer",
+                "source_title": "外围路线",
+                "activity_date": "2023-08-19",
+            },
+            {
+                "source_url": "https://example.com/brand",
+                "source_title": "同品牌不同路线",
+            },
+        ]
+
+    def test_normalizes_allowlists_and_builds_segment_ledger(self):
+        model_result = {
+            "nodes": [
+                {
+                    "name": "东甸子梁",
+                    "aliases": [],
+                    "target_segment_ids": ["seg_01", "seg_missing"],
+                    "confidence": "medium",
+                    "basis": "核心路线节点",
+                    "source_urls": [
+                        "https://example.com/core-a",
+                        "https://invented.example/node",
+                    ],
+                }
+            ],
+            "source_routes": [
+                {
+                    "label": "核心路线 A",
+                    "ordered_nodes": ["麻田岭", "东甸子梁"],
+                    "distance_km": 13.3,
+                    "activity_date": "2025-06-22",
+                    "evidence_kind": "route_page",
+                    "corridor_role": "core",
+                    "target_segment_ids": [
+                        "seg_01",
+                        "seg_03",
+                        "seg_missing",
+                    ],
+                    "mapping_confidence": "medium",
+                    "facts": ["核心节点重复出现"],
+                    "mapping_basis": "路线名称和里程",
+                    "source_urls": ["https://example.com/core-a"],
+                },
+                {
+                    "label": "核心路线 B",
+                    "ordered_nodes": ["麻田岭", "东甸子梁"],
+                    "distance_km": 15.8,
+                    "activity_date": "2024-06-15",
+                    "evidence_kind": "route_page",
+                    "corridor_role": "core",
+                    "target_segment_ids": ["seg_01"],
+                    "mapping_confidence": "high",
+                    "facts": ["同一核心节点链"],
+                    "mapping_basis": "共享节点",
+                    "source_urls": ["https://example.com/core-b"],
+                },
+                {
+                    "label": "外围路线",
+                    "ordered_nodes": ["安全沟梁"],
+                    "distance_km": 9.5,
+                    "activity_date": "2023-08-19",
+                    "evidence_kind": "activity_page",
+                    "corridor_role": "peripheral",
+                    "target_segment_ids": ["seg_02"],
+                    "mapping_confidence": "medium",
+                    "facts": ["外围活动记录"],
+                    "mapping_basis": "外围节点",
+                    "source_urls": ["https://example.com/outer"],
+                },
+                {
+                    "label": "同品牌不同路线",
+                    "ordered_nodes": [],
+                    "distance_km": 36.9,
+                    "activity_date": None,
+                    "evidence_kind": "brand_only",
+                    "corridor_role": "core",
+                    "target_segment_ids": ["seg_03"],
+                    "mapping_confidence": "high",
+                    "facts": ["只匹配品牌"],
+                    "mapping_basis": "品牌名",
+                    "source_urls": ["https://example.com/brand"],
+                },
+            ],
+            "conflicts": [],
+            "limitations": ["网页映射不是几何匹配。"],
+        }
+
+        result = normalize_place_node_mapping(
+            self.report,
+            model_result,
+            self.sources,
+            provider="doubao",
+            model="doubao-seed-2-1-pro-260628",
+        )
+
+        strengths = [
+            item["evidence_strength"]
+            for item in result["segment_ledger"]
+        ]
+        self.assertEqual(strengths, ["core_route", "peripheral", "none"])
+        self.assertEqual(
+            result["segment_ledger"][0]["supporting_route_count"],
+            2,
+        )
+        self.assertEqual(result["nodes"][0]["target_km_min"], 0.0)
+        self.assertEqual(result["nodes"][0]["target_km_max"], 5.0)
+        self.assertNotIn("invented.example", json.dumps(result))
+        self.assertEqual(
+            result["source_routes"][-1]["target_segment_ids"],
+            [],
+        )
+        self.assertEqual(
+            result["source_routes"][0]["target_segment_ids"],
+            ["seg_01"],
+        )
+
+    def test_empty_mapping_has_one_none_row_per_segment(self):
+        result = empty_place_node_mapping(
+            self.report,
+            status="failed",
+            provider="doubao",
+            model="test",
+            limitation="映射失败。",
+        )
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(
+            [item["evidence_strength"] for item in result["segment_ledger"]],
+            ["none", "none", "none"],
+        )
+
+    def test_exact_route_waypoint_overrides_editorial_node(self):
+        self.report["search_context"] = {
+            "route_waypoints": [
+                {
+                    "name": "山口",
+                    "distance_km": 6.2,
+                    "segment_id": "seg_02",
+                    "offset_m": 12,
+                }
+            ]
+        }
+        model_result = {
+            "nodes": [
+                {
+                    "name": "山口",
+                    "aliases": [],
+                    "target_segment_ids": ["seg_03"],
+                    "confidence": "low",
+                    "basis": "网页猜测",
+                    "source_urls": ["https://example.com/core-a"],
+                }
+            ],
+            "source_routes": [],
+            "conflicts": [],
+            "limitations": [],
+        }
+
+        result = normalize_place_node_mapping(
+            self.report,
+            model_result,
+            self.sources,
+            provider="doubao",
+            model="test",
+        )
+
+        self.assertEqual(len(result["nodes"]), 1)
+        self.assertEqual(result["nodes"][0]["target_segment_ids"], ["seg_02"])
+        self.assertEqual(
+            result["nodes"][0]["placement_method"],
+            "route_waypoint_projection",
+        )
+
+
 class SimilarityEngineTests(unittest.TestCase):
     def setUp(self):
         content = (ROOT / "tests/fixtures/sample-route.gpx").read_text()
@@ -248,6 +448,30 @@ class SimilarityEngineTests(unittest.TestCase):
 
 
 class RouteEngineTests(unittest.TestCase):
+    def test_projects_named_gpx_waypoint_to_route_mileage(self):
+        content = """<gpx version="1.1">
+          <wpt lat="30.060000" lon="120.000000"><name>山口</name></wpt>
+          <trk><name>甲地-乙地</name><trkseg>
+            <trkpt lat="30.000000" lon="120.000000"/>
+            <trkpt lat="30.020000" lon="120.000000"/>
+            <trkpt lat="30.040000" lon="120.000000"/>
+            <trkpt lat="30.060000" lon="120.000000"/>
+            <trkpt lat="30.080000" lon="120.000000"/>
+            <trkpt lat="30.100000" lon="120.000000"/>
+          </trkseg></trk>
+        </gpx>"""
+
+        report, _ = analyze_route(content, "waypoints.gpx")
+
+        waypoint = report["search_context"]["route_waypoints"][0]
+        self.assertEqual(waypoint["name"], "山口")
+        self.assertEqual(waypoint["segment_id"], "seg_02")
+        self.assertEqual(
+            waypoint["placement_method"],
+            "route_waypoint_projection",
+        )
+        self.assertEqual(waypoint["offset_m"], 0)
+
     def test_parses_gpx_and_calculates_geometry(self):
         content = (ROOT / "tests/fixtures/sample-route.gpx").read_text()
         report, search_packages = analyze_route(content, "sample-route.gpx")
@@ -259,6 +483,11 @@ class RouteEngineTests(unittest.TestCase):
         self.assertEqual(report["route"]["descent_m"], 138)
         self.assertEqual(report["route"]["raw_ascent_m"], 200)
         self.assertEqual(report["route"]["raw_descent_m"], 140)
+        self.assertEqual(report["place_node_mapping"]["status"], "pending")
+        self.assertEqual(
+            report["place_node_mapping"]["method"],
+            "structured_editorial_mapping",
+        )
         self.assertEqual(report["route"]["elevation_balance_residual_m"], 0)
         self.assertEqual(
             report["provenance"]["elevation_method"],
@@ -1042,6 +1271,71 @@ class DeepSeekClientTests(unittest.TestCase):
             ):
                 client._request({"model": "test"})
 
+    def test_place_node_mapping_uses_text_without_geometry_or_risk(self):
+        client = DeepSeekClient(api_key="test-key")
+        report = {
+            "route": {"name": "甲地-乙地", "distance_km": 10},
+            "search_context": {"geographic_anchors": ["甲地", "乙地"]},
+            "segments": [
+                {"id": "seg_01", "start_km": 0, "end_km": 5},
+                {"id": "seg_02", "start_km": 5, "end_km": 10},
+            ],
+        }
+        pages = [
+            {
+                "status": "verified",
+                "excerpt_matched": True,
+                "source_title": "甲地到乙地路线",
+                "final_url": "https://example.com/route",
+                "activity_date": "2025-01-02",
+                "text": "甲地到乙地路线，全程8公里。",
+                "text_source": "page_body",
+            }
+        ]
+        model_result = {
+            "nodes": [
+                {
+                    "name": "乙地",
+                    "aliases": [],
+                    "target_segment_ids": ["seg_02"],
+                    "confidence": "medium",
+                    "basis": "目标路线终点",
+                    "source_urls": ["https://example.com/route"],
+                }
+            ],
+            "source_routes": [
+                {
+                    "label": "甲地到乙地路线",
+                    "ordered_nodes": ["甲地", "乙地"],
+                    "distance_km": 8,
+                    "activity_date": "2025-01-02",
+                    "evidence_kind": "route_page",
+                    "corridor_role": "core",
+                    "target_segment_ids": ["seg_01", "seg_02"],
+                    "mapping_confidence": "medium",
+                    "facts": ["全程8公里"],
+                    "mapping_basis": "共享起终点",
+                    "source_urls": ["https://example.com/route"],
+                }
+            ],
+            "conflicts": [],
+            "limitations": [],
+        }
+        with patch.object(
+            client,
+            "_request",
+            return_value={"output_text": json.dumps(model_result)},
+        ) as request:
+            result = client.infer_place_node_mapping(report, pages)
+
+        prompt = request.call_args.args[0]["input"]
+        self.assertIn('"segment_id": "seg_01"', prompt)
+        self.assertIn("ordered_nodes", prompt)
+        self.assertNotIn("<gpx", prompt.lower())
+        self.assertNotIn("坡度", prompt.split("网页来源：", 1)[-1])
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["nodes"][0]["target_km_min"], 5.0)
+
     def test_editorial_risk_uses_terrain_and_allowlists_citations(self):
         client = DeepSeekClient()
         client.api_key = "test-key"
@@ -1053,6 +1347,27 @@ class DeepSeekClientTests(unittest.TestCase):
                 "descent_m": 700,
             },
             "terrain_summary": {"grade_abs_p95_percent": 31},
+            "place_node_mapping": {
+                "status": "completed",
+                "nodes": [],
+                "source_routes": [
+                    {
+                        "label": "路线页面",
+                        "source_urls": ["https://example.com/route"],
+                    }
+                ],
+                "segment_ledger": [
+                    {
+                        "segment_id": "seg_01",
+                        "evidence_strength": "peripheral",
+                        "mapping_confidence": "medium",
+                        "supporting_route_count": 1,
+                        "facts": ["路线全程10公里"],
+                        "source_urls": ["https://example.com/route"],
+                    }
+                ],
+                "limitations": [],
+            },
             "segments": [
                 {
                     "id": "seg_01",
@@ -1079,6 +1394,9 @@ class DeepSeekClientTests(unittest.TestCase):
                     "segment_id": "seg_01",
                     "risk_level": "critical",
                     "road_condition_level": "high",
+                    "terrain_level": "critical",
+                    "endurance_level": "high",
+                    "overall_level": "critical",
                     "conclusion": "危险未知段",
                     "rationale": "证据不足与最大坡度42%叠加。",
                     "factual_basis": ["最大坡度42%"],
@@ -1110,12 +1428,159 @@ class DeepSeekClientTests(unittest.TestCase):
 
         prompt = request.call_args.args[0]["input"]
         self.assertIn('"max_slope_percent": 42', prompt)
+        self.assertIn('"evidence_strength": "peripheral"', prompt)
+        self.assertNotIn("网页正文或搜索摘录", prompt)
+        self.assertNotIn("page_text", prompt)
         self.assertNotIn("<gpx", prompt.lower())
         self.assertEqual(result["scores"]["overall"], 8.2)
+        self.assertEqual(result["segments"][0]["terrain_level"], "high")
         self.assertEqual(
             result["segments"][0]["source_urls"],
             ["https://example.com/route"],
         )
+
+    def test_core_route_ledger_caps_unsupported_high_road_uncertainty(self):
+        client = DeepSeekClient(api_key="test-key")
+        report = {
+            "route": {"name": "测试路线", "distance_km": 5},
+            "terrain_summary": {},
+            "place_node_mapping": {
+                "status": "completed",
+                "nodes": [],
+                "source_routes": [
+                    {
+                        "source_urls": [
+                            "https://example.com/a",
+                            "https://example.com/b",
+                        ]
+                    }
+                ],
+                "segment_ledger": [
+                    {
+                        "segment_id": "seg_01",
+                        "evidence_strength": "core_route",
+                        "mapping_confidence": "medium",
+                        "supporting_route_count": 2,
+                        "facts": ["两条路线覆盖同一核心节点链"],
+                        "source_urls": [
+                            "https://example.com/a",
+                            "https://example.com/b",
+                        ],
+                    }
+                ],
+                "limitations": [],
+            },
+            "segments": [
+                {
+                    "id": "seg_01",
+                    "start_km": 0,
+                    "end_km": 5,
+                    "terrain": {},
+                    "route_status": "insufficient_evidence",
+                    "route_existence": {},
+                }
+            ],
+        }
+        model_result = {
+            "scope": "editorial_risk",
+            "conclusion": "测试",
+            "summary": "测试",
+            "scores": {
+                "road_condition": 7,
+                "terrain": 4,
+                "endurance": 4,
+                "overall": 5,
+            },
+            "segments": [
+                {
+                    "segment_id": "seg_01",
+                    "risk_level": "high",
+                    "road_condition_level": "high",
+                    "terrain_level": "moderate",
+                    "endurance_level": "moderate",
+                    "overall_level": "high",
+                    "conclusion": "路况不确定",
+                    "rationale": "没有几何证据。",
+                    "factual_basis": ["两条核心路线旁证"],
+                    "source_urls": ["https://example.com/a"],
+                    "mapping_basis": "模型自行映射",
+                }
+            ],
+            "limitations": [],
+        }
+        with patch.object(
+            client,
+            "_request",
+            return_value={"output_text": json.dumps(model_result)},
+        ):
+            result = client.infer_editorial_risk(report, [])
+
+        segment = result["segments"][0]
+        self.assertEqual(segment["road_condition_level"], "low")
+        self.assertEqual(segment["risk_level"], segment["overall_level"])
+        self.assertEqual(
+            segment["mapping_basis"],
+            "证据账本：core_route，2条独立来源，映射置信度medium。",
+        )
+
+    def test_calibrates_reference_route_scores_from_ledger_and_geometry(self):
+        strengths = (
+            ["core_route"] * 4
+            + ["peripheral"] * 3
+            + ["weak"] * 3
+        )
+        report = {
+            "route": {
+                "distance_km": 47.8,
+                "raw_ascent_m": 2397,
+                "raw_descent_m": 2885,
+            },
+            "terrain_summary": {
+                "grade_abs_p95_percent": 33,
+                "max_slope_percent": 68.2,
+                "continuous_steep_m": {"30": 600},
+            },
+            "place_node_mapping": {
+                "segment_ledger": [
+                    {
+                        "segment_id": "seg_{:02d}".format(index + 1),
+                        "evidence_strength": strength,
+                    }
+                    for index, strength in enumerate(strengths)
+                ]
+            },
+            "segments": [
+                {
+                    "id": "seg_{:02d}".format(index + 1),
+                    "start_km": index * 5,
+                    "route_existence": {"admitted_track_count": 0},
+                    "terrain": {},
+                }
+                for index in range(10)
+            ],
+        }
+        editorial = {
+            "scores": {
+                "road_condition": 6.8,
+                "terrain": 7.2,
+                "endurance": 7.8,
+                "overall": 7.5,
+            },
+            "segments": [],
+        }
+
+        result = calibrate_editorial_risk(report, editorial)
+
+        self.assertEqual(
+            result["scores"],
+            {
+                "road_condition": 7.5,
+                "terrain": 8.5,
+                "endurance": 8.5,
+                "overall": 8.2,
+            },
+        )
+        self.assertEqual(result["model_scores"]["overall"], 7.5)
 
     def test_editorial_risk_is_primary_without_changing_route_status(self):
         report = {
@@ -1478,6 +1943,41 @@ class FrontendEvidenceContractTests(unittest.TestCase):
         self.assertEqual(
             report["route"]["name"],
             "鹏越野-麻田岭-东甸子梁越野A队",
+        )
+        self.assertEqual(
+            report["editorial_risk"]["scores"],
+            {
+                "road_condition": 7.5,
+                "terrain": 8.5,
+                "endurance": 8.5,
+                "overall": 8.2,
+            },
+        )
+        self.assertEqual(
+            [
+                item["evidence_strength"]
+                for item in report["place_node_mapping"]["segment_ledger"]
+            ],
+            [
+                "core_route",
+                "core_route",
+                "core_route",
+                "core_route",
+                "peripheral",
+                "peripheral",
+                "peripheral",
+                "weak",
+                "weak",
+                "weak",
+            ],
+        )
+        self.assertEqual(
+            [
+                item["segment_id"]
+                for item in report["editorial_risk"]["segments"]
+                if item["overall_level"] == "critical"
+            ],
+            ["seg_07", "seg_09"],
         )
 
 

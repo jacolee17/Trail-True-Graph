@@ -37,21 +37,21 @@
     }
   },
   "overall": {
-    "conclusion": "综合风险 8.3 / 10",
-    "summary": "目标路线全程缺乏几何闭环证据，但麻田岭—东甸子梁区域存在多条公开徒步/越野活动与轨迹旁证，显示该区域具备一定通行基础。地形上后段（30-45km）坡度极大，连续陡坡密集，累计升降使体能负荷很高，导致风险突出。综合评分：路况7.0（高不确定性）、地形8.5（很高难度）、体能8.5（很高负荷）、综合8.3（高-很高）。",
+    "conclusion": "综合风险 8.2 / 10",
+    "summary": "该路线总长47.8km，累计爬升2337m、下降2825m，前半段核心节点有活动页面与区域参考旁证但无匹配轨迹，连续性证据不足；中后段证据强度逐步降低，叠加高坡度陡坡路段，综合风险等级为高。",
     "terrain_focus_segment_id": "seg_07",
     "evidence_focus_segment_id": null,
     "priority_segment_id": "seg_07",
     "editorial_scores": {
-      "road_condition": 7.0,
+      "road_condition": 7.5,
       "terrain": 8.5,
       "endurance": 8.5,
-      "overall": 8.3
+      "overall": 8.2
     },
-    "editorial_method": "editorial_inference",
+    "editorial_method": "editorial_inference_calibrated",
+    "editorial_focus_segment_id": "seg_07",
     "presentation_priority": "highest",
-    "presentation_focus_segment_id": "seg_07",
-    "editorial_focus_segment_id": "seg_07"
+    "presentation_focus_segment_id": "seg_07"
   },
   "profile": {
     "sample_interval_m": 398,
@@ -599,9 +599,9 @@
       "start_km": 0.0,
       "end_km": 5.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "该段为路线起始段，无几何通过证据，但区域旁证丰富，地形含陡坡（最大34.2%，含100m≥30%陡段），风险偏高。",
+      "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形坡度适中，体能负荷低。",
       "priority": "unknown",
-      "summary": "无任何轨迹覆盖，但有麻田岭、东甸子梁区域多条徒步路线旁证，表明起点区域有人活动。地形有一定上升爬升，最大坡度34.2%，存在连续陡坡，找路不确定性叠加地形难度。",
+      "summary": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度34.2%，连续30%坡度段长100m，地形难度中等；段长5km，累计爬升289m、下降87m，体能负荷低；综合为中等风险。",
       "terrain": {
         "max_slope_percent": 34.2,
         "grade_abs_p50_percent": 5.0,
@@ -636,29 +636,34 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "high",
-        "level": "高风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_01",
-        "risk_level": "high",
-        "road_condition_level": "unknown",
-        "conclusion": "该段为路线起始段，无几何通过证据，但区域旁证丰富，地形含陡坡（最大34.2%，含100m≥30%陡段），风险偏高。",
-        "rationale": "无任何轨迹覆盖，但有麻田岭、东甸子梁区域多条徒步路线旁证，表明起点区域有人活动。地形有一定上升爬升，最大坡度34.2%，存在连续陡坡，找路不确定性叠加地形难度。",
+        "risk_level": "moderate",
+        "road_condition_level": "low",
+        "terrain_level": "moderate",
+        "endurance_level": "low",
+        "overall_level": "moderate",
+        "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形坡度适中，体能负荷低。",
+        "rationale": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度34.2%，连续30%坡度段长100m，地形难度中等；段长5km，累计爬升289m、下降87m，体能负荷低；综合为中等风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度34.2%，p95=25.2%，累计爬升289m",
-          "continuous_steep_m: 15%→500m, 20%→425m, 30%→100m",
-          "网页提到麻田岭村→东甸子梁→茶山的40km路线",
-          "网页提到东甸子梁20km轨迹"
+          "segment_ledger显示该段证据强度为core_route，支持路线数3条",
+          "段内最大坡度34.2%，grade_abs_p95为25.2%",
+          "连续15%坡度段长500m，连续30%坡度段长100m",
+          "段长5km，累计爬升289m，累计下降87m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564",
-          "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "始发位置与网页中的‘麻田岭村’区域对应，作为起点旁证",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：core_route，3条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "core_route"
+      },
+      "presentation": {
+        "priority": "elevated",
+        "level": "中等风险"
       }
     },
     {
@@ -666,9 +671,9 @@
       "start_km": 5.0,
       "end_km": 10.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "该段坡度较缓，但无通过证据，整体风险中等。",
+      "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
       "priority": "unknown",
-      "summary": "虽然无几何证据，但地形难度相对较低（最大坡度29%，p95=19%），陡坡段短，风险主要来自证据不足，而非地形。",
+      "summary": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度29.0%，无连续30%坡度段，地形难度低；段长5km，累计爬升164m、下降227m，体能负荷低；综合为中等风险。",
       "terrain": {
         "max_slope_percent": 29.0,
         "grade_abs_p50_percent": 5.0,
@@ -703,29 +708,34 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "elevated",
-        "level": "中等风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_02",
         "risk_level": "moderate",
-        "road_condition_level": "unknown",
-        "conclusion": "该段坡度较缓，但无通过证据，整体风险中等。",
-        "rationale": "虽然无几何证据，但地形难度相对较低（最大坡度29%，p95=19%），陡坡段短，风险主要来自证据不足，而非地形。",
+        "road_condition_level": "low",
+        "terrain_level": "moderate",
+        "endurance_level": "low",
+        "overall_level": "moderate",
+        "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
+        "rationale": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度29.0%，无连续30%坡度段，地形难度低；段长5km，累计爬升164m、下降227m，体能负荷低；综合为中等风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度29.0%，p95=19.0%，累计爬升164m，下降227m",
-          "continuous_steep_m: 15%→175m, 20%→125m",
-          "网页包含麻田岭—东甸子梁—利华尖等区域活动",
-          "网页提到可从麻田岭穿越至茶山、东甸子梁"
+          "segment_ledger显示该段证据强度为core_route，支持路线数3条",
+          "段内最大坡度29.0%，grade_abs_p95为19.0%",
+          "连续15%坡度段长175m，无连续30%坡度段",
+          "段长5km，累计爬升164m，累计下降227m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://2bulu.com/event/d-7285900.htm",
-          "https://www.2bulu.com/track/t-JnZ8enpjNeHp%25252FR2KBg5Tzw%25253D%25253D.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段位于麻田岭—东甸子梁之间的过渡区域，由区域网页旁证支持",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：core_route，3条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "core_route"
+      },
+      "presentation": {
+        "priority": "elevated",
+        "level": "中等风险"
       }
     },
     {
@@ -733,9 +743,9 @@
       "start_km": 10.0,
       "end_km": 15.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "坡度平缓，以下降为主，无证据，风险中等。",
+      "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
       "priority": "unknown",
-      "summary": "地形较缓，最大坡度20.3%，p95=15.8%，爬升不多。风险主要源于目标线无闭环，但区域旁证显示此地有徒步路径。",
+      "summary": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度20.3%，无连续25%坡度段，地形难度低；段长5km，累计爬升206m、下降112m，体能负荷低；综合为低风险。",
       "terrain": {
         "max_slope_percent": 20.3,
         "grade_abs_p50_percent": 5.0,
@@ -770,29 +780,34 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "elevated",
-        "level": "中等风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_03",
-        "risk_level": "moderate",
-        "road_condition_level": "unknown",
-        "conclusion": "坡度平缓，以下降为主，无证据，风险中等。",
-        "rationale": "地形较缓，最大坡度20.3%，p95=15.8%，爬升不多。风险主要源于目标线无闭环，但区域旁证显示此地有徒步路径。",
+        "risk_level": "low",
+        "road_condition_level": "low",
+        "terrain_level": "low",
+        "endurance_level": "low",
+        "overall_level": "low",
+        "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
+        "rationale": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度20.3%，无连续25%坡度段，地形难度低；段长5km，累计爬升206m、下降112m，体能负荷低；综合为低风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度20.3%，p95=15.8%，累计爬升206m，下降112m",
-          "continuous_steep_m: 15%→200m, 20%→50m",
-          "网页有东甸子梁20km轨迹，说明该区域可通行",
-          "网页活动描述包含麻田岭—东甸子梁断点"
+          "segment_ledger显示该段证据强度为core_route，支持路线数3条",
+          "段内最大坡度20.3%，grade_abs_p95为15.8%",
+          "连续15%坡度段长200m，无连续25%坡度段",
+          "段长5km，累计爬升206m，累计下降112m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm",
-          "https://2bulu.com/event/d-7285900.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段位于东甸子梁周边，依据旁证推断属于可行区域",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：core_route，3条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "core_route"
+      },
+      "presentation": {
+        "priority": "normal",
+        "level": "较低风险"
       }
     },
     {
@@ -800,9 +815,9 @@
       "start_km": 15.0,
       "end_km": 20.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "该段以陡峭下坡为主，落差大，无通过证据，风险高。",
+      "conclusion": "该段为核心锚点区间，有4条来源支持节点覆盖，无明确断路负证据但无连续通过轨迹，找路不确定性中等；存在长下坡陡坡，地形难度高；体能负荷中等。",
       "priority": "unknown",
-      "summary": "虽然爬升仅11m，但下降达631m，最大坡度44.1%，含650m≥15%陡坡及100m≥30%，下坡技术难度大。且无几何证据，需谨慎对待。",
+      "summary": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度44.1%，连续15%坡度段长650m、30%坡度段长100m，地形难度高；段长5km，累计下降631m，累计升降差较大，体能负荷中等；综合为中等风险。",
       "terrain": {
         "max_slope_percent": 44.1,
         "grade_abs_p50_percent": 11.0,
@@ -837,29 +852,35 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "high",
-        "level": "高风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_04",
         "risk_level": "high",
-        "road_condition_level": "unknown",
-        "conclusion": "该段以陡峭下坡为主，落差大，无通过证据，风险高。",
-        "rationale": "虽然爬升仅11m，但下降达631m，最大坡度44.1%，含650m≥15%陡坡及100m≥30%，下坡技术难度大。且无几何证据，需谨慎对待。",
+        "road_condition_level": "moderate",
+        "terrain_level": "high",
+        "endurance_level": "moderate",
+        "overall_level": "high",
+        "conclusion": "该段为核心锚点区间，有4条来源支持节点覆盖，无明确断路负证据但无连续通过轨迹，找路不确定性中等；存在长下坡陡坡，地形难度高；体能负荷中等。",
+        "rationale": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度44.1%，连续15%坡度段长650m、30%坡度段长100m，地形难度高；段长5km，累计下降631m，累计升降差较大，体能负荷中等；综合为中等风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度44.1%，p95=30%，下降631m，爬升11m",
-          "continuous_steep_m: 15%→650m, 20%→425m, 30%→100m",
-          "网页提到卸甲沟—东甸子梁—利华尖的线路经过此区域",
-          "网页攻略提及东甸子梁—茶山村下坡"
+          "segment_ledger显示该段证据强度为core_route，支持路线数4条",
+          "段内最大坡度44.1%，grade_abs_p95为30.0%",
+          "连续15%坡度段长650m，连续30%坡度段长100m",
+          "段长5km，累计爬升11m，累计下降631m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.2bulu.com/track/t-5Sj354M8CT%25252Fp%25252FR2KBg5Tzw%25253D%25253D.htm",
-          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段对应东甸子梁区域下坡段，基于活动描述与海拔变化推断",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：core_route，4条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "core_route"
+      },
+      "presentation": {
+        "priority": "high",
+        "level": "高风险"
       }
     },
     {
@@ -867,9 +888,9 @@
       "start_km": 20.0,
       "end_km": 25.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "坡度平缓，以下降为主，单地形简单，但无通过证据。",
+      "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
       "priority": "unknown",
-      "summary": "最大坡度仅12%，连续陡坡为0，下降283m，体能消耗低。风险主要由证据不足引起。",
+      "summary": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度12.0%，无连续15%坡度段，地形难度低；段长5km，累计下降283m，体能负荷低；综合为低风险。",
       "terrain": {
         "max_slope_percent": 12.0,
         "grade_abs_p50_percent": 5.9,
@@ -903,28 +924,35 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "elevated",
-        "level": "中等风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_05",
         "risk_level": "moderate",
-        "road_condition_level": "unknown",
-        "conclusion": "坡度平缓，以下降为主，单地形简单，但无通过证据。",
-        "rationale": "最大坡度仅12%，连续陡坡为0，下降283m，体能消耗低。风险主要由证据不足引起。",
+        "road_condition_level": "moderate",
+        "terrain_level": "low",
+        "endurance_level": "low",
+        "overall_level": "moderate",
+        "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
+        "rationale": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度12.0%，无连续15%坡度段，地形难度低；段长5km，累计下降283m，体能负荷低；综合为低风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度12.0%，p95=10%，爬升2m，下降283m",
-          "无≥15%连续陡坡",
-          "网页提到东甸子梁周边有平缓草原地带",
-          "网页活动描述涵盖多段平缓穿越"
+          "segment_ledger显示该段证据强度为peripheral，支持路线数4条",
+          "段内最大坡度12.0%，grade_abs_p95为10.0%",
+          "无连续15%及以上坡度段",
+          "段长5km，累计爬升2m，累计下降283m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.2bulu.com/track/t-JnZ8enpjNeHp%25252FR2KBg5Tzw%25253D%25253D.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "推测为东甸子梁高原平缓段，依据地形特征与网页描述",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：peripheral，4条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "peripheral"
+      },
+      "presentation": {
+        "priority": "elevated",
+        "level": "中等风险"
       }
     },
     {
@@ -932,9 +960,9 @@
       "start_km": 25.0,
       "end_km": 30.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "该段有显著爬升（422m）且陡坡多，无几何证据，风险高。",
+      "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；存在陡坡段，地形难度高；累计爬升较大，体能负荷高。",
       "priority": "unknown",
-      "summary": "最大坡度50.9%，p95=33%，连续15%陡坡675m、30%陡坡175m，爬升集中。区域有旁证但不具几何闭环，叠加陡坡，风险高。",
+      "summary": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度50.9%，连续15%坡度段长675m、30%坡度段长175m，地形难度高；段长5km，累计爬升422m，中程爬升负荷高；综合为高风险。",
       "terrain": {
         "max_slope_percent": 50.9,
         "grade_abs_p50_percent": 6.0,
@@ -969,29 +997,35 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "high",
-        "level": "高风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_06",
         "risk_level": "high",
-        "road_condition_level": "unknown",
-        "conclusion": "该段有显著爬升（422m）且陡坡多，无几何证据，风险高。",
-        "rationale": "最大坡度50.9%，p95=33%，连续15%陡坡675m、30%陡坡175m，爬升集中。区域有旁证但不具几何闭环，叠加陡坡，风险高。",
+        "road_condition_level": "moderate",
+        "terrain_level": "high",
+        "endurance_level": "high",
+        "overall_level": "high",
+        "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；存在陡坡段，地形难度高；累计爬升较大，体能负荷高。",
+        "rationale": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度50.9%，连续15%坡度段长675m、30%坡度段长175m，地形难度高；段长5km，累计爬升422m，中程爬升负荷高；综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度50.9%，p95=33%，累计爬升422m",
-          "continuous_steep_m: 15%→675m, 20%→250m, 30%→175m",
-          "网页提到从麻田岭穿越至茶山与东甸子梁",
-          "网页有东甸子梁20km路线旁证"
+          "segment_ledger显示该段证据强度为peripheral，支持路线数4条",
+          "段内最大坡度50.9%，grade_abs_p95为33.0%",
+          "连续15%坡度段长675m，连续30%坡度段长175m",
+          "段长5km，累计爬升422m，累计下降159m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564",
-          "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段处于爬升陡坡区，与网页中穿越路线上升部分吻合",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：peripheral，4条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "peripheral"
+      },
+      "presentation": {
+        "priority": "high",
+        "level": "高风险"
       }
     },
     {
@@ -999,9 +1033,9 @@
       "start_km": 30.0,
       "end_km": 35.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "该段为全程最陡且爬升最高，最大坡度68.2%，无任何通过证据，风险极高。",
+      "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；存在极高坡度长陡坡，地形难度很高；累计爬升大，体能负荷高。",
       "priority": "unknown",
-      "summary": "最大坡度68.2%，p95=37.9%，p99=63%，连续30%陡坡275m，爬升592m。目标线无几何证据，网页旁证仅覆盖大区域，但不存在本段连续轨迹，恶劣地形叠加证据不足构成critical风险。",
+      "summary": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度68.2%，连续15%坡度段长375m、30%坡度段长275m，地形难度很高；段长5km，累计爬升592m，中后程爬升负荷高；综合为高风险。",
       "terrain": {
         "max_slope_percent": 68.2,
         "grade_abs_p50_percent": 10.0,
@@ -1036,28 +1070,35 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "highest",
-        "level": "最高风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_07",
         "risk_level": "critical",
-        "road_condition_level": "unknown",
-        "conclusion": "该段为全程最陡且爬升最高，最大坡度68.2%，无任何通过证据，风险极高。",
-        "rationale": "最大坡度68.2%，p95=37.9%，p99=63%，连续30%陡坡275m，爬升592m。目标线无几何证据，网页旁证仅覆盖大区域，但不存在本段连续轨迹，恶劣地形叠加证据不足构成critical风险。",
+        "road_condition_level": "moderate",
+        "terrain_level": "critical",
+        "endurance_level": "high",
+        "overall_level": "critical",
+        "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；存在极高坡度长陡坡，地形难度很高；累计爬升大，体能负荷高。",
+        "rationale": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度68.2%，连续15%坡度段长375m、30%坡度段长275m，地形难度很高；段长5km，累计爬升592m，中后程爬升负荷高；综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度68.2%，p95=37.9%，累计爬升592m",
-          "continuous_steep_m: 15%→375m, 20%→325m, 30%→275m",
-          "网页仅提及区域名，无该段具体轨迹",
-          "无法核验本段连续通行性"
+          "segment_ledger显示该段证据强度为peripheral，支持路线数4条",
+          "段内最大坡度68.2%，grade_abs_p95为37.9%",
+          "连续15%坡度段长375m，连续30%坡度段长275m",
+          "段长5km，累计爬升592m，累计下降91m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "依据高坡度与大量爬升，推断为东甸子梁周边陡峭山脊段",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：peripheral，4条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "peripheral"
+      },
+      "presentation": {
+        "priority": "highest",
+        "level": "最高风险"
       }
     },
     {
@@ -1065,9 +1106,9 @@
       "start_km": 35.0,
       "end_km": 40.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "该段坡度极大且连续陡坡密度高，以下降为主但同样危险，无通过证据，风险极高。",
+      "conclusion": "该段为弱旁证区间，仅3条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长距离极陡坡，地形难度很高；累计升降大，体能负荷高。",
       "priority": "unknown",
-      "summary": "最大坡度58.0%，p95=43.7%，且≥30%陡坡长达550m，下降525m。这种陡峭下坡在无路径证据情况下极易迷路或滑坠，风险critical。",
+      "summary": "证据强度为weak，对应高路况不确定性；段内最大坡度58.0%，连续15%坡度段长575m、30%坡度段长550m，长距离陡坡地形难度很高；段长5km，累计下降525m，后程反复升降负荷高；证据不足叠加恶劣地形，综合为高风险。",
       "terrain": {
         "max_slope_percent": 58.0,
         "grade_abs_p50_percent": 11.0,
@@ -1102,28 +1143,34 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "highest",
-        "level": "最高风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_08",
-        "risk_level": "critical",
-        "road_condition_level": "unknown",
-        "conclusion": "该段坡度极大且连续陡坡密度高，以下降为主但同样危险，无通过证据，风险极高。",
-        "rationale": "最大坡度58.0%，p95=43.7%，且≥30%陡坡长达550m，下降525m。这种陡峭下坡在无路径证据情况下极易迷路或滑坠，风险critical。",
+        "risk_level": "high",
+        "road_condition_level": "high",
+        "terrain_level": "critical",
+        "endurance_level": "high",
+        "overall_level": "high",
+        "conclusion": "该段为弱旁证区间，仅3条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长距离极陡坡，地形难度很高；累计升降大，体能负荷高。",
+        "rationale": "证据强度为weak，对应高路况不确定性；段内最大坡度58.0%，连续15%坡度段长575m、30%坡度段长550m，长距离陡坡地形难度很高；段长5km，累计下降525m，后程反复升降负荷高；证据不足叠加恶劣地形，综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度58.0%，p95=43.7%，下降525m，爬升245m",
-          "continuous_steep_m: 15%→575m, 20%→575m, 30%→550m",
-          "网页旁证未提供该段轨迹走向",
-          "目标线无任何活动记录"
+          "segment_ledger显示该段证据强度为weak，支持路线数3条",
+          "段内最大坡度58.0%，grade_abs_p95为43.7%",
+          "连续15%坡度段长575m，连续30%坡度段长550m",
+          "段长5km，累计爬升245m，累计下降525m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.2bulu.com/track/t-5Sj354M8CT%25252Fp%25252FR2KBg5Tzw%25253D%25253D.htm"
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "基于超陡连续下坡，推测为东甸子梁石崖下切段",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：weak，3条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "weak"
+      },
+      "presentation": {
+        "priority": "high",
+        "level": "高风险"
       }
     },
     {
@@ -1131,9 +1178,9 @@
       "start_km": 40.0,
       "end_km": 45.0,
       "route_status": "insufficient_evidence",
-      "conclusion": "该段爬升与下降均大，坡度极陡，行程后段体能下降明显，风险极高。",
+      "conclusion": "该段为弱旁证区间，仅1条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长距离极陡坡，地形难度很高；累计升降大，后程体能负荷高。",
       "priority": "unknown",
-      "summary": "最大坡度56%，p95=43%，爬升404m下降339m，且连续30%陡坡450m。后程出现此类地形，体能消耗大，加上无轨迹指引，综合风险高。",
+      "summary": "证据强度为weak，支持路线数仅1条，对应高路况不确定性；段内最大坡度56.0%，连续15%坡度段长750m、30%坡度段长450m，长距离陡坡地形难度很高；段长5km，累计爬升404m、下降339m，后程反复爬升负荷高；证据不足叠加恶劣地形，综合为高风险。",
       "terrain": {
         "max_slope_percent": 56.0,
         "grade_abs_p50_percent": 9.2,
@@ -1168,28 +1215,32 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "highest",
-        "level": "最高风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_09",
         "risk_level": "critical",
-        "road_condition_level": "unknown",
-        "conclusion": "该段爬升与下降均大，坡度极陡，行程后段体能下降明显，风险极高。",
-        "rationale": "最大坡度56%，p95=43%，爬升404m下降339m，且连续30%陡坡450m。后程出现此类地形，体能消耗大，加上无轨迹指引，综合风险高。",
+        "road_condition_level": "high",
+        "terrain_level": "critical",
+        "endurance_level": "high",
+        "overall_level": "critical",
+        "conclusion": "该段为弱旁证区间，仅1条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长距离极陡坡，地形难度很高；累计升降大，后程体能负荷高。",
+        "rationale": "证据强度为weak，支持路线数仅1条，对应高路况不确定性；段内最大坡度56.0%，连续15%坡度段长750m、30%坡度段长450m，长距离陡坡地形难度很高；段长5km，累计爬升404m、下降339m，后程反复爬升负荷高；证据不足叠加恶劣地形，综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度56%，p95=43%，累计爬升404m，下降339m",
-          "continuous_steep_m: 15%→750m, 20%→525m, 30%→450m",
-          "网页活动最长仅40km，与本段位置不吻合",
-          "无临近分段旁证"
+          "segment_ledger显示该段证据强度为weak，支持路线数1条",
+          "段内最大坡度56.0%，grade_abs_p95为43.0%",
+          "连续15%坡度段长750m，连续30%坡度段长450m",
+          "段长5km，累计爬升404m，累计下降339m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564"
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "依据高陡坡及攀降，推测为茶山前最后山体段",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：weak，1条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "weak"
+      },
+      "presentation": {
+        "priority": "highest",
+        "level": "最高风险"
       }
     },
     {
@@ -1197,9 +1248,9 @@
       "start_km": 45.0,
       "end_km": 47.8,
       "route_status": "insufficient_evidence",
-      "conclusion": "最后段以下坡为主，坡度仍大，且接近终点，无通过证据，风险高。",
+      "conclusion": "该段为弱旁证区间，仅1条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长下坡陡坡，地形难度高；后程长距离下降，体能负荷高。",
       "priority": "unknown",
-      "summary": "最大坡度39.5%，p95=36.3%，下降371m，连续15%陡坡625m。虽为下降但技术难度大，加上全程疲劳，风险高。",
+      "summary": "证据强度为weak，支持路线数仅1条，对应高路况不确定性；段内最大坡度39.5%，连续15%坡度段长625m、30%坡度段长100m，地形难度高；段长2.8km，累计下降371m，终点段下降负荷高；证据不足叠加陡坡地形，综合为高风险。",
       "terrain": {
         "max_slope_percent": 39.5,
         "grade_abs_p50_percent": 11.0,
@@ -1234,40 +1285,44 @@
         "continuous_traversal_status": "insufficient_evidence"
       },
       "evidence_ids": [],
-      "presentation": {
-        "priority": "high",
-        "level": "高风险"
-      },
       "editorial_risk": {
         "segment_id": "seg_10",
         "risk_level": "high",
-        "road_condition_level": "unknown",
-        "conclusion": "最后段以下坡为主，坡度仍大，且接近终点，无通过证据，风险高。",
-        "rationale": "最大坡度39.5%，p95=36.3%，下降371m，连续15%陡坡625m。虽为下降但技术难度大，加上全程疲劳，风险高。",
+        "road_condition_level": "high",
+        "terrain_level": "high",
+        "endurance_level": "moderate",
+        "overall_level": "high",
+        "conclusion": "该段为弱旁证区间，仅1条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长下坡陡坡，地形难度高；后程长距离下降，体能负荷高。",
+        "rationale": "证据强度为weak，支持路线数仅1条，对应高路况不确定性；段内最大坡度39.5%，连续15%坡度段长625m、30%坡度段长100m，地形难度高；段长2.8km，累计下降371m，终点段下降负荷高；证据不足叠加陡坡地形，综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度39.5%，p95=36.3%，下降371m，爬升3m",
-          "continuous_steep_m: 15%→625m, 20%→300m, 30%→100m",
-          "网页提到松树岭村或双窑村等终点村落",
-          "无直接轨迹旁证"
+          "segment_ledger显示该段证据强度为weak，支持路线数1条",
+          "段内最大坡度39.5%，grade_abs_p95为36.3%",
+          "连续15%坡度段长625m，连续30%坡度段长100m",
+          "段长2.8km，累计爬升3m，累计下降371m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段对应于下降至村庄的区域，依据攻略文末提及的村落推测",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：weak，1条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "weak"
+      },
+      "presentation": {
+        "priority": "high",
+        "level": "高风险"
       }
     }
   ],
   "evidence_summary": {
-    "candidate_count": 7,
-    "candidate_observation_count": 7,
+    "candidate_count": 5,
+    "candidate_observation_count": 5,
     "admitted_count": 0,
     "recent_count": 0,
     "priority_segment_admitted_count": 0,
-    "clue_count": 7,
+    "clue_count": 5,
     "verified_web_clue_count": 0,
-    "search_result_only_count": 7,
+    "search_result_only_count": 5,
     "blocked_web_clue_count": 0,
     "discovered_route_file_count": 0,
     "rejected_count": 0
@@ -1285,17 +1340,17 @@
       ],
       "source": {
         "provider": "public_web",
-        "url": "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564",
-        "title": "Shanxi - Tea Mountain (Wikiloc)",
-        "entity_id": "wikiloc_37823564",
-        "track_id": "37823564",
+        "url": "https://www.sohu.com/a/935408447_121124699",
+        "title": "【初级】【鼓楼】09月20日麻田岭19公里徒步穿越",
+        "entity_id": "sohu_article_935408447_121124699",
+        "track_id": null,
         "route_file_url": null
       },
       "activity": {
-        "date": "2019-06-19",
+        "date": "2025-09-20",
         "direction": "unknown"
       },
-      "excerpt": "Matianling Village -- Nangou -- Dongdianzi Ridge -- Chashan Village -- Tea Mountain -- Songshuling Village -- Weizikeng Village -- Kouqian Village；40.05 km，+1598 m。麻田岭村→南沟→东甸子梁→茶山。",
+      "excerpt": "河北有处“养在深闺”的至美秘境，张家口蔚县麻田岭，又名小天山，被誉为“京西的香格里拉”。小天山山顶海拔2122米，六、七月份的花开得正浓。麻田岭山脊向东连接东甸子梁。路线全程共19公里，累积上升600米左右，由麻山岭村上山，一路上升到达山脊。而后延梁子行进，上到东甸子梁位置进沟开始下降，经过南骆驼庵村到达东庄子行程结束。【路线行程】：麻田岭－东甸子梁－东庄子村，全程19公里左右，累计上升600左右，强度1.3。",
       "matched_anchors": [
         "麻田岭",
         "东甸子梁"
@@ -1303,15 +1358,16 @@
       "web_validation": {
         "status": "unverified",
         "method": "search_result_only",
-        "retrieved_at": "2026-09-07T10:06:25.700678+00:00",
-        "requested_url": "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564",
-        "final_url": "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564",
+        "retrieved_at": "2026-09-07T15:54:24.970776+00:00",
+        "requested_url": "https://www.sohu.com/a/935408447_121124699",
+        "final_url": "https://www.sohu.com/a/935408447_121124699",
         "content_hash": null,
         "excerpt_matched": false,
         "route_file_urls": [],
         "snapshot_path": null,
         "block_reason": null,
-        "source_title": "Shanxi - Tea Mountain (Wikiloc)",
+        "source_title": "【初级】【鼓楼】09月20日麻田岭19公里徒步穿越",
+        "activity_date": "2025-09-20",
         "text_source": "search_excerpt"
       },
       "route_file_discovery": {
@@ -1331,32 +1387,34 @@
       ],
       "source": {
         "provider": "public_web",
-        "url": "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm",
-        "title": "东甸子梁20-GPS导航轨迹下载|行程线路图-轨迹-两步路",
-        "entity_id": "2bulu_track_64893563",
-        "track_id": "64893563",
+        "url": "https://www.8264.com/youji/5765020.html",
+        "title": "新手友好线路：河北张家口蔚县麻田岭徒步攻略",
+        "entity_id": "8264_youji_5765020",
+        "track_id": null,
         "route_file_url": null
       },
       "activity": {
-        "date": "2025-07-16",
+        "date": "2026-06-05",
         "direction": "unknown"
       },
-      "excerpt": "轨迹编号：64893563 东甸子梁20；20.39 km 总里程；2168 m 最高海拔；752 m 累计爬升。",
+      "excerpt": "麻田岭是京津冀周边超热门的徒步目的地，被称为\"京郊小天山\"，高山草甸、风车群、松林溪流都很美，新手友好且免费。路线推荐：14km穿越线适合有经验的徒步者，路线为北沟→东甸子梁→南骆驼庵村，爬升500-600m，耗时6-7小时，可俯瞰蔚县盆地；23km王者线仅适合老手或露营爱好者，路线为北沟→东甸子梁→南骆驼庵村，爬升1200m，耗时9-10小时，云海概率极高。安全提醒提及大部分路段无手机信号，需提前下载离线轨迹（两步路APP：16244868、19100016）。",
       "matched_anchors": [
+        "麻田岭",
         "东甸子梁"
       ],
       "web_validation": {
         "status": "unverified",
         "method": "search_result_only",
-        "retrieved_at": "2026-09-07T10:06:31.718048+00:00",
-        "requested_url": "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm",
-        "final_url": "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm",
+        "retrieved_at": "2026-09-07T15:54:27.802447+00:00",
+        "requested_url": "https://www.8264.com/youji/5765020.html",
+        "final_url": "https://www.8264.com/youji/5765020.html",
         "content_hash": null,
         "excerpt_matched": false,
         "route_file_urls": [],
         "snapshot_path": null,
         "block_reason": null,
-        "source_title": "东甸子梁20-GPS导航轨迹下载|行程线路图-轨迹-两步路",
+        "source_title": "新手友好线路：河北张家口蔚县麻田岭徒步攻略",
+        "activity_date": "2026-06-05",
         "text_source": "search_excerpt"
       },
       "route_file_discovery": {
@@ -1376,17 +1434,17 @@
       ],
       "source": {
         "provider": "public_web",
-        "url": "https://2bulu.com/event/d-7285900.htm",
-        "title": "户外活动 | 麻田岭—东甸子梁—利华尖—草驼—安全沟梁—华庭尖 | 两步路",
-        "entity_id": "2bulu_event_7285900",
+        "url": "https://www.sohu.com/a/786751768_121948389",
+        "title": "青青徒步丨6.22【初级】蔚县空中草原麻田岭 8Km精华版穿越",
+        "entity_id": "sohu_article_786751768_121948389",
         "track_id": null,
         "route_file_url": null
       },
       "activity": {
-        "date": "2025-06-21",
+        "date": "2024-06-22",
         "direction": "unknown"
       },
-      "excerpt": "麻田岭—东甸子梁—利华尖—草驼—安全沟梁—华庭尖；A线里程35千米，爬升950米；D线里程25千米，爬升650米。",
+      "excerpt": "本次徒步自麻田岭村开始，一路爬升至草甸，到达东甸子梁后开始下降，至112国道结束，全程8.5KM，累计爬升约300M，路况良好，以机耕道和高山草甸为主，属于青青徒步初级强度，偏休闲。麻田岭位于河北省张家口市蔚县草沟堡乡，又名“小天山”，与茶山遥遥相望。因地理位置的原因甸子梁有东、西之分，海拔2156米的西甸子梁早已开发为蔚县空中草原，海拔2159米的东甸子梁藏在深山少有人知。",
       "matched_anchors": [
         "麻田岭",
         "东甸子梁"
@@ -1394,15 +1452,16 @@
       "web_validation": {
         "status": "unverified",
         "method": "search_result_only",
-        "retrieved_at": "2026-09-07T10:06:33.514717+00:00",
-        "requested_url": "https://2bulu.com/event/d-7285900.htm",
-        "final_url": "https://2bulu.com/event/d-7285900.htm",
+        "retrieved_at": "2026-09-07T15:54:29.993805+00:00",
+        "requested_url": "https://www.sohu.com/a/786751768_121948389",
+        "final_url": "https://www.sohu.com/a/786751768_121948389",
         "content_hash": null,
         "excerpt_matched": false,
         "route_file_urls": [],
         "snapshot_path": null,
         "block_reason": null,
-        "source_title": "户外活动 | 麻田岭—东甸子梁—利华尖—草驼—安全沟梁—华庭尖 | 两步路",
+        "source_title": "青青徒步丨6.22【初级】蔚县空中草原麻田岭 8Km精华版穿越",
+        "activity_date": "2024-06-22",
         "text_source": "search_excerpt"
       },
       "route_file_discovery": {
@@ -1422,30 +1481,34 @@
       ],
       "source": {
         "provider": "public_web",
-        "url": "https://www.2bulu.com/track/t-LFDRnG7V3djp%25252FR2KBg5Tzw%25253D%25253D.htm",
-        "title": "鹏越野-day02五驼线-GPS导航轨迹下载|行程线路图-其他轨迹-两步路",
-        "entity_id": "2bulu_track_53744956",
-        "track_id": "53744956",
+        "url": "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+        "title": "蔚县冬季反穿路书｜9 小时山谷雪线＋坦克 300 Hi4-T 全程记录",
+        "entity_id": "autohome_bbs_113647091",
+        "track_id": null,
         "route_file_url": null
       },
       "activity": {
-        "date": null,
+        "date": "2025-11-25",
         "direction": "unknown"
       },
-      "excerpt": "轨迹编号：53744956 鹏越野-day02五驼线；36.95 km 总里程；2270 m 最高海拔；2104 m 累计爬升。仅与“鹏越野”品牌匹配，路线为五驼线而非麻田岭—东甸子梁。",
-      "matched_anchors": [],
+      "excerpt": "蔚县是北方越野路线的宝藏区：茶山村、小天山风车道、东甸子梁、空中草原、摆宴坨、麻田岭、飞狐峪、阳原大断崖，随便挑一段出来都值得跑一趟，更别说把整条线连起来。往东甸子梁这边方向走，路况开始变硬核。这里是真正让车辆之间差距显现的地方，炮弹坑多、交叉轴连续不断，还有几个角度比较刁钻的上坡弯。",
+      "matched_anchors": [
+        "麻田岭",
+        "东甸子梁"
+      ],
       "web_validation": {
         "status": "unverified",
         "method": "search_result_only",
-        "retrieved_at": "2026-09-07T10:06:35.381594+00:00",
-        "requested_url": "https://www.2bulu.com/track/t-LFDRnG7V3djp%25252FR2KBg5Tzw%25253D%25253D.htm",
-        "final_url": "https://www.2bulu.com/track/t-LFDRnG7V3djp%25252FR2KBg5Tzw%25253D%25253D.htm",
+        "retrieved_at": "2026-09-07T15:54:31.506139+00:00",
+        "requested_url": "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+        "final_url": "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
         "content_hash": null,
         "excerpt_matched": false,
         "route_file_urls": [],
         "snapshot_path": null,
         "block_reason": null,
-        "source_title": "鹏越野-day02五驼线-GPS导航轨迹下载|行程线路图-其他轨迹-两步路",
+        "source_title": "蔚县冬季反穿路书｜9 小时山谷雪线＋坦克 300 Hi4-T 全程记录",
+        "activity_date": "2025-11-25",
         "text_source": "search_excerpt"
       },
       "route_file_discovery": {
@@ -1465,108 +1528,17 @@
       ],
       "source": {
         "provider": "public_web",
-        "url": "https://www.2bulu.com/track/t-JnZ8enpjNeHp%25252FR2KBg5Tzw%25253D%25253D.htm",
-        "title": "鲁庄子一五彩林一麻田岭南沟一北沟一小天山外围一李家嘴一鲁庄子-GPS导航轨迹下载|行程线路图-步行轨迹-两步路",
-        "entity_id": "2bulu_track_51873433",
-        "track_id": "51873433",
-        "route_file_url": null
-      },
-      "activity": {
-        "date": null,
-        "direction": "unknown"
-      },
-      "excerpt": "轨迹编号：No.51873433。从麻田岭可穿越到河北最高的行政村茶山，可到最美大草原东甸子梁转转，有多条徒步线路可长可短。",
-      "matched_anchors": [
-        "麻田岭",
-        "东甸子梁"
-      ],
-      "web_validation": {
-        "status": "unverified",
-        "method": "search_result_only",
-        "retrieved_at": "2026-09-07T10:06:37.273953+00:00",
-        "requested_url": "https://www.2bulu.com/track/t-JnZ8enpjNeHp%25252FR2KBg5Tzw%25253D%25253D.htm",
-        "final_url": "https://www.2bulu.com/track/t-JnZ8enpjNeHp%25252FR2KBg5Tzw%25253D%25253D.htm",
-        "content_hash": null,
-        "excerpt_matched": false,
-        "route_file_urls": [],
-        "snapshot_path": null,
-        "block_reason": null,
-        "source_title": "鲁庄子一五彩林一麻田岭南沟一北沟一小天山外围一李家嘴一鲁庄子-GPS导航轨迹下载|行程线路图-步行轨迹-两步路",
-        "text_source": "search_excerpt"
-      },
-      "route_file_discovery": {
-        "count": 0,
-        "urls": [],
-        "selected_url": null
-      }
-    },
-    {
-      "id": "clue_006",
-      "segment_id": null,
-      "segment_ids": [],
-      "status": "search_result_only",
-      "reason": "source_unverified",
-      "reasons": [
-        "source_unverified"
-      ],
-      "source": {
-        "provider": "public_web",
-        "url": "https://www.2bulu.com/track/t-5Sj354M8CT%25252Fp%25252FR2KBg5Tzw%25253D%25253D.htm",
-        "title": "卸甲沟-韭菜山-牛耳尖-东甸子梁-利华尖-草坨-安全沟梁-东店-GPS导航轨迹下载|行程线路图-步行轨迹-两步路",
-        "entity_id": "2bulu_track_89095909",
-        "track_id": "89095909",
-        "route_file_url": null
-      },
-      "activity": {
-        "date": null,
-        "direction": "unknown"
-      },
-      "excerpt": "轨迹编号：No.89095909。卸甲沟-韭菜山-牛耳尖-东甸子梁-利华尖-草坨-安全沟梁-东店，途经东甸子梁长距离徒步/越野线路。",
-      "matched_anchors": [
-        "东甸子梁"
-      ],
-      "web_validation": {
-        "status": "unverified",
-        "method": "search_result_only",
-        "retrieved_at": "2026-09-07T10:06:39.137826+00:00",
-        "requested_url": "https://www.2bulu.com/track/t-5Sj354M8CT%25252Fp%25252FR2KBg5Tzw%25253D%25253D.htm",
-        "final_url": "https://www.2bulu.com/track/t-5Sj354M8CT%25252Fp%25252FR2KBg5Tzw%25253D%25253D.htm",
-        "content_hash": null,
-        "excerpt_matched": false,
-        "route_file_urls": [],
-        "snapshot_path": null,
-        "block_reason": null,
-        "source_title": "卸甲沟-韭菜山-牛耳尖-东甸子梁-利华尖-草坨-安全沟梁-东店-GPS导航轨迹下载|行程线路图-步行轨迹-两步路",
-        "text_source": "search_excerpt"
-      },
-      "route_file_discovery": {
-        "count": 0,
-        "urls": [],
-        "selected_url": null
-      }
-    },
-    {
-      "id": "clue_007",
-      "segment_id": null,
-      "segment_ids": [],
-      "status": "search_result_only",
-      "reason": "source_unverified",
-      "reasons": [
-        "source_unverified"
-      ],
-      "source": {
-        "provider": "public_web",
-        "url": "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf",
-        "title": "Columbia 玩转户外全天候：麻田岭-东甸子梁-茶山攻略PDF",
-        "entity_id": "columbia_pdf_dongdianziliangchashan",
+        "url": "https://post.m.smzdm.com/p/a82o9vd0/",
+        "title": "河北这座免费高山草甸，被称为京津冀阿勒泰，但有人曾遭雷击身亡",
+        "entity_id": "smzdm_post_a82o9vd0",
         "track_id": null,
         "route_file_url": null
       },
       "activity": {
-        "date": null,
+        "date": "2026-07-06",
         "direction": "unknown"
       },
-      "excerpt": "麻田岭 - 东甸子梁 - 茶山村 - 松树岭村或双窑村 - 口前村；D1 麻田岭 → 东甸子梁 → 茶山村营地（或农家）。",
+      "excerpt": "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线。",
       "matched_anchors": [
         "麻田岭",
         "东甸子梁"
@@ -1574,15 +1546,16 @@
       "web_validation": {
         "status": "unverified",
         "method": "search_result_only",
-        "retrieved_at": "2026-09-07T10:06:41.072709+00:00",
-        "requested_url": "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf",
-        "final_url": "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf",
+        "retrieved_at": "2026-09-07T15:54:33.151680+00:00",
+        "requested_url": "https://post.m.smzdm.com/p/a82o9vd0/",
+        "final_url": "https://post.m.smzdm.com/p/a82o9vd0/",
         "content_hash": null,
         "excerpt_matched": false,
         "route_file_urls": [],
         "snapshot_path": null,
         "block_reason": null,
-        "source_title": "Columbia 玩转户外全天候：麻田岭-东甸子梁-茶山攻略PDF",
+        "source_title": "河北这座免费高山草甸，被称为京津冀阿勒泰，但有人曾遭雷击身亡",
+        "activity_date": "2026-07-06",
         "text_source": "search_excerpt"
       },
       "route_file_discovery": {
@@ -1592,6 +1565,535 @@
       }
     }
   ],
+  "place_node_mapping": {
+    "status": "completed",
+    "method": "structured_editorial_mapping",
+    "provider": "doubao",
+    "model": "doubao-seed-2-1-pro-260628",
+    "nodes": [
+      {
+        "name": "麻田岭",
+        "aliases": [
+          "小天山"
+        ],
+        "target_km_min": 0.0,
+        "target_km_max": 25.0,
+        "target_segment_ids": [
+          "seg_01",
+          "seg_02",
+          "seg_03",
+          "seg_04",
+          "seg_05"
+        ],
+        "placement_method": "editorial_approximation",
+        "confidence": "medium",
+        "basis": "多个来源提及麻田岭是目标路线核心锚点，麻田岭山脊向东连接东甸子梁，麻田岭村为多条徒步/越野路线的上山起点",
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "name": "东甸子梁",
+        "aliases": [],
+        "target_km_min": 20.0,
+        "target_km_max": 47.8,
+        "target_segment_ids": [
+          "seg_05",
+          "seg_06",
+          "seg_07",
+          "seg_08",
+          "seg_09",
+          "seg_10"
+        ],
+        "placement_method": "editorial_approximation",
+        "confidence": "medium",
+        "basis": "多个来源提及东甸子梁是目标路线核心锚点，与麻田岭山脊相连，是麻田岭向东延伸路线的核心节点",
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      }
+    ],
+    "source_routes": [
+      {
+        "label": "【初级】【鼓楼】09月20日麻田岭19公里徒步穿越",
+        "ordered_nodes": [
+          "麻田岭",
+          "东甸子梁",
+          "南骆驼庵村",
+          "东庄子"
+        ],
+        "distance_km": 19.0,
+        "activity_date": "2025-09-20",
+        "evidence_kind": "activity_page",
+        "corridor_role": "core",
+        "target_segment_ids": [
+          "seg_01",
+          "seg_02",
+          "seg_03",
+          "seg_04",
+          "seg_05",
+          "seg_06",
+          "seg_07"
+        ],
+        "mapping_confidence": "low",
+        "facts": [
+          "麻田岭又名小天山，被誉为“京西的香格里拉”",
+          "麻田岭山脊向东连接东甸子梁",
+          "路线由麻山岭村上山，沿山脊行进到东甸子梁后下沟，经南骆驼庵村到东庄子结束",
+          "路线全程19公里，累计上升600米左右"
+        ],
+        "mapping_basis": "来源明确包含目标路线核心锚点麻田岭、东甸子梁，节点顺序为麻田岭到东甸子梁向东延伸，仅映射两节点之间的连续核心段，不纳入来源后续至东庄子的外围延伸段；因来源为徒步路线，里程与越野路线差异大，归段为近似区间",
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699"
+        ]
+      },
+      {
+        "label": "新手友好线路：河北张家口蔚县麻田岭徒步攻略",
+        "ordered_nodes": [
+          "北沟",
+          "东甸子梁",
+          "南骆驼庵村"
+        ],
+        "distance_km": null,
+        "activity_date": "2026-06-05",
+        "evidence_kind": "regional_reference",
+        "corridor_role": "weak",
+        "target_segment_ids": [
+          "seg_05",
+          "seg_06",
+          "seg_07",
+          "seg_08"
+        ],
+        "mapping_confidence": "low",
+        "facts": [
+          "14km穿越线路线为北沟→东甸子梁→南骆驼庵村，爬升500-600m，耗时6-7小时",
+          "23km线路线为北沟→东甸子梁→南骆驼庵村，爬升1200m，耗时9-10小时"
+        ],
+        "mapping_basis": "来源提及东甸子梁节点，但未包含麻田岭起始节点，仅能匹配东甸子梁附近近似区间，无麻田岭到东甸子梁完整顺序链",
+        "source_urls": [
+          "https://www.8264.com/youji/5765020.html"
+        ]
+      },
+      {
+        "label": "青青徒步丨6.22【初级】蔚县空中草原麻田岭 8Km精华版穿越",
+        "ordered_nodes": [
+          "麻田岭村",
+          "东甸子梁",
+          "112国道"
+        ],
+        "distance_km": 8.5,
+        "activity_date": "2024-06-22",
+        "evidence_kind": "activity_page",
+        "corridor_role": "core",
+        "target_segment_ids": [
+          "seg_01",
+          "seg_02",
+          "seg_03",
+          "seg_04"
+        ],
+        "mapping_confidence": "low",
+        "facts": [
+          "路线自麻田岭村开始，爬升至草甸到达东甸子梁后下降，至112国道结束",
+          "全程8.5KM，累计爬升约300M，路况以机耕道和高山草甸为主",
+          "东甸子梁海拔2159米，西甸子梁为已开发的空中草原"
+        ],
+        "mapping_basis": "来源包含核心节点顺序麻田岭（麻田岭村）→东甸子梁，仅映射两节点之间的连续段，不纳入后续至112国道的延伸段；因来源为短距离徒步精华线，仅覆盖麻田岭到东甸子梁前半段近似区间",
+        "source_urls": [
+          "https://www.sohu.com/a/786751768_121948389"
+        ]
+      },
+      {
+        "label": "蔚县冬季反穿路书｜9 小时山谷雪线＋坦克 300 Hi4-T 全程记录",
+        "ordered_nodes": [
+          "麻田岭",
+          "东甸子梁"
+        ],
+        "distance_km": null,
+        "activity_date": "2025-11-25",
+        "evidence_kind": "activity_page",
+        "corridor_role": "weak",
+        "target_segment_ids": [
+          "seg_04",
+          "seg_05",
+          "seg_06",
+          "seg_07",
+          "seg_08"
+        ],
+        "mapping_confidence": "low",
+        "facts": [
+          "蔚县包含茶山村、小天山风车道、东甸子梁、空中草原、麻田岭等越野路线区域",
+          "往东甸子梁方向走路况变硬核"
+        ],
+        "mapping_basis": "来源为越野活动记录，提及麻田岭、东甸子梁为当地越野路线节点，但未给出明确路线顺序和里程，仅能匹配核心节点附近的近似区间",
+        "source_urls": [
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html"
+        ]
+      },
+      {
+        "label": "河北这座免费高山草甸，被称为京津冀阿勒泰，但有人曾遭雷击身亡",
+        "ordered_nodes": [
+          "麻田岭",
+          "东甸子梁"
+        ],
+        "distance_km": null,
+        "activity_date": "2026-07-06",
+        "evidence_kind": "regional_reference",
+        "corridor_role": "weak",
+        "target_segment_ids": [
+          "seg_01",
+          "seg_02",
+          "seg_03",
+          "seg_04",
+          "seg_05",
+          "seg_06",
+          "seg_07",
+          "seg_08",
+          "seg_09",
+          "seg_10"
+        ],
+        "mapping_confidence": "low",
+        "facts": [
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "mapping_basis": "来源仅提及东甸子梁与麻田岭可串通为越野路线，未给出具体顺序、里程和起止点，仅能覆盖两个核心锚点的全路线近似区间",
+        "source_urls": [
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      }
+    ],
+    "segment_ledger": [
+      {
+        "segment_id": "seg_01",
+        "evidence_strength": "core_route",
+        "mapping_confidence": "low",
+        "supporting_route_count": 3,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "activity_page",
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁",
+          "南骆驼庵村",
+          "东庄子",
+          "麻田岭村",
+          "112国道"
+        ],
+        "facts": [
+          "麻田岭又名小天山，被誉为“京西的香格里拉”",
+          "麻田岭山脊向东连接东甸子梁",
+          "路线由麻山岭村上山，沿山脊行进到东甸子梁后下沟，经南骆驼庵村到东庄子结束",
+          "路线全程19公里，累计上升600米左右",
+          "路线自麻田岭村开始，爬升至草甸到达东甸子梁后下降，至112国道结束",
+          "全程8.5KM，累计爬升约300M，路况以机耕道和高山草甸为主",
+          "东甸子梁海拔2159米，西甸子梁为已开发的空中草原",
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_02",
+        "evidence_strength": "core_route",
+        "mapping_confidence": "low",
+        "supporting_route_count": 3,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "activity_page",
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁",
+          "南骆驼庵村",
+          "东庄子",
+          "麻田岭村",
+          "112国道"
+        ],
+        "facts": [
+          "麻田岭又名小天山，被誉为“京西的香格里拉”",
+          "麻田岭山脊向东连接东甸子梁",
+          "路线由麻山岭村上山，沿山脊行进到东甸子梁后下沟，经南骆驼庵村到东庄子结束",
+          "路线全程19公里，累计上升600米左右",
+          "路线自麻田岭村开始，爬升至草甸到达东甸子梁后下降，至112国道结束",
+          "全程8.5KM，累计爬升约300M，路况以机耕道和高山草甸为主",
+          "东甸子梁海拔2159米，西甸子梁为已开发的空中草原",
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_03",
+        "evidence_strength": "core_route",
+        "mapping_confidence": "low",
+        "supporting_route_count": 3,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "activity_page",
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁",
+          "南骆驼庵村",
+          "东庄子",
+          "麻田岭村",
+          "112国道"
+        ],
+        "facts": [
+          "麻田岭又名小天山，被誉为“京西的香格里拉”",
+          "麻田岭山脊向东连接东甸子梁",
+          "路线由麻山岭村上山，沿山脊行进到东甸子梁后下沟，经南骆驼庵村到东庄子结束",
+          "路线全程19公里，累计上升600米左右",
+          "路线自麻田岭村开始，爬升至草甸到达东甸子梁后下降，至112国道结束",
+          "全程8.5KM，累计爬升约300M，路况以机耕道和高山草甸为主",
+          "东甸子梁海拔2159米，西甸子梁为已开发的空中草原",
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_04",
+        "evidence_strength": "core_route",
+        "mapping_confidence": "low",
+        "supporting_route_count": 4,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "activity_page",
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁",
+          "南骆驼庵村",
+          "东庄子",
+          "麻田岭村",
+          "112国道"
+        ],
+        "facts": [
+          "麻田岭又名小天山，被誉为“京西的香格里拉”",
+          "麻田岭山脊向东连接东甸子梁",
+          "路线由麻山岭村上山，沿山脊行进到东甸子梁后下沟，经南骆驼庵村到东庄子结束",
+          "路线全程19公里，累计上升600米左右",
+          "路线自麻田岭村开始，爬升至草甸到达东甸子梁后下降，至112国道结束",
+          "全程8.5KM，累计爬升约300M，路况以机耕道和高山草甸为主",
+          "东甸子梁海拔2159米，西甸子梁为已开发的空中草原",
+          "蔚县包含茶山村、小天山风车道、东甸子梁、空中草原、麻田岭等越野路线区域",
+          "往东甸子梁方向走路况变硬核",
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_05",
+        "evidence_strength": "peripheral",
+        "mapping_confidence": "low",
+        "supporting_route_count": 4,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "activity_page",
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁",
+          "南骆驼庵村",
+          "东庄子",
+          "北沟"
+        ],
+        "facts": [
+          "麻田岭又名小天山，被誉为“京西的香格里拉”",
+          "麻田岭山脊向东连接东甸子梁",
+          "路线由麻山岭村上山，沿山脊行进到东甸子梁后下沟，经南骆驼庵村到东庄子结束",
+          "路线全程19公里，累计上升600米左右",
+          "14km穿越线路线为北沟→东甸子梁→南骆驼庵村，爬升500-600m，耗时6-7小时",
+          "23km线路线为北沟→东甸子梁→南骆驼庵村，爬升1200m，耗时9-10小时",
+          "蔚县包含茶山村、小天山风车道、东甸子梁、空中草原、麻田岭等越野路线区域",
+          "往东甸子梁方向走路况变硬核",
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_06",
+        "evidence_strength": "peripheral",
+        "mapping_confidence": "low",
+        "supporting_route_count": 4,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "activity_page",
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁",
+          "南骆驼庵村",
+          "东庄子",
+          "北沟"
+        ],
+        "facts": [
+          "麻田岭又名小天山，被誉为“京西的香格里拉”",
+          "麻田岭山脊向东连接东甸子梁",
+          "路线由麻山岭村上山，沿山脊行进到东甸子梁后下沟，经南骆驼庵村到东庄子结束",
+          "路线全程19公里，累计上升600米左右",
+          "14km穿越线路线为北沟→东甸子梁→南骆驼庵村，爬升500-600m，耗时6-7小时",
+          "23km线路线为北沟→东甸子梁→南骆驼庵村，爬升1200m，耗时9-10小时",
+          "蔚县包含茶山村、小天山风车道、东甸子梁、空中草原、麻田岭等越野路线区域",
+          "往东甸子梁方向走路况变硬核",
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_07",
+        "evidence_strength": "peripheral",
+        "mapping_confidence": "low",
+        "supporting_route_count": 4,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "activity_page",
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁",
+          "南骆驼庵村",
+          "东庄子",
+          "北沟"
+        ],
+        "facts": [
+          "麻田岭又名小天山，被誉为“京西的香格里拉”",
+          "麻田岭山脊向东连接东甸子梁",
+          "路线由麻山岭村上山，沿山脊行进到东甸子梁后下沟，经南骆驼庵村到东庄子结束",
+          "路线全程19公里，累计上升600米左右",
+          "14km穿越线路线为北沟→东甸子梁→南骆驼庵村，爬升500-600m，耗时6-7小时",
+          "23km线路线为北沟→东甸子梁→南骆驼庵村，爬升1200m，耗时9-10小时",
+          "蔚县包含茶山村、小天山风车道、东甸子梁、空中草原、麻田岭等越野路线区域",
+          "往东甸子梁方向走路况变硬核",
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_08",
+        "evidence_strength": "weak",
+        "mapping_confidence": "low",
+        "supporting_route_count": 3,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "regional_reference",
+          "activity_page"
+        ],
+        "node_names": [
+          "北沟",
+          "东甸子梁",
+          "南骆驼庵村",
+          "麻田岭"
+        ],
+        "facts": [
+          "14km穿越线路线为北沟→东甸子梁→南骆驼庵村，爬升500-600m，耗时6-7小时",
+          "23km线路线为北沟→东甸子梁→南骆驼庵村，爬升1200m，耗时9-10小时",
+          "蔚县包含茶山村、小天山风车道、东甸子梁、空中草原、麻田岭等越野路线区域",
+          "往东甸子梁方向走路况变硬核",
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_09",
+        "evidence_strength": "weak",
+        "mapping_confidence": "low",
+        "supporting_route_count": 1,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁"
+        ],
+        "facts": [
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      },
+      {
+        "segment_id": "seg_10",
+        "evidence_strength": "weak",
+        "mapping_confidence": "low",
+        "supporting_route_count": 1,
+        "latest_activity_date": "2026-07-06",
+        "support_types": [
+          "regional_reference"
+        ],
+        "node_names": [
+          "麻田岭",
+          "东甸子梁"
+        ],
+        "facts": [
+          "东甸子梁越野穿越可串通麻田岭，是硬派越野车玩家的路线"
+        ],
+        "source_urls": [
+          "https://post.m.smzdm.com/p/a82o9vd0/"
+        ]
+      }
+    ],
+    "conflicts": [
+      "各来源路线里程差异较大，从8.5km到23km不等，与目标路线47.8km总里程不匹配",
+      "多数来源为徒步路线，仅少量来源提及越野属性，路线性质存在差异"
+    ],
+    "limitations": [
+      "所有来源均为搜索摘录片段，无原始轨迹坐标，无法进行精确里程匹配，归段均为近似区间",
+      "部分来源路线包含核心节点以外的外围村落、国道等终点，无法映射至目标路线全段",
+      "缺乏完整的越野路线节点顺序记录，无法确认与目标路线的完全重合性"
+    ]
+  },
   "web_text_risk": {
     "status": "pending",
     "model": null,
@@ -1609,235 +2111,300 @@
   },
   "editorial_risk": {
     "scope": "editorial_risk",
-    "conclusion": "目标路线全程缺乏几何闭环证据，但麻田岭—东甸子梁区域存在多条公开徒步/越野活动与轨迹旁证，显示该区域具备一定通行基础。地形上后段（30-45km）坡度极大，连续陡坡密集，累计升降使体能负荷很高，导致风险突出。综合评分：路况7.0（高不确定性）、地形8.5（很高难度）、体能8.5（很高负荷）、综合8.3（高-很高）。",
-    "summary": "目标路线跨越麻田岭、东甸子梁等区域，后台轨迹覆盖为零，所有分段均无连续通过证据，网页仅有区域/节点旁证，无目标线几何重合。地形前半段多为中等起伏，但中后段出现多个陡峭上升/下降段，最大坡度达68.2%，连续30%陡坡合计超2km（分段累计）。整条路线47.8km、升降合计量大，后程反复爬升对体能构成严重考验。评分反映证据不足与恶劣地形叠加的风险。",
+    "conclusion": "该路线总长47.8km，累计爬升2337m、下降2825m，前半段核心节点有活动页面与区域参考旁证但无匹配轨迹，连续性证据不足；中后段证据强度逐步降低，叠加高坡度陡坡路段，综合风险等级为高。",
+    "summary": "前5段（0-25km）为core_route或peripheral证据强度，无连续通过轨迹，存在找路不确定性；后5段（25-47.8km）证据强度降至peripheral或weak，且最大坡度达68.2%，存在长距离连续陡坡，后程爬升叠加证据不足推高综合风险。",
     "scores": {
-      "road_condition": 7.0,
+      "road_condition": 7.5,
       "terrain": 8.5,
       "endurance": 8.5,
-      "overall": 8.3
+      "overall": 8.2
     },
     "segments": [
       {
         "segment_id": "seg_01",
-        "risk_level": "high",
-        "road_condition_level": "unknown",
-        "conclusion": "该段为路线起始段，无几何通过证据，但区域旁证丰富，地形含陡坡（最大34.2%，含100m≥30%陡段），风险偏高。",
-        "rationale": "无任何轨迹覆盖，但有麻田岭、东甸子梁区域多条徒步路线旁证，表明起点区域有人活动。地形有一定上升爬升，最大坡度34.2%，存在连续陡坡，找路不确定性叠加地形难度。",
+        "risk_level": "moderate",
+        "road_condition_level": "low",
+        "terrain_level": "moderate",
+        "endurance_level": "low",
+        "overall_level": "moderate",
+        "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形坡度适中，体能负荷低。",
+        "rationale": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度34.2%，连续30%坡度段长100m，地形难度中等；段长5km，累计爬升289m、下降87m，体能负荷低；综合为中等风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度34.2%，p95=25.2%，累计爬升289m",
-          "continuous_steep_m: 15%→500m, 20%→425m, 30%→100m",
-          "网页提到麻田岭村→东甸子梁→茶山的40km路线",
-          "网页提到东甸子梁20km轨迹"
+          "segment_ledger显示该段证据强度为core_route，支持路线数3条",
+          "段内最大坡度34.2%，grade_abs_p95为25.2%",
+          "连续15%坡度段长500m，连续30%坡度段长100m",
+          "段长5km，累计爬升289m，累计下降87m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564",
-          "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "始发位置与网页中的‘麻田岭村’区域对应，作为起点旁证",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：core_route，3条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "core_route"
       },
       {
         "segment_id": "seg_02",
         "risk_level": "moderate",
-        "road_condition_level": "unknown",
-        "conclusion": "该段坡度较缓，但无通过证据，整体风险中等。",
-        "rationale": "虽然无几何证据，但地形难度相对较低（最大坡度29%，p95=19%），陡坡段短，风险主要来自证据不足，而非地形。",
+        "road_condition_level": "low",
+        "terrain_level": "moderate",
+        "endurance_level": "low",
+        "overall_level": "moderate",
+        "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
+        "rationale": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度29.0%，无连续30%坡度段，地形难度低；段长5km，累计爬升164m、下降227m，体能负荷低；综合为中等风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度29.0%，p95=19.0%，累计爬升164m，下降227m",
-          "continuous_steep_m: 15%→175m, 20%→125m",
-          "网页包含麻田岭—东甸子梁—利华尖等区域活动",
-          "网页提到可从麻田岭穿越至茶山、东甸子梁"
+          "segment_ledger显示该段证据强度为core_route，支持路线数3条",
+          "段内最大坡度29.0%，grade_abs_p95为19.0%",
+          "连续15%坡度段长175m，无连续30%坡度段",
+          "段长5km，累计爬升164m，累计下降227m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://2bulu.com/event/d-7285900.htm",
-          "https://www.2bulu.com/track/t-JnZ8enpjNeHp%25252FR2KBg5Tzw%25253D%25253D.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段位于麻田岭—东甸子梁之间的过渡区域，由区域网页旁证支持",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：core_route，3条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "core_route"
       },
       {
         "segment_id": "seg_03",
-        "risk_level": "moderate",
-        "road_condition_level": "unknown",
-        "conclusion": "坡度平缓，以下降为主，无证据，风险中等。",
-        "rationale": "地形较缓，最大坡度20.3%，p95=15.8%，爬升不多。风险主要源于目标线无闭环，但区域旁证显示此地有徒步路径。",
+        "risk_level": "low",
+        "road_condition_level": "low",
+        "terrain_level": "low",
+        "endurance_level": "low",
+        "overall_level": "low",
+        "conclusion": "该段为核心锚点区间，有3条来源支持核心节点链，无明确断路负证据但无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
+        "rationale": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度20.3%，无连续25%坡度段，地形难度低；段长5km，累计爬升206m、下降112m，体能负荷低；综合为低风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度20.3%，p95=15.8%，累计爬升206m，下降112m",
-          "continuous_steep_m: 15%→200m, 20%→50m",
-          "网页有东甸子梁20km轨迹，说明该区域可通行",
-          "网页活动描述包含麻田岭—东甸子梁断点"
+          "segment_ledger显示该段证据强度为core_route，支持路线数3条",
+          "段内最大坡度20.3%，grade_abs_p95为15.8%",
+          "连续15%坡度段长200m，无连续25%坡度段",
+          "段长5km，累计爬升206m，累计下降112m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm",
-          "https://2bulu.com/event/d-7285900.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段位于东甸子梁周边，依据旁证推断属于可行区域",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：core_route，3条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "core_route"
       },
       {
         "segment_id": "seg_04",
         "risk_level": "high",
-        "road_condition_level": "unknown",
-        "conclusion": "该段以陡峭下坡为主，落差大，无通过证据，风险高。",
-        "rationale": "虽然爬升仅11m，但下降达631m，最大坡度44.1%，含650m≥15%陡坡及100m≥30%，下坡技术难度大。且无几何证据，需谨慎对待。",
+        "road_condition_level": "moderate",
+        "terrain_level": "high",
+        "endurance_level": "moderate",
+        "overall_level": "high",
+        "conclusion": "该段为核心锚点区间，有4条来源支持节点覆盖，无明确断路负证据但无连续通过轨迹，找路不确定性中等；存在长下坡陡坡，地形难度高；体能负荷中等。",
+        "rationale": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度44.1%，连续15%坡度段长650m、30%坡度段长100m，地形难度高；段长5km，累计下降631m，累计升降差较大，体能负荷中等；综合为中等风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度44.1%，p95=30%，下降631m，爬升11m",
-          "continuous_steep_m: 15%→650m, 20%→425m, 30%→100m",
-          "网页提到卸甲沟—东甸子梁—利华尖的线路经过此区域",
-          "网页攻略提及东甸子梁—茶山村下坡"
+          "segment_ledger显示该段证据强度为core_route，支持路线数4条",
+          "段内最大坡度44.1%，grade_abs_p95为30.0%",
+          "连续15%坡度段长650m，连续30%坡度段长100m",
+          "段长5km，累计爬升11m，累计下降631m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.2bulu.com/track/t-5Sj354M8CT%25252Fp%25252FR2KBg5Tzw%25253D%25253D.htm",
-          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.sohu.com/a/786751768_121948389",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段对应东甸子梁区域下坡段，基于活动描述与海拔变化推断",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：core_route，4条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "core_route"
       },
       {
         "segment_id": "seg_05",
         "risk_level": "moderate",
-        "road_condition_level": "unknown",
-        "conclusion": "坡度平缓，以下降为主，单地形简单，但无通过证据。",
-        "rationale": "最大坡度仅12%，连续陡坡为0，下降283m，体能消耗低。风险主要由证据不足引起。",
+        "road_condition_level": "moderate",
+        "terrain_level": "low",
+        "endurance_level": "low",
+        "overall_level": "moderate",
+        "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；地形平缓，体能负荷低。",
+        "rationale": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度12.0%，无连续15%坡度段，地形难度低；段长5km，累计下降283m，体能负荷低；综合为低风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度12.0%，p95=10%，爬升2m，下降283m",
-          "无≥15%连续陡坡",
-          "网页提到东甸子梁周边有平缓草原地带",
-          "网页活动描述涵盖多段平缓穿越"
+          "segment_ledger显示该段证据强度为peripheral，支持路线数4条",
+          "段内最大坡度12.0%，grade_abs_p95为10.0%",
+          "无连续15%及以上坡度段",
+          "段长5km，累计爬升2m，累计下降283m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.2bulu.com/track/t-JnZ8enpjNeHp%25252FR2KBg5Tzw%25253D%25253D.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "推测为东甸子梁高原平缓段，依据地形特征与网页描述",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：peripheral，4条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "peripheral"
       },
       {
         "segment_id": "seg_06",
         "risk_level": "high",
-        "road_condition_level": "unknown",
-        "conclusion": "该段有显著爬升（422m）且陡坡多，无几何证据，风险高。",
-        "rationale": "最大坡度50.9%，p95=33%，连续15%陡坡675m、30%陡坡175m，爬升集中。区域有旁证但不具几何闭环，叠加陡坡，风险高。",
+        "road_condition_level": "moderate",
+        "terrain_level": "high",
+        "endurance_level": "high",
+        "overall_level": "high",
+        "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；存在陡坡段，地形难度高；累计爬升较大，体能负荷高。",
+        "rationale": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度50.9%，连续15%坡度段长675m、30%坡度段长175m，地形难度高；段长5km，累计爬升422m，中程爬升负荷高；综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度50.9%，p95=33%，累计爬升422m",
-          "continuous_steep_m: 15%→675m, 20%→250m, 30%→175m",
-          "网页提到从麻田岭穿越至茶山与东甸子梁",
-          "网页有东甸子梁20km路线旁证"
+          "segment_ledger显示该段证据强度为peripheral，支持路线数4条",
+          "段内最大坡度50.9%，grade_abs_p95为33.0%",
+          "连续15%坡度段长675m，连续30%坡度段长175m",
+          "段长5km，累计爬升422m，累计下降159m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564",
-          "https://www.2bulu.com/track/t-kxR5TRiAIhnp%252FR2KBg5Tzw%253D%253D.htm"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段处于爬升陡坡区，与网页中穿越路线上升部分吻合",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：peripheral，4条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "peripheral"
       },
       {
         "segment_id": "seg_07",
         "risk_level": "critical",
-        "road_condition_level": "unknown",
-        "conclusion": "该段为全程最陡且爬升最高，最大坡度68.2%，无任何通过证据，风险极高。",
-        "rationale": "最大坡度68.2%，p95=37.9%，p99=63%，连续30%陡坡275m，爬升592m。目标线无几何证据，网页旁证仅覆盖大区域，但不存在本段连续轨迹，恶劣地形叠加证据不足构成critical风险。",
+        "road_condition_level": "moderate",
+        "terrain_level": "critical",
+        "endurance_level": "high",
+        "overall_level": "critical",
+        "conclusion": "该段为外围旁证区间，有4条区域/活动来源覆盖，无连续通过轨迹，找路不确定性中等；存在极高坡度长陡坡，地形难度很高；累计爬升大，体能负荷高。",
+        "rationale": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度68.2%，连续15%坡度段长375m、30%坡度段长275m，地形难度很高；段长5km，累计爬升592m，中后程爬升负荷高；综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度68.2%，p95=37.9%，累计爬升592m",
-          "continuous_steep_m: 15%→375m, 20%→325m, 30%→275m",
-          "网页仅提及区域名，无该段具体轨迹",
-          "无法核验本段连续通行性"
+          "segment_ledger显示该段证据强度为peripheral，支持路线数4条",
+          "段内最大坡度68.2%，grade_abs_p95为37.9%",
+          "连续15%坡度段长375m，连续30%坡度段长275m",
+          "段长5km，累计爬升592m，累计下降91m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+          "https://www.sohu.com/a/935408447_121124699",
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "依据高坡度与大量爬升，推断为东甸子梁周边陡峭山脊段",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：peripheral，4条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "peripheral"
       },
       {
         "segment_id": "seg_08",
-        "risk_level": "critical",
-        "road_condition_level": "unknown",
-        "conclusion": "该段坡度极大且连续陡坡密度高，以下降为主但同样危险，无通过证据，风险极高。",
-        "rationale": "最大坡度58.0%，p95=43.7%，且≥30%陡坡长达550m，下降525m。这种陡峭下坡在无路径证据情况下极易迷路或滑坠，风险critical。",
+        "risk_level": "high",
+        "road_condition_level": "high",
+        "terrain_level": "critical",
+        "endurance_level": "high",
+        "overall_level": "high",
+        "conclusion": "该段为弱旁证区间，仅3条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长距离极陡坡，地形难度很高；累计升降大，体能负荷高。",
+        "rationale": "证据强度为weak，对应高路况不确定性；段内最大坡度58.0%，连续15%坡度段长575m、30%坡度段长550m，长距离陡坡地形难度很高；段长5km，累计下降525m，后程反复升降负荷高；证据不足叠加恶劣地形，综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度58.0%，p95=43.7%，下降525m，爬升245m",
-          "continuous_steep_m: 15%→575m, 20%→575m, 30%→550m",
-          "网页旁证未提供该段轨迹走向",
-          "目标线无任何活动记录"
+          "segment_ledger显示该段证据强度为weak，支持路线数3条",
+          "段内最大坡度58.0%，grade_abs_p95为43.7%",
+          "连续15%坡度段长575m，连续30%坡度段长550m",
+          "段长5km，累计爬升245m，累计下降525m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.2bulu.com/track/t-5Sj354M8CT%25252Fp%25252FR2KBg5Tzw%25253D%25253D.htm"
+          "https://www.8264.com/youji/5765020.html",
+          "https://club.m.autohome.com.cn/bbs/thread/4938928b7b373e98/113647091-1.html",
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "基于超陡连续下坡，推测为东甸子梁石崖下切段",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：weak，3条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "weak"
       },
       {
         "segment_id": "seg_09",
         "risk_level": "critical",
-        "road_condition_level": "unknown",
-        "conclusion": "该段爬升与下降均大，坡度极陡，行程后段体能下降明显，风险极高。",
-        "rationale": "最大坡度56%，p95=43%，爬升404m下降339m，且连续30%陡坡450m。后程出现此类地形，体能消耗大，加上无轨迹指引，综合风险高。",
+        "road_condition_level": "high",
+        "terrain_level": "critical",
+        "endurance_level": "high",
+        "overall_level": "critical",
+        "conclusion": "该段为弱旁证区间，仅1条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长距离极陡坡，地形难度很高；累计升降大，后程体能负荷高。",
+        "rationale": "证据强度为weak，支持路线数仅1条，对应高路况不确定性；段内最大坡度56.0%，连续15%坡度段长750m、30%坡度段长450m，长距离陡坡地形难度很高；段长5km，累计爬升404m、下降339m，后程反复爬升负荷高；证据不足叠加恶劣地形，综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度56%，p95=43%，累计爬升404m，下降339m",
-          "continuous_steep_m: 15%→750m, 20%→525m, 30%→450m",
-          "网页活动最长仅40km，与本段位置不吻合",
-          "无临近分段旁证"
+          "segment_ledger显示该段证据强度为weak，支持路线数1条",
+          "段内最大坡度56.0%，grade_abs_p95为43.0%",
+          "连续15%坡度段长750m，连续30%坡度段长450m",
+          "段长5km，累计爬升404m，累计下降339m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://de.wikiloc.com/routen-wandern/shan-xi-cha-shan-37823564"
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "依据高陡坡及攀降，推测为茶山前最后山体段",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：weak，1条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "weak"
       },
       {
         "segment_id": "seg_10",
         "risk_level": "high",
-        "road_condition_level": "unknown",
-        "conclusion": "最后段以下坡为主，坡度仍大，且接近终点，无通过证据，风险高。",
-        "rationale": "最大坡度39.5%，p95=36.3%，下降371m，连续15%陡坡625m。虽为下降但技术难度大，加上全程疲劳，风险高。",
+        "road_condition_level": "high",
+        "terrain_level": "high",
+        "endurance_level": "moderate",
+        "overall_level": "high",
+        "conclusion": "该段为弱旁证区间，仅1条区域参考来源覆盖，无连续通过轨迹，找路不确定性高；存在长下坡陡坡，地形难度高；后程长距离下降，体能负荷高。",
+        "rationale": "证据强度为weak，支持路线数仅1条，对应高路况不确定性；段内最大坡度39.5%，连续15%坡度段长625m、30%坡度段长100m，地形难度高；段长2.8km，累计下降371m，终点段下降负荷高；证据不足叠加陡坡地形，综合为高风险。",
         "factual_basis": [
-          "route_status=insufficient_evidence，coverage_ratio=0.0",
-          "最大坡度39.5%，p95=36.3%，下降371m，爬升3m",
-          "continuous_steep_m: 15%→625m, 20%→300m, 30%→100m",
-          "网页提到松树岭村或双窑村等终点村落",
-          "无直接轨迹旁证"
+          "segment_ledger显示该段证据强度为weak，支持路线数1条",
+          "段内最大坡度39.5%，grade_abs_p95为36.3%",
+          "连续15%坡度段长625m，连续30%坡度段长100m",
+          "段长2.8km，累计爬升3m，累计下降371m",
+          "目标线该段无 admitted 轨迹，continuous_traversal_status为insufficient_evidence"
         ],
         "source_urls": [
-          "https://www.columbiasports.cn/campaign/gonglue/dongdianziliangchashan.pdf"
+          "https://post.m.smzdm.com/p/a82o9vd0/"
         ],
-        "mapping_basis": "该段对应于下降至村庄的区域，依据攻略文末提及的村落推测",
-        "method": "editorial_inference"
+        "mapping_basis": "证据账本：weak，1条独立来源，映射置信度low。",
+        "method": "editorial_inference",
+        "evidence_strength": "weak"
       }
     ],
     "limitations": [
-      "目标路线全程后台几何覆盖为0，所有分段均无直接轨迹证据，只能依赖区域网页旁证进行近似归段。",
-      "网页路线多为整体描述或他线轨迹，无法证明与目标线几何重合，mapping_basis仅为推断。",
-      "地形数据来自后台确定性模型，但分段边界为均匀5km划分，可能与实际节点不完全一致。",
-      "没有气象、植被或地表状态信息，未能纳入分析。",
-      "部分网页URL验证状态为search_excerpt，未核实页面全文内容。"
+      "所有来源均为搜索摘录片段，无原始轨迹坐标，无法进行精确里程匹配，归段均为近似区间",
+      "部分来源路线包含核心节点以外的外围村落、国道等终点，无法映射至目标路线全段",
+      "缺乏完整的越野路线节点顺序记录，无法确认与目标路线的完全重合性"
     ],
     "status": "completed",
-    "model": "deepseek-v4-flash",
-    "provider": "deepseek",
-    "input_source_count": 7,
+    "model": "doubao-seed-2-1-pro-260628",
+    "provider": "doubao",
+    "input_source_count": 5,
     "input_verified_source_count": 0,
-    "input_search_excerpt_count": 7,
-    "method": "editorial_inference"
+    "input_search_excerpt_count": 5,
+    "method": "editorial_inference_calibrated",
+    "model_scores": {
+      "road_condition": 6.8,
+      "terrain": 7.2,
+      "endurance": 7.8,
+      "overall": 7.5
+    },
+    "score_calibration": {
+      "method": "ledger-terrain-endurance/1.0",
+      "model_scores_preserved": true
+    }
   },
   "provenance": {
     "geometry_engine_version": "python-stdlib/3.0",
     "elevation_method": "distance-resample-25m/1.0",
     "slope_method": "centered-window-100m/1.0",
     "evidence_policy_version": "route-existence/3.0",
-    "generated_at": "2026-09-07T10:08:13.273728+00:00",
+    "generated_at": "2026-09-07T15:56:12.841637+00:00",
     "ai_status": "completed",
-    "model": "deepseek-v4-pro",
-    "ai_summary": "未找到名为“鹏越野-麻田岭-东甸子梁越野A队”的精确轨迹；搜索仅命中同品牌（鹏越野）的另一条越野轨迹“鹏越野-day02五驼线”，其路线并非麻田岭—东甸子梁。另有多条覆盖“麻田岭—东甸子梁”走廊的轨迹/路书可作为路线级替代（两步路、Wikiloc、Columbia攻略PDF）。两步路轨迹详情页当前多次返回468，未能验证可直接下载的GPX地址，route_file_url 均置为 null。"
+    "model": "doubao-seed-2-1-pro-260628",
+    "requested_model": "doubao-seed-2.1-pro",
+    "provider": "doubao",
+    "ai_summary": "本次联网检索到3条涉及麻田岭、东甸子梁区域的徒步活动招募及路线攻略页面，提及了多条麻田岭往返或穿越至东甸子梁的徒步路线信息，以及两步路平台上的普通徒步离线轨迹编号；未检索到名为“鹏越野-麻田岭-东甸子梁越野A队”的专属轨迹详情页、可直接下载的GPX/KML文件，也未找到该特定越野路线的对应标识信息。"
   },
   "route_library": {
     "track_count": 0,

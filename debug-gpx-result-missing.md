@@ -249,3 +249,33 @@ The secondary title defect was caused by selecting the first arbitrary GPX
   option. Browser verification at 393 x 852 retained the 184 px profile,
   focused 30-35 km, and showed no horizontal overflow.
 - Regression suite passed: 55/55 tests.
+
+## Structured Place-to-Mileage Mapping
+
+- Split editorial inference into two model stages:
+  - extract ordered place nodes and map each source to one approximate,
+    contiguous target-mileage interval;
+  - score risk from the validated per-segment ledger without seeing raw page
+    text or remapping place names.
+- Added backend allowlists for source URLs and segment IDs, canonical
+  source-level deduplication, mismatch and brand-only rejection, and one
+  explicit ledger row for every target segment.
+- Added a continuity guard after a live model mapped one source to disjoint
+  segments 01-02 and 06-08. A source can now support only one continuous target
+  interval; when the interval includes the route start, only its continuous
+  prefix survives.
+- Added deterministic score calibration while preserving `model_scores`:
+  road condition derives from ledger strength and geometry-evidence state;
+  terrain derives from P95, maximum grade, and continuous steep distance;
+  endurance derives from distance and cumulative ascent/descent.
+- Live end-to-end Doubao job `job_937099cb82a848ed` produced:
+  - 0-20 km `core_route`;
+  - 20-35 km `peripheral`;
+  - 35-47.8 km `weak`;
+  - no admitted geometry tracks in any segment.
+- The calibrated reference result is road condition 7.5, terrain 8.5,
+  endurance 8.5, and overall 8.2. The coupled critical segments are 30-35 km
+  and 40-45 km; 35-40 km remains high rather than critical.
+- Regression suite passed: 62/62 tests. Browser verification retained a
+  393 x 852 phone, 184 px profile, 64.5 px decision panel, 30-35 km initial
+  focus, no horizontal overflow, and no console errors.

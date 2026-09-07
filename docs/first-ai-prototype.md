@@ -133,6 +133,22 @@ restored directly:
 /?report={report_id}#report
 ```
 
+AI interpretation runs in two isolated stages:
+
+```text
+web evidence
+-> place_node_mapping
+-> deterministic segment_ledger
+-> editorial_risk
+```
+
+`place_node_mapping` records named nodes, approximate target mileage ranges,
+source routes, mapping confidence, and one evidence-strength row per 5 km
+segment. The risk stage receives this validated ledger instead of raw page text
+and cannot remap sources. Final scores preserve the provider's `model_scores`
+and add deterministic `score_calibration` from the ledger and route geometry.
+Neither stage can modify route-file coverage or `route_status`.
+
 Import a private history track:
 
 ```json

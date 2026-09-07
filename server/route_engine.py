@@ -28,6 +28,7 @@ DUPLICATE_DISTANCE_M = 1.5
 ISOLATED_SPIKE_DISTANCE_M = 2000.0
 ISOLATED_SPIKE_RETURN_M = 250.0
 BREAK_DISTANCE_M = 2500.0
+WAYPOINT_PROJECTION_LIMIT_M = 750.0
 
 
 @dataclass
@@ -214,6 +215,97 @@ def parse_route_xml(content: str, file_name: str) -> Tuple[str, List[RoutePoint]
     if len(points) > 50_000:
         raise ValueError("轨迹点超过 50,000 个，请先简化路线")
     return source_format + ":" + route_name, points
+
+
+def _named_waypoints(
+    content: str,
+    source_format: str,
+) -> List[Tuple[str, RoutePoint]]:
+    root = ET.fromstring(content)
+    waypoints: List[Tuple[str, RoutePoint]] = []
+    if source_format == "gpx":
+        for node in root.iter():
+            if _local_name(node.tag) != "wpt":
+                continue
+            name = _child_text(node, "name")
+            point = _normalize_point(
+                node.attrib.get("lat"),
+                node.attrib.get("lon"),
+                _child_text(node, "ele"),
+            )
+            if name and point:
+                waypoints.append((name, point))
+        return waypoints
+
+    for placemark in root.iter():
+        if _local_name(placemark.tag) != "Placemark":
+            continue
+        name = _child_text(placemark, "name")
+        if not name:
+            continue
+        point_node = next(
+            (
+                node
+                for node in placemark.iter()
+                if _local_name(node.tag) == "Point"
+            ),
+            None,
+        )
+        if point_node is None:
+            continue
+        coordinates = next(
+            (
+                node.text.strip()
+                for node in point_node.iter()
+                if _local_name(node.tag) in {"coordinates", "coord"}
+                and node.text
+                and node.text.strip()
+            ),
+            "",
+        )
+        parts = re.split(r"[,\s]+", coordinates)
+        if len(parts) < 2:
+            continue
+        point = _normalize_point(
+            parts[1],
+            parts[0],
+            parts[2] if len(parts) > 2 else None,
+        )
+        if point:
+            waypoints.append((name, point))
+    return waypoints
+
+
+def _project_named_waypoints(
+    content: str,
+    source_format: str,
+    route_points: Sequence[RoutePoint],
+    segment_count: int,
+) -> List[Dict]:
+    projected = []
+    for name, waypoint in _named_waypoints(content, source_format):
+        nearest = min(
+            route_points,
+            key=lambda point: _haversine_m(point, waypoint),
+        )
+        offset_m = _haversine_m(nearest, waypoint)
+        if offset_m > WAYPOINT_PROJECTION_LIMIT_M:
+            continue
+        segment_index = min(
+            segment_count - 1,
+            int(nearest.cumulative_distance_m / (SEGMENT_LENGTH_KM * 1000)),
+        )
+        projected.append(
+            {
+                "name": name[:100],
+                "distance_km": round(nearest.cumulative_distance_m / 1000, 1),
+                "segment_id": "seg_{:02d}".format(segment_index + 1),
+                "offset_m": round(offset_m),
+                "placement_method": "route_waypoint_projection",
+                "confidence": "high",
+            }
+        )
+    return projected
 
 
 def _haversine_m(a: RoutePoint, b: RoutePoint) -> float:
@@ -637,6 +729,12 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
     descent = route_terrain["descent_m"]
 
     segment_count = max(1, math.ceil(distance_km / SEGMENT_LENGTH_KM))
+    route_waypoints = _project_named_waypoints(
+        content,
+        source_format,
+        points,
+        segment_count,
+    )
     segments = []
     search_packages = []
     for index in range(segment_count):
@@ -773,6 +871,7 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
         "search_context": {
             "geographic_anchors": anchors,
             "queries": anchor_queries,
+            "route_waypoints": route_waypoints,
         },
         "segments": segments,
         "evidence_summary": {
@@ -790,6 +889,17 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
         },
         "evidence": [],
         "clues": [],
+        "place_node_mapping": {
+            "status": "pending",
+            "method": "structured_editorial_mapping",
+            "provider": None,
+            "model": None,
+            "nodes": [],
+            "source_routes": [],
+            "segment_ledger": [],
+            "conflicts": [],
+            "limitations": [],
+        },
         "web_text_risk": {
             "status": "pending",
             "model": None,

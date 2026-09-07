@@ -313,7 +313,10 @@ def apply_editorial_risk(report: Dict) -> Dict:
             or ""
         )
         overall["editorial_scores"] = scores
-        overall["editorial_method"] = "editorial_inference"
+        overall["editorial_method"] = editorial.get(
+            "method",
+            "editorial_inference",
+        )
     if applied:
         focus = max(
             applied,
