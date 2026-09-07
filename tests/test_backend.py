@@ -1024,6 +1024,23 @@ class DeepSeekClientTests(unittest.TestCase):
             client._thinking_fields(),
             {"thinking": {"type": "enabled"}},
         )
+        self.assertEqual(
+            client._thinking_fields(low=True),
+            {"thinking": {"type": "disabled"}},
+        )
+        self.assertEqual(client.request_timeout, 300)
+
+    def test_provider_timeout_is_reported_as_runtime_error(self):
+        client = DeepSeekClient(api_key="test-key", request_timeout=7)
+        with patch(
+            "deepseek_client.urllib.request.urlopen",
+            side_effect=TimeoutError,
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "deepseek API 在 7 秒后响应超时",
+            ):
+                client._request({"model": "test"})
 
     def test_editorial_risk_uses_terrain_and_allowlists_citations(self):
         client = DeepSeekClient()

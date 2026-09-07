@@ -588,6 +588,7 @@ class DeepSeekClient:
         endpoint: Optional[str] = None,
         model: Optional[str] = None,
         text_risk_model: Optional[str] = None,
+        request_timeout: int = 180,
     ) -> None:
         self.provider_name = provider_name
         self.api_key = (
@@ -604,6 +605,7 @@ class DeepSeekClient:
             "DEEPSEEK_TEXT_RISK_MODEL",
             DEFAULT_TEXT_RISK_MODEL,
         )
+        self.request_timeout = request_timeout
         self.last_model = self.model
         self.last_response: Dict = {}
 
@@ -613,7 +615,11 @@ class DeepSeekClient:
 
     def _thinking_fields(self, low: bool = False) -> Dict:
         if self.provider_name == "doubao":
-            return {"thinking": {"type": "enabled"}}
+            return {
+                "thinking": {
+                    "type": "disabled" if low else "enabled",
+                }
+            }
         return {"reasoning": {"effort": "low" if low else "medium"}}
 
     def search(
@@ -908,7 +914,10 @@ class DeepSeekClient:
                     "web_search_enabled": False,
                 },
             )
-        response = self._request(payload, timeout=90)
+        response = self._request(
+            payload,
+            timeout=max(90, self.request_timeout),
+        )
         actual_model = payload["model"]
         output_text = _extract_output_text(response)
         if not output_text.strip():
@@ -939,7 +948,10 @@ class DeepSeekClient:
                 "text": payload["text"],
                 **self._thinking_fields(low=True),
             }
-            response = self._request(synthesis_payload, timeout=90)
+            response = self._request(
+                synthesis_payload,
+                timeout=max(90, self.request_timeout),
+            )
             output_text = _extract_output_text(response)
         result = _parse_json_text(output_text)
         allowed_urls = {item["source_url"] for item in sources}
@@ -1126,7 +1138,10 @@ class DeepSeekClient:
                     "coordinates_sent": False,
                 },
             )
-        response = self._request(payload, timeout=120)
+        response = self._request(
+            payload,
+            timeout=max(120, self.request_timeout),
+        )
         if event_callback:
             event_callback(
                 "raw_response",
@@ -1148,7 +1163,10 @@ class DeepSeekClient:
                 "text": payload["text"],
                 **self._thinking_fields(low=True),
             }
-            response = self._request(synthesis, timeout=120)
+            response = self._request(
+                synthesis,
+                timeout=max(120, self.request_timeout),
+            )
             if event_callback:
                 event_callback(
                     "raw_response",
@@ -1250,7 +1268,12 @@ class DeepSeekClient:
             )
         return result
 
-    def _request(self, payload: Dict, timeout: int = 180) -> Dict:
+    def _request(
+        self,
+        payload: Dict,
+        timeout: Optional[int] = None,
+    ) -> Dict:
+        effective_timeout = timeout or self.request_timeout
         request = urllib.request.Request(
             self.endpoint,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -1262,7 +1285,10 @@ class DeepSeekClient:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with urllib.request.urlopen(
+                request,
+                timeout=effective_timeout,
+            ) as response:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
             body = error.read().decode("utf-8", errors="replace")[:1200]
@@ -1280,6 +1306,13 @@ class DeepSeekClient:
                     error.reason,
                 )
             ) from error
+        except TimeoutError as error:
+            raise RuntimeError(
+                "{} API 在 {} 秒后响应超时".format(
+                    self.provider_name,
+                    effective_timeout,
+                )
+            ) from error
 
 
 class DoubaoClient(DeepSeekClient):
@@ -1291,6 +1324,7 @@ class DoubaoClient(DeepSeekClient):
             endpoint=os.environ.get("ARK_API_URL", DEFAULT_ARK_ENDPOINT),
             model=model,
             text_risk_model=model,
+            request_timeout=300,
         )
 
 

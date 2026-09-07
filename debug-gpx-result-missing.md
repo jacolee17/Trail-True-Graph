@@ -226,8 +226,16 @@ The secondary title defect was caused by selecting the first arbitrary GPX
   geometry loop normally score 6-8. Scores above 8 require stronger evidence
   such as closures, repeated termination, or broken connections.
 - Added the Doubao Seed 2.1 Pro provider through the Volcengine Ark Responses
-  API. Protocol and model-selection tests pass; a live request remains blocked
-  until `ARK_API_KEY` is configured.
+  API. Live authentication and structured-output requests both pass.
+- A live run showed that enabled deep thinking consumed the structured-output
+  budget and produced truncated JSON after more than 200 seconds. Low-reasoning
+  classification calls now disable Doubao thinking, while search calls retain
+  it. The provider timeout is 300 seconds and raw socket timeouts are normalized
+  into readable provider errors.
+- The corrected live Doubao run returned all 10 segments in about 57 seconds:
+  road condition 7.3, terrain 8.4, endurance 8.3, and overall risk 8.1. It
+  preserved the independent conclusion that target-line geometry evidence was
+  still insufficient.
 - Added a versioned 30-day evidence-search cache and canonical candidate
   merging. Sparse searches trigger one supplement pass, and invalid supplement
   JSON no longer discards valid first-pass candidates.
@@ -240,4 +248,4 @@ The secondary title defect was caused by selecting the first arbitrary GPX
 - The backed-up phone layout remains unchanged apart from the Doubao model
   option. Browser verification at 393 x 852 retained the 184 px profile,
   focused 30-35 km, and showed no horizontal overflow.
-- Regression suite passed: 54/54 tests.
+- Regression suite passed: 55/55 tests.
