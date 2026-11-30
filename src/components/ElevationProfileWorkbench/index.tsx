@@ -270,17 +270,19 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
       const baseLineY = height
 
-      // 1. Risk-zone tint bands + dashed boundary guides (flush to bottom edge)
-      riskZones.forEach((seg) => {
+      // 1. Risk-zone tint bands + dashed boundary guides (flush to left, right, and bottom edges)
+      riskZones.forEach((seg, idx) => {
         const x1 = xOf(seg.startKm)
         const x2 = xOf(seg.endKm)
+        const fillLeft = idx === 0 ? 0 : x1
+        const fillRight = idx === riskZones.length - 1 ? width : x2
         const active = seg.id === selectedSegment?.id
         ctx.fillStyle = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone]
-        ctx.fillRect(x1, 0, Math.max(1, x2 - x1), baseLineY)
+        ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), baseLineY)
 
         if (active) {
           ctx.fillStyle = TONE_COLOR[seg.road.tone]
-          ctx.fillRect(x1, 0, Math.max(1, x2 - x1), 3)
+          ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), 3)
         }
 
         if (seg.startKm > 0) {
@@ -296,27 +298,33 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         }
       })
 
-      // 2. Terrain area fill (flush to bottom edge)
+      // 2. Terrain area fill (flush to left, right, and bottom edges)
       const gradient = ctx.createLinearGradient(0, padTop, 0, baseLineY)
       gradient.addColorStop(0, 'rgba(40, 72, 61, 0.16)')
       gradient.addColorStop(1, 'rgba(40, 72, 61, 0.02)')
+      const firstPt = validPoints[0]
+      const lastPt = validPoints[validPoints.length - 1]
       ctx.beginPath()
-      validPoints.forEach((pt, idx) => {
-        const x = xOf(pt.distanceKm)
-        const y = yOf(pt.elevationM)
-        if (idx === 0) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
+      ctx.moveTo(0, yOf(firstPt.elevationM))
+      validPoints.forEach((pt) => {
+        ctx.lineTo(xOf(pt.distanceKm), yOf(pt.elevationM))
       })
-      ctx.lineTo(xOf(validPoints[validPoints.length - 1].distanceKm), baseLineY)
-      ctx.lineTo(xOf(validPoints[0].distanceKm), baseLineY)
+      ctx.lineTo(width, yOf(lastPt.elevationM))
+      ctx.lineTo(width, baseLineY)
+      ctx.lineTo(0, baseLineY)
       ctx.closePath()
       ctx.fillStyle = gradient
       ctx.fill()
 
-      // 3. Risk-colored elevation stroke
+      // 3. Risk-colored elevation stroke (including seamless edge extensions)
       ctx.lineWidth = 2.8
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
+      ctx.strokeStyle = TONE_COLOR[segmentToneAtKm(0)]
+      ctx.beginPath()
+      ctx.moveTo(0, yOf(firstPt.elevationM))
+      ctx.lineTo(xOf(firstPt.distanceKm), yOf(firstPt.elevationM))
+      ctx.stroke()
       for (let i = 1; i < validPoints.length; i += 1) {
         const prev = validPoints[i - 1]
         const curr = validPoints[i]
@@ -327,6 +335,11 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         ctx.lineTo(xOf(curr.distanceKm), yOf(curr.elevationM))
         ctx.stroke()
       }
+      ctx.strokeStyle = TONE_COLOR[segmentToneAtKm(totalKm)]
+      ctx.beginPath()
+      ctx.moveTo(xOf(lastPt.distanceKm), yOf(lastPt.elevationM))
+      ctx.lineTo(width, yOf(lastPt.elevationM))
+      ctx.stroke()
 
       // 4. Bottom tick marks aligned with risk-zone axis labels below
       ctx.strokeStyle = 'rgba(29, 41, 36, 0.18)'
@@ -337,24 +350,6 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         ctx.beginPath()
         ctx.moveTo(tx, baseLineY - 5)
         ctx.lineTo(tx, baseLineY)
-        ctx.stroke()
-      })
-
-      // 5. Start & finish dots
-      const first = validPoints[0]
-      const last = validPoints[validPoints.length - 1]
-      ;[
-        { pt: first, stroke: '#28483d' },
-        { pt: last, stroke: '#b84235' }
-      ].forEach(({ pt, stroke }) => {
-        const cx = xOf(pt.distanceKm)
-        const cy = yOf(pt.elevationM)
-        ctx.beginPath()
-        ctx.arc(cx, cy, 4, 0, Math.PI * 2)
-        ctx.fillStyle = '#ffffff'
-        ctx.fill()
-        ctx.lineWidth = 2
-        ctx.strokeStyle = stroke
         ctx.stroke()
       })
     })
@@ -518,9 +513,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                   className={styles.mainCanvas}
                   style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
                 />
-                {riskZones.map((seg) => {
-                  const segLeft = TRACK_PAD_X + (seg.startKm / totalKm) * plotW
-                  const segW = Math.max(16, ((seg.endKm - seg.startKm) / totalKm) * plotW)
+                {riskZones.map((seg, idx) => {
+                  const rawLeft = TRACK_PAD_X + (seg.startKm / totalKm) * plotW
+                  const rawRight = TRACK_PAD_X + (seg.endKm / totalKm) * plotW
+                  const segLeft = idx === 0 ? 0 : rawLeft
+                  const segRight = idx === riskZones.length - 1 ? trackWidth : rawRight
+                  const segW = Math.max(16, segRight - segLeft)
                   const active = seg.id === selectedSegment?.id
                   const segColor = TONE_COLOR[seg.road.tone]
                   return (
@@ -537,6 +535,14 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                   )
                 })}
               </View>
+              <View
+                className={classnames(styles.endpointDot, styles.endpointStart)}
+                style={{ left: `${TRACK_PAD_X}px`, top: `${MAIN_HEIGHT}px` }}
+              />
+              <View
+                className={classnames(styles.endpointDot, styles.endpointFinish)}
+                style={{ left: `${trackWidth - TRACK_PAD_X}px`, top: `${MAIN_HEIGHT}px` }}
+              />
               <View className={styles.axis}>
                 {boundaryTicks.map((tick, index) => (
                   <Text
