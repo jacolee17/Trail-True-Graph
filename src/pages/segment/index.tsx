@@ -6,10 +6,10 @@ import type { EvidenceType } from '@/types/route'
 import styles from './index.module.scss'
 
 const evidenceLabels: Record<EvidenceType, string> = {
-  direct: '直接证据',
-  partial: '部分证据',
-  indirect: '间接证据',
-  negative: '负证据'
+  direct: '有人走通',
+  partial: '仅过局部',
+  indirect: '周边参考',
+  negative: '中断/无记录'
 }
 
 const SegmentPage: React.FC = () => {

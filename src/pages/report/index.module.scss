@@ -1,6 +1,9 @@
 @use '@/styles/variables.scss' as *;
 
-$font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+// 黄金分割三级字号体系（1 : 1.618 : 2.618 -> 24rpx / 38rpx / 62rpx）
+$type-sm: 24rpx;
+$type-md: 38rpx;
+$type-lg: 62rpx;
 
 .page {
   min-height: 100vh;
@@ -9,7 +12,7 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
 }
 
 .reportHead {
-  margin-bottom: 42rpx;
+  margin-bottom: 32rpx;
 }
 
 .headCopy {
@@ -19,30 +22,30 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
 .trackEvidenceEntry {
   display: inline-flex;
   align-items: center;
-  padding: 8rpx 0 6rpx;
+  padding: 6rpx 0 4rpx;
   margin-bottom: 16rpx;
   border-bottom: 2rpx solid $color-text-tertiary;
 }
 
 .trackEvidenceEntryText {
-  color: $color-text-tertiary;
-  font-size: 22rpx;
-  font-weight: $font-weight-bold;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
   line-height: 1.4;
 }
 
 .trackEvidenceArrow {
   margin-left: 8rpx;
-  color: $color-text-tertiary;
-  font-size: 24rpx;
-  font-weight: $font-weight-bold;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
   line-height: 1;
 }
 
 .routeName {
   display: block;
   color: $color-text-primary;
-  font-size: 38rpx;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
   line-height: 1.3;
 }
@@ -51,7 +54,7 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   display: block;
   margin-top: 10rpx;
   color: $color-text-tertiary;
-  font-size: 22rpx;
+  font-size: $type-sm;
   line-height: 1.4;
 }
 
@@ -62,9 +65,9 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
 
 .conclusionLevel {
   display: block;
-  font-size: 44rpx;
+  font-size: $type-lg;
   font-weight: $font-weight-bold;
-  line-height: 1.25;
+  line-height: 1.18;
 }
 
 .safe {
@@ -91,7 +94,7 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   display: block;
   margin-top: $spacing-xs;
   color: $color-text-primary;
-  font-size: $font-size-md;
+  font-size: $type-sm;
   line-height: $line-height-loose;
   font-weight: $font-weight-medium;
 }
@@ -104,7 +107,7 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   display: block;
   padding: 48rpx 16rpx 0;
   color: $color-text-tertiary;
-  font-size: 20rpx;
+  font-size: $type-sm;
   line-height: 1.5;
   text-align: center;
 }
@@ -125,7 +128,7 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   right: 0;
   bottom: 0;
   left: 0;
-  background: rgba(23, 26, 24, 0.22);
+  background: rgba(29, 41, 36, 0.24);
 }
 
 .sheet {
@@ -139,7 +142,7 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   padding: 16rpx 42rpx calc(36rpx + env(safe-area-inset-bottom));
   border-radius: 26rpx 26rpx 0 0;
   background: $color-bg-page;
-  box-shadow: 0 -20rpx 56rpx rgba(23, 26, 24, 0.18);
+  box-shadow: 0 -20rpx 56rpx rgba(29, 41, 36, 0.18);
 }
 
 .sheetExpanded {
@@ -163,14 +166,13 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 24rpx;
+  margin-bottom: 16rpx;
 }
 
 .sheetTitle {
-  font-family: $font-serif;
   color: $color-text-primary;
-  font-size: 36rpx;
-  font-weight: $font-weight-bold;
+  font-size: $type-md;
+  font-weight: $font-weight-semibold;
 }
 
 .sheetClose {
@@ -179,7 +181,7 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   line-height: 52rpx;
   text-align: center;
   color: $color-text-tertiary;
-  font-size: 40rpx;
+  font-size: $type-md;
 }
 
 .sheetListLabel {
@@ -187,8 +189,8 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   margin-top: 8rpx;
   margin-bottom: 12rpx;
   color: $color-text-tertiary;
-  font-size: 20rpx;
-  font-weight: $font-weight-bold;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
 }
 
 .sheetRecords {
@@ -203,17 +205,21 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   border-bottom: 1rpx solid $color-border;
 }
 
-.recordIcon {
-  width: 40rpx;
-  height: 40rpx;
-  line-height: 38rpx;
-  flex: 0 0 40rpx;
+.recordTag {
+  flex: 0 0 144rpx;
   margin-right: 16rpx;
-  border: 1rpx solid $color-border;
-  border-radius: 50%;
+  padding: 6rpx 0;
+  border-radius: $radius-round;
+  color: $color-primary-light;
+  background: rgba(71, 115, 99, 0.1);
   text-align: center;
-  color: $color-primary;
-  font-size: 22rpx;
+  font-size: $type-sm;
+  white-space: nowrap;
+}
+
+.recordTagNeg {
+  color: $color-error;
+  background: rgba(184, 66, 53, 0.08);
 }
 
 .recordCopy {
@@ -228,15 +234,15 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
 
 .recordTitle {
   color: $color-text-primary;
-  font-size: 24rpx;
-  font-weight: $font-weight-semibold;
-  line-height: 1.4;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.5;
 }
 
 .recordMeta {
   margin-top: 6rpx;
   color: $color-text-tertiary;
-  font-size: 20rpx;
+  font-size: $type-sm;
   line-height: 1.4;
 }
 
@@ -244,6 +250,6 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   display: block;
   padding: 40rpx 0;
   color: $color-text-tertiary;
-  font-size: 24rpx;
+  font-size: $type-sm;
   line-height: 1.55;
 }

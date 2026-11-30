@@ -1,5 +1,9 @@
 @use '@/styles/variables.scss' as *;
 
+// 黄金分割三级字号体系（24rpx / 38rpx / 62rpx）
+$type-sm: 24rpx;
+$type-md: 38rpx;
+
 .workbench {
   width: 100%;
 }
@@ -7,19 +11,14 @@
 .profileCard {
   margin-left: -42rpx;
   margin-right: -42rpx;
-  padding: 0 0 $spacing-md;
-  border-top: 1rpx solid $color-border;
-  border-bottom: 1rpx solid $color-border;
-  border-left: 0;
-  border-right: 0;
-  border-radius: 0;
-  background: $color-bg-card;
+  padding: 0;
+  background: transparent;
 }
 
 .viewport {
   width: 100%;
-  border-top: 0;
-  border-bottom: 1rpx solid $color-divider;
+  border-top: 1rpx solid $color-border;
+  border-bottom: 1rpx solid $color-border;
   border-left: 0;
   border-right: 0;
   border-radius: 0;
@@ -56,7 +55,7 @@
 
 .axis {
   position: relative;
-  height: 26px;
+  height: 28px;
   background: #fbfcfa;
 }
 
@@ -64,7 +63,7 @@
   position: absolute;
   top: 4px;
   color: $color-text-tertiary;
-  font-size: 20rpx;
+  font-size: $type-sm;
   line-height: 1.2;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -119,7 +118,7 @@
   z-index: 2;
 }
 
-// Bottom detail card using clean white card UI style
+// Bottom detail card using clean white card UI style + golden-ratio 3-tier type
 .detailCard {
   margin-top: $spacing-md;
   padding: $spacing-lg;
@@ -138,7 +137,7 @@
 
 .detailRange {
   color: $color-text-primary;
-  font-size: $font-size-xl;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
 }
 
@@ -146,7 +145,7 @@
   margin-left: $spacing-sm;
   padding: 6rpx 16rpx;
   border-radius: $radius-round;
-  font-size: 20rpx;
+  font-size: $type-sm;
   font-weight: $font-weight-semibold;
   white-space: nowrap;
 }
@@ -180,7 +179,7 @@
   display: block;
   margin-top: $spacing-sm;
   color: $color-text-secondary;
-  font-size: $font-size-sm;
+  font-size: $type-sm;
   line-height: $line-height-loose;
 }
 
@@ -205,14 +204,15 @@
 
 .metricLabel {
   color: $color-text-tertiary;
-  font-size: 20rpx;
+  font-size: $type-sm;
 }
 
 .metricValue {
   margin-top: 6rpx;
   color: $color-text-primary;
-  font-size: $font-size-md;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
+  line-height: 1.2;
 }
 
 .evidenceSection {
@@ -225,7 +225,7 @@
   display: block;
   margin-bottom: $spacing-xs;
   color: $color-text-primary;
-  font-size: $font-size-md;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
 }
 
@@ -242,14 +242,14 @@
 }
 
 .evidenceTag {
-  flex: 0 0 104rpx;
+  flex: 0 0 144rpx;
   margin-right: $spacing-sm;
   padding: 6rpx 0;
   border-radius: $radius-round;
   color: $color-primary-light;
   background: rgba(71, 115, 99, 0.1);
   text-align: center;
-  font-size: 18rpx;
+  font-size: $type-sm;
   white-space: nowrap;
 }
 
@@ -270,14 +270,14 @@
 
 .evidenceSummary {
   color: $color-text-primary;
-  font-size: $font-size-sm;
+  font-size: $type-sm;
   line-height: $line-height-normal;
 }
 
 .evidenceSource {
   margin-top: $spacing-xs;
   color: $color-text-tertiary;
-  font-size: 20rpx;
+  font-size: $type-sm;
 }
 
 .emptyEvidence {
@@ -294,13 +294,13 @@
 
 .emptyTitle {
   color: $color-risk-unknown;
-  font-size: $font-size-sm;
+  font-size: $type-sm;
   font-weight: $font-weight-semibold;
 }
 
 .emptyText {
   margin-top: $spacing-xs;
   color: $color-text-secondary;
-  font-size: $font-size-xs;
+  font-size: $type-sm;
   line-height: $line-height-normal;
 }
