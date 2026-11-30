@@ -258,9 +258,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     resolveCanvasContext(mainCanvasId, trackWidth, MAIN_HEIGHT, (ctx, width, height) => {
       ctx.clearRect(0, 0, width, height)
       const padTop = 18
-      const padBottom = 8
+      const curveBottomPad = 10
       const plotW = Math.max(1, width - TRACK_PAD_X * 2)
-      const plotH = Math.max(1, height - padTop - padBottom)
+      const plotH = Math.max(1, height - padTop - curveBottomPad)
       const xOf = (km: number) =>
         TRACK_PAD_X + (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
       const yOf = (elev: number) =>
@@ -268,9 +268,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
           : padTop + plotH * 0.55
 
-      const baseLineY = height - padBottom
+      const baseLineY = height
 
-      // 1. Risk-zone tint bands + dashed boundary guides
+      // 1. Risk-zone tint bands + dashed boundary guides (flush to bottom edge)
       riskZones.forEach((seg) => {
         const x1 = xOf(seg.startKm)
         const x2 = xOf(seg.endKm)
@@ -296,7 +296,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         }
       })
 
-      // 2. Terrain area fill
+      // 2. Terrain area fill (flush to bottom edge)
       const gradient = ctx.createLinearGradient(0, padTop, 0, baseLineY)
       gradient.addColorStop(0, 'rgba(40, 72, 61, 0.16)')
       gradient.addColorStop(1, 'rgba(40, 72, 61, 0.02)')
@@ -328,20 +328,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         ctx.stroke()
       }
 
-      // 4. Baseline + tick marks aligned with risk-zone axis labels below
-      ctx.strokeStyle = 'rgba(29, 41, 36, 0.16)'
+      // 4. Bottom tick marks aligned with risk-zone axis labels below
+      ctx.strokeStyle = 'rgba(29, 41, 36, 0.18)'
       ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(TRACK_PAD_X, baseLineY)
-      ctx.lineTo(width - TRACK_PAD_X, baseLineY)
-      ctx.stroke()
-
       const tickKms = [0, ...riskZones.map((s) => s.endKm)]
       tickKms.forEach((km) => {
         const tx = xOf(km)
         ctx.beginPath()
-        ctx.moveTo(tx, baseLineY - 3)
-        ctx.lineTo(tx, baseLineY + 4)
+        ctx.moveTo(tx, baseLineY - 5)
+        ctx.lineTo(tx, baseLineY)
         ctx.stroke()
       })
 
