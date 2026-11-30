@@ -18,11 +18,11 @@ $type-md: 38rpx;
 .viewport {
   width: 100%;
   border-top: 1rpx solid $color-border;
-  border-bottom: 1rpx solid $color-border;
+  border-bottom: 0;
   border-left: 0;
   border-right: 0;
   border-radius: 0;
-  background: #fbfcfa;
+  background: transparent;
   overflow: hidden;
 }
 
@@ -37,6 +37,8 @@ $type-md: 38rpx;
 .canvasWrap {
   position: relative;
   height: 156px;
+  background: #fbfcfa;
+  border-bottom: 1rpx solid $color-border;
 }
 
 .mainCanvas {
@@ -56,7 +58,7 @@ $type-md: 38rpx;
 .axis {
   position: relative;
   height: 28px;
-  background: #fbfcfa;
+  background: transparent;
 }
 
 .axisTick {

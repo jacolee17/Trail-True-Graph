@@ -82,9 +82,9 @@ $type-lg: 62rpx;
 
 .disclaimer {
   display: block;
-  padding: $space-lg $space-sm 0;
+  padding: $space-lg 0 0;
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.5;
-  text-align: center;
+  text-align: left;
 }
