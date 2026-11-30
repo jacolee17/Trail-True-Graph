@@ -224,7 +224,7 @@ $type-md: 38rpx;
 
 .evidenceRow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   padding: $space-sm 0;
   border-bottom: 1rpx solid $color-divider;
 
@@ -238,7 +238,6 @@ $type-md: 38rpx;
   width: 14rpx;
   height: 14rpx;
   flex: 0 0 14rpx;
-  margin-top: $space-sm;
   margin-right: $space-sm;
   border-radius: 50%;
   background: $color-text-tertiary;
