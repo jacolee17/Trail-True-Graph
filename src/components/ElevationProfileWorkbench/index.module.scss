@@ -9,8 +9,8 @@ $type-md: 38rpx;
 }
 
 .profileCard {
-  margin-left: -42rpx;
-  margin-right: -42rpx;
+  margin-left: -$space-lg;
+  margin-right: -$space-lg;
   padding: 0;
   background: transparent;
 }
@@ -84,7 +84,7 @@ $type-md: 38rpx;
 .minimap {
   position: relative;
   height: 48px;
-  margin: $spacing-sm 42rpx 0;
+  margin: $space-md $space-lg 0;
   border: 1rpx solid $color-border;
   border-radius: $radius-md;
   background: $color-bg-hover;
@@ -118,10 +118,10 @@ $type-md: 38rpx;
   z-index: 2;
 }
 
-// Bottom detail card using clean white card UI style + golden-ratio 3-tier type
+// Bottom detail card using strictly 3 golden-ratio spacings ($space-sm / $space-md / $space-lg)
 .detailCard {
-  margin-top: $spacing-md;
-  padding: $spacing-lg;
+  margin-top: $space-lg;
+  padding: $space-lg;
   border: 1rpx solid $color-border;
   border-radius: $radius-xl;
   background: $color-bg-card;
@@ -136,12 +136,12 @@ $type-md: 38rpx;
 }
 
 .detailBadgeWrap {
-  margin: $spacing-md 0;
+  margin: $space-md 0;
 }
 
 .detailBadge {
   display: inline-block;
-  padding: 12rpx 22rpx;
+  padding: $space-sm $space-md;
   border-radius: $radius-md;
   font-size: $type-md;
   font-weight: $font-weight-semibold;
@@ -176,7 +176,7 @@ $type-md: 38rpx;
 
 .detailConclusion {
   display: block;
-  margin-top: $spacing-sm;
+  margin-top: $space-sm;
   color: $color-text-primary;
   font-size: $type-sm;
   font-weight: $font-weight-medium;
@@ -186,22 +186,22 @@ $type-md: 38rpx;
 
 .inlineMetrics {
   display: block;
-  margin-top: $spacing-sm;
+  margin-top: $space-sm;
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.5;
 }
 
 .evidenceSection {
-  margin-top: $spacing-md;
-  padding-top: $spacing-sm;
+  margin-top: $space-md;
+  padding-top: $space-sm;
   border-top: 1rpx solid $color-divider;
 }
 
 .evidenceRow {
   display: flex;
   align-items: flex-start;
-  padding: $spacing-md 0;
+  padding: $space-sm 0;
   border-bottom: 1rpx solid $color-divider;
 
   &:last-child {
@@ -214,8 +214,8 @@ $type-md: 38rpx;
   width: 14rpx;
   height: 14rpx;
   flex: 0 0 14rpx;
-  margin-top: 12rpx;
-  margin-right: $spacing-sm;
+  margin-top: $space-sm;
+  margin-right: $space-sm;
   border-radius: 50%;
   background: $color-text-tertiary;
 }
@@ -253,14 +253,14 @@ $type-md: 38rpx;
 }
 
 .evidenceSource {
-  margin-top: $spacing-xs;
+  margin-top: $space-sm;
   color: $color-text-tertiary;
   font-size: $type-sm;
 }
 
 .emptyEvidence {
-  margin-top: $spacing-sm;
-  padding: $spacing-md;
+  margin-top: $space-sm;
+  padding: $space-md;
   border-radius: $radius-md;
   background: $color-bg-hover;
 }
@@ -277,7 +277,7 @@ $type-md: 38rpx;
 }
 
 .emptyText {
-  margin-top: $spacing-xs;
+  margin-top: $space-sm;
   color: $color-text-secondary;
   font-size: $type-sm;
   line-height: $line-height-normal;

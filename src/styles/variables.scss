@@ -8,16 +8,22 @@
 
 // 屏幕适配（设计稿基准 750rpx）
 $screen-width: 750rpx;
-$page-padding: 32rpx; // 页面左右安全边距
-$page-spacing: 32rpx;
-$max-content-width: 686rpx; // 750 - 32*2，内容最大宽度
 
-// 间距（8px 网格系统）
-$spacing-xs: 8rpx;
-$spacing-sm: 16rpx;
-$spacing-md: 24rpx;
-$spacing-lg: 32rpx;
-$spacing-xl: 48rpx;
+// 黄金分割三级间距体系（1 : 1.618 : 2.618 -> 16rpx / 26rpx / 42rpx，对应 8px / 13px / 21px）
+$space-sm: 16rpx;
+$space-md: 26rpx;
+$space-lg: 42rpx;
+
+$page-padding: $space-lg;
+$page-spacing: $space-lg;
+$max-content-width: 666rpx; // 750 - 42*2
+
+// 兼容别名（全部收敛到以上 3 种黄金分割间距）
+$spacing-xs: $space-sm;
+$spacing-sm: $space-sm;
+$spacing-md: $space-md;
+$spacing-lg: $space-lg;
+$spacing-xl: $space-lg;
 
 // 圆角（语义化）
 $radius-xs: 4rpx; // 小元素：标签、徽章

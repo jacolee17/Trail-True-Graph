@@ -1,45 +1,22 @@
 @use '@/styles/variables.scss' as *;
 
-// 黄金分割三级字号体系（1 : 1.618 : 2.618 -> 24rpx / 38rpx / 62rpx）
+// 黄金分割三级字号体系（24rpx / 38rpx / 62rpx）
 $type-sm: 24rpx;
 $type-md: 38rpx;
 $type-lg: 62rpx;
 
 .page {
   min-height: 100vh;
-  padding: 26rpx 42rpx calc(68rpx + env(safe-area-inset-bottom));
+  padding: $space-md $space-lg calc($space-lg + env(safe-area-inset-bottom));
   background: $color-bg-page;
 }
 
 .reportHead {
-  margin-bottom: 32rpx;
+  margin-bottom: $space-lg;
 }
 
 .headCopy {
   min-width: 0;
-}
-
-.trackEvidenceEntry {
-  display: inline-flex;
-  align-items: center;
-  padding: 6rpx 0 4rpx;
-  margin-bottom: 16rpx;
-  border-bottom: 2rpx solid $color-text-tertiary;
-}
-
-.trackEvidenceEntryText {
-  color: $color-text-secondary;
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-  line-height: 1.4;
-}
-
-.trackEvidenceArrow {
-  margin-left: 8rpx;
-  color: $color-text-secondary;
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-  line-height: 1;
 }
 
 .routeName {
@@ -52,7 +29,7 @@ $type-lg: 62rpx;
 
 .routeMeta {
   display: block;
-  margin-top: 10rpx;
+  margin-top: $space-sm;
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.4;
@@ -60,7 +37,7 @@ $type-lg: 62rpx;
 
 .conclusionCard {
   padding: 0;
-  margin-bottom: $spacing-md;
+  margin-bottom: $space-lg;
 }
 
 .conclusionLevel {
@@ -92,7 +69,7 @@ $type-lg: 62rpx;
 
 .conclusionText {
   display: block;
-  margin-top: $spacing-xs;
+  margin-top: $space-sm;
   color: $color-text-primary;
   font-size: $type-sm;
   line-height: $line-height-loose;
@@ -100,165 +77,14 @@ $type-lg: 62rpx;
 }
 
 .workbenchSection {
-  margin-top: $spacing-md;
+  margin-top: $space-lg;
 }
 
 .disclaimer {
   display: block;
-  padding: 48rpx 16rpx 0;
+  padding: $space-lg $space-sm 0;
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.5;
   text-align: center;
-}
-
-// Track Evidence Slide-Up Bottom Sheet
-.sheetLayer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 40;
-}
-
-.sheetScrim {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background: rgba(29, 41, 36, 0.24);
-}
-
-.sheet {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 58vh;
-  display: flex;
-  flex-direction: column;
-  padding: 16rpx 42rpx calc(36rpx + env(safe-area-inset-bottom));
-  border-radius: 26rpx 26rpx 0 0;
-  background: $color-bg-page;
-  box-shadow: 0 -20rpx 56rpx rgba(29, 41, 36, 0.18);
-}
-
-.sheetExpanded {
-  height: 88vh;
-}
-
-.sheetHandleWrap {
-  padding: 12rpx 0 20rpx;
-  display: flex;
-  justify-content: center;
-}
-
-.sheetHandle {
-  width: 72rpx;
-  height: 8rpx;
-  border-radius: 999rpx;
-  background: $color-border;
-}
-
-.sheetHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16rpx;
-}
-
-.sheetTitle {
-  color: $color-text-primary;
-  font-size: $type-md;
-  font-weight: $font-weight-semibold;
-}
-
-.sheetClose {
-  width: 56rpx;
-  height: 56rpx;
-  line-height: 52rpx;
-  text-align: center;
-  color: $color-text-tertiary;
-  font-size: $type-md;
-}
-
-.sheetListLabel {
-  display: block;
-  margin-top: 8rpx;
-  margin-bottom: 12rpx;
-  color: $color-text-tertiary;
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-}
-
-.sheetRecords {
-  flex: 1;
-  min-height: 0;
-}
-
-.recordRow {
-  display: flex;
-  align-items: flex-start;
-  padding: 22rpx 0;
-  border-bottom: 1rpx solid $color-border;
-}
-
-.recordDot {
-  width: 14rpx;
-  height: 14rpx;
-  flex: 0 0 14rpx;
-  margin-top: 12rpx;
-  margin-right: 16rpx;
-  border-radius: 50%;
-  background: $color-text-tertiary;
-}
-
-.dot_direct {
-  background: $color-success;
-}
-
-.dot_partial {
-  background: $color-warning;
-}
-
-.dot_indirect {
-  background: $color-text-tertiary;
-}
-
-.dot_negative {
-  background: $color-error;
-}
-
-.recordCopy {
-  min-width: 0;
-  flex: 1;
-}
-
-.recordTitle,
-.recordMeta {
-  display: block;
-}
-
-.recordTitle {
-  color: $color-text-primary;
-  font-size: $type-sm;
-  font-weight: $font-weight-medium;
-  line-height: 1.5;
-}
-
-.recordMeta {
-  margin-top: 6rpx;
-  color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1.4;
-}
-
-.sheetEmpty {
-  display: block;
-  padding: 40rpx 0;
-  color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1.55;
 }
