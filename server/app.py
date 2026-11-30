@@ -49,6 +49,21 @@ from search_cache import (
 )
 from similarity_engine import apply_library_matches, match_library
 from track_library import TrackLibrary
+from geo_risk import (
+    CANDIDATE_CONFIG as OPEN_GEO_CONFIG,
+    build_backend_report as build_open_geo_backend_report,
+    run_open_geo_pipeline,
+)
+
+
+class OpenGeoProvider:
+    """Zero-API-key open geospatial multi-layer analyzer (Copernicus DEM + OSM + OSM Traces v0.6 + Nominatim)."""
+
+    provider_name = "open_geo"
+    model = OPEN_GEO_CONFIG.config_id
+    configured = True
+    api_key = ""
+
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_LOCATION = resolve_runtime_root(ROOT)
@@ -58,11 +73,13 @@ REPORTS = RUNTIME / "reports"
 AUDIT = RUNTIME / "audit"
 TRACK_LIBRARY_ROOT = RUNTIME / "track-library"
 SEARCH_CACHE_ROOT = RUNTIME / "search-cache"
+GEO_CACHE_ROOT = RUNTIME / "geo-cache"
+WEB_EVIDENCE_ROOT = ROOT / "server" / "web_evidence"
 EXAMPLES = ROOT / "server" / "examples"
 HOST = os.environ.get("TRAIL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TRAIL_PORT", "4180"))
 AI_MODE = os.environ.get("TRAIL_AI_MODE", "deepseek").strip().lower()
-MAX_BODY_BYTES = 9 * 1024 * 1024
+MAX_BODY_BYTES = 32 * 1024 * 1024
 MAX_AI_LOG_EVENTS = 120
 MAX_AI_LOG_STRING = 12000
 MAX_AI_LOG_PAYLOAD_BYTES = 120000
@@ -84,6 +101,7 @@ REDACTED_AI_FIELDS = {
 JOBS: Dict[str, Dict] = {}
 JOBS_LOCK = threading.Lock()
 MOCK_TRACKS: Dict[str, str] = {}
+OPEN_GEO = OpenGeoProvider()
 DEEPSEEK = (
     ArkDeepSeekClient()
     if os.environ.get("ARK_API_KEY", "").strip()
@@ -96,6 +114,8 @@ GEMINI = GeminiClient()
 TRACK_LIBRARY = TrackLibrary(TRACK_LIBRARY_ROOT)
 SEARCH_CACHE = EvidenceSearchCache(SEARCH_CACHE_ROOT)
 MODEL_PROVIDERS = {
+    "open-geo-v7": OPEN_GEO,
+    "open-geo": OPEN_GEO,
     "deepseek-v4-pro": DEEPSEEK,
     "deepseek-v4.1-flash": FLASH,
     "deepseek-v4-1-flash-260910": FLASH,
@@ -108,6 +128,7 @@ MODEL_PROVIDERS = {
     "gemini": GEMINI,
 }
 PUBLIC_MODEL_ALIASES = (
+    "open-geo-v7",
     "deepseek-v4.1-flash",
     "deepseek-v4-pro",
     "doubao-seed-2.1-pro",
@@ -430,6 +451,80 @@ def _match_private_library(search_packages: list) -> Dict:
     return match_library(search_packages, records, TRACK_LIBRARY.load_points)
 
 
+def _process_open_geo_job(job_id: str, job: Dict, content: str) -> None:
+    report_id = "rpt_" + uuid.uuid4().hex[:16]
+    _set_job(job_id, "parsing")
+    _append_ai_log(
+        job_id,
+        "stage",
+        "解析路线文件（Open-Geo v7 零爬虫引擎）",
+        {"file_name": job["file_name"], "size_chars": len(content), "model": OPEN_GEO.model},
+    )
+
+    def on_geo_event(kind: str, title: str, data: Dict) -> None:
+        stage_map = {
+            "geometry": "geometry_analyzing",
+            "dem": "evidence_searching",
+            "osm": "evidence_searching",
+            "osm_traces": "evidence_validating",
+            "nominatim": "evidence_validating",
+            "scoring": "report_building",
+        }
+        if kind in stage_map:
+            _set_job(job_id, stage_map[kind])
+        _append_ai_log(job_id, kind, title, data)
+
+    pipeline = run_open_geo_pipeline(
+        content=content,
+        file_name=job["file_name"],
+        cache_dir=str(GEO_CACHE_ROOT),
+        web_evidence_dir=str(WEB_EVIDENCE_ROOT),
+        cfg=OPEN_GEO_CONFIG,
+        event_callback=on_geo_event,
+    )
+    report = build_open_geo_backend_report(
+        track=pipeline["track"],
+        eval_res=pipeline["candidate"],
+        baseline_res=pipeline["baseline"],
+        report_id=report_id,
+        job_id=job_id,
+        delivery_version=DELIVERY_VERSION,
+        calibration_version=CALIBRATION_VERSION,
+    )
+    report["integrity"] = validate_report_integrity(report)
+    if report["integrity"]["status"] != "passed":
+        _append_ai_log(job_id, "error", "报告完整性校验失败", report["integrity"])
+        raise ValueError(
+            "报告完整性校验失败：{}".format(
+                ", ".join(item["code"] for item in report["integrity"]["violations"])
+            )
+        )
+    _set_job(job_id, "report_building")
+    report["provenance"]["generated_at"] = _now()
+    _write_json(REPORTS / (report_id + ".json"), report)
+    warning = None
+    if not pipeline["validity"]["osm_valid"] or not pipeline["validity"]["dem_valid"]:
+        warning = "部分外部地理图层不可用，已使用可用图层完成评估"
+    _set_job(
+        job_id,
+        "succeeded",
+        report_id=report_id,
+        report=report,
+        warning=warning,
+    )
+    _append_ai_log(
+        job_id,
+        "complete",
+        "Open-Geo v7 体检报告生成完成",
+        {
+            "report_id": report_id,
+            "scores": pipeline["candidate"]["scores"],
+            "validity": pipeline["validity"],
+            "warning": warning,
+        },
+    )
+
+
 def _process_job(job_id: str) -> None:
     try:
         with JOBS_LOCK:
@@ -438,6 +533,10 @@ def _process_job(job_id: str) -> None:
         ai_provider = MODEL_PROVIDERS.get(requested_model, DEEPSEEK)
         upload_path = Path(job["upload_path"])
         content = upload_path.read_text(encoding="utf-8")
+
+        if ai_provider is OPEN_GEO:
+            _process_open_geo_job(job_id, job, content)
+            return
 
         _set_job(job_id, "parsing")
         _append_ai_log(
@@ -1009,7 +1108,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self._error(
                 HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                 "INVALID_SIZE",
-                "请求为空或超过 9 MB",
+                "请求为空或超过 32 MB",
             )
             return
         try:
@@ -1208,7 +1307,11 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                         "报告完整性校验失败，未向前端发布。",
                     )
                 else:
-                    self._json(prepared)
+                    fmt = parse_qs(parsed.query).get("format", [""])[0].strip().lower()
+                    if fmt == "miniapp" and isinstance(prepared.get("miniapp_report"), dict):
+                        self._json(prepared["miniapp_report"])
+                    else:
+                        self._json(prepared)
             return
         if path.startswith("/api/mock-source/") and AI_MODE == "mock":
             body = (
@@ -1266,6 +1369,7 @@ def main() -> None:
     AUDIT.mkdir(parents=True, exist_ok=True)
     TRACK_LIBRARY_ROOT.mkdir(parents=True, exist_ok=True)
     SEARCH_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
+    GEO_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer((HOST, PORT), TrailRequestHandler)
     print("Trail True Graph running at http://{}:{}/".format(HOST, PORT))
     print(

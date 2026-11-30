@@ -7,6 +7,14 @@ export interface ImportedRouteFile {
   route: ParsedRoute
 }
 
+let pendingRawRouteContent = ''
+
+export const getPendingRawRouteContent = (): string => pendingRawRouteContent
+
+export const clearPendingRawRouteContent = (): void => {
+  pendingRawRouteContent = ''
+}
+
 export const chooseAndParseRoute = async (): Promise<ImportedRouteFile> => {
   if (process.env.TARO_ENV === 'h5') {
     throw new Error('Web 预览暂不支持本地文件读取，请使用“查看示例报告”体验完整流程')
@@ -21,6 +29,7 @@ export const chooseAndParseRoute = async (): Promise<ImportedRouteFile> => {
     const file = result.tempFiles[0]
     if (!file) throw new Error('未选择路线文件')
     const content = Taro.getFileSystemManager().readFileSync(file.path, 'utf8') as string
+    pendingRawRouteContent = content
     console.info('[RouteImport] file selected', { name: file.name, size: file.size })
     return {
       name: file.name,

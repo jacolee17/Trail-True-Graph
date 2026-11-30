@@ -2,17 +2,19 @@ import React, { useEffect, useState } from 'react'
 import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import type { ImportedRouteFile } from '@/services/routeImport'
+import { clearPendingRawRouteContent, getPendingRawRouteContent } from '@/services/routeImport'
+import { analyzeRouteWithOpenGeo, isOpenGeoBackendAvailable } from '@/services/openGeoApi'
 import { analyzeRoute } from '@/utils/routeAnalyzer'
 import { buildImportedReport } from '@/utils/riskEngine'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
 
 const steps = [
-  '解析路线与海拔',
-  '计算坡度与累计升降',
-  '按每 5 km 切段',
-  '匹配路线证据',
-  '生成风险结论'
+  '解析轨迹与 50m 前向断崖扫描',
+  'Copernicus DEM ±60m 地形核验',
+  'OSM 空间路网与下撤公路匹配',
+  'OSM 真人历史 GPS (L3) 近3年验证',
+  '生成三层解耦通险体检报告'
 ]
 
 const wait = (duration: number): Promise<void> =>
@@ -35,6 +37,35 @@ const AnalyzingPage: React.FC = () => {
         if (!imported?.route?.points?.length) throw new Error('没有待分析的路线，请返回重新选择')
         setFileSummary(`${imported.name} · ${imported.route.points.length} 个轨迹点`)
 
+        const rawContent = getPendingRawRouteContent()
+        if (rawContent && isOpenGeoBackendAvailable()) {
+          try {
+            const report = await analyzeRouteWithOpenGeo(
+              imported.name,
+              rawContent,
+              (percent) => {
+                if (isCancelled) return
+                const idx = percent < 25 ? 0 : percent < 45 ? 1 : percent < 65 ? 2 : percent < 85 ? 3 : 4
+                setActiveStep(idx)
+              }
+            )
+            if (isCancelled) return
+            setActiveStep(4)
+            setReport(report)
+            Taro.removeStorageSync('pendingRoute')
+            clearPendingRawRouteContent()
+            await wait(320)
+            if (!isCancelled) {
+              await Taro.redirectTo({ url: '/pages/report/index' })
+            }
+            return
+          } catch (backendError) {
+            console.warn('[AnalyzingPage] open-geo backend unavailable, falling back to local geometry', {
+              backendError
+            })
+          }
+        }
+
         for (let index = 0; index < 3; index += 1) {
           if (isCancelled) return
           setActiveStep(index)
@@ -50,6 +81,7 @@ const AnalyzingPage: React.FC = () => {
         const report = buildImportedReport(imported.route, analysis)
         setReport(report)
         Taro.removeStorageSync('pendingRoute')
+        clearPendingRawRouteContent()
         await wait(520)
         if (!isCancelled) {
           await Taro.redirectTo({ url: '/pages/report/index' })

@@ -205,8 +205,8 @@ def _parse_kml(root: ET.Element) -> Tuple[str, List[RoutePoint]]:
 def parse_route_xml(content: str, file_name: str) -> Tuple[str, List[RoutePoint]]:
     if not content.strip():
         raise ValueError("路线文件为空")
-    if len(content.encode("utf-8")) > 8 * 1024 * 1024:
-        raise ValueError("文件超过 8 MB，请先简化路线")
+    if len(content.encode("utf-8")) > 32 * 1024 * 1024:
+        raise ValueError("文件超过 32 MB，请先简化路线")
     try:
         root = ET.fromstring(content)
     except ET.ParseError as error:
@@ -225,8 +225,8 @@ def parse_route_xml(content: str, file_name: str) -> Tuple[str, List[RoutePoint]
 
     if len(points) < 2:
         raise ValueError("有效轨迹点少于 2 个，无法形成路线")
-    if len(points) > 50_000:
-        raise ValueError("轨迹点超过 50,000 个，请先简化路线")
+    if len(points) > 200_000:
+        raise ValueError("轨迹点超过 200,000 个，请先简化路线")
     return source_format + ":" + route_name, points
 
 

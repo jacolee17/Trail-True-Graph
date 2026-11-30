@@ -1,0 +1,355 @@
+"""Regression and integration tests for the open-geo v7 multi-layer risk engine."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "server"))
+
+import app  # noqa: E402
+from editorial_scoring import CALIBRATION_VERSION  # noqa: E402
+from geo_risk import (  # noqa: E402
+    BASELINE_CONFIG,
+    CANDIDATE_CONFIG,
+    build_backend_report,
+    build_miniapp_report,
+    evaluate_track,
+    parse_and_analyze_gpx,
+    parse_and_analyze_route_content,
+)
+from report_integrity import validate_report_integrity  # noqa: E402
+from route_engine import parse_route_xml  # noqa: E402
+
+
+class TestGeoRiskEngine(unittest.TestCase):
+    def _base_track(self):
+        return {
+            "file_name": "synthetic.gpx",
+            "track_name": "Synthetic Ridge",
+            "summary": {
+                "total_km": 10.0,
+                "gain_smooth_m": 900,
+                "loss_smooth_m": 900,
+                "gain_raw_m": 920,
+                "loss_raw_m": 920,
+                "ele_min_m": 1200.0,
+                "ele_max_m": 2100.0,
+                "grade_mean_pct": 14.0,
+                "grade_p95_pct": 25.0,
+                "grade_max_pct": 65.0,
+                "forward_50m_max_pct": 78.0,
+                "forward_cliff_event_count": 1,
+                "segment_step_km": 5.0,
+            },
+            "provenance": {
+                "has_trackpoint_timestamps": False,
+                "jump_anomalies": [],
+                "waypoint_count": 0,
+                "route_shape": "point_to_point",
+                "start_end_dist_m": 8000.0,
+                "cleaned_point_count": 1000,
+                "valid_ele_ratio": 1.0,
+                "median_point_spacing_m": 10.0,
+                "source_classification": "planned_or_stripped_route",
+            },
+            "waypoints": [],
+            "profile_points": [
+                {"distanceKm": 0.0, "distance_m": 0.0, "elevationM": 1200.0, "elevation_m": 1200.0},
+                {"distanceKm": 5.0, "distance_m": 5000.0, "elevationM": 1500.0, "elevation_m": 1500.0},
+                {"distanceKm": 10.0, "distance_m": 10000.0, "elevationM": 2100.0, "elevation_m": 2100.0},
+            ],
+            "segments": [
+                {
+                    "seg_idx": 0,
+                    "label": "0–5 km",
+                    "start_km": 0.0,
+                    "end_km": 5.0,
+                    "length_km": 5.0,
+                    "ele_min_m": 1200.0,
+                    "ele_max_m": 1500.0,
+                    "gain_smooth_m": 300,
+                    "loss_smooth_m": 100,
+                    "grade_mean_pct": 8.0,
+                    "grade_p95_pct": 14.0,
+                    "grade_max_pct": 20.0,
+                    "forward_50m_max_pct": 22.0,
+                    "forward_50m_max_vert_m": 11.0,
+                    "forward_cliff_events": [],
+                    "waypoints": [],
+                },
+                {
+                    "seg_idx": 1,
+                    "label": "5–10 km",
+                    "start_km": 5.0,
+                    "end_km": 10.0,
+                    "length_km": 5.0,
+                    "ele_min_m": 1500.0,
+                    "ele_max_m": 2100.0,
+                    "gain_smooth_m": 600,
+                    "loss_smooth_m": 200,
+                    "grade_mean_pct": 20.0,
+                    "grade_p95_pct": 42.0,
+                    "grade_max_pct": 65.0,
+                    "forward_50m_max_pct": 78.0,
+                    "forward_50m_max_vert_m": 39.0,
+                    "forward_cliff_events": [
+                        {
+                            "km": 7.4,
+                            "span_km": [7.35, 7.45],
+                            "span_m": 100,
+                            "ele_m": 1900.0,
+                            "forward_50m_grade_pct": 78.0,
+                            "vert_change_50m_m": -39.0,
+                            "direction": "前方陡降/断坎",
+                            "severity": "断崖/绝壁风险",
+                        }
+                    ],
+                    "waypoints": [],
+                },
+            ],
+        }
+
+    def test_forward_cliff_dominates_over_lateral_dem_cross_slope(self):
+        track = self._base_track()
+        dem = {
+            "valid": True,
+            "summary": {
+                "gpx_dem_ele_mae_m": 10.0,
+                "gpx_dem_ele_bias_m": 2.0,
+                "dem_cross_p90_pct": 60.0,
+                "dem_cross_max_pct": 110.0,
+            },
+            "by_segment": {
+                "0": {"dem_samples": 10, "dem_along_max_pct": 18.0, "dem_cross_p90_pct": 95.0, "dem_cross_max_pct": 110.0},
+                "1": {"dem_samples": 10, "dem_along_max_pct": 72.0, "dem_cross_p90_pct": 30.0, "dem_cross_max_pct": 35.0},
+            },
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.6, "max_bailout_drivable_km": 2.0, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.98, "off_osm_ratio": 0.02, "bailout_drivable_max_km": 0.4, "waterway_near_count": 0, "nearby_cliffs": []},
+                "1": {"osm_match_ratio": 0.15, "off_osm_ratio": 0.85, "bailout_drivable_max_km": 2.0, "waterway_near_count": 1, "nearby_cliffs": []},
+            },
+        }
+        web_ev = {
+            "valid": True,
+            "items": [],
+            "segment_notes": {
+                "early": {"start_km": 0.0, "end_km": 5.0, "corroboration": "strong", "latest_year": "2026"},
+                "late": {"start_km": 5.0, "end_km": 10.0, "corroboration": "weak", "latest_year": "—"},
+            },
+        }
+        res = evaluate_track(track, dem, osm, {"valid": False}, web_ev, CANDIDATE_CONFIG)
+        seg0, seg1 = res["segments"][0], res["segments"][1]
+
+        self.assertLess(seg0["terrain"]["score"], 4.0)
+        self.assertEqual(seg0["primary_badge"], "🟢")
+        self.assertTrue(seg1["terrain"]["has_forward_cliff"])
+        self.assertTrue(seg1["coupled_danger"])
+        self.assertGreaterEqual(seg1["route_hazard"]["score"], 8.4)
+        self.assertEqual(len(res["risk_zone_cards"]), 2)
+        self.assertEqual(len(res["km5_cards"]), 2)
+
+        # Also validate backend + miniapp report adapters pass integrity gates
+        base_res = evaluate_track(track, {"valid": False}, {"valid": False}, {"valid": False}, {"valid": False}, BASELINE_CONFIG)
+        backend_report = build_backend_report(
+            track=track,
+            eval_res=res,
+            baseline_res=base_res,
+            report_id="rpt_test_georisk",
+            job_id="job_test_georisk",
+            delivery_version=app.DELIVERY_VERSION,
+            calibration_version=CALIBRATION_VERSION,
+        )
+        integrity = validate_report_integrity(backend_report)
+        self.assertEqual(integrity["status"], "passed", integrity["violations"])
+        miniapp = backend_report["miniapp_report"]
+        self.assertEqual(len(miniapp["viewAZones"]), 2)
+        self.assertEqual(len(miniapp["fixedDistanceSegments"]), 2)
+
+    def test_seasonal_closure_is_warning_only_zero_score_impact(self):
+        track = self._base_track()
+        dem = {
+            "valid": True,
+            "summary": {"gpx_dem_ele_mae_m": 10.0, "gpx_dem_ele_bias_m": 0.0, "dem_cross_p90_pct": 25.0, "dem_cross_max_pct": 30.0},
+            "by_segment": {
+                "0": {"dem_samples": 10, "dem_along_max_pct": 18.0, "dem_cross_p90_pct": 20.0, "dem_cross_max_pct": 25.0},
+                "1": {"dem_samples": 10, "dem_along_max_pct": 72.0, "dem_cross_p90_pct": 30.0, "dem_cross_max_pct": 35.0},
+            },
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.6, "max_bailout_drivable_km": 2.0, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.98, "off_osm_ratio": 0.02, "bailout_drivable_max_km": 0.4, "waterway_near_count": 0, "nearby_cliffs": []},
+                "1": {"osm_match_ratio": 0.15, "off_osm_ratio": 0.85, "bailout_drivable_max_km": 2.0, "waterway_near_count": 1, "nearby_cliffs": []},
+            },
+        }
+        web_closure = {
+            "valid": True,
+            "items": [],
+            "segment_notes": {
+                "s0": {"start_km": 0.0, "end_km": 5.0, "corroboration": "negative", "latest_year": "2026", "note": "冬季大雪封山且管控"},
+            },
+        }
+        res_clean = evaluate_track(track, dem, osm, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG)
+        res_closed = evaluate_track(track, dem, osm, {"valid": False}, web_closure, CANDIDATE_CONFIG)
+        self.assertEqual(res_clean["segments"][0]["route_hazard"]["score"], res_closed["segments"][0]["route_hazard"]["score"])
+        self.assertEqual(res_clean["scores"]["primary_hazard_risk"], res_closed["scores"]["primary_hazard_risk"])
+        self.assertEqual(len(res_closed["risk_zone_cards"][0]["seasonal_warnings"]), 1)
+        self.assertTrue(any("封山/管控 Warning" in a for a in res_closed["hard_alerts"]))
+
+    def test_real_traces_strong_positive_weak_negative(self):
+        track = self._base_track()
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.5, "max_bailout_drivable_km": 2.0, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.45, "off_osm_ratio": 0.55, "bailout_drivable_max_km": 2.0, "waterway_near_count": 0, "nearby_cliffs": []},
+                "1": {"osm_match_ratio": 0.45, "off_osm_ratio": 0.55, "bailout_drivable_max_km": 2.0, "waterway_near_count": 0, "nearby_cliffs": []},
+            },
+        }
+        res_no_trace = evaluate_track(track, {"valid": False}, osm, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG, osm_traces={"valid": False})
+        traces_recent = {
+            "valid": True,
+            "summary": {"overall_trace_coverage_pct": 40.0, "matched_distinct_traces": 3, "matched_recent_3y_traces": 3, "latest_verified_year": 2025},
+            "by_segment": {
+                "0": {
+                    "trace_coverage_ratio": 0.85, "trace_coverage_pct": 85.0, "distinct_trace_count": 3, "continuous_pass_count": 1,
+                    "recent_3y_coverage_ratio": 0.85, "recent_3y_coverage_pct": 85.0, "recent_3y_trace_count": 3, "recent_3y_continuous_count": 1,
+                    "latest_year": 2025, "has_anonymous_point_cloud": False,
+                },
+                "1": {
+                    "trace_coverage_ratio": 0.0, "trace_coverage_pct": 0.0, "distinct_trace_count": 0, "continuous_pass_count": 0,
+                    "recent_3y_coverage_ratio": 0.0, "recent_3y_coverage_pct": 0.0, "recent_3y_trace_count": 0, "recent_3y_continuous_count": 0,
+                    "latest_year": None, "has_anonymous_point_cloud": False,
+                },
+            },
+        }
+        res_with_recent = evaluate_track(track, {"valid": False}, osm, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG, osm_traces=traces_recent)
+        self.assertEqual(res_no_trace["segments"][1]["route_hazard"]["score"], res_with_recent["segments"][1]["route_hazard"]["score"])
+        self.assertLess(res_with_recent["segments"][0]["route_hazard"]["score"], res_no_trace["segments"][0]["route_hazard"]["score"])
+        self.assertGreater(res_with_recent["segments"][0]["route_hazard"]["recent_trace_discount"], 1.0)
+
+        # Single recent trace or undated anonymous cloud -> 0.0 discount
+        traces_unqual = {
+            "valid": True,
+            "summary": {"overall_trace_coverage_pct": 80.0, "matched_distinct_traces": 5, "matched_recent_3y_traces": 1, "latest_verified_year": 2025},
+            "by_segment": {
+                "0": {
+                    "trace_coverage_ratio": 0.90, "trace_coverage_pct": 90.0, "distinct_trace_count": 5, "continuous_pass_count": 2,
+                    "recent_3y_coverage_ratio": 0.60, "recent_3y_coverage_pct": 60.0, "recent_3y_trace_count": 1, "recent_3y_continuous_count": 1,
+                    "latest_year": 2025, "has_anonymous_point_cloud": False,
+                },
+                "1": {
+                    "trace_coverage_ratio": 0.80, "trace_coverage_pct": 80.0, "distinct_trace_count": 0, "continuous_pass_count": 0,
+                    "recent_3y_coverage_ratio": 0.0, "recent_3y_coverage_pct": 0.0, "recent_3y_trace_count": 0, "recent_3y_continuous_count": 0,
+                    "latest_year": None, "has_anonymous_point_cloud": True,
+                },
+            },
+        }
+        res_unqual = evaluate_track(track, {"valid": False}, osm, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG, osm_traces=traces_unqual)
+        self.assertEqual(res_unqual["segments"][0]["route_hazard"]["recent_trace_discount"], 0.0)
+        self.assertEqual(res_unqual["segments"][1]["route_hazard"]["recent_trace_discount"], 0.0)
+
+    def test_real_three_gpx_tracks_parse_and_gain_consistency(self):
+        tracks = [
+            ("北京香山sn线.gpx", 16.0, 16.5, False),
+            ("鹏越野-麻田岭-东甸子梁越野B队.gpx", 38.5, 39.5, False),
+            ("伊犁哈萨克自治州徒步20260610094727.gpx", 55.0, 56.5, True),
+        ]
+        for fname, min_km, max_km, expect_ts in tracks:
+            path = ROOT / "tests" / fname
+            if not path.is_file():
+                self.skipTest(f"{fname} not present")
+            trk = parse_and_analyze_gpx(str(path), CANDIDATE_CONFIG)
+            self.assertGreaterEqual(trk["summary"]["total_km"], min_km)
+            self.assertLessEqual(trk["summary"]["total_km"], max_km)
+            self.assertEqual(trk["provenance"]["has_trackpoint_timestamps"], expect_ts)
+            seg_sum = sum(s["gain_smooth_m"] for s in trk["segments"])
+            self.assertLess(abs(trk["summary"]["gain_smooth_m"] - seg_sum), 80)
+
+        # Ensure route_engine.parse_route_xml also accepts the 15MB / 58k-point Ili GPX
+        ili_path = ROOT / "tests" / "伊犁哈萨克自治州徒步20260610094727.gpx"
+        if ili_path.is_file():
+            name, pts = parse_route_xml(ili_path.read_text(encoding="utf-8"), ili_path.name)
+            self.assertTrue(name.startswith("gpx:"))
+            self.assertGreater(len(pts), 50_000)
+
+    def test_http_api_open_geo_v7_job_and_miniapp_format(self):
+        sample_gpx = (ROOT / "tests" / "fixtures" / "sample-route.gpx").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            mock_dem = {"valid": True, "summary": {"gpx_dem_ele_mae_m": 8.0, "gpx_dem_ele_bias_m": 1.0, "dem_cross_max_pct": 28.0}, "by_segment": {}}
+            mock_osm = {"valid": True, "mirror_used": "mock", "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.9, "max_bailout_drivable_km": 0.5, "top_anchored_pois": []}, "by_segment": {}}
+            mock_traces = {"valid": True, "summary": {"overall_trace_coverage_pct": 0.0, "matched_distinct_traces": 0, "matched_recent_3y_traces": 0, "overall_recent_3y_coverage_pct": 0.0, "latest_verified_year": None}, "by_segment": {}}
+            mock_nom = {"valid": True, "anchors": [{"label": "起点", "km": 0.0, "name": "示例山口"}]}
+
+            with (
+                patch.object(app, "UPLOADS", tmp / "uploads"),
+                patch.object(app, "REPORTS", tmp / "reports"),
+                patch.object(app, "AUDIT", tmp / "audit"),
+                patch.object(app, "GEO_CACHE_ROOT", tmp / "geo-cache"),
+                patch("geo_risk.report_adapter.enrich_with_dem", return_value=mock_dem),
+                patch("geo_risk.report_adapter.enrich_with_osm", return_value=mock_osm),
+                patch("geo_risk.report_adapter.enrich_with_osm_traces", return_value=mock_traces),
+                patch("geo_risk.report_adapter.enrich_with_nominatim", return_value=mock_nom),
+            ):
+                server = ThreadingHTTPServer(("127.0.0.1", 0), app.TrailRequestHandler)
+                port = server.server_address[1]
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/analyze",
+                        data=json.dumps({
+                            "file_name": "sample-route.gpx",
+                            "content": sample_gpx,
+                            "model": "open-geo-v7",
+                        }).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        self.assertEqual(resp.status, 202)
+                        job = json.loads(resp.read().decode("utf-8"))
+
+                    report_id = None
+                    for _ in range(50):
+                        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/jobs/{job['job_id']}", timeout=10) as r:
+                            status_obj = json.loads(r.read().decode("utf-8"))
+                        if status_obj["status"] == "succeeded":
+                            report_id = status_obj["report_id"]
+                            break
+                        self.assertNotEqual(status_obj["status"], "failed", status_obj)
+                        time.sleep(0.05)
+                    self.assertIsNotNone(report_id)
+
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/reports/{report_id}", timeout=10) as r:
+                        full_report = json.loads(r.read().decode("utf-8"))
+                    self.assertEqual(full_report["integrity"]["status"], "passed")
+                    self.assertEqual(full_report["geo_risk"]["config_id"], CANDIDATE_CONFIG.config_id)
+
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/reports/{report_id}?format=miniapp", timeout=10) as r:
+                        miniapp = json.loads(r.read().decode("utf-8"))
+                    self.assertEqual(miniapp["engineVersion"], CANDIDATE_CONFIG.config_id)
+                    self.assertTrue(len(miniapp["viewAZones"]) >= 1)
+                    self.assertTrue(len(miniapp["profilePoints"]) >= 2)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

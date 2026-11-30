@@ -12,11 +12,14 @@ const ReportPage: React.FC = () => {
 
   const topRisk = report.riskSegments[0]
   const activeSegmentId =
-    selectedSegmentId || topRisk?.id || report.fixedDistanceSegments[0]?.id
+    selectedSegmentId || topRisk?.id || report.viewAZones?.[0]?.id || report.fixedDistanceSegments[0]?.id
 
   const metaParts = [`${report.distanceKm} km`]
   if (report.ascentM !== undefined) {
     metaParts.push(`累计爬升 ${report.ascentM.toLocaleString()} m`)
+  }
+  if (report.eleMaxM !== undefined) {
+    metaParts.push(`最高海拔 ${Math.round(report.eleMaxM).toLocaleString()} m`)
   }
 
   return (
@@ -35,10 +38,22 @@ const ReportPage: React.FC = () => {
         <Text className={styles.conclusionText}>{report.conclusion || report.overallLevel}</Text>
       </View>
 
+      {report.hardAlerts && report.hardAlerts.length > 0 && (
+        <View className={styles.hardAlertsCard}>
+          <Text className={styles.hardAlertsTitle}>独立预警 · 不计入地形/通险分</Text>
+          {report.hardAlerts.map((alert, index) => (
+            <Text key={index} className={styles.hardAlertItem}>
+              {alert}
+            </Text>
+          ))}
+        </View>
+      )}
+
       <View className={styles.workbenchSection}>
         <ElevationProfileWorkbench
           distanceKm={report.distanceKm}
           segments={report.fixedDistanceSegments}
+          viewAZones={report.viewAZones}
           profilePoints={report.profilePoints}
           selectedSegmentId={activeSegmentId}
           onSelectSegment={(segment) => selectSegment(segment.id)}

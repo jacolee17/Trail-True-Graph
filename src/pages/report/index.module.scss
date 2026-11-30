@@ -76,6 +76,30 @@ $type-lg: 62rpx;
   font-weight: $font-weight-medium;
 }
 
+.hardAlertsCard {
+  margin-bottom: $space-lg;
+  padding: $space-md;
+  border-left: 6rpx solid $color-error;
+  border-radius: $radius-md;
+  background: rgba(166, 75, 66, 0.07);
+}
+
+.hardAlertsTitle {
+  display: block;
+  color: $color-error;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1.4;
+}
+
+.hardAlertItem {
+  display: block;
+  margin-top: $space-sm;
+  color: $color-text-primary;
+  font-size: $type-sm;
+  line-height: $line-height-normal;
+}
+
 .workbenchSection {
   margin-top: $space-lg;
 }

@@ -8,6 +8,7 @@ import styles from './index.module.scss'
 interface ElevationProfileWorkbenchProps {
   distanceKm: number
   segments: RouteSegment[]
+  viewAZones?: RouteSegment[]
   profilePoints?: ProfilePoint[]
   selectedSegmentId?: string
   onSelectSegment: (segment: RouteSegment) => void
@@ -101,7 +102,9 @@ const mergeSegmentsByRisk = (segments: RouteSegment[]): RouteSegment[] => {
   const merged: RouteSegment[] = []
   segments.forEach((seg) => {
     const prev = merged[merged.length - 1]
-    if (prev && prev.road.tone === seg.road.tone) {
+    const prevKey = prev?.zoneKey ?? prev?.road.tone
+    const segKey = seg.zoneKey ?? seg.road.tone
+    if (prev && prevKey === segKey) {
       const seen = new Set(prev.evidence.map((e) => e.summary))
       const combinedEvidence = [...prev.evidence]
       seg.evidence.forEach((ev) => {
@@ -148,11 +151,22 @@ const mergeSegmentsByRisk = (segments: RouteSegment[]): RouteSegment[] => {
 const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   distanceKm,
   segments,
+  viewAZones,
   profilePoints,
   selectedSegmentId,
   onSelectSegment
 }) => {
-  const riskZones = useMemo(() => mergeSegmentsByRisk(segments), [segments])
+  const [viewMode, setViewMode] = useState<'zone' | 'km5'>('zone')
+  const hasDualViews = Boolean(viewAZones && viewAZones.length > 0 && segments.length > 0)
+  const riskZones = useMemo(() => {
+    if (viewMode === 'km5' && segments.length > 0) {
+      return segments
+    }
+    if (viewAZones && viewAZones.length > 0) {
+      return viewAZones
+    }
+    return mergeSegmentsByRisk(segments)
+  }, [segments, viewAZones, viewMode])
 
   const totalKm = useMemo(() => {
     const segMax = riskZones.reduce((max, seg) => Math.max(max, seg.endKm), 0)
@@ -204,15 +218,16 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   const selectedSegment = useMemo(() => {
     const direct = riskZones.find((seg) => seg.id === selectedSegmentId)
     if (direct) return direct
-    const rawSeg = segments.find((seg) => seg.id === selectedSegmentId)
-    if (rawSeg) {
-      const containing = riskZones.find(
-        (zone) => rawSeg.startKm >= zone.startKm && rawSeg.endKm <= zone.endKm
+    const otherPool = viewMode === 'km5' ? (viewAZones || []) : segments
+    const matchedOther = otherPool.find((seg) => seg.id === selectedSegmentId)
+    if (matchedOther) {
+      const overlapping = riskZones.find(
+        (zone) => zone.endKm > matchedOther.startKm && zone.startKm < matchedOther.endKm
       )
-      if (containing) return containing
+      if (overlapping) return overlapping
     }
     return riskZones[0]
-  }, [riskZones, segments, selectedSegmentId])
+  }, [riskZones, segments, selectedSegmentId, viewAZones, viewMode])
 
   const segmentToneAtKm = useCallback(
     (km: number): RiskTone => {
@@ -486,9 +501,17 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
   const metricLine = selectedSegment
     ? [
-        `最大坡度 ${selectedSegment.maxSlopePercent === undefined ? '未知' : `${selectedSegment.maxSlopePercent}%`}`,
+        selectedSegment.forward50mMaxPct !== undefined
+          ? `前进50m最大坡 ${selectedSegment.forward50mMaxPct}%`
+          : `最大坡度 ${selectedSegment.maxSlopePercent === undefined ? '未知' : `${selectedSegment.maxSlopePercent}%`}`,
         `爬升 ${selectedSegment.ascentM === undefined ? '未知' : `${selectedSegment.ascentM} m`}`,
-        `下降 ${selectedSegment.descentM === undefined ? '未知' : `${selectedSegment.descentM} m`}`
+        `下降 ${selectedSegment.descentM === undefined ? '未知' : `${selectedSegment.descentM} m`}`,
+        ...(selectedSegment.osmMatchPct !== undefined && selectedSegment.osmMatchPct !== null
+          ? [`OSM ${Math.round(selectedSegment.osmMatchPct)}%`]
+          : []),
+        ...(selectedSegment.bailoutKm !== undefined && selectedSegment.bailoutKm !== null
+          ? [`最近公路 ${selectedSegment.bailoutKm} km`]
+          : [])
       ].join(' · ')
     : ''
 
@@ -595,15 +618,57 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             }}
           />
         </View>
+
+        {hasDualViews && (
+          <View className={styles.viewSwitchRow}>
+            <View className={styles.viewSwitchTabs}>
+              <Text
+                className={classnames(
+                  styles.viewSwitchTab,
+                  viewMode === 'zone' && styles.viewSwitchTabActive
+                )}
+                onClick={() => setViewMode('zone')}
+              >
+                视图A · 按通险切段
+              </Text>
+              <Text
+                className={classnames(
+                  styles.viewSwitchTab,
+                  viewMode === 'km5' && styles.viewSwitchTabActive
+                )}
+                onClick={() => setViewMode('km5')}
+              >
+                视图B · 每5km
+              </Text>
+            </View>
+            <Text className={styles.viewSwitchMeta}>共 {riskZones.length} 段</Text>
+          </View>
+        )}
       </View>
 
       {selectedSegment && (
         <View className={styles.detailCard}>
-          <Text className={styles.detailRange}>{selectedSegment.label}</Text>
+          <Text className={styles.detailRange}>
+            {selectedSegment.anchorTitle
+              ? `${selectedSegment.label} · ${selectedSegment.anchorTitle}`
+              : selectedSegment.label}
+          </Text>
           <View className={styles.detailBadgeWrap}>
             <Text className={classnames(styles.detailBadge, styles[selectedSegment.road.tone])}>
               {selectedSegment.road.level}
+              {selectedSegment.hazardScore !== undefined ? ` ${selectedSegment.hazardScore}` : ''}
             </Text>
+            {selectedSegment.relativePhysical && (
+              <Text
+                className={classnames(
+                  styles.physTag,
+                  styles[`phys_${selectedSegment.relativePhysical.color}`]
+                )}
+              >
+                {selectedSegment.relativePhysical.emoji} {selectedSegment.relativePhysical.tier}{' '}
+                {selectedSegment.relativePhysical.ratio}×
+              </Text>
+            )}
           </View>
 
           <Text className={styles.detailConclusion}>{selectedSegment.conclusion}</Text>

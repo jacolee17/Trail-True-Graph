@@ -4,6 +4,29 @@
 
 ---
 
+## 2026-11-30 — 接入 Open-Geo v7 零爬虫多图层风控引擎 & 3 条实测轨迹黄金分割 UI/UX 验证
+
+### 后端与算法升级（按「两步路轨迹数据抓取调研」`track-risk-mvp` v7 方案）
+- **零爬虫多图层风控引擎**（[`server/geo_risk/`](../../server/geo_risk/__init__.py)）：
+  - **GPX/KML 溯源体检与前向断崖扫描**（[`gpx_parser.py`](../../server/geo_risk/gpx_parser.py)）：统一 25m 等距重采样与 3m 死区平滑累爬、50m 前向急坎/断崖扫描、100m 坡度分位数、时间戳/心率/跳点溯源体检、路标里程投影，并放宽单文件上限至 `32 MB` / `200,000` 点以支持长线多日 COROS 实测轨迹（如 15 MB / 58,316 点伊犁长线）。
+  - **开源地理空间图层**（[`geo_layers.py`](../../server/geo_risk/geo_layers.py)）：接入 Copernicus DEM（Open-Meteo ±60m 横切侧坡与海拔 MAE 核验）、OSM Overpass `out geom`（空间路网贴合、最近可通车公路下撤距离、水系、350m 崖壁节点与地标锚点）、OSM Public GPS Traces API v0.6（L3 真人历史 GPS 点云分片拉取，严格隔离实名/带年份独立轨迹与无年份匿名点云）、Nominatim 坐标逆地理编码（零文件名猜测）与本地磁盘缓存（`.runtime/geo-cache`）。
+  - **三层正交解耦评分模型**（[`scorer.py`](../../server/geo_risk/scorer.py)，`candidate-recent3y-discount-v7`）：
+    1. **① 主风险：固有通险度 (`route_hazard`)**：由路况找路 × 前进地形（48% 前向50m断崖 + 40% 100m持续坡度 + 12% DEM侧坡辅助 + OSM崖壁）驱动，严格作为主评级与视图 A 切分依据；仅当近 3 年（`≥2024`）有 `≥2` 条独立真人 GPS 轨迹重合 `≥35%` 时触发降险（最高 `-2.0`），单条/老轨迹/匿名点云/0% 匹配降分与扣分均严格为 `0.0`。
+    2. **② 相对体能层 (`relative_physical`)**：基于 ITRA/Naismith 等效做功输出相对全程均值的四色三角提示（`🔺`/`⚠️`/`🔼`/`🔽`），不计入主通险分。
+    3. **③ 封山管控 & 季节错配 Warning**：严格 `0.0` 影响地形/通险分，仅作独立预警输出。
+- **HTTP API 与报告适配**（[`server/app.py`](../../server/app.py)、[`server/geo_risk/report_adapter.py`](../../server/geo_risk/report_adapter.py)）：
+  - 在 `MODEL_PROVIDERS` 注册零密钥模型 `open-geo-v7`（并在 [`prototype/core-mobile-flow.html`](../../prototype/core-mobile-flow.html) 模型菜单暴露选项），输出通过 `validate_report_integrity` 校验的完整报告，同时支持 `GET /api/reports/<id>?format=miniapp` 直出黄金分割小程序结构。
+
+### 前端 UI/UX 同步（保持黄金分割视觉规范）
+- **Taro 小程序/H5 报告页与剖面工作台**（[`src/types/route.ts`](../../src/types/route.ts)、[`src/pages/report/index.tsx`](../../src/pages/report/index.tsx)、[`src/components/ElevationProfileWorkbench/index.tsx`](../../src/components/ElevationProfileWorkbench/index.tsx)）：
+  - 保留 `24/38/62rpx` 黄金分割字号、`16/26/42rpx` 三级间距与低饱和哑光山林灰绿配色；支持视图 A（按通险等级合并且区分 `🔴`/`🔴🔴`）与视图 B（每 5km 切片）切换、分段地标锚点、相对体能三角标、独立预警卡及 L3 真人 GPS / 前向断崖 / OSM / L1 旁证圆点列表。
+  - 新增 [`src/services/openGeoApi.ts`](../../src/services/openGeoApi.ts) 接入后端 `open-geo-v7` 接口，离线时自动降级本地几何分析。
+
+### 测试与实测验证
+- 新增 [`tests/test_geo_risk_engine.py`](../../tests/test_geo_risk_engine.py)（全量 `128/128` 单测通过）与端到端实测脚本 [`scripts/run_open_geo_analysis.py`](../../scripts/run_open_geo_analysis.py)、黄金分割预览导出器 [`scripts/export_golden_ui_preview.py`](../../scripts/export_golden_ui_preview.py)。
+
+---
+
 ## 2026-11-30 — 微信小程序报告页设计系统收敛（黄金分割字号/间距 + 风险区间剖面 + 极简细节）
 
 ### 交互与视觉收敛（`6f6b2bd` → `98cc2a1`）
