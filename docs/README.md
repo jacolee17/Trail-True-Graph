@@ -8,6 +8,7 @@
 | --- | --- |
 | [`prd/`](./prd/README.md) | 产品需求文档（PRD）、功能范围与交互说明 |
 | [`changelog/`](./changelog/CHANGELOG.md) | 每次迭代与重要改动的修改记录（Changelog） |
+| [`ui-backups/`](./ui-backups/) | 里程碑 UI 版本源码与交互预览快照备份 |
 | [`debug-records/`](./debug-records/) | 线上/本地问题排查过程与根因复盘记录 |
 | [`superpowers/specs/`](./superpowers/specs/) | 历史技术与交互设计规格文档 |
 | [`superpowers/plans/`](./superpowers/plans/) | 分阶段实施计划文档 |

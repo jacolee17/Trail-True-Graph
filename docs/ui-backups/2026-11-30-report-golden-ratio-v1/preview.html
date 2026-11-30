@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trail-True-Graph 小程序版预览（黄金分割字号版）</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* 严格 3 档黄金分割字号：12px / 19px / 31px (1 : 1.618 : 2.618) */
+    .t-sm { font-size: 12px; }
+    .t-md { font-size: 19px; }
+    .t-lg { font-size: 31px; }
+
+    .mp-shell {
+      width: 100%;
+      max-width: 393px;
+      border-radius: 30px;
+      overflow: hidden;
+      background: #f3f5f1;
+      color: #1d2924;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.16);
+      border: 1px solid var(--border, #dfe5e1);
+      position: relative;
+    }
+    .mp-nav {
+      background: #f3f5f1;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid #e6ebe7;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .mp-capsule {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid rgba(29, 41, 36, 0.14);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.72);
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+      color: #1d2924;
+      gap: 8px;
+    }
+    .mp-scroll {
+      height: 700px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #f3f5f1;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .track-entry {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding-bottom: 3px;
+      border-bottom: 1px solid #7f8b85;
+      color: #52615a;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .minimap-window {
+      position: absolute;
+      top: -2px;
+      height: 52px;
+      border: 2px solid #28483d;
+      border-radius: 6px;
+      background: rgba(40, 72, 61, 0.12);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .badge-safe { color: #4d7d66; background: rgba(77, 125, 102, 0.11); }
+    .badge-caution { color: #826227; background: rgba(181, 139, 60, 0.12); }
+    .badge-uncertain { color: #bc6c4d; background: rgba(188, 108, 77, 0.12); }
+    .badge-critical { color: #a64b42; background: rgba(166, 75, 66, 0.11); }
+    .badge-unknown { color: #6d726e; background: #edf1ed; }
+    .sheet-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      display: none;
+    }
+    .sheet-layer.open { display: block; }
+    .sheet-panel {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 58%;
+      background: #f3f5f1;
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -13px 34px rgba(29, 41, 36, 0.18);
+      display: flex;
+      flex-direction: column;
+      padding: 8px 20px 20px;
+      transition: height 0.25s ease;
+    }
+    .sheet-panel.expanded { height: 88%; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 py-5 flex flex-col lg:flex-row items-start justify-center gap-6">
+    <div class="w-full lg:w-64 shrink-0 space-y-3 text-xs">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+        <div class="font-semibold text-[var(--foreground)]">本次更新要点</div>
+        <ul class="list-disc pl-4 space-y-1.5 text-[var(--muted-foreground)] leading-relaxed">
+          <li><strong>去掉导航条后白色留白</strong>：Minimap 直接落在 <code>#f3f5f1</code> 底板上，不再包白底。</li>
+          <li><strong>证据标签口语化</strong>：改为「有人走通 / 仅过局部 / 周边参考 / 中断/无记录」。</li>
+          <li><strong>黄金分割三级字号</strong>：全页严格统一为 <code>12px</code> / <code>19px</code> / <code>31px</code>（<code>1 : 1.618 : 2.618</code>），「高风险」放大至 <code>31px</code>。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="w-full flex justify-center">
+      <div class="mp-shell">
+        <div class="mp-nav">
+          <span class="t-md text-[#1d2924] w-12 leading-none">‹</span>
+          <span class="t-sm font-semibold text-[#1d2924]">Trail Intelligence</span>
+          <span class="mp-capsule" aria-hidden="true"><span>•••</span><span class="opacity-30">|</span><span>◎</span></span>
+        </div>
+
+        <div id="mp-body" class="mp-scroll no-scrollbar"></div>
+
+        <div id="sheet-layer" class="sheet-layer">
+          <div id="sheet-scrim" class="absolute inset-0 bg-[#1d2924]/25"></div>
+          <div id="sheet-panel" class="sheet-panel">
+            <button id="sheet-handle" type="button" class="w-full py-2 flex justify-center cursor-pointer" aria-label="展开或收起">
+              <span class="w-9 h-1 rounded-full bg-[#dfe5e1]"></span>
+            </button>
+            <div class="flex items-center justify-between mb-2">
+              <strong class="t-md font-semibold text-[#1d2924]">轨迹证据</strong>
+              <button id="sheet-close" type="button" class="w-7 h-7 t-md leading-none text-[#7f8b85]">×</button>
+            </div>
+            <div class="mt-1 mb-1 t-sm font-semibold text-[#52615a]">公开来源与分段证据</div>
+            <div id="sheet-records" class="flex-1 overflow-y-auto no-scrollbar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TONE_COLOR = { safe: '#4d7d66', caution: '#b58b3c', uncertain: '#bc6c4d', critical: '#a64b42', unknown: '#6d726e' };
+    const TONE_BG = { safe: 'rgba(77,125,102,0.08)', caution: 'rgba(181,139,60,0.09)', uncertain: 'rgba(188,108,77,0.10)', critical: 'rgba(166,75,66,0.12)', unknown: 'rgba(109,114,110,0.08)' };
+    const TONE_BG_ACTIVE = { safe: 'rgba(77,125,102,0.17)', caution: 'rgba(181,139,60,0.19)', uncertain: 'rgba(188,108,77,0.20)', critical: 'rgba(166,75,66,0.22)', unknown: 'rgba(109,114,110,0.16)' };
+    const DOT_COLOR = { direct: '#4d7d66', partial: '#b58b3c', indirect: '#6d726e', negative: '#a64b42' };
+
+    const rawSegments = [
+      { id: 's0', label: '0–5 km', startKm: 0, endKm: 5, ascentM: 260, descentM: 185, maxSlopePercent: 23, priority: 1, road: { level: '成熟', tone: 'safe' }, conclusion: '有连续通过证据，地形与体能压力可控。', evidence: [{ type: 'direct', summary: '2024 年 2 条完整重合轨迹' }] },
+      { id: 's1', label: '5–10 km', startKm: 5, endKm: 10, ascentM: 300, descentM: 230, maxSlopePercent: 28, priority: 2, road: { level: '基本可通', tone: 'safe' }, conclusion: '路况基本明确，局部坡度需要谨慎。', evidence: [{ type: 'direct', summary: '2024 年 2 条完整重合轨迹' }, { type: 'partial', summary: '关键山口有到达记录' }] },
+      { id: 's2', label: '10–15 km', startKm: 10, endKm: 15, ascentM: 340, descentM: 275, maxSlopePercent: 33, priority: 3, road: { level: '状态不确定', tone: 'caution' }, conclusion: '轨迹年份偏旧，需要补充近期证据。', evidence: [{ type: 'partial', summary: '关键山口有到达记录' }, { type: 'negative', summary: '最近两年没有完整通过记录' }] },
+      { id: 's3', label: '15–20 km', startKm: 15, endKm: 20, ascentM: 380, descentM: 320, maxSlopePercent: 38, priority: 4, road: { level: '路线不确定', tone: 'uncertain' }, conclusion: '路线连续性不足，迷路风险高。', evidence: [{ type: 'negative', summary: '18.4 km 附近出现轨迹断点' }, { type: 'partial', summary: '关键山口有到达记录' }] },
+      { id: 's4', label: '20–25 km', startKm: 20, endKm: 25, ascentM: 420, descentM: 365, maxSlopePercent: 43, priority: 5, road: { level: '重点未知', tone: 'critical' }, conclusion: '无路证据与恶劣地形叠加，是全程最高优先级风险。', evidence: [{ type: 'negative', summary: '21.2 km 多条轨迹集中终止，没有形成连续通过。' }, { type: 'negative', summary: '最近三年无完整通过记录，旧轨迹不能证明当前可通。' }, { type: 'indirect', summary: '附近山脊存在其他路线，但不验证目标连接段。' }] },
+      { id: 's5', label: '25–30 km', startKm: 25, endKm: 30, ascentM: 460, descentM: 410, maxSlopePercent: 28, priority: 2, road: { level: '基本可通', tone: 'caution' }, conclusion: '路迹重新出现，但后程下降和疲劳压力偏高。', evidence: [{ type: 'direct', summary: '2024 年 2 条完整重合轨迹' }] },
+      { id: 's6', label: '30–32.6 km', startKm: 30, endKm: 32.6, ascentM: 500, descentM: 433, maxSlopePercent: 23, priority: 1, road: { level: '成熟', tone: 'safe' }, conclusion: '出口方向明确，注意后程疲劳。', evidence: [{ type: 'direct', summary: '2024 年 2 条完整重合轨迹' }] }
+    ];
+
+    // 按连续风险等级合并剖面分段（相同风险相邻合并）
+    const segments = rawSegments.reduce((acc, seg) => {
+      const prev = acc[acc.length - 1];
+      if (prev && prev.road.tone === seg.road.tone) {
+        const seen = new Set(prev.evidence.map(e => e.summary));
+        const mergedEvidence = [...prev.evidence, ...seg.evidence.filter(e => !seen.has(e.summary))];
+        acc[acc.length - 1] = {
+          ...prev,
+          endKm: seg.endKm,
+          label: `${prev.startKm}–${seg.endKm} km`,
+          ascentM: prev.ascentM + seg.ascentM,
+          descentM: prev.descentM + seg.descentM,
+          maxSlopePercent: Math.max(prev.maxSlopePercent, seg.maxSlopePercent),
+          road: seg.priority >= prev.priority ? seg.road : prev.road,
+          conclusion: seg.priority >= prev.priority ? seg.conclusion : prev.conclusion,
+          evidence: mergedEvidence,
+          priority: Math.max(prev.priority, seg.priority)
+        };
+      } else {
+        acc.push({ ...seg, evidence: [...seg.evidence] });
+      }
+      return acc;
+    }, []);
+
+    const profilePoints = [
+      [0, 1420], [1.7, 1780], [3.3, 1620], [5.3, 2190], [7.1, 1980],
+      [8.8, 2610], [10.4, 2320], [12.6, 2820], [14.6, 2390], [16.5, 2580],
+      [18.4, 1950], [20.4, 2290], [21.2, 2680], [22.6, 2890], [24.6, 1710],
+      [26.6, 2290], [28.6, 1880], [30.6, 2190], [32.6, 1810]
+    ].map(([distanceKm, elevationM]) => ({ distanceKm, elevationM }));
+
+    const report = {
+      routeName: '高山穿越示例路线',
+      distanceKm: 32.6,
+      ascentM: 2840,
+      overallLevel: '高风险',
+      overallTone: 'critical',
+      conclusion: '20–25 km 出现“无路且恶劣地形”叠加风险，不建议按原路线直接通过。',
+      segments,
+      profilePoints
+    };
+
+    const allEvidence = segments.flatMap(s => s.evidence.map(e => ({ ...e, segmentLabel: s.label })));
+    const state = { selectedId: 's4', savedScrollLeft: null };
+    const mpBody = document.getElementById('mp-body');
+
+    const sheetLayer = document.getElementById('sheet-layer');
+    const sheetPanel = document.getElementById('sheet-panel');
+    document.getElementById('sheet-records').innerHTML = allEvidence.map(ev => `
+      <div class="flex items-start py-2.5 border-b border-[#dfe5e1]">
+        <span class="shrink-0 w-2 h-2 mt-1.5 mr-2.5 rounded-full" style="background:${DOT_COLOR[ev.type]};"></span>
+        <div class="min-w-0 flex-1">
+          <div class="t-sm font-medium text-[#1d2924] leading-relaxed">${ev.summary}</div>
+          <div class="t-sm text-[#7f8b85] mt-0.5">${ev.segmentLabel}</div>
+        </div>
+      </div>
+    `).join('');
+    const closeSheet = () => { sheetLayer.classList.remove('open'); sheetPanel.classList.remove('expanded'); };
+    document.getElementById('sheet-scrim').addEventListener('click', closeSheet);
+    document.getElementById('sheet-close').addEventListener('click', closeSheet);
+    document.getElementById('sheet-handle').addEventListener('click', () => sheetPanel.classList.toggle('expanded'));
+
+    function render(preserveScroll = false) {
+      const prevTop = preserveScroll ? mpBody.scrollTop : 0;
+      const sel = segments.find(s => s.id === state.selectedId) || segments[0];
+      const activeColor = TONE_COLOR[sel.road.tone];
+
+      mpBody.innerHTML = `
+        <div style="padding: 13px 21px 21px;">
+          <div style="margin-bottom: 21px;">
+            <div class="t-md font-semibold text-[#1d2924] leading-snug">${report.routeName}</div>
+            <div class="t-sm text-[#7f8b85]" style="margin-top: 8px;">${report.distanceKm} km · 累计爬升 ${report.ascentM.toLocaleString()} m</div>
+          </div>
+
+          <!-- Enlarged golden-ratio Display heading (31px) + Body conclusion (12px) -->
+          <div style="margin-bottom: 21px;">
+            <div class="t-lg font-bold leading-tight" style="color: ${TONE_COLOR[report.overallTone]};">${report.overallLevel}</div>
+            <div class="t-sm font-medium text-[#1d2924] leading-relaxed" style="margin-top: 8px;">${report.conclusion}</div>
+          </div>
+
+          <!-- Full-width Scrollable Profile (split by risk zones) + Minimap -->
+          <div style="margin-left: -21px; margin-right: -21px;">
+            <div id="epw-viewport" class="w-full border-t border-[#dfe5e1] bg-transparent overflow-x-auto no-scrollbar cursor-grab select-none">
+              <div class="relative" style="width: 822px;">
+                <div class="relative bg-[#fbfcfa] border-b border-[#dfe5e1]" style="width: 822px; height: 156px;">
+                  <canvas id="epw-main" style="width: 822px; height: 156px; display: block;"></canvas>
+                  <div id="epw-hits"></div>
+                </div>
+                <span id="epw-start-dot" class="absolute w-[10px] h-[10px] rounded-full bg-white border-2 border-[#28483d] pointer-events-none z-10" style="left: 20px; top: 146px; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(29, 41, 36, 0.32);"></span>
+                <span id="epw-finish-dot" class="absolute w-[10px] h-[10px] rounded-full bg-white border-2 border-[#a64b42] pointer-events-none z-10" style="left: 802px; top: 112px; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(29, 41, 36, 0.32);"></span>
+                <div id="epw-axis" class="relative h-[30px] bg-transparent"></div>
+              </div>
+            </div>
+
+            <div id="epw-minimap" class="relative h-[48px] border border-[#dfe5e1] rounded-lg bg-[#edf1ed] cursor-pointer select-none" style="margin: 13px 21px 0;">
+              <div class="absolute inset-0 rounded-lg overflow-hidden">
+                <canvas id="epw-mini" style="width: 100%; height: 48px; display: block;"></canvas>
+              </div>
+              <div id="epw-window" class="minimap-window"></div>
+            </div>
+          </div>
+
+          <!-- Bottom segment detail card (strict 8px / 13px / 21px spacing) -->
+          <div class="bg-white border border-[#dfe5e1] rounded-2xl shadow-sm" style="margin-top: 21px; padding: 21px;">
+            <div class="t-md font-semibold text-[#8c8c8c]">${sel.label}</div>
+            <div style="margin: 13px 0;">
+              <span class="inline-block rounded-lg t-md font-semibold leading-tight badge-${sel.road.tone}" style="padding: 8px 13px;">${sel.road.level}</span>
+            </div>
+            <div class="t-sm font-medium text-[#1d2924] leading-relaxed tracking-[0.06em]" style="margin-top: 8px;">${sel.conclusion}</div>
+            <div class="t-sm text-[#7f8b85]" style="margin-top: 8px;">最大坡度 ${sel.maxSlopePercent}% · 爬升 ${sel.ascentM} m · 下降 ${sel.descentM} m</div>
+
+            <div class="border-t border-[#edf1ee]" style="margin-top: 13px; padding-top: 8px;">
+              ${sel.evidence.map((ev, idx) => `
+                <div class="flex items-center ${idx < sel.evidence.length - 1 ? 'border-b border-[#edf1ee]' : ''}" style="padding: 8px 0 ${idx < sel.evidence.length - 1 ? '8px' : '0'};">
+                  <span class="shrink-0 w-2 h-2 rounded-full" style="margin-right: 8px; background:${DOT_COLOR[ev.type]};"></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="t-sm text-[#1d2924] leading-relaxed">${ev.summary}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="text-left t-sm text-[#7f8b85]" style="padding: 21px 0 0;">本报告不能替代当地向导、实时天气、封路公告和个人现场决策。</div>
+        </div>
+      `;
+
+      initWorkbench();
+      mpBody.scrollTop = prevTop;
+    }
+
+    function initWorkbench() {
+      const TRACK_W = 822, PAD_X = 20, MAIN_H = 156, MINI_H = 48;
+      const totalKm = report.distanceKm;
+      const minE = Math.min(...profilePoints.map(p => p.elevationM));
+      const maxE = Math.max(...profilePoints.map(p => p.elevationM));
+      const spanE = Math.max(1, maxE - minE);
+      const plotW = TRACK_W - PAD_X * 2;
+      const dpr = Math.min(2, window.devicePixelRatio || 2);
+      const toneAt = km => (segments.find(s => km >= s.startKm && km <= s.endKm) || segments[segments.length - 1]).road.tone;
+
+      const mainCanvas = document.getElementById('epw-main');
+      mainCanvas.width = TRACK_W * dpr; mainCanvas.height = MAIN_H * dpr;
+      const ctx = mainCanvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const padTop = 18, curveBottomPad = 10, plotH = MAIN_H - padTop - curveBottomPad;
+      const xOf = km => PAD_X + (km / totalKm) * plotW;
+      const yOf = e => padTop + (1 - (e - minE) / spanE) * plotH;
+      const baseY = MAIN_H;
+
+      segments.forEach((seg, idx) => {
+        const x1 = xOf(seg.startKm), x2 = xOf(seg.endKm);
+        const fillLeft = idx === 0 ? 0 : x1;
+        const fillRight = idx === segments.length - 1 ? TRACK_W : x2;
+        const active = seg.id === state.selectedId;
+        ctx.fillStyle = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone];
+        ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), baseY);
+        if (active) {
+          ctx.fillStyle = TONE_COLOR[seg.road.tone];
+          ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), 3);
+        }
+        if (seg.startKm > 0) {
+          ctx.save(); ctx.strokeStyle = 'rgba(29,41,36,0.14)'; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x1, 4); ctx.lineTo(x1, baseY); ctx.stroke(); ctx.restore();
+        }
+      });
+
+      const firstPt = profilePoints[0], lastPt = profilePoints[profilePoints.length - 1];
+      const grad = ctx.createLinearGradient(0, padTop, 0, baseY);
+      grad.addColorStop(0, 'rgba(40,72,61,0.16)'); grad.addColorStop(1, 'rgba(40,72,61,0.02)');
+      ctx.beginPath();
+      ctx.moveTo(0, yOf(firstPt.elevationM));
+      profilePoints.forEach(p => ctx.lineTo(xOf(p.distanceKm), yOf(p.elevationM)));
+      ctx.lineTo(TRACK_W, yOf(lastPt.elevationM));
+      ctx.lineTo(TRACK_W, baseY);
+      ctx.lineTo(0, baseY);
+      ctx.closePath();
+      ctx.fillStyle = grad; ctx.fill();
+
+      ctx.lineWidth = 2.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = TONE_COLOR[toneAt(0)];
+      ctx.beginPath(); ctx.moveTo(0, yOf(firstPt.elevationM)); ctx.lineTo(xOf(firstPt.distanceKm), yOf(firstPt.elevationM)); ctx.stroke();
+      for (let i = 1; i < profilePoints.length; i++) {
+        ctx.strokeStyle = TONE_COLOR[toneAt((profilePoints[i - 1].distanceKm + profilePoints[i].distanceKm) / 2)];
+        ctx.beginPath(); ctx.moveTo(xOf(profilePoints[i - 1].distanceKm), yOf(profilePoints[i - 1].elevationM)); ctx.lineTo(xOf(profilePoints[i].distanceKm), yOf(profilePoints[i].elevationM)); ctx.stroke();
+      }
+      ctx.strokeStyle = TONE_COLOR[toneAt(totalKm)];
+      ctx.beginPath(); ctx.moveTo(xOf(lastPt.distanceKm), yOf(lastPt.elevationM)); ctx.lineTo(TRACK_W, yOf(lastPt.elevationM)); ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(29,41,36,0.18)'; ctx.lineWidth = 1;
+      [0, ...segments.map(s => s.endKm)].forEach(km => {
+        const tx = xOf(km);
+        ctx.beginPath(); ctx.moveTo(tx, baseY - 5); ctx.lineTo(tx, baseY); ctx.stroke();
+      });
+
+      const startDot = document.getElementById('epw-start-dot');
+      const finishDot = document.getElementById('epw-finish-dot');
+      if (startDot) startDot.style.top = `${yOf(firstPt.elevationM).toFixed(2)}px`;
+      if (finishDot) finishDot.style.top = `${yOf(lastPt.elevationM).toFixed(2)}px`;
+
+      const vp = document.getElementById('epw-viewport');
+      let vpDragMoved = false;
+
+      const hitsEl = document.getElementById('epw-hits');
+      hitsEl.innerHTML = segments.map((seg, idx) => {
+        const rawL = xOf(seg.startKm), rawR = xOf(seg.endKm);
+        const l = idx === 0 ? 0 : rawL;
+        const r = idx === segments.length - 1 ? TRACK_W : rawR;
+        const w = Math.max(16, r - l);
+        const active = seg.id === state.selectedId;
+        const c = TONE_COLOR[seg.road.tone];
+        return `<div data-hit="${seg.id}" class="absolute top-0 bottom-0 cursor-pointer rounded" style="left:${l}px;width:${w}px;border:2px solid ${active ? c : 'transparent'};"></div>`;
+      }).join('');
+      hitsEl.querySelectorAll('[data-hit]').forEach(el => {
+        el.addEventListener('click', () => {
+          if (vpDragMoved) { vpDragMoved = false; return; }
+          state.savedScrollLeft = vp.scrollLeft;
+          state.selectedId = el.dataset.hit;
+          render(true);
+        });
+      });
+
+      const ticks = [{ km: 0, l: PAD_X, text: '0 km' }, ...segments.map(s => ({ km: s.endKm, l: xOf(s.endKm), text: `${s.endKm} km` }))];
+      document.getElementById('epw-axis').innerHTML = ticks.map((t, i) => {
+        const tx = i === 0 ? 'font-weight:600;color:#52615a;' : i === ticks.length - 1 ? 'transform:translateX(-100%);font-weight:600;color:#52615a;' : 'transform:translateX(-50%);';
+        return `<span class="absolute top-2 t-sm text-[#7f8b85] whitespace-nowrap" style="left:${t.l}px;${tx}">${t.text}</span>`;
+      }).join('');
+
+      const miniWrap = document.getElementById('epw-minimap');
+      const miniCanvas = document.getElementById('epw-mini');
+      const mw = miniWrap.clientWidth || 320;
+      miniCanvas.width = mw * dpr; miniCanvas.height = MINI_H * dpr;
+      const mctx = miniCanvas.getContext('2d');
+      mctx.scale(dpr, dpr);
+      const mpX = 8, mpY = 7, mPlotW = mw - mpX * 2, mPlotH = MINI_H - mpY * 2;
+      const mx = km => mpX + (km / totalKm) * mPlotW;
+      const my = e => mpY + (1 - (e - minE) / spanE) * mPlotH;
+      mctx.beginPath();
+      profilePoints.forEach((p, i) => i === 0 ? mctx.moveTo(mx(p.distanceKm), my(p.elevationM)) : mctx.lineTo(mx(p.distanceKm), my(p.elevationM)));
+      mctx.lineTo(mx(profilePoints[profilePoints.length - 1].distanceKm), MINI_H - mpY); mctx.lineTo(mx(profilePoints[0].distanceKm), MINI_H - mpY); mctx.closePath();
+      mctx.fillStyle = 'rgba(40,72,61,0.09)'; mctx.fill();
+      mctx.lineWidth = 2.2; mctx.lineCap = 'round';
+      for (let i = 1; i < profilePoints.length; i++) {
+        mctx.strokeStyle = TONE_COLOR[toneAt((profilePoints[i - 1].distanceKm + profilePoints[i].distanceKm) / 2)];
+        mctx.beginPath(); mctx.moveTo(mx(profilePoints[i - 1].distanceKm), my(profilePoints[i - 1].elevationM)); mctx.lineTo(mx(profilePoints[i].distanceKm), my(profilePoints[i].elevationM)); mctx.stroke();
+      }
+
+      const winEl = document.getElementById('epw-window');
+      function syncWindow() {
+        const vw = vp.clientWidth || 320;
+        const visRatio = Math.min(1, Math.max(0.14, vw / TRACK_W));
+        const maxScroll = Math.max(1, TRACK_W - vw);
+        const leftRatio = (vp.scrollLeft / maxScroll) * (1 - visRatio);
+        winEl.style.left = `${(leftRatio * 100).toFixed(2)}%`;
+        winEl.style.width = `${(visRatio * 100).toFixed(2)}%`;
+      }
+      vp.addEventListener('scroll', syncWindow);
+
+      let vpDragging = false, vpStartX = 0, vpStartScroll = 0;
+      vp.addEventListener('pointerdown', e => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        vpDragging = true;
+        vpDragMoved = false;
+        vpStartX = e.clientX;
+        vpStartScroll = vp.scrollLeft;
+        vp.style.cursor = 'grabbing';
+      });
+      window.addEventListener('pointermove', e => {
+        if (!vpDragging) return;
+        const dx = e.clientX - vpStartX;
+        if (Math.abs(dx) > 5) vpDragMoved = true;
+        if (vpDragMoved) {
+          vp.scrollLeft = Math.max(0, Math.min(TRACK_W - (vp.clientWidth || 320), vpStartScroll - dx));
+          syncWindow();
+        }
+      });
+      window.addEventListener('pointerup', () => {
+        if (!vpDragging) return;
+        vpDragging = false;
+        vp.style.cursor = 'grab';
+      });
+
+      let dragging = false;
+      function scrub(clientX) {
+        const rect = miniWrap.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const vw = vp.clientWidth || 320;
+        vp.scrollLeft = Math.max(0, Math.min(TRACK_W - vw, ratio * TRACK_W - vw / 2));
+        syncWindow();
+      }
+      miniWrap.addEventListener('pointerdown', e => { dragging = true; miniWrap.setPointerCapture(e.pointerId); scrub(e.clientX); });
+      miniWrap.addEventListener('pointermove', e => { if (dragging) scrub(e.clientX); });
+      miniWrap.addEventListener('pointerup', () => { dragging = false; });
+
+      if (typeof state.savedScrollLeft === 'number') {
+        vp.scrollLeft = state.savedScrollLeft;
+        state.savedScrollLeft = null;
+      } else {
+        const sel = segments.find(s => s.id === state.selectedId) || segments[0];
+        vp.scrollLeft = Math.max(0, xOf((sel.startKm + sel.endKm) / 2) - (vp.clientWidth || 320) / 2);
+      }
+      syncWindow();
+    }
+
+    render(false);
+  </script>
+</body>
+</html>

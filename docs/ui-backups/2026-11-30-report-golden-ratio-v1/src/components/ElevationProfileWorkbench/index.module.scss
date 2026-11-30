@@ -1,0 +1,307 @@
+@use '@/styles/variables.scss' as *;
+
+// 黄金分割三级字号体系（24rpx / 38rpx / 62rpx）
+$type-sm: 24rpx;
+$type-md: 38rpx;
+
+.workbench {
+  width: 100%;
+}
+
+.profileCard {
+  margin-left: -$space-lg;
+  margin-right: -$space-lg;
+  padding: 0;
+  background: transparent;
+}
+
+.viewport {
+  width: 100%;
+  border-top: 1rpx solid $color-border;
+  border-bottom: 0;
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.scroll {
+  width: 100%;
+}
+
+.track {
+  position: relative;
+}
+
+.canvasWrap {
+  position: relative;
+  height: 156px;
+  background: #fbfcfa;
+  border-bottom: 1rpx solid $color-border;
+}
+
+.mainCanvas {
+  display: block;
+}
+
+.hitZone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.endpointDot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid $color-primary;
+  box-shadow: 0 2px 6px rgba(29, 41, 36, 0.32);
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.endpointStart {
+  border-color: $color-primary;
+}
+
+.endpointFinish {
+  border-color: $color-error;
+}
+
+.axis {
+  position: relative;
+  height: 30px;
+  background: transparent;
+}
+
+.axisTick {
+  position: absolute;
+  top: 8px;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.2;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.axisTickStart {
+  transform: none;
+  font-weight: $font-weight-semibold;
+  color: $color-text-secondary;
+}
+
+.axisTickEnd {
+  transform: translateX(-100%);
+  font-weight: $font-weight-semibold;
+  color: $color-text-secondary;
+}
+
+.minimap {
+  position: relative;
+  height: 48px;
+  margin: $space-md $space-lg 0;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
+  overflow: visible;
+}
+
+.minimapArt {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: $radius-md;
+  overflow: hidden;
+}
+
+.miniCanvas {
+  width: 100%;
+  height: 48px;
+  display: block;
+}
+
+.minimapWindow {
+  position: absolute;
+  top: -2px;
+  height: 52px;
+  border: 2px solid $color-primary;
+  border-radius: 6px;
+  background: rgba(40, 72, 61, 0.12);
+  pointer-events: none;
+  z-index: 2;
+}
+
+// Bottom detail card using strictly 3 golden-ratio spacings ($space-sm / $space-md / $space-lg)
+.detailCard {
+  margin-top: $space-lg;
+  padding: $space-lg;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+}
+
+.detailRange {
+  display: block;
+  color: #8c8c8c;
+  font-size: $type-md;
+  font-weight: $font-weight-semibold;
+}
+
+.detailBadgeWrap {
+  margin: $space-md 0;
+}
+
+.detailBadge {
+  display: inline-block;
+  padding: $space-sm $space-md;
+  border-radius: $radius-md;
+  font-size: $type-md;
+  font-weight: $font-weight-semibold;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.safe {
+  color: $color-success;
+  background: rgba(77, 125, 102, 0.11);
+}
+
+.caution {
+  color: #826227;
+  background: rgba(181, 139, 60, 0.12);
+}
+
+.uncertain {
+  color: $color-risk-high;
+  background: rgba(188, 108, 77, 0.12);
+}
+
+.critical {
+  color: $color-error;
+  background: rgba(166, 75, 66, 0.11);
+}
+
+.unknown {
+  color: $color-risk-unknown;
+  background: $color-bg-hover;
+}
+
+.detailConclusion {
+  display: block;
+  margin-top: $space-sm;
+  color: $color-text-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: $line-height-loose;
+  letter-spacing: 2rpx;
+}
+
+.inlineMetrics {
+  display: block;
+  margin-top: $space-sm;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
+}
+
+.evidenceSection {
+  margin-top: $space-md;
+  padding-top: $space-sm;
+  border-top: 1rpx solid $color-divider;
+}
+
+.evidenceRow {
+  display: flex;
+  align-items: center;
+  padding: $space-sm 0;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}
+
+.evidenceDot {
+  width: 14rpx;
+  height: 14rpx;
+  flex: 0 0 14rpx;
+  margin-right: $space-sm;
+  border-radius: 50%;
+  background: $color-text-tertiary;
+}
+
+.dot_direct {
+  background: $color-success;
+}
+
+.dot_partial {
+  background: $color-warning;
+}
+
+.dot_indirect {
+  background: $color-text-tertiary;
+}
+
+.dot_negative {
+  background: $color-error;
+}
+
+.evidenceBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.evidenceSummary,
+.evidenceSource {
+  display: block;
+}
+
+.evidenceSummary {
+  color: $color-text-primary;
+  font-size: $type-sm;
+  line-height: $line-height-normal;
+}
+
+.evidenceSource {
+  margin-top: $space-sm;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+}
+
+.emptyEvidence {
+  margin-top: $space-sm;
+  padding: $space-md;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
+}
+
+.emptyTitle,
+.emptyText {
+  display: block;
+}
+
+.emptyTitle {
+  color: $color-risk-unknown;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.emptyText {
+  margin-top: $space-sm;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  line-height: $line-height-normal;
+}
