@@ -98,12 +98,9 @@
 .minimap {
   position: relative;
   height: 48px;
-  margin-top: $spacing-sm;
-  border-top: 1rpx solid $color-border;
-  border-bottom: 1rpx solid $color-border;
-  border-left: 0;
-  border-right: 0;
-  border-radius: 0;
+  margin: $spacing-sm 42rpx 0;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-md;
   background: $color-bg-hover;
   overflow: visible;
 }
@@ -114,6 +111,7 @@
   right: 0;
   bottom: 0;
   left: 0;
+  border-radius: $radius-md;
   overflow: hidden;
 }
 

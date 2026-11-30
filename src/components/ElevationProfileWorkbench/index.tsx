@@ -386,7 +386,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
   const handleScroll = useCallback(
     (event: any) => {
-      const nextLeft = event?.detail?.scrollLeft ?? 0
+      const nextLeft = event?.detail?.scrollLeft ?? event?.target?.scrollLeft ?? 0
       currentScrollLeftRef.current = nextLeft
       updateWindowRatio(nextLeft, viewportWidth)
     },
