@@ -1,0 +1,5172 @@
+{
+  "track_summary": {
+    "total_km": 38.94,
+    "ele_min_m": 1419.0,
+    "ele_max_m": 2167.0,
+    "ele_span_m": 748.0,
+    "gain_smooth_m": 2397,
+    "loss_smooth_m": 2815,
+    "gain_raw_m": 3461,
+    "loss_raw_m": 3879,
+    "grade_p50_pct": 7.5,
+    "grade_p75_pct": 14.0,
+    "grade_p90_pct": 23.0,
+    "grade_p95_pct": 29.4,
+    "grade_p99_pct": 46.9,
+    "grade_max_pct": 66.0,
+    "forward_50m_p99_pct": 54.3,
+    "forward_50m_max_pct": 80.0,
+    "forward_cliff_event_count": 21,
+    "continuous_ge15": {
+      "length_m": 975,
+      "span_km": [
+        30.18,
+        31.12
+      ]
+    },
+    "continuous_ge20": {
+      "length_m": 750,
+      "span_km": [
+        30.2,
+        30.93
+      ]
+    },
+    "continuous_ge25": {
+      "length_m": 525,
+      "span_km": [
+        30.3,
+        30.8
+      ]
+    },
+    "continuous_ge30": {
+      "length_m": 325,
+      "span_km": [
+        35.65,
+        35.95
+      ]
+    },
+    "segment_step_km": 5.0,
+    "bbox": {
+      "min_lat": 39.631231,
+      "max_lat": 39.736515,
+      "min_lon": 114.747091,
+      "max_lon": 114.929417
+    }
+  },
+  "provenance": {
+    "has_trackpoint_timestamps": false,
+    "timestamp_ratio": 0.0,
+    "metadata_time": "2026-08-07T13:23:44Z",
+    "start_time_utc": null,
+    "end_time_utc": null,
+    "elapsed_hours": null,
+    "moving_hours": null,
+    "days_spanned": null,
+    "speed_p95_kmh": null,
+    "high_speed_segments_gt25kmh": 0,
+    "has_hr": false,
+    "hr_avg": null,
+    "hr_max": null,
+    "source_classification": "planned_or_stripped_route",
+    "raw_point_count": 5838,
+    "cleaned_point_count": 5838,
+    "valid_ele_ratio": 1.0,
+    "median_point_spacing_m": 10.14,
+    "jump_anomalies": [],
+    "waypoint_count": 15,
+    "route_shape": "point_to_point",
+    "start_end_dist_m": 11994.7
+  },
+  "peaks": [
+    {
+      "km": 3.3,
+      "ele_m": 2088.9,
+      "prominence_m": 70.4,
+      "lat": 39.734708,
+      "lon": 114.859079
+    },
+    {
+      "km": 7.83,
+      "ele_m": 1990.0,
+      "prominence_m": 57.0,
+      "lat": 39.707472,
+      "lon": 114.88725
+    },
+    {
+      "km": 14.22,
+      "ele_m": 2167.0,
+      "prominence_m": 41.0,
+      "lat": 39.686117,
+      "lon": 114.924654
+    },
+    {
+      "km": 17.2,
+      "ele_m": 2142.8,
+      "prominence_m": 79.9,
+      "lat": 39.665253,
+      "lon": 114.925189
+    },
+    {
+      "km": 25.12,
+      "ele_m": 2067.6,
+      "prominence_m": 60.6,
+      "lat": 39.633811,
+      "lon": 114.863696
+    },
+    {
+      "km": 27.8,
+      "ele_m": 2027.0,
+      "prominence_m": 95.0,
+      "lat": 39.642091,
+      "lon": 114.849638
+    },
+    {
+      "km": 30.18,
+      "ele_m": 2007.6,
+      "prominence_m": 75.6,
+      "lat": 39.647173,
+      "lon": 114.825839
+    },
+    {
+      "km": 35.58,
+      "ele_m": 1974.0,
+      "prominence_m": 240.0,
+      "lat": 39.641017,
+      "lon": 114.7798
+    }
+  ],
+  "troughs": [
+    {
+      "km": 8.88,
+      "ele_m": 1927.0,
+      "prominence_m": 63.0,
+      "lat": 39.70724,
+      "lon": 114.889516
+    },
+    {
+      "km": 15.85,
+      "ele_m": 2062.9,
+      "prominence_m": 79.9,
+      "lat": 39.674109,
+      "lon": 114.928737
+    },
+    {
+      "km": 18.07,
+      "ele_m": 2030.0,
+      "prominence_m": 55.0,
+      "lat": 39.658385,
+      "lon": 114.926302
+    },
+    {
+      "km": 21.68,
+      "ele_m": 1982.4,
+      "prominence_m": 61.4,
+      "lat": 39.642018,
+      "lon": 114.89653
+    },
+    {
+      "km": 26.62,
+      "ele_m": 1897.0,
+      "prominence_m": 130.0,
+      "lat": 39.640155,
+      "lon": 114.85443
+    },
+    {
+      "km": 28.65,
+      "ele_m": 1932.0,
+      "prominence_m": 75.6,
+      "lat": 39.645992,
+      "lon": 114.842291
+    },
+    {
+      "km": 32.02,
+      "ele_m": 1593.0,
+      "prominence_m": 280.0,
+      "lat": 39.641393,
+      "lon": 114.810954
+    }
+  ],
+  "waypoints": [
+    {
+      "name": "1",
+      "km": 24.18,
+      "offset_m": 8.9,
+      "lat": 39.631187,
+      "lon": 114.87258,
+      "ele": 2018.0
+    },
+    {
+      "name": "2",
+      "km": 24.68,
+      "offset_m": 9.4,
+      "lat": 39.634267,
+      "lon": 114.868705,
+      "ele": 2031.0
+    },
+    {
+      "name": "3",
+      "km": 24.7,
+      "offset_m": 11.2,
+      "lat": 39.634128,
+      "lon": 114.868225,
+      "ele": 2032.0
+    },
+    {
+      "name": "4",
+      "km": 24.7,
+      "offset_m": 11.7,
+      "lat": 39.634133,
+      "lon": 114.868217,
+      "ele": 2032.0
+    },
+    {
+      "name": "5",
+      "km": 24.85,
+      "offset_m": 8.2,
+      "lat": 39.633883,
+      "lon": 114.866608,
+      "ele": 2060.0
+    },
+    {
+      "name": "6",
+      "km": 24.9,
+      "offset_m": 11.6,
+      "lat": 39.633983,
+      "lon": 114.866013,
+      "ele": 2063.0
+    },
+    {
+      "name": "7",
+      "km": 24.95,
+      "offset_m": 10.5,
+      "lat": 39.63403,
+      "lon": 114.865662,
+      "ele": 2063.0
+    },
+    {
+      "name": "8",
+      "km": 24.95,
+      "offset_m": 11.9,
+      "lat": 39.634055,
+      "lon": 114.865622,
+      "ele": 2063.0
+    },
+    {
+      "name": "9",
+      "km": 25.02,
+      "offset_m": 3.7,
+      "lat": 39.63403,
+      "lon": 114.864717,
+      "ele": 2063.0
+    },
+    {
+      "name": "11",
+      "km": 27.4,
+      "offset_m": 8.8,
+      "lat": 39.639022,
+      "lon": 114.851792,
+      "ele": 1985.0
+    },
+    {
+      "name": "10",
+      "km": 27.4,
+      "offset_m": 8.9,
+      "lat": 39.639022,
+      "lon": 114.851783,
+      "ele": 1986.0
+    },
+    {
+      "name": "12",
+      "km": 27.85,
+      "offset_m": 8.4,
+      "lat": 39.642487,
+      "lon": 114.849258,
+      "ele": 2014.0
+    },
+    {
+      "name": "22",
+      "km": 35.5,
+      "offset_m": 6.9,
+      "lat": 39.641237,
+      "lon": 114.780487,
+      "ele": 1966.0
+    },
+    {
+      "name": "23",
+      "km": 35.62,
+      "offset_m": 7.5,
+      "lat": 39.641278,
+      "lon": 114.779228,
+      "ele": 1960.0
+    },
+    {
+      "name": "终点",
+      "km": 38.94,
+      "offset_m": 0.0,
+      "lat": 39.63896,
+      "lon": 114.747091,
+      "ele": 1424.0
+    }
+  ],
+  "baseline": {
+    "config_id": "baseline-gpx-only-v2",
+    "mode": "baseline_gpx_only",
+    "file_name": "鹏越野-麻田岭-东甸子梁越野B队.gpx",
+    "scores": {
+      "route_hazard": 8.82,
+      "physical_risk": 7.1,
+      "trail_risk": null,
+      "terrain_risk": 8.82,
+      "overall_risk": 8.42,
+      "overall_badge": "🔴🔴",
+      "coupled_danger_segments": 0,
+      "forward_cliff_events": 21
+    },
+    "hard_alerts": [],
+    "provenance_flags": [
+      "⚠️ 无逐点时间戳（规划/导出路线，无法核验真实行进速度与近期是否有人刚走通）",
+      "🔍 原轨迹含 15 个路标，密集分布在 24.2–38.9km（高概率为复杂路段/岔路提示）"
+    ],
+    "segments": [
+      {
+        "seg_idx": 0,
+        "label": "0–5 km",
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "mid_lat": 39.735209,
+        "mid_lon": 114.851219,
+        "ele_min_m": 1839.1,
+        "ele_max_m": 2088.9,
+        "gain_smooth_m": 411,
+        "loss_smooth_m": 199,
+        "gain_raw_m": 462,
+        "loss_raw_m": 250,
+        "grade_p95_pct": 26.0,
+        "grade_max_pct": 39.0,
+        "forward_50m_max_pct": 52.7,
+        "forward_50m_max_vert_m": 26.4,
+        "forward_cliff_events": [
+          {
+            "km": 1.32,
+            "span_km": [
+              1.32,
+              1.38
+            ],
+            "span_m": 50,
+            "ele_m": 1917.6,
+            "forward_50m_grade_pct": 52.7,
+            "vert_change_50m_m": 26.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.727742,
+            "lon": 114.843271
+          },
+          {
+            "km": 1.48,
+            "span_km": [
+              1.48,
+              1.52
+            ],
+            "span_m": 50,
+            "ele_m": 1963.0,
+            "forward_50m_grade_pct": 46.0,
+            "vert_change_50m_m": 23.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728063,
+            "lon": 114.844944
+          },
+          {
+            "km": 1.57,
+            "span_km": [
+              1.57,
+              1.6
+            ],
+            "span_m": 25,
+            "ele_m": 1987.0,
+            "forward_50m_grade_pct": 50.0,
+            "vert_change_50m_m": 25.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728238,
+            "lon": 114.846066
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 6.96,
+          "badge": "🔴",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 52.7,
+          "forward_50m_max_vert_m": 26.4,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [
+            {
+              "km": 1.32,
+              "span_km": [
+                1.32,
+                1.38
+              ],
+              "span_m": 50,
+              "ele_m": 1917.6,
+              "forward_50m_grade_pct": 52.7,
+              "vert_change_50m_m": 26.4,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.727742,
+              "lon": 114.843271
+            },
+            {
+              "km": 1.48,
+              "span_km": [
+                1.48,
+                1.52
+              ],
+              "span_m": 50,
+              "ele_m": 1963.0,
+              "forward_50m_grade_pct": 46.0,
+              "vert_change_50m_m": 23.0,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.728063,
+              "lon": 114.844944
+            },
+            {
+              "km": 1.57,
+              "span_km": [
+                1.57,
+                1.6
+              ],
+              "span_m": 25,
+              "ele_m": 1987.0,
+              "forward_50m_grade_pct": 50.0,
+              "vert_change_50m_m": 25.0,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.728238,
+              "lon": 114.846066
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 6.0,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null
+        },
+        "route_hazard": {
+          "score": 6.96,
+          "badge": "🔴",
+          "quadrant": "仅地形评估（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "combined_score": 6.75,
+        "combined_badge": "🔴",
+        "risk_level": "高风险段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段。"
+      },
+      {
+        "seg_idx": 1,
+        "label": "5–10 km",
+        "start_km": 5.0,
+        "end_km": 10.0,
+        "length_km": 5.0,
+        "mid_lat": 39.709857,
+        "mid_lon": 114.885736,
+        "ele_min_m": 1927.0,
+        "ele_max_m": 2054.0,
+        "gain_smooth_m": 330,
+        "loss_smooth_m": 408,
+        "gain_raw_m": 370,
+        "loss_raw_m": 446,
+        "grade_p95_pct": 21.0,
+        "grade_max_pct": 29.1,
+        "forward_50m_max_pct": 51.6,
+        "forward_50m_max_vert_m": 25.8,
+        "forward_cliff_events": [
+          {
+            "km": 5.08,
+            "span_km": [
+              5.08,
+              5.1
+            ],
+            "span_m": 25,
+            "ele_m": 2046.8,
+            "forward_50m_grade_pct": 51.6,
+            "vert_change_50m_m": -25.8,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.722385,
+            "lon": 114.869004
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 5.96,
+          "badge": "🟠",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 51.6,
+          "forward_50m_max_vert_m": 25.8,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [
+            {
+              "km": 5.08,
+              "span_km": [
+                5.08,
+                5.1
+              ],
+              "span_m": 25,
+              "ele_m": 2046.8,
+              "forward_50m_grade_pct": 51.6,
+              "vert_change_50m_m": -25.8,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.722385,
+              "lon": 114.869004
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 6.01,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null
+        },
+        "route_hazard": {
+          "score": 5.96,
+          "badge": "🟠",
+          "quadrant": "仅地形评估（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "combined_score": 5.98,
+        "combined_badge": "🟠",
+        "risk_level": "中风险谨慎段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段。"
+      },
+      {
+        "seg_idx": 2,
+        "label": "10–15 km",
+        "start_km": 10.0,
+        "end_km": 15.0,
+        "length_km": 5.0,
+        "mid_lat": 39.699587,
+        "mid_lon": 114.917005,
+        "ele_min_m": 1973.5,
+        "ele_max_m": 2167.0,
+        "gain_smooth_m": 328,
+        "loss_smooth_m": 184,
+        "gain_raw_m": 360,
+        "loss_raw_m": 216,
+        "grade_p95_pct": 21.2,
+        "grade_max_pct": 31.0,
+        "forward_50m_max_pct": 52.0,
+        "forward_50m_max_vert_m": 26.0,
+        "forward_cliff_events": [
+          {
+            "km": 10.18,
+            "span_km": [
+              10.15,
+              10.2
+            ],
+            "span_m": 50,
+            "ele_m": 1974.0,
+            "forward_50m_grade_pct": 52.0,
+            "vert_change_50m_m": 26.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.70901,
+            "lon": 114.899836
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 6.04,
+          "badge": "🟠",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 52.0,
+          "forward_50m_max_vert_m": 26.0,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [
+            {
+              "km": 10.18,
+              "span_km": [
+                10.15,
+                10.2
+              ],
+              "span_m": 50,
+              "ele_m": 1974.0,
+              "forward_50m_grade_pct": 52.0,
+              "vert_change_50m_m": 26.0,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.70901,
+              "lon": 114.899836
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 5.2,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null
+        },
+        "route_hazard": {
+          "score": 6.04,
+          "badge": "🟠",
+          "quadrant": "仅地形评估（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "combined_score": 5.7,
+        "combined_badge": "🟠",
+        "risk_level": "中风险谨慎段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段。"
+      },
+      {
+        "seg_idx": 3,
+        "label": "15–20 km",
+        "start_km": 15.0,
+        "end_km": 20.0,
+        "length_km": 5.0,
+        "mid_lat": 39.663153,
+        "mid_lon": 114.926372,
+        "ele_min_m": 2013.0,
+        "ele_max_m": 2142.8,
+        "gain_smooth_m": 203,
+        "loss_smooth_m": 312,
+        "gain_raw_m": 240,
+        "loss_raw_m": 349,
+        "grade_p95_pct": 19.5,
+        "grade_max_pct": 28.0,
+        "forward_50m_max_pct": 38.0,
+        "forward_50m_max_vert_m": 19.0,
+        "forward_cliff_events": [],
+        "waypoints": [],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 4.78,
+          "badge": "🟡",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 38.0,
+          "forward_50m_max_vert_m": 19.0,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 4.52,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null
+        },
+        "route_hazard": {
+          "score": 4.78,
+          "badge": "🟡",
+          "quadrant": "仅地形评估（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "combined_score": 4.68,
+        "combined_badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段。"
+      },
+      {
+        "seg_idx": 4,
+        "label": "20–25 km",
+        "start_km": 20.0,
+        "end_km": 25.0,
+        "length_km": 5.0,
+        "mid_lat": 39.639318,
+        "mid_lon": 114.888202,
+        "ele_min_m": 1982.4,
+        "ele_max_m": 2064.0,
+        "gain_smooth_m": 268,
+        "loss_smooth_m": 217,
+        "gain_raw_m": 305,
+        "loss_raw_m": 256,
+        "grade_p95_pct": 15.6,
+        "grade_max_pct": 24.0,
+        "forward_50m_max_pct": 38.0,
+        "forward_50m_max_vert_m": 19.0,
+        "forward_cliff_events": [],
+        "waypoints": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 4.35,
+          "badge": "🟡",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 38.0,
+          "forward_50m_max_vert_m": 19.0,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 4.77,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null
+        },
+        "route_hazard": {
+          "score": 4.35,
+          "badge": "🟡",
+          "quadrant": "仅地形评估（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "combined_score": 4.52,
+        "combined_badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；原轨迹作者在此密集打了 8 个路标（1,2,3,4,5…），往往意味着岔路多或难辨路。"
+      },
+      {
+        "seg_idx": 5,
+        "label": "25–30 km",
+        "start_km": 25.0,
+        "end_km": 30.0,
+        "length_km": 5.0,
+        "mid_lat": 39.639982,
+        "mid_lon": 114.851631,
+        "ele_min_m": 1897.0,
+        "ele_max_m": 2067.6,
+        "gain_smooth_m": 353,
+        "loss_smooth_m": 442,
+        "gain_raw_m": 388,
+        "loss_raw_m": 478,
+        "grade_p95_pct": 29.0,
+        "grade_max_pct": 36.3,
+        "forward_50m_max_pct": 58.6,
+        "forward_50m_max_vert_m": 29.3,
+        "forward_cliff_events": [
+          {
+            "km": 25.6,
+            "span_km": [
+              25.6,
+              25.62
+            ],
+            "span_m": 25,
+            "ele_m": 2029.0,
+            "forward_50m_grade_pct": 58.6,
+            "vert_change_50m_m": -29.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.635455,
+            "lon": 114.859496
+          },
+          {
+            "km": 29.7,
+            "span_km": [
+              29.7,
+              29.75
+            ],
+            "span_m": 50,
+            "ele_m": 1992.0,
+            "forward_50m_grade_pct": 46.6,
+            "vert_change_50m_m": -23.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646616,
+            "lon": 114.831008
+          }
+        ],
+        "waypoints": [
+          "9",
+          "11",
+          "10",
+          "12"
+        ],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 7.41,
+          "badge": "🔴",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 58.6,
+          "forward_50m_max_vert_m": 29.3,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [
+            {
+              "km": 25.6,
+              "span_km": [
+                25.6,
+                25.62
+              ],
+              "span_m": 25,
+              "ele_m": 2029.0,
+              "forward_50m_grade_pct": 58.6,
+              "vert_change_50m_m": -29.3,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.635455,
+              "lon": 114.859496
+            },
+            {
+              "km": 29.7,
+              "span_km": [
+                29.7,
+                29.75
+              ],
+              "span_m": 50,
+              "ele_m": 1992.0,
+              "forward_50m_grade_pct": 46.6,
+              "vert_change_50m_m": -23.3,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.646616,
+              "lon": 114.831008
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 8.12,
+          "badge": "🔴"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null
+        },
+        "route_hazard": {
+          "score": 7.41,
+          "badge": "🔴",
+          "quadrant": "仅地形评估（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "combined_score": 7.89,
+        "combined_badge": "🔴",
+        "risk_level": "高风险段",
+        "coupled_danger": false,
+        "user_advice": "道路可通但本段爬升/下降或海拔体能负荷重，注意补水配速与防失温；原轨迹作者在此密集打了 4 个路标（9,11,10,12…），往往意味着岔路多或难辨路。"
+      },
+      {
+        "seg_idx": 6,
+        "label": "30–35 km",
+        "start_km": 30.0,
+        "end_km": 35.0,
+        "length_km": 5.0,
+        "mid_lat": 39.641218,
+        "mid_lon": 114.806678,
+        "ele_min_m": 1593.0,
+        "ele_max_m": 2007.6,
+        "gain_smooth_m": 435,
+        "loss_smooth_m": 466,
+        "gain_raw_m": 454,
+        "loss_raw_m": 483,
+        "grade_p95_pct": 48.0,
+        "grade_max_pct": 66.0,
+        "forward_50m_max_pct": 80.0,
+        "forward_50m_max_vert_m": 40.0,
+        "forward_cliff_events": [
+          {
+            "km": 30.18,
+            "span_km": [
+              30.18,
+              30.23
+            ],
+            "span_m": 50,
+            "ele_m": 2007.6,
+            "forward_50m_grade_pct": 63.2,
+            "vert_change_50m_m": -31.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.647173,
+            "lon": 114.825839
+          },
+          {
+            "km": 30.25,
+            "span_km": [
+              30.25,
+              30.27
+            ],
+            "span_m": 25,
+            "ele_m": 1976.0,
+            "forward_50m_grade_pct": 46.9,
+            "vert_change_50m_m": -23.5,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646602,
+            "lon": 114.825487
+          },
+          {
+            "km": 30.32,
+            "span_km": [
+              30.3,
+              30.43
+            ],
+            "span_m": 125,
+            "ele_m": 1952.0,
+            "forward_50m_grade_pct": 76.0,
+            "vert_change_50m_m": -38.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.646076,
+            "lon": 114.824962
+          },
+          {
+            "km": 30.55,
+            "span_km": [
+              30.52,
+              30.73
+            ],
+            "span_m": 200,
+            "ele_m": 1858.0,
+            "forward_50m_grade_pct": 80.0,
+            "vert_change_50m_m": -40.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.644963,
+            "lon": 114.822843
+          },
+          {
+            "km": 33.48,
+            "span_km": [
+              33.48,
+              33.52
+            ],
+            "span_m": 50,
+            "ele_m": 1705.0,
+            "forward_50m_grade_pct": 48.0,
+            "vert_change_50m_m": 24.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642926,
+            "lon": 114.796384
+          },
+          {
+            "km": 33.65,
+            "span_km": [
+              33.65,
+              33.7
+            ],
+            "span_m": 50,
+            "ele_m": 1739.1,
+            "forward_50m_grade_pct": 55.7,
+            "vert_change_50m_m": 27.9,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642717,
+            "lon": 114.794828
+          },
+          {
+            "km": 33.92,
+            "span_km": [
+              33.85,
+              33.98
+            ],
+            "span_m": 125,
+            "ele_m": 1827.3,
+            "forward_50m_grade_pct": 61.4,
+            "vert_change_50m_m": 30.7,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642424,
+            "lon": 114.791818
+          },
+          {
+            "km": 34.08,
+            "span_km": [
+              34.08,
+              34.12
+            ],
+            "span_m": 50,
+            "ele_m": 1877.1,
+            "forward_50m_grade_pct": 60.8,
+            "vert_change_50m_m": 30.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.64199,
+            "lon": 114.790715
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 10.0,
+          "badge": "🔴🔴",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 80.0,
+          "forward_50m_max_vert_m": 40.0,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [
+            {
+              "km": 30.18,
+              "span_km": [
+                30.18,
+                30.23
+              ],
+              "span_m": 50,
+              "ele_m": 2007.6,
+              "forward_50m_grade_pct": 63.2,
+              "vert_change_50m_m": -31.6,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.647173,
+              "lon": 114.825839
+            },
+            {
+              "km": 30.25,
+              "span_km": [
+                30.25,
+                30.27
+              ],
+              "span_m": 25,
+              "ele_m": 1976.0,
+              "forward_50m_grade_pct": 46.9,
+              "vert_change_50m_m": -23.5,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.646602,
+              "lon": 114.825487
+            },
+            {
+              "km": 30.32,
+              "span_km": [
+                30.3,
+                30.43
+              ],
+              "span_m": 125,
+              "ele_m": 1952.0,
+              "forward_50m_grade_pct": 76.0,
+              "vert_change_50m_m": -38.0,
+              "direction": "前方陡降/断坎",
+              "severity": "断崖/绝壁风险",
+              "lat": 39.646076,
+              "lon": 114.824962
+            },
+            {
+              "km": 30.55,
+              "span_km": [
+                30.52,
+                30.73
+              ],
+              "span_m": 200,
+              "ele_m": 1858.0,
+              "forward_50m_grade_pct": 80.0,
+              "vert_change_50m_m": -40.0,
+              "direction": "前方陡降/断坎",
+              "severity": "断崖/绝壁风险",
+              "lat": 39.644963,
+              "lon": 114.822843
+            },
+            {
+              "km": 33.48,
+              "span_km": [
+                33.48,
+                33.52
+              ],
+              "span_m": 50,
+              "ele_m": 1705.0,
+              "forward_50m_grade_pct": 48.0,
+              "vert_change_50m_m": 24.0,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.642926,
+              "lon": 114.796384
+            },
+            {
+              "km": 33.65,
+              "span_km": [
+                33.65,
+                33.7
+              ],
+              "span_m": 50,
+              "ele_m": 1739.1,
+              "forward_50m_grade_pct": 55.7,
+              "vert_change_50m_m": 27.9,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.642717,
+              "lon": 114.794828
+            },
+            {
+              "km": 33.92,
+              "span_km": [
+                33.85,
+                33.98
+              ],
+              "span_m": 125,
+              "ele_m": 1827.3,
+              "forward_50m_grade_pct": 61.4,
+              "vert_change_50m_m": 30.7,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.642424,
+              "lon": 114.791818
+            },
+            {
+              "km": 34.08,
+              "span_km": [
+                34.08,
+                34.12
+              ],
+              "span_m": 50,
+              "ele_m": 1877.1,
+              "forward_50m_grade_pct": 60.8,
+              "vert_change_50m_m": 30.4,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.64199,
+              "lon": 114.790715
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": true
+        },
+        "physical": {
+          "score": 9.19,
+          "badge": "🔴🔴"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null
+        },
+        "route_hazard": {
+          "score": 10.0,
+          "badge": "🔴🔴",
+          "quadrant": "仅地形评估（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "combined_score": 9.82,
+        "combined_badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "coupled_danger": false,
+        "user_advice": "道路明确但前进方向有局部极陡坎/崖壁，需手脚并用、防滑防落石并控制下坡速度。"
+      },
+      {
+        "seg_idx": 7,
+        "label": "35–38.94 km",
+        "start_km": 35.0,
+        "end_km": 38.94,
+        "length_km": 3.94,
+        "mid_lat": 39.639504,
+        "mid_lon": 114.765918,
+        "ele_min_m": 1421.0,
+        "ele_max_m": 1974.0,
+        "gain_smooth_m": 68,
+        "loss_smooth_m": 588,
+        "gain_raw_m": 90,
+        "loss_raw_m": 610,
+        "grade_p95_pct": 42.5,
+        "grade_max_pct": 49.9,
+        "forward_50m_max_pct": 68.3,
+        "forward_50m_max_vert_m": 34.2,
+        "forward_cliff_events": [
+          {
+            "km": 35.67,
+            "span_km": [
+              35.67,
+              35.73
+            ],
+            "span_m": 50,
+            "ele_m": 1950.0,
+            "forward_50m_grade_pct": 64.0,
+            "vert_change_50m_m": -32.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641096,
+            "lon": 114.778785
+          },
+          {
+            "km": 35.77,
+            "span_km": [
+              35.77,
+              35.83
+            ],
+            "span_m": 50,
+            "ele_m": 1904.0,
+            "forward_50m_grade_pct": 68.3,
+            "vert_change_50m_m": -34.2,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.641323,
+            "lon": 114.777702
+          },
+          {
+            "km": 35.88,
+            "span_km": [
+              35.85,
+              35.92
+            ],
+            "span_m": 75,
+            "ele_m": 1858.9,
+            "forward_50m_grade_pct": 62.1,
+            "vert_change_50m_m": -31.1,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641396,
+            "lon": 114.776556
+          },
+          {
+            "km": 36.27,
+            "span_km": [
+              36.27,
+              36.33
+            ],
+            "span_m": 50,
+            "ele_m": 1755.0,
+            "forward_50m_grade_pct": 54.8,
+            "vert_change_50m_m": -27.4,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640846,
+            "lon": 114.772155
+          },
+          {
+            "km": 36.52,
+            "span_km": [
+              36.52,
+              36.58
+            ],
+            "span_m": 50,
+            "ele_m": 1717.3,
+            "forward_50m_grade_pct": 64.7,
+            "vert_change_50m_m": -32.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640446,
+            "lon": 114.769734
+          },
+          {
+            "km": 37.3,
+            "span_km": [
+              37.3,
+              37.35
+            ],
+            "span_m": 50,
+            "ele_m": 1580.0,
+            "forward_50m_grade_pct": 56.0,
+            "vert_change_50m_m": -28.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.638826,
+            "lon": 114.762772
+          }
+        ],
+        "waypoints": [
+          "22",
+          "23",
+          "终点"
+        ],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 9.96,
+          "badge": "🔴🔴",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 68.3,
+          "forward_50m_max_vert_m": 34.2,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [
+            {
+              "km": 35.67,
+              "span_km": [
+                35.67,
+                35.73
+              ],
+              "span_m": 50,
+              "ele_m": 1950.0,
+              "forward_50m_grade_pct": 64.0,
+              "vert_change_50m_m": -32.0,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.641096,
+              "lon": 114.778785
+            },
+            {
+              "km": 35.77,
+              "span_km": [
+                35.77,
+                35.83
+              ],
+              "span_m": 50,
+              "ele_m": 1904.0,
+              "forward_50m_grade_pct": 68.3,
+              "vert_change_50m_m": -34.2,
+              "direction": "前方陡降/断坎",
+              "severity": "断崖/绝壁风险",
+              "lat": 39.641323,
+              "lon": 114.777702
+            },
+            {
+              "km": 35.88,
+              "span_km": [
+                35.85,
+                35.92
+              ],
+              "span_m": 75,
+              "ele_m": 1858.9,
+              "forward_50m_grade_pct": 62.1,
+              "vert_change_50m_m": -31.1,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.641396,
+              "lon": 114.776556
+            },
+            {
+              "km": 36.27,
+              "span_km": [
+                36.27,
+                36.33
+              ],
+              "span_m": 50,
+              "ele_m": 1755.0,
+              "forward_50m_grade_pct": 54.8,
+              "vert_change_50m_m": -27.4,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.640846,
+              "lon": 114.772155
+            },
+            {
+              "km": 36.52,
+              "span_km": [
+                36.52,
+                36.58
+              ],
+              "span_m": 50,
+              "ele_m": 1717.3,
+              "forward_50m_grade_pct": 64.7,
+              "vert_change_50m_m": -32.3,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.640446,
+              "lon": 114.769734
+            },
+            {
+              "km": 37.3,
+              "span_km": [
+                37.3,
+                37.35
+              ],
+              "span_m": 50,
+              "ele_m": 1580.0,
+              "forward_50m_grade_pct": 56.0,
+              "vert_change_50m_m": -28.0,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.638826,
+              "lon": 114.762772
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": true
+        },
+        "physical": {
+          "score": 6.41,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null
+        },
+        "route_hazard": {
+          "score": 9.96,
+          "badge": "🔴🔴",
+          "quadrant": "仅地形评估（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "combined_score": 9.18,
+        "combined_badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "coupled_danger": false,
+        "user_advice": "道路明确但前进方向有局部极陡坎/崖壁，需手脚并用、防滑防落石并控制下坡速度；原轨迹作者在此密集打了 3 个路标（22,23,终点…），往往意味着岔路多或难辨路。"
+      }
+    ],
+    "risk_zone_cards": [
+      {
+        "zone_id": 1,
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "badge": "🔴",
+        "risk_level": "高风险段",
+        "coupled_danger": false,
+        "gain_m": 411,
+        "loss_m": 199,
+        "max_hazard": 6.96,
+        "max_physical": 6.0,
+        "max_fwd_grade": 52.7,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": null,
+        "cliff_events": [
+          {
+            "km": 1.32,
+            "span_km": [
+              1.32,
+              1.38
+            ],
+            "span_m": 50,
+            "ele_m": 1917.6,
+            "forward_50m_grade_pct": 52.7,
+            "vert_change_50m_m": 26.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.727742,
+            "lon": 114.843271
+          },
+          {
+            "km": 1.48,
+            "span_km": [
+              1.48,
+              1.52
+            ],
+            "span_m": 50,
+            "ele_m": 1963.0,
+            "forward_50m_grade_pct": 46.0,
+            "vert_change_50m_m": 23.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728063,
+            "lon": 114.844944
+          },
+          {
+            "km": 1.57,
+            "span_km": [
+              1.57,
+              1.6
+            ],
+            "span_m": 25,
+            "ele_m": 1987.0,
+            "forward_50m_grade_pct": 50.0,
+            "vert_change_50m_m": 25.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728238,
+            "lon": 114.846066
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [],
+        "quadrants": [
+          "仅地形评估（Baseline无路况数据）"
+        ],
+        "web_notes": [],
+        "segment_indices": [
+          0
+        ],
+        "anchor_title": "山野区段",
+        "headline": "高风险攻坚区（陡坡/体能高负荷或路网显著衰减），需专业装备",
+        "action": "带足保暖防风与补给，严格把控关门时间与体能分配，注意前方陡坎防滑，严禁单独行动。"
+      },
+      {
+        "zone_id": 2,
+        "start_km": 5.0,
+        "end_km": 15.0,
+        "length_km": 10.0,
+        "badge": "🟠",
+        "risk_level": "中风险谨慎段",
+        "coupled_danger": false,
+        "gain_m": 658,
+        "loss_m": 592,
+        "max_hazard": 6.04,
+        "max_physical": 6.01,
+        "max_fwd_grade": 52.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": null,
+        "cliff_events": [
+          {
+            "km": 5.08,
+            "span_km": [
+              5.08,
+              5.1
+            ],
+            "span_m": 25,
+            "ele_m": 2046.8,
+            "forward_50m_grade_pct": 51.6,
+            "vert_change_50m_m": -25.8,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.722385,
+            "lon": 114.869004
+          },
+          {
+            "km": 10.18,
+            "span_km": [
+              10.15,
+              10.2
+            ],
+            "span_m": 50,
+            "ele_m": 1974.0,
+            "forward_50m_grade_pct": 52.0,
+            "vert_change_50m_m": 26.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.70901,
+            "lon": 114.899836
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [],
+        "quadrants": [
+          "仅地形评估（Baseline无路况数据）"
+        ],
+        "web_notes": [],
+        "segment_indices": [
+          1,
+          2
+        ],
+        "anchor_title": "山野区段",
+        "headline": "进阶谨慎段，局部前方陡峭或远离公路/路网下降",
+        "action": "留意前进方向陡坡与岔口变化，提前看清前后段下撤点位置，使用登山杖保护膝盖。"
+      },
+      {
+        "zone_id": 3,
+        "start_km": 15.0,
+        "end_km": 25.0,
+        "length_km": 10.0,
+        "badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "coupled_danger": false,
+        "gain_m": 471,
+        "loss_m": 529,
+        "max_hazard": 4.78,
+        "max_physical": 4.77,
+        "max_fwd_grade": 38.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": null,
+        "cliff_events": [],
+        "osm_cliffs": [],
+        "waypoints": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "quadrants": [
+          "仅地形评估（Baseline无路况数据）"
+        ],
+        "web_notes": [],
+        "segment_indices": [
+          3,
+          4
+        ],
+        "anchor_title": "山野区段",
+        "headline": "成熟路网但有起伏/局部陡坡，常规户外可达",
+        "action": "道路清晰不易迷路，合理分配体能与补水，遇到局部陡坎防滑慢下即可。"
+      },
+      {
+        "zone_id": 4,
+        "start_km": 25.0,
+        "end_km": 30.0,
+        "length_km": 5.0,
+        "badge": "🔴",
+        "risk_level": "高风险段",
+        "coupled_danger": false,
+        "gain_m": 353,
+        "loss_m": 442,
+        "max_hazard": 7.41,
+        "max_physical": 8.12,
+        "max_fwd_grade": 58.6,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": null,
+        "cliff_events": [
+          {
+            "km": 25.6,
+            "span_km": [
+              25.6,
+              25.62
+            ],
+            "span_m": 25,
+            "ele_m": 2029.0,
+            "forward_50m_grade_pct": 58.6,
+            "vert_change_50m_m": -29.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.635455,
+            "lon": 114.859496
+          },
+          {
+            "km": 29.7,
+            "span_km": [
+              29.7,
+              29.75
+            ],
+            "span_m": 50,
+            "ele_m": 1992.0,
+            "forward_50m_grade_pct": 46.6,
+            "vert_change_50m_m": -23.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646616,
+            "lon": 114.831008
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [
+          "9",
+          "11",
+          "10",
+          "12"
+        ],
+        "quadrants": [
+          "仅地形评估（Baseline无路况数据）"
+        ],
+        "web_notes": [],
+        "segment_indices": [
+          5
+        ],
+        "anchor_title": "山野区段",
+        "headline": "高风险攻坚区（陡坡/体能高负荷或路网显著衰减），需专业装备",
+        "action": "带足保暖防风与补给，严格把控关门时间与体能分配，注意前方陡坎防滑，严禁单独行动。"
+      },
+      {
+        "zone_id": 5,
+        "start_km": 30.0,
+        "end_km": 38.94,
+        "length_km": 8.94,
+        "badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "coupled_danger": false,
+        "gain_m": 503,
+        "loss_m": 1054,
+        "max_hazard": 10.0,
+        "max_physical": 9.19,
+        "max_fwd_grade": 80.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": null,
+        "cliff_events": [
+          {
+            "km": 30.18,
+            "span_km": [
+              30.18,
+              30.23
+            ],
+            "span_m": 50,
+            "ele_m": 2007.6,
+            "forward_50m_grade_pct": 63.2,
+            "vert_change_50m_m": -31.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.647173,
+            "lon": 114.825839
+          },
+          {
+            "km": 30.25,
+            "span_km": [
+              30.25,
+              30.27
+            ],
+            "span_m": 25,
+            "ele_m": 1976.0,
+            "forward_50m_grade_pct": 46.9,
+            "vert_change_50m_m": -23.5,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646602,
+            "lon": 114.825487
+          },
+          {
+            "km": 30.32,
+            "span_km": [
+              30.3,
+              30.43
+            ],
+            "span_m": 125,
+            "ele_m": 1952.0,
+            "forward_50m_grade_pct": 76.0,
+            "vert_change_50m_m": -38.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.646076,
+            "lon": 114.824962
+          },
+          {
+            "km": 30.55,
+            "span_km": [
+              30.52,
+              30.73
+            ],
+            "span_m": 200,
+            "ele_m": 1858.0,
+            "forward_50m_grade_pct": 80.0,
+            "vert_change_50m_m": -40.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.644963,
+            "lon": 114.822843
+          },
+          {
+            "km": 33.48,
+            "span_km": [
+              33.48,
+              33.52
+            ],
+            "span_m": 50,
+            "ele_m": 1705.0,
+            "forward_50m_grade_pct": 48.0,
+            "vert_change_50m_m": 24.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642926,
+            "lon": 114.796384
+          },
+          {
+            "km": 33.65,
+            "span_km": [
+              33.65,
+              33.7
+            ],
+            "span_m": 50,
+            "ele_m": 1739.1,
+            "forward_50m_grade_pct": 55.7,
+            "vert_change_50m_m": 27.9,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642717,
+            "lon": 114.794828
+          },
+          {
+            "km": 33.92,
+            "span_km": [
+              33.85,
+              33.98
+            ],
+            "span_m": 125,
+            "ele_m": 1827.3,
+            "forward_50m_grade_pct": 61.4,
+            "vert_change_50m_m": 30.7,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642424,
+            "lon": 114.791818
+          },
+          {
+            "km": 34.08,
+            "span_km": [
+              34.08,
+              34.12
+            ],
+            "span_m": 50,
+            "ele_m": 1877.1,
+            "forward_50m_grade_pct": 60.8,
+            "vert_change_50m_m": 30.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.64199,
+            "lon": 114.790715
+          },
+          {
+            "km": 35.67,
+            "span_km": [
+              35.67,
+              35.73
+            ],
+            "span_m": 50,
+            "ele_m": 1950.0,
+            "forward_50m_grade_pct": 64.0,
+            "vert_change_50m_m": -32.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641096,
+            "lon": 114.778785
+          },
+          {
+            "km": 35.77,
+            "span_km": [
+              35.77,
+              35.83
+            ],
+            "span_m": 50,
+            "ele_m": 1904.0,
+            "forward_50m_grade_pct": 68.3,
+            "vert_change_50m_m": -34.2,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.641323,
+            "lon": 114.777702
+          },
+          {
+            "km": 35.88,
+            "span_km": [
+              35.85,
+              35.92
+            ],
+            "span_m": 75,
+            "ele_m": 1858.9,
+            "forward_50m_grade_pct": 62.1,
+            "vert_change_50m_m": -31.1,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641396,
+            "lon": 114.776556
+          },
+          {
+            "km": 36.27,
+            "span_km": [
+              36.27,
+              36.33
+            ],
+            "span_m": 50,
+            "ele_m": 1755.0,
+            "forward_50m_grade_pct": 54.8,
+            "vert_change_50m_m": -27.4,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640846,
+            "lon": 114.772155
+          },
+          {
+            "km": 36.52,
+            "span_km": [
+              36.52,
+              36.58
+            ],
+            "span_m": 50,
+            "ele_m": 1717.3,
+            "forward_50m_grade_pct": 64.7,
+            "vert_change_50m_m": -32.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640446,
+            "lon": 114.769734
+          },
+          {
+            "km": 37.3,
+            "span_km": [
+              37.3,
+              37.35
+            ],
+            "span_m": 50,
+            "ele_m": 1580.0,
+            "forward_50m_grade_pct": 56.0,
+            "vert_change_50m_m": -28.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.638826,
+            "lon": 114.762772
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [
+          "22",
+          "23",
+          "终点"
+        ],
+        "quadrants": [
+          "仅地形评估（Baseline无路况数据）"
+        ],
+        "web_notes": [],
+        "segment_indices": [
+          6,
+          7
+        ],
+        "anchor_title": "山野区段",
+        "headline": "高风险攻坚区（陡坡/体能高负荷或路网显著衰减），需专业装备",
+        "action": "带足保暖防风与补给，严格把控关门时间与体能分配，注意前方陡坎防滑，严禁单独行动。"
+      }
+    ],
+    "km5_cards": [
+      {
+        "card_id": 1,
+        "label": "0–5 km",
+        "anchor_title": "山野区段",
+        "badge": "🔴",
+        "risk_level": "高风险段",
+        "quadrant": "仅地形评估（Baseline无路况数据）",
+        "route_hazard_score": 6.96,
+        "physical_score": 6.0,
+        "sub_trail_score": null,
+        "sub_terrain_score": 6.96,
+        "gain_m": 411,
+        "loss_m": 199,
+        "forward_50m_max_pct": 52.7,
+        "forward_cliff_events": [
+          {
+            "km": 1.32,
+            "span_km": [
+              1.32,
+              1.38
+            ],
+            "span_m": 50,
+            "ele_m": 1917.6,
+            "forward_50m_grade_pct": 52.7,
+            "vert_change_50m_m": 26.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.727742,
+            "lon": 114.843271
+          },
+          {
+            "km": 1.48,
+            "span_km": [
+              1.48,
+              1.52
+            ],
+            "span_m": 50,
+            "ele_m": 1963.0,
+            "forward_50m_grade_pct": 46.0,
+            "vert_change_50m_m": 23.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728063,
+            "lon": 114.844944
+          },
+          {
+            "km": 1.57,
+            "span_km": [
+              1.57,
+              1.6
+            ],
+            "span_m": 25,
+            "ele_m": 1987.0,
+            "forward_50m_grade_pct": 50.0,
+            "vert_change_50m_m": 25.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728238,
+            "lon": 114.846066
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段。"
+      },
+      {
+        "card_id": 2,
+        "label": "5–10 km",
+        "anchor_title": "山野区段",
+        "badge": "🟠",
+        "risk_level": "中风险谨慎段",
+        "quadrant": "仅地形评估（Baseline无路况数据）",
+        "route_hazard_score": 5.96,
+        "physical_score": 6.01,
+        "sub_trail_score": null,
+        "sub_terrain_score": 5.96,
+        "gain_m": 330,
+        "loss_m": 408,
+        "forward_50m_max_pct": 51.6,
+        "forward_cliff_events": [
+          {
+            "km": 5.08,
+            "span_km": [
+              5.08,
+              5.1
+            ],
+            "span_m": 25,
+            "ele_m": 2046.8,
+            "forward_50m_grade_pct": 51.6,
+            "vert_change_50m_m": -25.8,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.722385,
+            "lon": 114.869004
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段。"
+      },
+      {
+        "card_id": 3,
+        "label": "10–15 km",
+        "anchor_title": "山野区段",
+        "badge": "🟠",
+        "risk_level": "中风险谨慎段",
+        "quadrant": "仅地形评估（Baseline无路况数据）",
+        "route_hazard_score": 6.04,
+        "physical_score": 5.2,
+        "sub_trail_score": null,
+        "sub_terrain_score": 6.04,
+        "gain_m": 328,
+        "loss_m": 184,
+        "forward_50m_max_pct": 52.0,
+        "forward_cliff_events": [
+          {
+            "km": 10.18,
+            "span_km": [
+              10.15,
+              10.2
+            ],
+            "span_m": 50,
+            "ele_m": 1974.0,
+            "forward_50m_grade_pct": 52.0,
+            "vert_change_50m_m": 26.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.70901,
+            "lon": 114.899836
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段。"
+      },
+      {
+        "card_id": 4,
+        "label": "15–20 km",
+        "anchor_title": "山野区段",
+        "badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "quadrant": "仅地形评估（Baseline无路况数据）",
+        "route_hazard_score": 4.78,
+        "physical_score": 4.52,
+        "sub_trail_score": null,
+        "sub_terrain_score": 4.78,
+        "gain_m": 203,
+        "loss_m": 312,
+        "forward_50m_max_pct": 38.0,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段。"
+      },
+      {
+        "card_id": 5,
+        "label": "20–25 km",
+        "anchor_title": "山野区段",
+        "badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "quadrant": "仅地形评估（Baseline无路况数据）",
+        "route_hazard_score": 4.35,
+        "physical_score": 4.77,
+        "sub_trail_score": null,
+        "sub_terrain_score": 4.35,
+        "gain_m": 268,
+        "loss_m": 217,
+        "forward_50m_max_pct": 38.0,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；原轨迹作者在此密集打了 8 个路标（1,2,3,4,5…），往往意味着岔路多或难辨路。"
+      },
+      {
+        "card_id": 6,
+        "label": "25–30 km",
+        "anchor_title": "山野区段",
+        "badge": "🔴",
+        "risk_level": "高风险段",
+        "quadrant": "仅地形评估（Baseline无路况数据）",
+        "route_hazard_score": 7.41,
+        "physical_score": 8.12,
+        "sub_trail_score": null,
+        "sub_terrain_score": 7.41,
+        "gain_m": 353,
+        "loss_m": 442,
+        "forward_50m_max_pct": 58.6,
+        "forward_cliff_events": [
+          {
+            "km": 25.6,
+            "span_km": [
+              25.6,
+              25.62
+            ],
+            "span_m": 25,
+            "ele_m": 2029.0,
+            "forward_50m_grade_pct": 58.6,
+            "vert_change_50m_m": -29.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.635455,
+            "lon": 114.859496
+          },
+          {
+            "km": 29.7,
+            "span_km": [
+              29.7,
+              29.75
+            ],
+            "span_m": 50,
+            "ele_m": 1992.0,
+            "forward_50m_grade_pct": 46.6,
+            "vert_change_50m_m": -23.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646616,
+            "lon": 114.831008
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [
+          "9",
+          "11",
+          "10",
+          "12"
+        ],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "道路可通但本段爬升/下降或海拔体能负荷重，注意补水配速与防失温；原轨迹作者在此密集打了 4 个路标（9,11,10,12…），往往意味着岔路多或难辨路。"
+      },
+      {
+        "card_id": 7,
+        "label": "30–35 km",
+        "anchor_title": "山野区段",
+        "badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "quadrant": "仅地形评估（Baseline无路况数据）",
+        "route_hazard_score": 10.0,
+        "physical_score": 9.19,
+        "sub_trail_score": null,
+        "sub_terrain_score": 10.0,
+        "gain_m": 435,
+        "loss_m": 466,
+        "forward_50m_max_pct": 80.0,
+        "forward_cliff_events": [
+          {
+            "km": 30.18,
+            "span_km": [
+              30.18,
+              30.23
+            ],
+            "span_m": 50,
+            "ele_m": 2007.6,
+            "forward_50m_grade_pct": 63.2,
+            "vert_change_50m_m": -31.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.647173,
+            "lon": 114.825839
+          },
+          {
+            "km": 30.25,
+            "span_km": [
+              30.25,
+              30.27
+            ],
+            "span_m": 25,
+            "ele_m": 1976.0,
+            "forward_50m_grade_pct": 46.9,
+            "vert_change_50m_m": -23.5,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646602,
+            "lon": 114.825487
+          },
+          {
+            "km": 30.32,
+            "span_km": [
+              30.3,
+              30.43
+            ],
+            "span_m": 125,
+            "ele_m": 1952.0,
+            "forward_50m_grade_pct": 76.0,
+            "vert_change_50m_m": -38.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.646076,
+            "lon": 114.824962
+          },
+          {
+            "km": 30.55,
+            "span_km": [
+              30.52,
+              30.73
+            ],
+            "span_m": 200,
+            "ele_m": 1858.0,
+            "forward_50m_grade_pct": 80.0,
+            "vert_change_50m_m": -40.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.644963,
+            "lon": 114.822843
+          },
+          {
+            "km": 33.48,
+            "span_km": [
+              33.48,
+              33.52
+            ],
+            "span_m": 50,
+            "ele_m": 1705.0,
+            "forward_50m_grade_pct": 48.0,
+            "vert_change_50m_m": 24.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642926,
+            "lon": 114.796384
+          },
+          {
+            "km": 33.65,
+            "span_km": [
+              33.65,
+              33.7
+            ],
+            "span_m": 50,
+            "ele_m": 1739.1,
+            "forward_50m_grade_pct": 55.7,
+            "vert_change_50m_m": 27.9,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642717,
+            "lon": 114.794828
+          },
+          {
+            "km": 33.92,
+            "span_km": [
+              33.85,
+              33.98
+            ],
+            "span_m": 125,
+            "ele_m": 1827.3,
+            "forward_50m_grade_pct": 61.4,
+            "vert_change_50m_m": 30.7,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642424,
+            "lon": 114.791818
+          },
+          {
+            "km": 34.08,
+            "span_km": [
+              34.08,
+              34.12
+            ],
+            "span_m": 50,
+            "ele_m": 1877.1,
+            "forward_50m_grade_pct": 60.8,
+            "vert_change_50m_m": 30.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.64199,
+            "lon": 114.790715
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "道路明确但前进方向有局部极陡坎/崖壁，需手脚并用、防滑防落石并控制下坡速度。"
+      },
+      {
+        "card_id": 8,
+        "label": "35–38.94 km",
+        "anchor_title": "山野区段",
+        "badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "quadrant": "仅地形评估（Baseline无路况数据）",
+        "route_hazard_score": 9.96,
+        "physical_score": 6.41,
+        "sub_trail_score": null,
+        "sub_terrain_score": 9.96,
+        "gain_m": 68,
+        "loss_m": 588,
+        "forward_50m_max_pct": 68.3,
+        "forward_cliff_events": [
+          {
+            "km": 35.67,
+            "span_km": [
+              35.67,
+              35.73
+            ],
+            "span_m": 50,
+            "ele_m": 1950.0,
+            "forward_50m_grade_pct": 64.0,
+            "vert_change_50m_m": -32.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641096,
+            "lon": 114.778785
+          },
+          {
+            "km": 35.77,
+            "span_km": [
+              35.77,
+              35.83
+            ],
+            "span_m": 50,
+            "ele_m": 1904.0,
+            "forward_50m_grade_pct": 68.3,
+            "vert_change_50m_m": -34.2,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.641323,
+            "lon": 114.777702
+          },
+          {
+            "km": 35.88,
+            "span_km": [
+              35.85,
+              35.92
+            ],
+            "span_m": 75,
+            "ele_m": 1858.9,
+            "forward_50m_grade_pct": 62.1,
+            "vert_change_50m_m": -31.1,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641396,
+            "lon": 114.776556
+          },
+          {
+            "km": 36.27,
+            "span_km": [
+              36.27,
+              36.33
+            ],
+            "span_m": 50,
+            "ele_m": 1755.0,
+            "forward_50m_grade_pct": 54.8,
+            "vert_change_50m_m": -27.4,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640846,
+            "lon": 114.772155
+          },
+          {
+            "km": 36.52,
+            "span_km": [
+              36.52,
+              36.58
+            ],
+            "span_m": 50,
+            "ele_m": 1717.3,
+            "forward_50m_grade_pct": 64.7,
+            "vert_change_50m_m": -32.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640446,
+            "lon": 114.769734
+          },
+          {
+            "km": 37.3,
+            "span_km": [
+              37.3,
+              37.35
+            ],
+            "span_m": 50,
+            "ele_m": 1580.0,
+            "forward_50m_grade_pct": 56.0,
+            "vert_change_50m_m": -28.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.638826,
+            "lon": 114.762772
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [
+          "22",
+          "23",
+          "终点"
+        ],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "道路明确但前进方向有局部极陡坎/崖壁，需手脚并用、防滑防落石并控制下坡速度；原轨迹作者在此密集打了 3 个路标（22,23,终点…），往往意味着岔路多或难辨路。"
+      }
+    ],
+    "dem_summary": {},
+    "osm_summary": {},
+    "nominatim_anchors": [],
+    "web_evidence": {}
+  },
+  "candidate": {
+    "config_id": "candidate-multilayer-v3",
+    "mode": "candidate_multilayer_v3",
+    "file_name": "鹏越野-麻田岭-东甸子梁越野B队.gpx",
+    "scores": {
+      "route_hazard": 7.75,
+      "physical_risk": 7.1,
+      "trail_risk": 4.88,
+      "terrain_risk": 8.56,
+      "overall_risk": 8.0,
+      "overall_badge": "🔴",
+      "coupled_danger_segments": 2,
+      "forward_cliff_events": 21
+    },
+    "hard_alerts": [],
+    "provenance_flags": [
+      "⚠️ 无逐点时间戳（规划/导出路线，无法核验真实行进速度与近期是否有人刚走通）",
+      "✅ GPX海拔 vs Copernicus DEM 平均绝对误差 13.1m（偏差 4.3m）",
+      "🔍 原轨迹含 15 个路标，密集分布在 24.2–38.9km（高概率为复杂路段/岔路提示）"
+    ],
+    "segments": [
+      {
+        "seg_idx": 0,
+        "label": "0–5 km",
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "mid_lat": 39.735209,
+        "mid_lon": 114.851219,
+        "ele_min_m": 1839.1,
+        "ele_max_m": 2088.9,
+        "gain_smooth_m": 411,
+        "loss_smooth_m": 199,
+        "gain_raw_m": 462,
+        "loss_raw_m": 250,
+        "grade_p95_pct": 26.0,
+        "grade_max_pct": 39.0,
+        "forward_50m_max_pct": 52.7,
+        "forward_50m_max_vert_m": 26.4,
+        "forward_cliff_events": [
+          {
+            "km": 1.32,
+            "span_km": [
+              1.32,
+              1.38
+            ],
+            "span_m": 50,
+            "ele_m": 1917.6,
+            "forward_50m_grade_pct": 52.7,
+            "vert_change_50m_m": 26.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.727742,
+            "lon": 114.843271
+          },
+          {
+            "km": 1.48,
+            "span_km": [
+              1.48,
+              1.52
+            ],
+            "span_m": 50,
+            "ele_m": 1963.0,
+            "forward_50m_grade_pct": 46.0,
+            "vert_change_50m_m": 23.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728063,
+            "lon": 114.844944
+          },
+          {
+            "km": 1.57,
+            "span_km": [
+              1.57,
+              1.6
+            ],
+            "span_m": 25,
+            "ele_m": 1987.0,
+            "forward_50m_grade_pct": 50.0,
+            "vert_change_50m_m": 25.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728238,
+            "lon": 114.846066
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "李家嘴村 → 麻田岭村 → 罗堂子村",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 16.1,
+          "dem_along_max_pct": 19.5,
+          "dem_cross_p90_pct": 80.0,
+          "dem_cross_max_pct": 93.3,
+          "dem_terrain_p90_pct": 81.2,
+          "dem_terrain_max_pct": 93.3,
+          "gpx_dem_ele_mae_m": 19.5
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.238,
+          "dirt_track_ratio": 0.426,
+          "foot_trail_ratio": 0.337,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.01,
+          "bailout_drivable_max_km": 1.32,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "李家嘴村(village,1668m)",
+            "鲁庄子村(village,2405m)",
+            "麻田岭村(village,796m)",
+            "罗堂子村(village,1356m)",
+            "北沟村(village,430m)",
+            "南沟村(village,842m)"
+          ],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 6.78,
+          "badge": "🔴",
+          "basis": "前进方向50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 52.7,
+          "forward_50m_max_vert_m": 26.4,
+          "dem_along_max_pct": 19.5,
+          "forward_cliff_events": [
+            {
+              "km": 1.32,
+              "span_km": [
+                1.32,
+                1.38
+              ],
+              "span_m": 50,
+              "ele_m": 1917.6,
+              "forward_50m_grade_pct": 52.7,
+              "vert_change_50m_m": 26.4,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.727742,
+              "lon": 114.843271
+            },
+            {
+              "km": 1.48,
+              "span_km": [
+                1.48,
+                1.52
+              ],
+              "span_m": 50,
+              "ele_m": 1963.0,
+              "forward_50m_grade_pct": 46.0,
+              "vert_change_50m_m": 23.0,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.728063,
+              "lon": 114.844944
+            },
+            {
+              "km": 1.57,
+              "span_km": [
+                1.57,
+                1.6
+              ],
+              "span_m": 25,
+              "ele_m": 1987.0,
+              "forward_50m_grade_pct": 50.0,
+              "vert_change_50m_m": 25.0,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.728238,
+              "lon": 114.846066
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 6.0,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ],
+          "web_note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 4.61,
+          "badge": "🟡",
+          "quadrant": "🟡 有路但坡陡·防滑护膝",
+          "coupled_danger": false
+        },
+        "combined_score": 5.17,
+        "combined_badge": "🟠",
+        "risk_level": "中风险谨慎段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；距最近公路约 1.32km，具备较快下撤条件。"
+      },
+      {
+        "seg_idx": 1,
+        "label": "5–10 km",
+        "start_km": 5.0,
+        "end_km": 10.0,
+        "length_km": 5.0,
+        "mid_lat": 39.709857,
+        "mid_lon": 114.885736,
+        "ele_min_m": 1927.0,
+        "ele_max_m": 2054.0,
+        "gain_smooth_m": 330,
+        "loss_smooth_m": 408,
+        "gain_raw_m": 370,
+        "loss_raw_m": 446,
+        "grade_p95_pct": 21.0,
+        "grade_max_pct": 29.1,
+        "forward_50m_max_pct": 51.6,
+        "forward_50m_max_vert_m": 25.8,
+        "forward_cliff_events": [
+          {
+            "km": 5.08,
+            "span_km": [
+              5.08,
+              5.1
+            ],
+            "span_m": 25,
+            "ele_m": 2046.8,
+            "forward_50m_grade_pct": 51.6,
+            "vert_change_50m_m": -25.8,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.722385,
+            "lon": 114.869004
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "北骆驼庵村",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 11.0,
+          "dem_along_max_pct": 19.2,
+          "dem_cross_p90_pct": 106.7,
+          "dem_cross_max_pct": 115.0,
+          "dem_terrain_p90_pct": 106.8,
+          "dem_terrain_max_pct": 115.2,
+          "gpx_dem_ele_mae_m": 18.4
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.0,
+          "dirt_track_ratio": 1.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 1.32,
+          "bailout_drivable_max_km": 1.92,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "沙沟村(village,2309m)",
+            "北骆驼庵村(village,1876m)"
+          ],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 5.9,
+          "badge": "🟠",
+          "basis": "前进方向50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 51.6,
+          "forward_50m_max_vert_m": 25.8,
+          "dem_along_max_pct": 19.2,
+          "forward_cliff_events": [
+            {
+              "km": 5.08,
+              "span_km": [
+                5.08,
+                5.1
+              ],
+              "span_m": 25,
+              "ele_m": 2046.8,
+              "forward_50m_grade_pct": 51.6,
+              "vert_change_50m_m": -25.8,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.722385,
+              "lon": 114.869004
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 6.01,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ],
+          "web_note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 2.66,
+          "badge": "🟢",
+          "quadrant": "🟢 成熟顺行",
+          "coupled_danger": false
+        },
+        "combined_score": 4.0,
+        "combined_badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；距最近公路约 1.92km，具备较快下撤条件。"
+      },
+      {
+        "seg_idx": 2,
+        "label": "10–15 km",
+        "start_km": 10.0,
+        "end_km": 15.0,
+        "length_km": 5.0,
+        "mid_lat": 39.699587,
+        "mid_lon": 114.917005,
+        "ele_min_m": 1973.5,
+        "ele_max_m": 2167.0,
+        "gain_smooth_m": 328,
+        "loss_smooth_m": 184,
+        "gain_raw_m": 360,
+        "loss_raw_m": 216,
+        "grade_p95_pct": 21.2,
+        "grade_max_pct": 31.0,
+        "forward_50m_max_pct": 52.0,
+        "forward_50m_max_vert_m": 26.0,
+        "forward_cliff_events": [
+          {
+            "km": 10.18,
+            "span_km": [
+              10.15,
+              10.2
+            ],
+            "span_m": 50,
+            "ele_m": 1974.0,
+            "forward_50m_grade_pct": 52.0,
+            "vert_change_50m_m": 26.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.70901,
+            "lon": 114.899836
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "北骆驼庵村 → 阁上村",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 11.8,
+          "dem_along_max_pct": 13.5,
+          "dem_cross_p90_pct": 45.9,
+          "dem_cross_max_pct": 100.0,
+          "dem_terrain_p90_pct": 47.0,
+          "dem_terrain_max_pct": 100.0,
+          "gpx_dem_ele_mae_m": 7.5
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.554,
+          "dirt_track_ratio": 0.446,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 1.32,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 5.87,
+          "badge": "🟠",
+          "basis": "前进方向50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 52.0,
+          "forward_50m_max_vert_m": 26.0,
+          "dem_along_max_pct": 13.5,
+          "forward_cliff_events": [
+            {
+              "km": 10.18,
+              "span_km": [
+                10.15,
+                10.2
+              ],
+              "span_m": 50,
+              "ele_m": 1974.0,
+              "forward_50m_grade_pct": 52.0,
+              "vert_change_50m_m": 26.0,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.70901,
+              "lon": 114.899836
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 5.2,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ],
+          "web_note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 2.64,
+          "badge": "🟢",
+          "quadrant": "🟢 成熟顺行",
+          "coupled_danger": false
+        },
+        "combined_score": 3.66,
+        "combined_badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；距最近公路约 1.32km，具备较快下撤条件。"
+      },
+      {
+        "seg_idx": 3,
+        "label": "15–20 km",
+        "start_km": 15.0,
+        "end_km": 20.0,
+        "length_km": 5.0,
+        "mid_lat": 39.663153,
+        "mid_lon": 114.926372,
+        "ele_min_m": 2013.0,
+        "ele_max_m": 2142.8,
+        "gain_smooth_m": 203,
+        "loss_smooth_m": 312,
+        "gain_raw_m": 240,
+        "loss_raw_m": 349,
+        "grade_p95_pct": 19.5,
+        "grade_max_pct": 28.0,
+        "forward_50m_max_pct": 38.0,
+        "forward_50m_max_vert_m": 19.0,
+        "forward_cliff_events": [],
+        "waypoints": [],
+        "anchor_title": "蔚县 → 阁上村",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 10.4,
+          "dem_along_max_pct": 14.0,
+          "dem_cross_p90_pct": 29.1,
+          "dem_cross_max_pct": 33.3,
+          "dem_terrain_p90_pct": 29.7,
+          "dem_terrain_max_pct": 33.5,
+          "gpx_dem_ele_mae_m": 8.1
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 0.772,
+          "drivable_ratio": 0.723,
+          "dirt_track_ratio": 0.05,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.228,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.23,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 4.48,
+          "badge": "🟡",
+          "basis": "前进方向50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 38.0,
+          "forward_50m_max_vert_m": 19.0,
+          "dem_along_max_pct": 14.0,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 4.52,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": 0.58,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(77%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ],
+          "web_note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 2.34,
+          "badge": "🟢",
+          "quadrant": "🟢 成熟顺行",
+          "coupled_danger": false
+        },
+        "combined_score": 3.21,
+        "combined_badge": "🟢",
+        "risk_level": "安全成熟段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；距可通车公路仅 230m，随时可轻松下撤。"
+      },
+      {
+        "seg_idx": 4,
+        "label": "20–25 km",
+        "start_km": 20.0,
+        "end_km": 25.0,
+        "length_km": 5.0,
+        "mid_lat": 39.639318,
+        "mid_lon": 114.888202,
+        "ele_min_m": 1982.4,
+        "ele_max_m": 2064.0,
+        "gain_smooth_m": 268,
+        "loss_smooth_m": 217,
+        "gain_raw_m": 305,
+        "loss_raw_m": 256,
+        "grade_p95_pct": 15.6,
+        "grade_max_pct": 24.0,
+        "forward_50m_max_pct": 38.0,
+        "forward_50m_max_vert_m": 19.0,
+        "forward_cliff_events": [],
+        "waypoints": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "anchor_title": "草坨",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 7.7,
+          "dem_along_max_pct": 9.5,
+          "dem_cross_p90_pct": 65.0,
+          "dem_cross_max_pct": 75.0,
+          "dem_terrain_p90_pct": 65.1,
+          "dem_terrain_max_pct": 75.6,
+          "gpx_dem_ele_mae_m": 10.8
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 0.98,
+          "drivable_ratio": 0.97,
+          "dirt_track_ratio": 0.01,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.02,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.07,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "草坨(peak,241m)"
+          ],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 4.43,
+          "badge": "🟡",
+          "basis": "前进方向50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 38.0,
+          "forward_50m_max_vert_m": 19.0,
+          "dem_along_max_pct": 9.5,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 4.77,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(98%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ],
+          "web_note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 1.99,
+          "badge": "🟢",
+          "quadrant": "🟢 成熟顺行",
+          "coupled_danger": false
+        },
+        "combined_score": 3.1,
+        "combined_badge": "🟢",
+        "risk_level": "安全成熟段",
+        "coupled_danger": false,
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；原轨迹作者在此密集打了 8 个路标（1,2,3,4,5…），往往意味着岔路多或难辨路；距可通车公路仅 70m，随时可轻松下撤。"
+      },
+      {
+        "seg_idx": 5,
+        "label": "25–30 km",
+        "start_km": 25.0,
+        "end_km": 30.0,
+        "length_km": 5.0,
+        "mid_lat": 39.639982,
+        "mid_lon": 114.851631,
+        "ele_min_m": 1897.0,
+        "ele_max_m": 2067.6,
+        "gain_smooth_m": 353,
+        "loss_smooth_m": 442,
+        "gain_raw_m": 388,
+        "loss_raw_m": 478,
+        "grade_p95_pct": 29.0,
+        "grade_max_pct": 36.3,
+        "forward_50m_max_pct": 58.6,
+        "forward_50m_max_vert_m": 29.3,
+        "forward_cliff_events": [
+          {
+            "km": 25.6,
+            "span_km": [
+              25.6,
+              25.62
+            ],
+            "span_m": 25,
+            "ele_m": 2029.0,
+            "forward_50m_grade_pct": 58.6,
+            "vert_change_50m_m": -29.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.635455,
+            "lon": 114.859496
+          },
+          {
+            "km": 29.7,
+            "span_km": [
+              29.7,
+              29.75
+            ],
+            "span_m": 50,
+            "ele_m": 1992.0,
+            "forward_50m_grade_pct": 46.6,
+            "vert_change_50m_m": -23.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646616,
+            "lon": 114.831008
+          }
+        ],
+        "waypoints": [
+          "9",
+          "11",
+          "10",
+          "12"
+        ],
+        "anchor_title": "马杓庵 → 青崖子村 → 安全沟梁",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 18.9,
+          "dem_along_max_pct": 27.3,
+          "dem_cross_p90_pct": 94.2,
+          "dem_cross_max_pct": 98.3,
+          "dem_terrain_p90_pct": 95.5,
+          "dem_terrain_max_pct": 99.0,
+          "gpx_dem_ele_mae_m": 19.6
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 0.426,
+          "drivable_ratio": 0.426,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.574,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 1.14,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "马杓庵(locality,1194m)",
+            "青崖子村(village,1777m)",
+            "安全沟梁(peak,1066m)",
+            "大台子村(village,1518m)"
+          ],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 7.72,
+          "badge": "🔴",
+          "basis": "前进方向50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 58.6,
+          "forward_50m_max_vert_m": 29.3,
+          "dem_along_max_pct": 27.3,
+          "forward_cliff_events": [
+            {
+              "km": 25.6,
+              "span_km": [
+                25.6,
+                25.62
+              ],
+              "span_m": 25,
+              "ele_m": 2029.0,
+              "forward_50m_grade_pct": 58.6,
+              "vert_change_50m_m": -29.3,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.635455,
+              "lon": 114.859496
+            },
+            {
+              "km": 29.7,
+              "span_km": [
+                29.7,
+                29.75
+              ],
+              "span_m": 50,
+              "ele_m": 1992.0,
+              "forward_50m_grade_pct": 46.6,
+              "vert_change_50m_m": -23.3,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.646616,
+              "lon": 114.831008
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "physical": {
+          "score": 8.12,
+          "badge": "🔴"
+        },
+        "trail": {
+          "score": 4.89,
+          "badge": "🟡",
+          "evidence_level": "L2-OSM部分贴合(42%) + L1弱旁证(2025)",
+          "verdict": "🟡 部分有路网，局部需核实",
+          "reasons": [
+            "偏离常规20km主线切向大台子村，OSM贴合骤降至42%，且规划者在此密集打标1–12号路点"
+          ],
+          "web_note": "偏离常规20km主线切向大台子村，OSM贴合骤降至42%，且规划者在此密集打标1–12号路点",
+          "web_strength": "weak"
+        },
+        "route_hazard": {
+          "score": 6.81,
+          "badge": "🔴",
+          "quadrant": "🟡 有路但坡陡·防滑护膝",
+          "coupled_danger": false
+        },
+        "combined_score": 7.69,
+        "combined_badge": "🔴",
+        "risk_level": "高风险段",
+        "coupled_danger": false,
+        "user_advice": "道路可通但本段爬升/下降或海拔体能负荷重，注意补水配速与防失温；原轨迹作者在此密集打了 4 个路标（9,11,10,12…），往往意味着岔路多或难辨路；距最近公路约 1.14km，具备较快下撤条件。"
+      },
+      {
+        "seg_idx": 6,
+        "label": "30–35 km",
+        "start_km": 30.0,
+        "end_km": 35.0,
+        "length_km": 5.0,
+        "mid_lat": 39.641218,
+        "mid_lon": 114.806678,
+        "ele_min_m": 1593.0,
+        "ele_max_m": 2007.6,
+        "gain_smooth_m": 435,
+        "loss_smooth_m": 466,
+        "gain_raw_m": 454,
+        "loss_raw_m": 483,
+        "grade_p95_pct": 48.0,
+        "grade_max_pct": 66.0,
+        "forward_50m_max_pct": 80.0,
+        "forward_50m_max_vert_m": 40.0,
+        "forward_cliff_events": [
+          {
+            "km": 30.18,
+            "span_km": [
+              30.18,
+              30.23
+            ],
+            "span_m": 50,
+            "ele_m": 2007.6,
+            "forward_50m_grade_pct": 63.2,
+            "vert_change_50m_m": -31.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.647173,
+            "lon": 114.825839
+          },
+          {
+            "km": 30.25,
+            "span_km": [
+              30.25,
+              30.27
+            ],
+            "span_m": 25,
+            "ele_m": 1976.0,
+            "forward_50m_grade_pct": 46.9,
+            "vert_change_50m_m": -23.5,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646602,
+            "lon": 114.825487
+          },
+          {
+            "km": 30.32,
+            "span_km": [
+              30.3,
+              30.43
+            ],
+            "span_m": 125,
+            "ele_m": 1952.0,
+            "forward_50m_grade_pct": 76.0,
+            "vert_change_50m_m": -38.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.646076,
+            "lon": 114.824962
+          },
+          {
+            "km": 30.55,
+            "span_km": [
+              30.52,
+              30.73
+            ],
+            "span_m": 200,
+            "ele_m": 1858.0,
+            "forward_50m_grade_pct": 80.0,
+            "vert_change_50m_m": -40.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.644963,
+            "lon": 114.822843
+          },
+          {
+            "km": 33.48,
+            "span_km": [
+              33.48,
+              33.52
+            ],
+            "span_m": 50,
+            "ele_m": 1705.0,
+            "forward_50m_grade_pct": 48.0,
+            "vert_change_50m_m": 24.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642926,
+            "lon": 114.796384
+          },
+          {
+            "km": 33.65,
+            "span_km": [
+              33.65,
+              33.7
+            ],
+            "span_m": 50,
+            "ele_m": 1739.1,
+            "forward_50m_grade_pct": 55.7,
+            "vert_change_50m_m": 27.9,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642717,
+            "lon": 114.794828
+          },
+          {
+            "km": 33.92,
+            "span_km": [
+              33.85,
+              33.98
+            ],
+            "span_m": 125,
+            "ele_m": 1827.3,
+            "forward_50m_grade_pct": 61.4,
+            "vert_change_50m_m": 30.7,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642424,
+            "lon": 114.791818
+          },
+          {
+            "km": 34.08,
+            "span_km": [
+              34.08,
+              34.12
+            ],
+            "span_m": 50,
+            "ele_m": 1877.1,
+            "forward_50m_grade_pct": 60.8,
+            "vert_change_50m_m": 30.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.64199,
+            "lon": 114.790715
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "上里罗村",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 30.1,
+          "dem_along_max_pct": 46.5,
+          "dem_cross_p90_pct": 48.4,
+          "dem_cross_max_pct": 70.0,
+          "dem_terrain_p90_pct": 50.0,
+          "dem_terrain_max_pct": 83.9,
+          "gpx_dem_ele_mae_m": 10.2
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 0.238,
+          "drivable_ratio": 0.238,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.762,
+          "bailout_drivable_min_km": 0.05,
+          "bailout_drivable_max_km": 1.44,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "上里罗村(village,34m)",
+            "南水泉村(village,2221m)",
+            "孟家岭村(village,468m)",
+            "东店村(village,2120m)",
+            "下里罗村(village,1452m)",
+            "王喜洞村(village,2214m)"
+          ],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 9.68,
+          "badge": "🔴🔴",
+          "basis": "前进方向50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 80.0,
+          "forward_50m_max_vert_m": 40.0,
+          "dem_along_max_pct": 46.5,
+          "forward_cliff_events": [
+            {
+              "km": 30.18,
+              "span_km": [
+                30.18,
+                30.23
+              ],
+              "span_m": 50,
+              "ele_m": 2007.6,
+              "forward_50m_grade_pct": 63.2,
+              "vert_change_50m_m": -31.6,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.647173,
+              "lon": 114.825839
+            },
+            {
+              "km": 30.25,
+              "span_km": [
+                30.25,
+                30.27
+              ],
+              "span_m": 25,
+              "ele_m": 1976.0,
+              "forward_50m_grade_pct": 46.9,
+              "vert_change_50m_m": -23.5,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.646602,
+              "lon": 114.825487
+            },
+            {
+              "km": 30.32,
+              "span_km": [
+                30.3,
+                30.43
+              ],
+              "span_m": 125,
+              "ele_m": 1952.0,
+              "forward_50m_grade_pct": 76.0,
+              "vert_change_50m_m": -38.0,
+              "direction": "前方陡降/断坎",
+              "severity": "断崖/绝壁风险",
+              "lat": 39.646076,
+              "lon": 114.824962
+            },
+            {
+              "km": 30.55,
+              "span_km": [
+                30.52,
+                30.73
+              ],
+              "span_m": 200,
+              "ele_m": 1858.0,
+              "forward_50m_grade_pct": 80.0,
+              "vert_change_50m_m": -40.0,
+              "direction": "前方陡降/断坎",
+              "severity": "断崖/绝壁风险",
+              "lat": 39.644963,
+              "lon": 114.822843
+            },
+            {
+              "km": 33.48,
+              "span_km": [
+                33.48,
+                33.52
+              ],
+              "span_m": 50,
+              "ele_m": 1705.0,
+              "forward_50m_grade_pct": 48.0,
+              "vert_change_50m_m": 24.0,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.642926,
+              "lon": 114.796384
+            },
+            {
+              "km": 33.65,
+              "span_km": [
+                33.65,
+                33.7
+              ],
+              "span_m": 50,
+              "ele_m": 1739.1,
+              "forward_50m_grade_pct": 55.7,
+              "vert_change_50m_m": 27.9,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.642717,
+              "lon": 114.794828
+            },
+            {
+              "km": 33.92,
+              "span_km": [
+                33.85,
+                33.98
+              ],
+              "span_m": 125,
+              "ele_m": 1827.3,
+              "forward_50m_grade_pct": 61.4,
+              "vert_change_50m_m": 30.7,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.642424,
+              "lon": 114.791818
+            },
+            {
+              "km": 34.08,
+              "span_km": [
+                34.08,
+                34.12
+              ],
+              "span_m": 50,
+              "ele_m": 1877.1,
+              "forward_50m_grade_pct": 60.8,
+              "vert_change_50m_m": 30.4,
+              "direction": "前方陡升",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.64199,
+              "lon": 114.790715
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": true
+        },
+        "physical": {
+          "score": 9.19,
+          "badge": "🔴🔴"
+        },
+        "trail": {
+          "score": 6.37,
+          "badge": "🟠",
+          "evidence_level": "L2-OSM低贴合(23%) + L1弱旁证(—)",
+          "verdict": "🔴 脱离已知OSM路网，高概率野路",
+          "reasons": [
+            "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
+          ],
+          "web_note": "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号",
+          "web_strength": "weak"
+        },
+        "route_hazard": {
+          "score": 9.43,
+          "badge": "🔴🔴",
+          "quadrant": "🔴🔴 无路+前方陡崖·极危探索",
+          "coupled_danger": true
+        },
+        "combined_score": 10.0,
+        "combined_badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "coupled_danger": true,
+        "user_advice": "【核心高危区】脱离已知路网且前进方向坡度极陡，严禁新手/单人进入，建议强队结伴携带离线多轨迹或提前下撤；距最近公路约 1.44km，具备较快下撤条件。"
+      },
+      {
+        "seg_idx": 7,
+        "label": "35–38.94 km",
+        "start_km": 35.0,
+        "end_km": 38.94,
+        "length_km": 3.94,
+        "mid_lat": 39.639504,
+        "mid_lon": 114.765918,
+        "ele_min_m": 1421.0,
+        "ele_max_m": 1974.0,
+        "gain_smooth_m": 68,
+        "loss_smooth_m": 588,
+        "gain_raw_m": 90,
+        "loss_raw_m": 610,
+        "grade_p95_pct": 42.5,
+        "grade_max_pct": 49.9,
+        "forward_50m_max_pct": 68.3,
+        "forward_50m_max_vert_m": 34.2,
+        "forward_cliff_events": [
+          {
+            "km": 35.67,
+            "span_km": [
+              35.67,
+              35.73
+            ],
+            "span_m": 50,
+            "ele_m": 1950.0,
+            "forward_50m_grade_pct": 64.0,
+            "vert_change_50m_m": -32.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641096,
+            "lon": 114.778785
+          },
+          {
+            "km": 35.77,
+            "span_km": [
+              35.77,
+              35.83
+            ],
+            "span_m": 50,
+            "ele_m": 1904.0,
+            "forward_50m_grade_pct": 68.3,
+            "vert_change_50m_m": -34.2,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.641323,
+            "lon": 114.777702
+          },
+          {
+            "km": 35.88,
+            "span_km": [
+              35.85,
+              35.92
+            ],
+            "span_m": 75,
+            "ele_m": 1858.9,
+            "forward_50m_grade_pct": 62.1,
+            "vert_change_50m_m": -31.1,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641396,
+            "lon": 114.776556
+          },
+          {
+            "km": 36.27,
+            "span_km": [
+              36.27,
+              36.33
+            ],
+            "span_m": 50,
+            "ele_m": 1755.0,
+            "forward_50m_grade_pct": 54.8,
+            "vert_change_50m_m": -27.4,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640846,
+            "lon": 114.772155
+          },
+          {
+            "km": 36.52,
+            "span_km": [
+              36.52,
+              36.58
+            ],
+            "span_m": 50,
+            "ele_m": 1717.3,
+            "forward_50m_grade_pct": 64.7,
+            "vert_change_50m_m": -32.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640446,
+            "lon": 114.769734
+          },
+          {
+            "km": 37.3,
+            "span_km": [
+              37.3,
+              37.35
+            ],
+            "span_m": 50,
+            "ele_m": 1580.0,
+            "forward_50m_grade_pct": 56.0,
+            "vert_change_50m_m": -28.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.638826,
+            "lon": 114.762772
+          }
+        ],
+        "waypoints": [
+          "22",
+          "23",
+          "终点"
+        ],
+        "anchor_title": "曹庄子村",
+        "dem": {
+          "dem_samples": 20,
+          "dem_along_p90_pct": 29.7,
+          "dem_along_max_pct": 37.3,
+          "dem_cross_p90_pct": 43.6,
+          "dem_cross_max_pct": 70.0,
+          "dem_terrain_p90_pct": 47.2,
+          "dem_terrain_max_pct": 72.6,
+          "gpx_dem_ele_mae_m": 13.3
+        },
+        "osm": {
+          "sample_points": 79,
+          "osm_match_ratio": 0.215,
+          "drivable_ratio": 0.215,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.785,
+          "bailout_drivable_min_km": 0.02,
+          "bailout_drivable_max_km": 1.44,
+          "waterway_near_count": 1,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "华庭尖(peak,115m)",
+            "抢风崖村(village,1963m)",
+            "甄家湾村(village,1886m)",
+            "曹庄子村(village,100m)"
+          ],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 9.58,
+          "badge": "🔴🔴",
+          "basis": "前进方向50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 68.3,
+          "forward_50m_max_vert_m": 34.2,
+          "dem_along_max_pct": 37.3,
+          "forward_cliff_events": [
+            {
+              "km": 35.67,
+              "span_km": [
+                35.67,
+                35.73
+              ],
+              "span_m": 50,
+              "ele_m": 1950.0,
+              "forward_50m_grade_pct": 64.0,
+              "vert_change_50m_m": -32.0,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.641096,
+              "lon": 114.778785
+            },
+            {
+              "km": 35.77,
+              "span_km": [
+                35.77,
+                35.83
+              ],
+              "span_m": 50,
+              "ele_m": 1904.0,
+              "forward_50m_grade_pct": 68.3,
+              "vert_change_50m_m": -34.2,
+              "direction": "前方陡降/断坎",
+              "severity": "断崖/绝壁风险",
+              "lat": 39.641323,
+              "lon": 114.777702
+            },
+            {
+              "km": 35.88,
+              "span_km": [
+                35.85,
+                35.92
+              ],
+              "span_m": 75,
+              "ele_m": 1858.9,
+              "forward_50m_grade_pct": 62.1,
+              "vert_change_50m_m": -31.1,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.641396,
+              "lon": 114.776556
+            },
+            {
+              "km": 36.27,
+              "span_km": [
+                36.27,
+                36.33
+              ],
+              "span_m": 50,
+              "ele_m": 1755.0,
+              "forward_50m_grade_pct": 54.8,
+              "vert_change_50m_m": -27.4,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.640846,
+              "lon": 114.772155
+            },
+            {
+              "km": 36.52,
+              "span_km": [
+                36.52,
+                36.58
+              ],
+              "span_m": 50,
+              "ele_m": 1717.3,
+              "forward_50m_grade_pct": 64.7,
+              "vert_change_50m_m": -32.3,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.640446,
+              "lon": 114.769734
+            },
+            {
+              "km": 37.3,
+              "span_km": [
+                37.3,
+                37.35
+              ],
+              "span_m": 50,
+              "ele_m": 1580.0,
+              "forward_50m_grade_pct": 56.0,
+              "vert_change_50m_m": -28.0,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.638826,
+              "lon": 114.762772
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": true
+        },
+        "physical": {
+          "score": 6.41,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 6.54,
+          "badge": "🟠",
+          "evidence_level": "L2-OSM低贴合(21%) + L1弱旁证(—)",
+          "verdict": "🔴 脱离已知OSM路网，高概率野路",
+          "reasons": [
+            "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
+          ],
+          "web_note": "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号",
+          "web_strength": "weak"
+        },
+        "route_hazard": {
+          "score": 9.46,
+          "badge": "🔴🔴",
+          "quadrant": "🔴🔴 无路+前方陡崖·极危探索",
+          "coupled_danger": true
+        },
+        "combined_score": 9.04,
+        "combined_badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "coupled_danger": true,
+        "user_advice": "【核心高危区】脱离已知路网且前进方向坡度极陡，严禁新手/单人进入，建议强队结伴携带离线多轨迹或提前下撤；原轨迹作者在此密集打了 3 个路标（22,23,终点…），往往意味着岔路多或难辨路；距最近公路约 1.44km，具备较快下撤条件。"
+      }
+    ],
+    "risk_zone_cards": [
+      {
+        "zone_id": 1,
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "badge": "🟠",
+        "risk_level": "中风险谨慎段",
+        "coupled_danger": false,
+        "gain_m": 411,
+        "loss_m": 199,
+        "max_hazard": 4.61,
+        "max_physical": 6.0,
+        "max_fwd_grade": 52.7,
+        "max_cross": 93.3,
+        "min_osm_match": 1.0,
+        "max_bailout_km": 1.32,
+        "cliff_events": [
+          {
+            "km": 1.32,
+            "span_km": [
+              1.32,
+              1.38
+            ],
+            "span_m": 50,
+            "ele_m": 1917.6,
+            "forward_50m_grade_pct": 52.7,
+            "vert_change_50m_m": 26.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.727742,
+            "lon": 114.843271
+          },
+          {
+            "km": 1.48,
+            "span_km": [
+              1.48,
+              1.52
+            ],
+            "span_m": 50,
+            "ele_m": 1963.0,
+            "forward_50m_grade_pct": 46.0,
+            "vert_change_50m_m": 23.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728063,
+            "lon": 114.844944
+          },
+          {
+            "km": 1.57,
+            "span_km": [
+              1.57,
+              1.6
+            ],
+            "span_m": 25,
+            "ele_m": 1987.0,
+            "forward_50m_grade_pct": 50.0,
+            "vert_change_50m_m": 25.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728238,
+            "lon": 114.846066
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [],
+        "quadrants": [
+          "🟡 有路但坡陡·防滑护膝"
+        ],
+        "web_notes": [
+          "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+        ],
+        "segment_indices": [
+          0
+        ],
+        "anchor_title": "李家嘴村 → 麻田岭村 → 罗堂子村",
+        "headline": "进阶谨慎段，局部前方陡峭或远离公路/路网下降",
+        "action": "留意前进方向陡坡与岔口变化，提前看清前后段下撤点位置，使用登山杖保护膝盖。"
+      },
+      {
+        "zone_id": 2,
+        "start_km": 5.0,
+        "end_km": 15.0,
+        "length_km": 10.0,
+        "badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "coupled_danger": false,
+        "gain_m": 658,
+        "loss_m": 592,
+        "max_hazard": 2.66,
+        "max_physical": 6.01,
+        "max_fwd_grade": 52.0,
+        "max_cross": 115.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": 1.92,
+        "cliff_events": [
+          {
+            "km": 5.08,
+            "span_km": [
+              5.08,
+              5.1
+            ],
+            "span_m": 25,
+            "ele_m": 2046.8,
+            "forward_50m_grade_pct": 51.6,
+            "vert_change_50m_m": -25.8,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.722385,
+            "lon": 114.869004
+          },
+          {
+            "km": 10.18,
+            "span_km": [
+              10.15,
+              10.2
+            ],
+            "span_m": 50,
+            "ele_m": 1974.0,
+            "forward_50m_grade_pct": 52.0,
+            "vert_change_50m_m": 26.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.70901,
+            "lon": 114.899836
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [],
+        "quadrants": [
+          "🟢 成熟顺行"
+        ],
+        "web_notes": [
+          "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+        ],
+        "segment_indices": [
+          1,
+          2
+        ],
+        "anchor_title": "北骆驼庵村 → 阁上村",
+        "headline": "成熟路网但有起伏/局部陡坡，常规户外可达",
+        "action": "道路清晰不易迷路，合理分配体能与补水，遇到局部陡坎防滑慢下即可。"
+      },
+      {
+        "zone_id": 3,
+        "start_km": 15.0,
+        "end_km": 25.0,
+        "length_km": 10.0,
+        "badge": "🟢",
+        "risk_level": "安全成熟段",
+        "coupled_danger": false,
+        "gain_m": 471,
+        "loss_m": 529,
+        "max_hazard": 2.34,
+        "max_physical": 4.77,
+        "max_fwd_grade": 38.0,
+        "max_cross": 75.0,
+        "min_osm_match": 0.772,
+        "max_bailout_km": 0.23,
+        "cliff_events": [],
+        "osm_cliffs": [],
+        "waypoints": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "quadrants": [
+          "🟢 成熟顺行"
+        ],
+        "web_notes": [
+          "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+        ],
+        "segment_indices": [
+          3,
+          4
+        ],
+        "anchor_title": "草坨",
+        "headline": "成熟安全顺行段，路网清晰、下撤方便",
+        "action": "可放心正常行进，适合作为热身、巡航或撤离通道。"
+      },
+      {
+        "zone_id": 4,
+        "start_km": 25.0,
+        "end_km": 30.0,
+        "length_km": 5.0,
+        "badge": "🔴",
+        "risk_level": "高风险段",
+        "coupled_danger": false,
+        "gain_m": 353,
+        "loss_m": 442,
+        "max_hazard": 6.81,
+        "max_physical": 8.12,
+        "max_fwd_grade": 58.6,
+        "max_cross": 98.3,
+        "min_osm_match": 0.426,
+        "max_bailout_km": 1.14,
+        "cliff_events": [
+          {
+            "km": 25.6,
+            "span_km": [
+              25.6,
+              25.62
+            ],
+            "span_m": 25,
+            "ele_m": 2029.0,
+            "forward_50m_grade_pct": 58.6,
+            "vert_change_50m_m": -29.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.635455,
+            "lon": 114.859496
+          },
+          {
+            "km": 29.7,
+            "span_km": [
+              29.7,
+              29.75
+            ],
+            "span_m": 50,
+            "ele_m": 1992.0,
+            "forward_50m_grade_pct": 46.6,
+            "vert_change_50m_m": -23.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646616,
+            "lon": 114.831008
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [
+          "9",
+          "11",
+          "10",
+          "12"
+        ],
+        "quadrants": [
+          "🟡 有路但坡陡·防滑护膝"
+        ],
+        "web_notes": [
+          "偏离常规20km主线切向大台子村，OSM贴合骤降至42%，且规划者在此密集打标1–12号路点"
+        ],
+        "segment_indices": [
+          5
+        ],
+        "anchor_title": "马杓庵 → 青崖子村 → 安全沟梁",
+        "headline": "高风险攻坚区（陡坡/体能高负荷或路网显著衰减），需专业装备",
+        "action": "带足保暖防风与补给，严格把控关门时间与体能分配，注意前方陡坎防滑，严禁单独行动。"
+      },
+      {
+        "zone_id": 5,
+        "start_km": 30.0,
+        "end_km": 38.94,
+        "length_km": 8.94,
+        "badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "coupled_danger": true,
+        "gain_m": 503,
+        "loss_m": 1054,
+        "max_hazard": 9.46,
+        "max_physical": 9.19,
+        "max_fwd_grade": 80.0,
+        "max_cross": 70.0,
+        "min_osm_match": 0.215,
+        "max_bailout_km": 1.44,
+        "cliff_events": [
+          {
+            "km": 30.18,
+            "span_km": [
+              30.18,
+              30.23
+            ],
+            "span_m": 50,
+            "ele_m": 2007.6,
+            "forward_50m_grade_pct": 63.2,
+            "vert_change_50m_m": -31.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.647173,
+            "lon": 114.825839
+          },
+          {
+            "km": 30.25,
+            "span_km": [
+              30.25,
+              30.27
+            ],
+            "span_m": 25,
+            "ele_m": 1976.0,
+            "forward_50m_grade_pct": 46.9,
+            "vert_change_50m_m": -23.5,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646602,
+            "lon": 114.825487
+          },
+          {
+            "km": 30.32,
+            "span_km": [
+              30.3,
+              30.43
+            ],
+            "span_m": 125,
+            "ele_m": 1952.0,
+            "forward_50m_grade_pct": 76.0,
+            "vert_change_50m_m": -38.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.646076,
+            "lon": 114.824962
+          },
+          {
+            "km": 30.55,
+            "span_km": [
+              30.52,
+              30.73
+            ],
+            "span_m": 200,
+            "ele_m": 1858.0,
+            "forward_50m_grade_pct": 80.0,
+            "vert_change_50m_m": -40.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.644963,
+            "lon": 114.822843
+          },
+          {
+            "km": 33.48,
+            "span_km": [
+              33.48,
+              33.52
+            ],
+            "span_m": 50,
+            "ele_m": 1705.0,
+            "forward_50m_grade_pct": 48.0,
+            "vert_change_50m_m": 24.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642926,
+            "lon": 114.796384
+          },
+          {
+            "km": 33.65,
+            "span_km": [
+              33.65,
+              33.7
+            ],
+            "span_m": 50,
+            "ele_m": 1739.1,
+            "forward_50m_grade_pct": 55.7,
+            "vert_change_50m_m": 27.9,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642717,
+            "lon": 114.794828
+          },
+          {
+            "km": 33.92,
+            "span_km": [
+              33.85,
+              33.98
+            ],
+            "span_m": 125,
+            "ele_m": 1827.3,
+            "forward_50m_grade_pct": 61.4,
+            "vert_change_50m_m": 30.7,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642424,
+            "lon": 114.791818
+          },
+          {
+            "km": 34.08,
+            "span_km": [
+              34.08,
+              34.12
+            ],
+            "span_m": 50,
+            "ele_m": 1877.1,
+            "forward_50m_grade_pct": 60.8,
+            "vert_change_50m_m": 30.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.64199,
+            "lon": 114.790715
+          },
+          {
+            "km": 35.67,
+            "span_km": [
+              35.67,
+              35.73
+            ],
+            "span_m": 50,
+            "ele_m": 1950.0,
+            "forward_50m_grade_pct": 64.0,
+            "vert_change_50m_m": -32.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641096,
+            "lon": 114.778785
+          },
+          {
+            "km": 35.77,
+            "span_km": [
+              35.77,
+              35.83
+            ],
+            "span_m": 50,
+            "ele_m": 1904.0,
+            "forward_50m_grade_pct": 68.3,
+            "vert_change_50m_m": -34.2,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.641323,
+            "lon": 114.777702
+          },
+          {
+            "km": 35.88,
+            "span_km": [
+              35.85,
+              35.92
+            ],
+            "span_m": 75,
+            "ele_m": 1858.9,
+            "forward_50m_grade_pct": 62.1,
+            "vert_change_50m_m": -31.1,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641396,
+            "lon": 114.776556
+          },
+          {
+            "km": 36.27,
+            "span_km": [
+              36.27,
+              36.33
+            ],
+            "span_m": 50,
+            "ele_m": 1755.0,
+            "forward_50m_grade_pct": 54.8,
+            "vert_change_50m_m": -27.4,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640846,
+            "lon": 114.772155
+          },
+          {
+            "km": 36.52,
+            "span_km": [
+              36.52,
+              36.58
+            ],
+            "span_m": 50,
+            "ele_m": 1717.3,
+            "forward_50m_grade_pct": 64.7,
+            "vert_change_50m_m": -32.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640446,
+            "lon": 114.769734
+          },
+          {
+            "km": 37.3,
+            "span_km": [
+              37.3,
+              37.35
+            ],
+            "span_m": 50,
+            "ele_m": 1580.0,
+            "forward_50m_grade_pct": 56.0,
+            "vert_change_50m_m": -28.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.638826,
+            "lon": 114.762772
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [
+          "22",
+          "23",
+          "终点"
+        ],
+        "quadrants": [
+          "🔴🔴 无路+前方陡崖·极危探索"
+        ],
+        "web_notes": [
+          "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
+        ],
+        "segment_indices": [
+          6,
+          7
+        ],
+        "anchor_title": "上里罗村",
+        "headline": "高危未知野路 + 前方极陡坎/断崖，严禁小白贸然进入",
+        "action": "若非经验丰富的强队，建议在进入本段前的最近公路口提前下撤；若必须通过，务必多轨迹对照、结伴慢行、预留充足时间。"
+      }
+    ],
+    "km5_cards": [
+      {
+        "card_id": 1,
+        "label": "0–5 km",
+        "anchor_title": "李家嘴村 → 麻田岭村 → 罗堂子村",
+        "badge": "🟠",
+        "risk_level": "中风险谨慎段",
+        "quadrant": "🟡 有路但坡陡·防滑护膝",
+        "route_hazard_score": 4.61,
+        "physical_score": 6.0,
+        "sub_trail_score": 0.0,
+        "sub_terrain_score": 6.78,
+        "gain_m": 411,
+        "loss_m": 199,
+        "forward_50m_max_pct": 52.7,
+        "forward_cliff_events": [
+          {
+            "km": 1.32,
+            "span_km": [
+              1.32,
+              1.38
+            ],
+            "span_m": 50,
+            "ele_m": 1917.6,
+            "forward_50m_grade_pct": 52.7,
+            "vert_change_50m_m": 26.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.727742,
+            "lon": 114.843271
+          },
+          {
+            "km": 1.48,
+            "span_km": [
+              1.48,
+              1.52
+            ],
+            "span_m": 50,
+            "ele_m": 1963.0,
+            "forward_50m_grade_pct": 46.0,
+            "vert_change_50m_m": 23.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728063,
+            "lon": 114.844944
+          },
+          {
+            "km": 1.57,
+            "span_km": [
+              1.57,
+              1.6
+            ],
+            "span_m": 25,
+            "ele_m": 1987.0,
+            "forward_50m_grade_pct": 50.0,
+            "vert_change_50m_m": 25.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.728238,
+            "lon": 114.846066
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 93.3,
+        "osm_match_pct": 100.0,
+        "bailout_km": 1.32,
+        "waypoints": [],
+        "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；距最近公路约 1.32km，具备较快下撤条件。"
+      },
+      {
+        "card_id": 2,
+        "label": "5–10 km",
+        "anchor_title": "北骆驼庵村",
+        "badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "quadrant": "🟢 成熟顺行",
+        "route_hazard_score": 2.66,
+        "physical_score": 6.01,
+        "sub_trail_score": 0.0,
+        "sub_terrain_score": 5.9,
+        "gain_m": 330,
+        "loss_m": 408,
+        "forward_50m_max_pct": 51.6,
+        "forward_cliff_events": [
+          {
+            "km": 5.08,
+            "span_km": [
+              5.08,
+              5.1
+            ],
+            "span_m": 25,
+            "ele_m": 2046.8,
+            "forward_50m_grade_pct": 51.6,
+            "vert_change_50m_m": -25.8,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.722385,
+            "lon": 114.869004
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 115.0,
+        "osm_match_pct": 100.0,
+        "bailout_km": 1.92,
+        "waypoints": [],
+        "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；距最近公路约 1.92km，具备较快下撤条件。"
+      },
+      {
+        "card_id": 3,
+        "label": "10–15 km",
+        "anchor_title": "北骆驼庵村 → 阁上村",
+        "badge": "🟡",
+        "risk_level": "低中风险进阶段",
+        "quadrant": "🟢 成熟顺行",
+        "route_hazard_score": 2.64,
+        "physical_score": 5.2,
+        "sub_trail_score": 0.0,
+        "sub_terrain_score": 5.87,
+        "gain_m": 328,
+        "loss_m": 184,
+        "forward_50m_max_pct": 52.0,
+        "forward_cliff_events": [
+          {
+            "km": 10.18,
+            "span_km": [
+              10.15,
+              10.2
+            ],
+            "span_m": 50,
+            "ele_m": 1974.0,
+            "forward_50m_grade_pct": 52.0,
+            "vert_change_50m_m": 26.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.70901,
+            "lon": 114.899836
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 100.0,
+        "osm_match_pct": 100.0,
+        "bailout_km": 1.32,
+        "waypoints": [],
+        "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；距最近公路约 1.32km，具备较快下撤条件。"
+      },
+      {
+        "card_id": 4,
+        "label": "15–20 km",
+        "anchor_title": "蔚县 → 阁上村",
+        "badge": "🟢",
+        "risk_level": "安全成熟段",
+        "quadrant": "🟢 成熟顺行",
+        "route_hazard_score": 2.34,
+        "physical_score": 4.52,
+        "sub_trail_score": 0.58,
+        "sub_terrain_score": 4.48,
+        "gain_m": 203,
+        "loss_m": 312,
+        "forward_50m_max_pct": 38.0,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 33.3,
+        "osm_match_pct": 77.2,
+        "bailout_km": 0.23,
+        "waypoints": [],
+        "evidence_level": "L2-OSM路网高贴合(77%) + L1强旁证(2026)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；距可通车公路仅 230m，随时可轻松下撤。"
+      },
+      {
+        "card_id": 5,
+        "label": "20–25 km",
+        "anchor_title": "草坨",
+        "badge": "🟢",
+        "risk_level": "安全成熟段",
+        "quadrant": "🟢 成熟顺行",
+        "route_hazard_score": 1.99,
+        "physical_score": 4.77,
+        "sub_trail_score": 0.0,
+        "sub_terrain_score": 4.43,
+        "gain_m": 268,
+        "loss_m": 217,
+        "forward_50m_max_pct": 38.0,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 75.0,
+        "osm_match_pct": 98.0,
+        "bailout_km": 0.07,
+        "waypoints": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "evidence_level": "L2-OSM路网高贴合(98%) + L1强旁证(2026)",
+        "user_advice": "整体路网清晰、坡度可控，可作为安心行进段；原轨迹作者在此密集打了 8 个路标（1,2,3,4,5…），往往意味着岔路多或难辨路；距可通车公路仅 70m，随时可轻松下撤。"
+      },
+      {
+        "card_id": 6,
+        "label": "25–30 km",
+        "anchor_title": "马杓庵 → 青崖子村 → 安全沟梁",
+        "badge": "🔴",
+        "risk_level": "高风险段",
+        "quadrant": "🟡 有路但坡陡·防滑护膝",
+        "route_hazard_score": 6.81,
+        "physical_score": 8.12,
+        "sub_trail_score": 4.89,
+        "sub_terrain_score": 7.72,
+        "gain_m": 353,
+        "loss_m": 442,
+        "forward_50m_max_pct": 58.6,
+        "forward_cliff_events": [
+          {
+            "km": 25.6,
+            "span_km": [
+              25.6,
+              25.62
+            ],
+            "span_m": 25,
+            "ele_m": 2029.0,
+            "forward_50m_grade_pct": 58.6,
+            "vert_change_50m_m": -29.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.635455,
+            "lon": 114.859496
+          },
+          {
+            "km": 29.7,
+            "span_km": [
+              29.7,
+              29.75
+            ],
+            "span_m": 50,
+            "ele_m": 1992.0,
+            "forward_50m_grade_pct": 46.6,
+            "vert_change_50m_m": -23.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646616,
+            "lon": 114.831008
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 98.3,
+        "osm_match_pct": 42.6,
+        "bailout_km": 1.14,
+        "waypoints": [
+          "9",
+          "11",
+          "10",
+          "12"
+        ],
+        "evidence_level": "L2-OSM部分贴合(42%) + L1弱旁证(2025)",
+        "user_advice": "道路可通但本段爬升/下降或海拔体能负荷重，注意补水配速与防失温；原轨迹作者在此密集打了 4 个路标（9,11,10,12…），往往意味着岔路多或难辨路；距最近公路约 1.14km，具备较快下撤条件。"
+      },
+      {
+        "card_id": 7,
+        "label": "30–35 km",
+        "anchor_title": "上里罗村",
+        "badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "quadrant": "🔴🔴 无路+前方陡崖·极危探索",
+        "route_hazard_score": 9.43,
+        "physical_score": 9.19,
+        "sub_trail_score": 6.37,
+        "sub_terrain_score": 9.68,
+        "gain_m": 435,
+        "loss_m": 466,
+        "forward_50m_max_pct": 80.0,
+        "forward_cliff_events": [
+          {
+            "km": 30.18,
+            "span_km": [
+              30.18,
+              30.23
+            ],
+            "span_m": 50,
+            "ele_m": 2007.6,
+            "forward_50m_grade_pct": 63.2,
+            "vert_change_50m_m": -31.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.647173,
+            "lon": 114.825839
+          },
+          {
+            "km": 30.25,
+            "span_km": [
+              30.25,
+              30.27
+            ],
+            "span_m": 25,
+            "ele_m": 1976.0,
+            "forward_50m_grade_pct": 46.9,
+            "vert_change_50m_m": -23.5,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.646602,
+            "lon": 114.825487
+          },
+          {
+            "km": 30.32,
+            "span_km": [
+              30.3,
+              30.43
+            ],
+            "span_m": 125,
+            "ele_m": 1952.0,
+            "forward_50m_grade_pct": 76.0,
+            "vert_change_50m_m": -38.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.646076,
+            "lon": 114.824962
+          },
+          {
+            "km": 30.55,
+            "span_km": [
+              30.52,
+              30.73
+            ],
+            "span_m": 200,
+            "ele_m": 1858.0,
+            "forward_50m_grade_pct": 80.0,
+            "vert_change_50m_m": -40.0,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.644963,
+            "lon": 114.822843
+          },
+          {
+            "km": 33.48,
+            "span_km": [
+              33.48,
+              33.52
+            ],
+            "span_m": 50,
+            "ele_m": 1705.0,
+            "forward_50m_grade_pct": 48.0,
+            "vert_change_50m_m": 24.0,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642926,
+            "lon": 114.796384
+          },
+          {
+            "km": 33.65,
+            "span_km": [
+              33.65,
+              33.7
+            ],
+            "span_m": 50,
+            "ele_m": 1739.1,
+            "forward_50m_grade_pct": 55.7,
+            "vert_change_50m_m": 27.9,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642717,
+            "lon": 114.794828
+          },
+          {
+            "km": 33.92,
+            "span_km": [
+              33.85,
+              33.98
+            ],
+            "span_m": 125,
+            "ele_m": 1827.3,
+            "forward_50m_grade_pct": 61.4,
+            "vert_change_50m_m": 30.7,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.642424,
+            "lon": 114.791818
+          },
+          {
+            "km": 34.08,
+            "span_km": [
+              34.08,
+              34.12
+            ],
+            "span_m": 50,
+            "ele_m": 1877.1,
+            "forward_50m_grade_pct": 60.8,
+            "vert_change_50m_m": 30.4,
+            "direction": "前方陡升",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.64199,
+            "lon": 114.790715
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 70.0,
+        "osm_match_pct": 23.8,
+        "bailout_km": 1.44,
+        "waypoints": [],
+        "evidence_level": "L2-OSM低贴合(23%) + L1弱旁证(—)",
+        "user_advice": "【核心高危区】脱离已知路网且前进方向坡度极陡，严禁新手/单人进入，建议强队结伴携带离线多轨迹或提前下撤；距最近公路约 1.44km，具备较快下撤条件。"
+      },
+      {
+        "card_id": 8,
+        "label": "35–38.94 km",
+        "anchor_title": "曹庄子村",
+        "badge": "🔴🔴",
+        "risk_level": "极高风险段",
+        "quadrant": "🔴🔴 无路+前方陡崖·极危探索",
+        "route_hazard_score": 9.46,
+        "physical_score": 6.41,
+        "sub_trail_score": 6.54,
+        "sub_terrain_score": 9.58,
+        "gain_m": 68,
+        "loss_m": 588,
+        "forward_50m_max_pct": 68.3,
+        "forward_cliff_events": [
+          {
+            "km": 35.67,
+            "span_km": [
+              35.67,
+              35.73
+            ],
+            "span_m": 50,
+            "ele_m": 1950.0,
+            "forward_50m_grade_pct": 64.0,
+            "vert_change_50m_m": -32.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641096,
+            "lon": 114.778785
+          },
+          {
+            "km": 35.77,
+            "span_km": [
+              35.77,
+              35.83
+            ],
+            "span_m": 50,
+            "ele_m": 1904.0,
+            "forward_50m_grade_pct": 68.3,
+            "vert_change_50m_m": -34.2,
+            "direction": "前方陡降/断坎",
+            "severity": "断崖/绝壁风险",
+            "lat": 39.641323,
+            "lon": 114.777702
+          },
+          {
+            "km": 35.88,
+            "span_km": [
+              35.85,
+              35.92
+            ],
+            "span_m": 75,
+            "ele_m": 1858.9,
+            "forward_50m_grade_pct": 62.1,
+            "vert_change_50m_m": -31.1,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.641396,
+            "lon": 114.776556
+          },
+          {
+            "km": 36.27,
+            "span_km": [
+              36.27,
+              36.33
+            ],
+            "span_m": 50,
+            "ele_m": 1755.0,
+            "forward_50m_grade_pct": 54.8,
+            "vert_change_50m_m": -27.4,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640846,
+            "lon": 114.772155
+          },
+          {
+            "km": 36.52,
+            "span_km": [
+              36.52,
+              36.58
+            ],
+            "span_m": 50,
+            "ele_m": 1717.3,
+            "forward_50m_grade_pct": 64.7,
+            "vert_change_50m_m": -32.3,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.640446,
+            "lon": 114.769734
+          },
+          {
+            "km": 37.3,
+            "span_km": [
+              37.3,
+              37.35
+            ],
+            "span_m": 50,
+            "ele_m": 1580.0,
+            "forward_50m_grade_pct": 56.0,
+            "vert_change_50m_m": -28.0,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.638826,
+            "lon": 114.762772
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 70.0,
+        "osm_match_pct": 21.5,
+        "bailout_km": 1.44,
+        "waypoints": [
+          "22",
+          "23",
+          "终点"
+        ],
+        "evidence_level": "L2-OSM低贴合(21%) + L1弱旁证(—)",
+        "user_advice": "【核心高危区】脱离已知路网且前进方向坡度极陡，严禁新手/单人进入，建议强队结伴携带离线多轨迹或提前下撤；原轨迹作者在此密集打了 3 个路标（22,23,终点…），往往意味着岔路多或难辨路；距最近公路约 1.44km，具备较快下撤条件。"
+      }
+    ],
+    "dem_summary": {
+      "gpx_dem_ele_mae_m": 13.1,
+      "gpx_dem_ele_bias_m": 4.3,
+      "gpx_dem_ele_max_abs_diff_m": 69.0,
+      "dem_cross_p50_pct": 26.7,
+      "dem_cross_p90_pct": 74.2,
+      "dem_cross_max_pct": 115.0,
+      "dem_terrain_p90_pct": 75.5,
+      "dem_terrain_max_pct": 115.2
+    },
+    "osm_summary": {
+      "bbox_area_km2": 254.4,
+      "osm_highway_ways": 267,
+      "osm_waterway_ways": 80,
+      "osm_ways_per_km2": 1.05,
+      "osm_is_sparse": false,
+      "overall_osm_match_ratio": 0.719,
+      "max_bailout_drivable_km": 1.92,
+      "min_bailout_drivable_km": 0.0,
+      "anchored_poi_count": 28,
+      "top_anchored_pois": [
+        {
+          "name": "李家嘴村",
+          "kind": "village",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 1668
+        },
+        {
+          "name": "鲁庄子村",
+          "kind": "village",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 2405
+        },
+        {
+          "name": "麻田岭村",
+          "kind": "village",
+          "ele": null,
+          "km": 0.1,
+          "dist_m": 796
+        },
+        {
+          "name": "罗堂子村",
+          "kind": "village",
+          "ele": null,
+          "km": 0.45,
+          "dist_m": 1356
+        },
+        {
+          "name": "北沟村",
+          "kind": "village",
+          "ele": null,
+          "km": 1.1,
+          "dist_m": 430
+        },
+        {
+          "name": "南沟村",
+          "kind": "village",
+          "ele": null,
+          "km": 1.55,
+          "dist_m": 842
+        },
+        {
+          "name": "岳观村",
+          "kind": "village",
+          "ele": null,
+          "km": 2.75,
+          "dist_m": 1117
+        },
+        {
+          "name": "岳庄村",
+          "kind": "village",
+          "ele": null,
+          "km": 3.8,
+          "dist_m": 2082
+        },
+        {
+          "name": "张家店村",
+          "kind": "village",
+          "ele": null,
+          "km": 3.8,
+          "dist_m": 2294
+        },
+        {
+          "name": "东坡村",
+          "kind": "village",
+          "ele": null,
+          "km": 3.8,
+          "dist_m": 2489
+        },
+        {
+          "name": "割柴沟",
+          "kind": "locality",
+          "ele": null,
+          "km": 4.9,
+          "dist_m": 1414
+        },
+        {
+          "name": "沙沟村",
+          "kind": "village",
+          "ele": null,
+          "km": 6.2,
+          "dist_m": 2309
+        },
+        {
+          "name": "北骆驼庵村",
+          "kind": "village",
+          "ele": null,
+          "km": 9.35,
+          "dist_m": 1876
+        },
+        {
+          "name": "草坨",
+          "kind": "peak",
+          "ele": null,
+          "km": 23.9,
+          "dist_m": 241
+        },
+        {
+          "name": "马杓庵",
+          "kind": "locality",
+          "ele": null,
+          "km": 25.85,
+          "dist_m": 1194
+        },
+        {
+          "name": "青崖子村",
+          "kind": "village",
+          "ele": null,
+          "km": 26.65,
+          "dist_m": 1777
+        },
+        {
+          "name": "安全沟梁",
+          "kind": "peak",
+          "ele": null,
+          "km": 27.3,
+          "dist_m": 1066
+        },
+        {
+          "name": "大台子村",
+          "kind": "village",
+          "ele": null,
+          "km": 28.3,
+          "dist_m": 1518
+        },
+        {
+          "name": "上里罗村",
+          "kind": "village",
+          "ele": null,
+          "km": 31.4,
+          "dist_m": 34
+        },
+        {
+          "name": "南水泉村",
+          "kind": "village",
+          "ele": null,
+          "km": 31.6,
+          "dist_m": 2221
+        }
+      ]
+    },
+    "nominatim_anchors": [
+      {
+        "label": "起点",
+        "km": 0.0,
+        "lat": 39.72604,
+        "lon": 114.82981,
+        "name": "麻田岭村",
+        "display_name": "麻田岭村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "麻田岭村"
+      },
+      {
+        "label": "25%",
+        "km": 9.75,
+        "lat": 39.7088,
+        "lon": 114.89554,
+        "name": "北骆驼庵村",
+        "display_name": "北骆驼庵村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "北骆驼庵村"
+      },
+      {
+        "label": "50%",
+        "km": 19.48,
+        "lat": 39.65358,
+        "lon": 114.91311,
+        "name": "蔚县",
+        "display_name": "蔚县, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": ""
+      },
+      {
+        "label": "75%",
+        "km": 29.2,
+        "lat": 39.64598,
+        "lon": 114.83628,
+        "name": "大台子村",
+        "display_name": "大台子村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "大台子村"
+      },
+      {
+        "label": "终点",
+        "km": 38.94,
+        "lat": 39.63896,
+        "lon": 114.74709,
+        "name": "曹庄子村",
+        "display_name": "曹庄子村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "曹庄子村"
+      },
+      {
+        "label": "高峰1",
+        "km": 14.22,
+        "lat": 39.68612,
+        "lon": 114.92465,
+        "name": "阁上村",
+        "display_name": "阁上村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "阁上村"
+      },
+      {
+        "label": "高峰2",
+        "km": 17.2,
+        "lat": 39.66525,
+        "lon": 114.92519,
+        "name": "蔚县",
+        "display_name": "蔚县, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": ""
+      }
+    ],
+    "web_evidence": {
+      "track_identified_name": "蔚县麻田岭—东甸子梁长距离越野穿越（麻田岭村—北骆驼庵—大台子村—曹庄子村）",
+      "discovery_method": "coordinate_anchors_osm_nominatim",
+      "items": [
+        {
+          "title": "两步路/搜狐：麻田岭—东甸子梁—南/北骆驼庵—阁上村经典14–20km穿越",
+          "date": "2025-2026",
+          "anchor": "0–25km（麻田岭村/北骆驼庵村/东甸子梁）",
+          "fact": "京津冀高频成熟高山草甸与机耕道穿越线（常规14–20km，爬升400–600m），山脊无遮挡风大温差大、无商业补给"
+        },
+        {
+          "title": "两步路/携程/什么值得买：麻田岭外围大台子村/曹庄子村方向长线与陡坡提示",
+          "date": "2024-2026",
+          "anchor": "25–38.94km（大台子村—曹庄子村段）",
+          "fact": "公开高频线路多在20km内结束，25km后切入外围支梁与陡峻下山碎石土路（公开长线连续实测证据稀疏，且路线规划者在24.2–35.6km密集手工打了14个编号路标）"
+        }
+      ],
+      "segment_notes": {
+        "seg_classic": {
+          "start_km": 0.0,
+          "end_km": 25.0,
+          "corroboration": "strong",
+          "latest_year": "2026",
+          "note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+        },
+        "seg_transition": {
+          "start_km": 25.0,
+          "end_km": 30.0,
+          "corroboration": "weak",
+          "latest_year": "2025",
+          "note": "偏离常规20km主线切向大台子村，OSM贴合骤降至42%，且规划者在此密集打标1–12号路点"
+        },
+        "seg_wild": {
+          "start_km": 30.0,
+          "end_km": 38.94,
+          "corroboration": "weak",
+          "latest_year": "—",
+          "note": "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
+        }
+      },
+      "valid": true
+    }
+  }
+}

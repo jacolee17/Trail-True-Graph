@@ -1,0 +1,41 @@
+{
+  "track_identified_name": "蔚县麻田岭—东甸子梁长距离越野穿越（麻田岭村—北骆驼庵—大台子村—曹庄子村）",
+  "discovery_method": "coordinate_anchors_osm_nominatim",
+  "items": [
+    {
+      "title": "两步路/搜狐：麻田岭—东甸子梁—南/北骆驼庵—阁上村经典14–20km穿越",
+      "date": "2025-2026",
+      "anchor": "0–25km（麻田岭村/北骆驼庵村/东甸子梁）",
+      "fact": "京津冀高频成熟高山草甸与机耕道穿越线（常规14–20km，爬升400–600m），山脊无遮挡风大温差大、无商业补给"
+    },
+    {
+      "title": "两步路/携程/什么值得买：麻田岭外围大台子村/曹庄子村方向长线与陡坡提示",
+      "date": "2024-2026",
+      "anchor": "25–38.94km（大台子村—曹庄子村段）",
+      "fact": "公开高频线路多在20km内结束，25km后切入外围支梁与陡峻下山碎石土路（公开长线连续实测证据稀疏，且路线规划者在24.2–35.6km密集手工打了14个编号路标）"
+    }
+  ],
+  "segment_notes": {
+    "seg_classic": {
+      "start_km": 0.0,
+      "end_km": 25.0,
+      "corroboration": "strong",
+      "latest_year": "2026",
+      "note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+    },
+    "seg_transition": {
+      "start_km": 25.0,
+      "end_km": 30.0,
+      "corroboration": "weak",
+      "latest_year": "2025",
+      "note": "偏离常规20km主线切向大台子村，OSM贴合骤降至42%，且规划者在此密集打标1–12号路点"
+    },
+    "seg_wild": {
+      "start_km": 30.0,
+      "end_km": 38.94,
+      "corroboration": "weak",
+      "latest_year": "—",
+      "note": "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "track_identified_name": "伊赛牧道 / 托赛线（巴彦岱/萨尔布拉克—2730营地—赛里木湖山脊穿越）",
+  "discovery_method": "pure_coordinate_anchors_osm_nominatim (no filename hint)",
+  "items": [
+    {
+      "title": "两步路/什么值得买：托乎拉苏—赛里木湖山脊线穿越（含河谷营地、2730营地）",
+      "date": "2025-2026",
+      "anchor": "32.85km 河谷营地 / 42.15km 2730营地 / 42.7km 垭口",
+      "fact": "经典重装/长线天山牧道穿越，高海拔营地与河谷营地明确存在，累计爬升约3000–3500m，最高超3200m，深山区无手机信号与商业补给"
+    },
+    {
+      "title": "凤凰网/地方公告：托乎拉苏景区及伊赛牧道（伊宁-赛里木湖）2026管控与封山期",
+      "date": "2026",
+      "anchor": "全段 0–55.76km（尤其 40–55km 高海拔达坂）",
+      "fact": "黄金窗口为6–8月；10月后进入大雪封山期，且2026年地方对伊赛牧道违规穿越加强管控，极端大风降温期临时闭园（注意：本GPX为6月夏季实测，非冬季适用！）"
+    }
+  ],
+  "segment_notes": {
+    "seg_start": {
+      "start_km": 0.0,
+      "end_km": 5.0,
+      "corroboration": "medium",
+      "latest_year": "2026",
+      "note": "巴彦岱进山过渡段，OSM路网贴合仅35%，需核实最新进山口管控"
+    },
+    "seg_mid": {
+      "start_km": 5.0,
+      "end_km": 40.0,
+      "corroboration": "medium",
+      "latest_year": "2026",
+      "note": "伊赛/托赛牧道主廊道，沿途多个成熟OSM营地，但深山无信号且最远距公路16.1km"
+    },
+    "seg_pass": {
+      "start_km": 40.0,
+      "end_km": 55.76,
+      "corroboration": "negative",
+      "latest_year": "2026",
+      "note": "2730营地—3265m高海拔垭口—赛里木湖下撤段，10月起大雪封山且2026管控趋严（6月轨迹不可直接冬季套用）"
+    }
+  }
+}

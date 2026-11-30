@@ -1,0 +1,144 @@
+{
+  "run_id": "run-005-viewA-primary",
+  "sample_count": 3,
+  "tracks": [
+    {
+      "file_name": "伊犁哈萨克自治州徒步20260610094727.gpx",
+      "elapsed_s": 0.4,
+      "total_km": 55.76,
+      "gain_smooth_m": 3245,
+      "ele_range_m": [
+        1290.0,
+        3265.0
+      ],
+      "source_type": "real_recorded_activity",
+      "baseline_scores": {
+        "primary_hazard_risk": 5.92,
+        "primary_hazard_badge": "🟠",
+        "route_hazard": 5.92,
+        "trail_risk": null,
+        "terrain_risk": 5.92,
+        "physical_reference_score": 8.31,
+        "physical_reference_badge": "🔴🔴",
+        "overall_risk": 5.92,
+        "overall_badge": "🟠",
+        "coupled_danger_segments": 0,
+        "forward_cliff_events": 2
+      },
+      "candidate_scores": {
+        "primary_hazard_risk": 6.37,
+        "primary_hazard_badge": "🟠",
+        "route_hazard": 6.37,
+        "trail_risk": 3.49,
+        "terrain_risk": 5.82,
+        "physical_reference_score": 8.31,
+        "physical_reference_badge": "🔴🔴",
+        "overall_risk": 6.37,
+        "overall_badge": "🟠",
+        "coupled_danger_segments": 0,
+        "forward_cliff_events": 2
+      },
+      "dem_mae_m": 39.6,
+      "dem_cross_max_pct": 128.3,
+      "osm_match_ratio": 0.898,
+      "osm_ways_per_km2": 0.22,
+      "osm_is_sparse": true,
+      "max_bailout_km": 16.1,
+      "web_items": 2,
+      "report_path": "/Users/jaco/.gemini/antigravity/scratch/track-risk-mvp/artifacts/experiments/exp-001-three-tracks/run-005-viewA-primary/reports/伊犁哈萨克自治州徒步20260610094727_report.md",
+      "result_json_path": "/Users/jaco/.gemini/antigravity/scratch/track-risk-mvp/artifacts/experiments/exp-001-three-tracks/run-005-viewA-primary/reports/伊犁哈萨克自治州徒步20260610094727_result.json"
+    },
+    {
+      "file_name": "北京香山sn线.gpx",
+      "elapsed_s": 0.07,
+      "total_km": 16.15,
+      "gain_smooth_m": 990,
+      "ele_range_m": [
+        135.0,
+        513.0
+      ],
+      "source_type": "planned_or_stripped_route",
+      "baseline_scores": {
+        "primary_hazard_risk": 6.16,
+        "primary_hazard_badge": "🟠",
+        "route_hazard": 6.16,
+        "trail_risk": null,
+        "terrain_risk": 6.16,
+        "physical_reference_score": 3.69,
+        "physical_reference_badge": "🟡",
+        "overall_risk": 6.16,
+        "overall_badge": "🟠",
+        "coupled_danger_segments": 0,
+        "forward_cliff_events": 1
+      },
+      "candidate_scores": {
+        "primary_hazard_risk": 4.25,
+        "primary_hazard_badge": "🟡",
+        "route_hazard": 4.25,
+        "trail_risk": 0.0,
+        "terrain_risk": 6.51,
+        "physical_reference_score": 3.69,
+        "physical_reference_badge": "🟡",
+        "overall_risk": 4.25,
+        "overall_badge": "🟡",
+        "coupled_danger_segments": 0,
+        "forward_cliff_events": 1
+      },
+      "dem_mae_m": 20.5,
+      "dem_cross_max_pct": 101.7,
+      "osm_match_ratio": 1.0,
+      "osm_ways_per_km2": 61.05,
+      "osm_is_sparse": false,
+      "max_bailout_km": 0.2,
+      "web_items": 2,
+      "report_path": "/Users/jaco/.gemini/antigravity/scratch/track-risk-mvp/artifacts/experiments/exp-001-three-tracks/run-005-viewA-primary/reports/北京香山sn线_report.md",
+      "result_json_path": "/Users/jaco/.gemini/antigravity/scratch/track-risk-mvp/artifacts/experiments/exp-001-three-tracks/run-005-viewA-primary/reports/北京香山sn线_result.json"
+    },
+    {
+      "file_name": "鹏越野-麻田岭-东甸子梁越野B队.gpx",
+      "elapsed_s": 0.07,
+      "total_km": 38.94,
+      "gain_smooth_m": 2397,
+      "ele_range_m": [
+        1419.0,
+        2167.0
+      ],
+      "source_type": "planned_or_stripped_route",
+      "baseline_scores": {
+        "primary_hazard_risk": 8.82,
+        "primary_hazard_badge": "🔴🔴",
+        "route_hazard": 8.82,
+        "trail_risk": null,
+        "terrain_risk": 8.82,
+        "physical_reference_score": 7.1,
+        "physical_reference_badge": "🔴",
+        "overall_risk": 8.82,
+        "overall_badge": "🔴🔴",
+        "coupled_danger_segments": 0,
+        "forward_cliff_events": 21
+      },
+      "candidate_scores": {
+        "primary_hazard_risk": 8.0,
+        "primary_hazard_badge": "🔴",
+        "route_hazard": 8.0,
+        "trail_risk": 4.88,
+        "terrain_risk": 8.56,
+        "physical_reference_score": 7.1,
+        "physical_reference_badge": "🔴",
+        "overall_risk": 8.0,
+        "overall_badge": "🔴",
+        "coupled_danger_segments": 2,
+        "forward_cliff_events": 21
+      },
+      "dem_mae_m": 13.1,
+      "dem_cross_max_pct": 115.0,
+      "osm_match_ratio": 0.719,
+      "osm_ways_per_km2": 1.05,
+      "osm_is_sparse": false,
+      "max_bailout_km": 1.92,
+      "web_items": 2,
+      "report_path": "/Users/jaco/.gemini/antigravity/scratch/track-risk-mvp/artifacts/experiments/exp-001-three-tracks/run-005-viewA-primary/reports/鹏越野-麻田岭-东甸子梁越野B队_report.md",
+      "result_json_path": "/Users/jaco/.gemini/antigravity/scratch/track-risk-mvp/artifacts/experiments/exp-001-three-tracks/run-005-viewA-primary/reports/鹏越野-麻田岭-东甸子梁越野B队_result.json"
+    }
+  ]
+}

@@ -1,0 +1,1617 @@
+{
+  "track_summary": {
+    "total_km": 38.94,
+    "ele_min_m": 1419.0,
+    "ele_max_m": 2167.0,
+    "ele_span_m": 748.0,
+    "gain_smooth_m": 2397,
+    "loss_smooth_m": 2815,
+    "gain_raw_m": 3461,
+    "loss_raw_m": 3879,
+    "grade_p50_pct": 7.5,
+    "grade_p75_pct": 14.0,
+    "grade_p90_pct": 23.0,
+    "grade_p95_pct": 29.4,
+    "grade_p99_pct": 46.9,
+    "grade_max_pct": 66.0,
+    "continuous_ge15": {
+      "length_m": 975,
+      "span_km": [
+        30.18,
+        31.12
+      ]
+    },
+    "continuous_ge20": {
+      "length_m": 750,
+      "span_km": [
+        30.2,
+        30.93
+      ]
+    },
+    "continuous_ge25": {
+      "length_m": 525,
+      "span_km": [
+        30.3,
+        30.8
+      ]
+    },
+    "continuous_ge30": {
+      "length_m": 325,
+      "span_km": [
+        35.65,
+        35.95
+      ]
+    },
+    "segment_step_km": 5.0,
+    "bbox": {
+      "min_lat": 39.631231,
+      "max_lat": 39.736515,
+      "min_lon": 114.747091,
+      "max_lon": 114.929417
+    }
+  },
+  "provenance": {
+    "has_trackpoint_timestamps": false,
+    "timestamp_ratio": 0.0,
+    "metadata_time": "2026-08-07T13:23:44Z",
+    "start_time_utc": null,
+    "end_time_utc": null,
+    "elapsed_hours": null,
+    "moving_hours": null,
+    "days_spanned": null,
+    "speed_p95_kmh": null,
+    "high_speed_segments_gt25kmh": 0,
+    "has_hr": false,
+    "hr_avg": null,
+    "hr_max": null,
+    "source_classification": "planned_or_stripped_route",
+    "raw_point_count": 5838,
+    "cleaned_point_count": 5838,
+    "valid_ele_ratio": 1.0,
+    "median_point_spacing_m": 10.14,
+    "jump_anomalies": [],
+    "waypoint_count": 15,
+    "route_shape": "point_to_point",
+    "start_end_dist_m": 11994.7
+  },
+  "peaks": [
+    {
+      "km": 3.3,
+      "ele_m": 2088.9,
+      "prominence_m": 70.4,
+      "lat": 39.734708,
+      "lon": 114.859079
+    },
+    {
+      "km": 7.83,
+      "ele_m": 1990.0,
+      "prominence_m": 57.0,
+      "lat": 39.707472,
+      "lon": 114.88725
+    },
+    {
+      "km": 14.22,
+      "ele_m": 2167.0,
+      "prominence_m": 41.0,
+      "lat": 39.686117,
+      "lon": 114.924654
+    },
+    {
+      "km": 17.2,
+      "ele_m": 2142.8,
+      "prominence_m": 79.9,
+      "lat": 39.665253,
+      "lon": 114.925189
+    },
+    {
+      "km": 25.12,
+      "ele_m": 2067.6,
+      "prominence_m": 60.6,
+      "lat": 39.633811,
+      "lon": 114.863696
+    },
+    {
+      "km": 27.8,
+      "ele_m": 2027.0,
+      "prominence_m": 95.0,
+      "lat": 39.642091,
+      "lon": 114.849638
+    },
+    {
+      "km": 30.18,
+      "ele_m": 2007.6,
+      "prominence_m": 75.6,
+      "lat": 39.647173,
+      "lon": 114.825839
+    },
+    {
+      "km": 35.58,
+      "ele_m": 1974.0,
+      "prominence_m": 240.0,
+      "lat": 39.641017,
+      "lon": 114.7798
+    }
+  ],
+  "troughs": [
+    {
+      "km": 8.88,
+      "ele_m": 1927.0,
+      "prominence_m": 63.0,
+      "lat": 39.70724,
+      "lon": 114.889516
+    },
+    {
+      "km": 15.85,
+      "ele_m": 2062.9,
+      "prominence_m": 79.9,
+      "lat": 39.674109,
+      "lon": 114.928737
+    },
+    {
+      "km": 18.07,
+      "ele_m": 2030.0,
+      "prominence_m": 55.0,
+      "lat": 39.658385,
+      "lon": 114.926302
+    },
+    {
+      "km": 21.68,
+      "ele_m": 1982.4,
+      "prominence_m": 61.4,
+      "lat": 39.642018,
+      "lon": 114.89653
+    },
+    {
+      "km": 26.62,
+      "ele_m": 1897.0,
+      "prominence_m": 130.0,
+      "lat": 39.640155,
+      "lon": 114.85443
+    },
+    {
+      "km": 28.65,
+      "ele_m": 1932.0,
+      "prominence_m": 75.6,
+      "lat": 39.645992,
+      "lon": 114.842291
+    },
+    {
+      "km": 32.02,
+      "ele_m": 1593.0,
+      "prominence_m": 280.0,
+      "lat": 39.641393,
+      "lon": 114.810954
+    }
+  ],
+  "waypoints": [
+    {
+      "name": "1",
+      "km": 24.18,
+      "offset_m": 8.9,
+      "lat": 39.631187,
+      "lon": 114.87258,
+      "ele": 2018.0
+    },
+    {
+      "name": "2",
+      "km": 24.68,
+      "offset_m": 9.4,
+      "lat": 39.634267,
+      "lon": 114.868705,
+      "ele": 2031.0
+    },
+    {
+      "name": "3",
+      "km": 24.7,
+      "offset_m": 11.2,
+      "lat": 39.634128,
+      "lon": 114.868225,
+      "ele": 2032.0
+    },
+    {
+      "name": "4",
+      "km": 24.7,
+      "offset_m": 11.7,
+      "lat": 39.634133,
+      "lon": 114.868217,
+      "ele": 2032.0
+    },
+    {
+      "name": "5",
+      "km": 24.85,
+      "offset_m": 8.2,
+      "lat": 39.633883,
+      "lon": 114.866608,
+      "ele": 2060.0
+    },
+    {
+      "name": "6",
+      "km": 24.9,
+      "offset_m": 11.6,
+      "lat": 39.633983,
+      "lon": 114.866013,
+      "ele": 2063.0
+    },
+    {
+      "name": "7",
+      "km": 24.95,
+      "offset_m": 10.5,
+      "lat": 39.63403,
+      "lon": 114.865662,
+      "ele": 2063.0
+    },
+    {
+      "name": "8",
+      "km": 24.95,
+      "offset_m": 11.9,
+      "lat": 39.634055,
+      "lon": 114.865622,
+      "ele": 2063.0
+    },
+    {
+      "name": "9",
+      "km": 25.02,
+      "offset_m": 3.7,
+      "lat": 39.63403,
+      "lon": 114.864717,
+      "ele": 2063.0
+    },
+    {
+      "name": "11",
+      "km": 27.4,
+      "offset_m": 8.8,
+      "lat": 39.639022,
+      "lon": 114.851792,
+      "ele": 1985.0
+    },
+    {
+      "name": "10",
+      "km": 27.4,
+      "offset_m": 8.9,
+      "lat": 39.639022,
+      "lon": 114.851783,
+      "ele": 1986.0
+    },
+    {
+      "name": "12",
+      "km": 27.85,
+      "offset_m": 8.4,
+      "lat": 39.642487,
+      "lon": 114.849258,
+      "ele": 2014.0
+    },
+    {
+      "name": "22",
+      "km": 35.5,
+      "offset_m": 6.9,
+      "lat": 39.641237,
+      "lon": 114.780487,
+      "ele": 1966.0
+    },
+    {
+      "name": "23",
+      "km": 35.62,
+      "offset_m": 7.5,
+      "lat": 39.641278,
+      "lon": 114.779228,
+      "ele": 1960.0
+    },
+    {
+      "name": "终点",
+      "km": 38.94,
+      "offset_m": 0.0,
+      "lat": 39.63896,
+      "lon": 114.747091,
+      "ele": 1424.0
+    }
+  ],
+  "baseline": {
+    "config_id": "baseline-gpx-only-v1",
+    "mode": "baseline_gpx_only",
+    "file_name": "鹏越野-麻田岭-东甸子梁越野B队.gpx",
+    "scores": {
+      "trail_risk": null,
+      "terrain_risk": 8.85,
+      "physical_risk": 7.07,
+      "overall_risk": 8.0,
+      "overall_badge": "🔴",
+      "coupled_danger_segments": 0
+    },
+    "hard_alerts": [],
+    "provenance_flags": [
+      "⚠️ 无逐点时间戳（COROS 规划/导出路线，无法核验真实行进速度与是否近期实走）"
+    ],
+    "segments": [
+      {
+        "seg_idx": 0,
+        "label": "0–5 km",
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "mid_lat": 39.735209,
+        "mid_lon": 114.851219,
+        "ele_min_m": 1839.1,
+        "ele_max_m": 2088.9,
+        "gain_smooth_m": 411,
+        "loss_smooth_m": 199,
+        "gain_raw_m": 462,
+        "loss_raw_m": 250,
+        "grade_p95_pct": 26.0,
+        "grade_max_pct": 39.0,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 7.38,
+          "badge": "🔴",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 6.0,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 6.76,
+        "combined_badge": "🟠",
+        "coupled_danger": false,
+        "combined_label": "🟠 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 1,
+        "label": "5–10 km",
+        "start_km": 5.0,
+        "end_km": 10.0,
+        "length_km": 5.0,
+        "mid_lat": 39.709857,
+        "mid_lon": 114.885736,
+        "ele_min_m": 1927.0,
+        "ele_max_m": 2054.0,
+        "gain_smooth_m": 330,
+        "loss_smooth_m": 408,
+        "gain_raw_m": 370,
+        "loss_raw_m": 446,
+        "grade_p95_pct": 21.0,
+        "grade_max_pct": 29.1,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 5.83,
+          "badge": "🟠",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 6.01,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 5.91,
+        "combined_badge": "🟠",
+        "coupled_danger": false,
+        "combined_label": "🟠 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 2,
+        "label": "10–15 km",
+        "start_km": 10.0,
+        "end_km": 15.0,
+        "length_km": 5.0,
+        "mid_lat": 39.699587,
+        "mid_lon": 114.917005,
+        "ele_min_m": 1973.5,
+        "ele_max_m": 2167.0,
+        "gain_smooth_m": 328,
+        "loss_smooth_m": 184,
+        "gain_raw_m": 360,
+        "loss_raw_m": 216,
+        "grade_p95_pct": 21.2,
+        "grade_max_pct": 31.0,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 5.98,
+          "badge": "🟠",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 5.2,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 5.63,
+        "combined_badge": "🟠",
+        "coupled_danger": false,
+        "combined_label": "🟠 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 3,
+        "label": "15–20 km",
+        "start_km": 15.0,
+        "end_km": 20.0,
+        "length_km": 5.0,
+        "mid_lat": 39.663153,
+        "mid_lon": 114.926372,
+        "ele_min_m": 2013.0,
+        "ele_max_m": 2142.8,
+        "gain_smooth_m": 203,
+        "loss_smooth_m": 312,
+        "gain_raw_m": 240,
+        "loss_raw_m": 349,
+        "grade_p95_pct": 19.5,
+        "grade_max_pct": 28.0,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 5.47,
+          "badge": "🟠",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 4.52,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 5.04,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 4,
+        "label": "20–25 km",
+        "start_km": 20.0,
+        "end_km": 25.0,
+        "length_km": 5.0,
+        "mid_lat": 39.639318,
+        "mid_lon": 114.888202,
+        "ele_min_m": 1982.4,
+        "ele_max_m": 2064.0,
+        "gain_smooth_m": 268,
+        "loss_smooth_m": 217,
+        "gain_raw_m": 305,
+        "loss_raw_m": 256,
+        "grade_p95_pct": 15.6,
+        "grade_max_pct": 24.0,
+        "waypoints": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 4.46,
+          "badge": "🟡",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 4.77,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 4.6,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 5,
+        "label": "25–30 km",
+        "start_km": 25.0,
+        "end_km": 30.0,
+        "length_km": 5.0,
+        "mid_lat": 39.639982,
+        "mid_lon": 114.851631,
+        "ele_min_m": 1897.0,
+        "ele_max_m": 2067.6,
+        "gain_smooth_m": 353,
+        "loss_smooth_m": 442,
+        "gain_raw_m": 388,
+        "loss_raw_m": 478,
+        "grade_p95_pct": 29.0,
+        "grade_max_pct": 36.3,
+        "waypoints": [
+          "9",
+          "11",
+          "10",
+          "12"
+        ],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 7.85,
+          "badge": "🔴",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 8.12,
+          "badge": "🔴"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 7.97,
+        "combined_badge": "🔴",
+        "coupled_danger": false,
+        "combined_label": "🔴 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 6,
+        "label": "30–35 km",
+        "start_km": 30.0,
+        "end_km": 35.0,
+        "length_km": 5.0,
+        "mid_lat": 39.641218,
+        "mid_lon": 114.806678,
+        "ele_min_m": 1593.0,
+        "ele_max_m": 2007.6,
+        "gain_smooth_m": 435,
+        "loss_smooth_m": 466,
+        "gain_raw_m": 454,
+        "loss_raw_m": 483,
+        "grade_p95_pct": 48.0,
+        "grade_max_pct": 66.0,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 10.0,
+          "badge": "🔴🔴",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 9.19,
+          "badge": "🔴🔴"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 9.64,
+        "combined_badge": "🔴🔴",
+        "coupled_danger": false,
+        "combined_label": "🔴🔴 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 7,
+        "label": "35–38.94 km",
+        "start_km": 35.0,
+        "end_km": 38.94,
+        "length_km": 3.94,
+        "mid_lat": 39.639504,
+        "mid_lon": 114.765918,
+        "ele_min_m": 1421.0,
+        "ele_max_m": 1974.0,
+        "gain_smooth_m": 68,
+        "loss_smooth_m": 588,
+        "gain_raw_m": 90,
+        "loss_raw_m": 610,
+        "grade_p95_pct": 42.5,
+        "grade_max_pct": 49.9,
+        "waypoints": [
+          "22",
+          "23",
+          "终点"
+        ],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 10.0,
+          "badge": "🔴🔴",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 6.41,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 8.38,
+        "combined_badge": "🔴🔴",
+        "coupled_danger": false,
+        "combined_label": "🔴🔴 仅GPX地形体能(缺路况轴)"
+      }
+    ],
+    "tab_b_zones": [
+      {
+        "start_km": 0.0,
+        "end_km": 15.0,
+        "badge": "🟠",
+        "gain_m": 1069,
+        "loss_m": 791,
+        "max_grade": 39.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 3,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 15.0,
+        "end_km": 25.0,
+        "badge": "🟡",
+        "gain_m": 471,
+        "loss_m": 529,
+        "max_grade": 28.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 2,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 25.0,
+        "end_km": 30.0,
+        "badge": "🔴",
+        "gain_m": 353,
+        "loss_m": 442,
+        "max_grade": 36.3,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 30.0,
+        "end_km": 38.94,
+        "badge": "🔴🔴",
+        "gain_m": 503,
+        "loss_m": 1054,
+        "max_grade": 66.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 2,
+        "coupled_danger": false
+      }
+    ],
+    "dem_summary": {},
+    "osm_summary": {},
+    "nominatim_anchors": [],
+    "web_evidence": {}
+  },
+  "candidate": {
+    "config_id": "candidate-multilayer-v1",
+    "mode": "candidate_multilayer_v1",
+    "file_name": "鹏越野-麻田岭-东甸子梁越野B队.gpx",
+    "scores": {
+      "trail_risk": 4.79,
+      "terrain_risk": 9.28,
+      "physical_risk": 7.07,
+      "overall_risk": 8.0,
+      "overall_badge": "🔴",
+      "coupled_danger_segments": 1
+    },
+    "hard_alerts": [],
+    "provenance_flags": [
+      "⚠️ 无逐点时间戳（COROS 规划/导出路线，无法核验真实行进速度与是否近期实走）",
+      "✅ GPX海拔 vs Copernicus DEM 平均绝对误差 13.1m（偏差 4.3m）"
+    ],
+    "segments": [
+      {
+        "seg_idx": 0,
+        "label": "0–5 km",
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "mid_lat": 39.735209,
+        "mid_lon": 114.851219,
+        "ele_min_m": 1839.1,
+        "ele_max_m": 2088.9,
+        "gain_smooth_m": 411,
+        "loss_smooth_m": 199,
+        "gain_raw_m": 462,
+        "loss_raw_m": 250,
+        "grade_p95_pct": 26.0,
+        "grade_max_pct": 39.0,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 26,
+          "dem_cross_p90_pct": 80.0,
+          "dem_cross_max_pct": 93.3,
+          "dem_terrain_p90_pct": 81.2,
+          "dem_terrain_max_pct": 93.3,
+          "gpx_dem_ele_mae_m": 19.5
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.238,
+          "dirt_track_ratio": 0.426,
+          "foot_trail_ratio": 0.337,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.01,
+          "bailout_drivable_max_km": 1.32,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "李家嘴村(village,1668m)",
+            "鲁庄子村(village,2405m)",
+            "麻田岭村(village,796m)",
+            "罗堂子村(village,1356m)",
+            "北沟村(village,430m)"
+          ]
+        },
+        "terrain": {
+          "score": 8.56,
+          "badge": "🔴🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 6.0,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ]
+        },
+        "combined_score": 4.5,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 1,
+        "label": "5–10 km",
+        "start_km": 5.0,
+        "end_km": 10.0,
+        "length_km": 5.0,
+        "mid_lat": 39.709857,
+        "mid_lon": 114.885736,
+        "ele_min_m": 1927.0,
+        "ele_max_m": 2054.0,
+        "gain_smooth_m": 330,
+        "loss_smooth_m": 408,
+        "gain_raw_m": 370,
+        "loss_raw_m": 446,
+        "grade_p95_pct": 21.0,
+        "grade_max_pct": 29.1,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 26,
+          "dem_cross_p90_pct": 106.7,
+          "dem_cross_max_pct": 115.0,
+          "dem_terrain_p90_pct": 106.8,
+          "dem_terrain_max_pct": 115.2,
+          "gpx_dem_ele_mae_m": 18.4
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.0,
+          "dirt_track_ratio": 1.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 1.32,
+          "bailout_drivable_max_km": 1.92,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "沙沟村(village,2309m)",
+            "北骆驼庵村(village,1876m)"
+          ]
+        },
+        "terrain": {
+          "score": 7.71,
+          "badge": "🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 6.01,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ]
+        },
+        "combined_score": 4.2,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 2,
+        "label": "10–15 km",
+        "start_km": 10.0,
+        "end_km": 15.0,
+        "length_km": 5.0,
+        "mid_lat": 39.699587,
+        "mid_lon": 114.917005,
+        "ele_min_m": 1973.5,
+        "ele_max_m": 2167.0,
+        "gain_smooth_m": 328,
+        "loss_smooth_m": 184,
+        "gain_raw_m": 360,
+        "loss_raw_m": 216,
+        "grade_p95_pct": 21.2,
+        "grade_max_pct": 31.0,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 26,
+          "dem_cross_p90_pct": 45.9,
+          "dem_cross_max_pct": 100.0,
+          "dem_terrain_p90_pct": 47.0,
+          "dem_terrain_max_pct": 100.0,
+          "gpx_dem_ele_mae_m": 7.5
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.554,
+          "dirt_track_ratio": 0.446,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 1.32,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": []
+        },
+        "terrain": {
+          "score": 7.79,
+          "badge": "🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 5.2,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ]
+        },
+        "combined_score": 4.03,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 3,
+        "label": "15–20 km",
+        "start_km": 15.0,
+        "end_km": 20.0,
+        "length_km": 5.0,
+        "mid_lat": 39.663153,
+        "mid_lon": 114.926372,
+        "ele_min_m": 2013.0,
+        "ele_max_m": 2142.8,
+        "gain_smooth_m": 203,
+        "loss_smooth_m": 312,
+        "gain_raw_m": 240,
+        "loss_raw_m": 349,
+        "grade_p95_pct": 19.5,
+        "grade_max_pct": 28.0,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 26,
+          "dem_cross_p90_pct": 29.1,
+          "dem_cross_max_pct": 33.3,
+          "dem_terrain_p90_pct": 29.7,
+          "dem_terrain_max_pct": 33.5,
+          "gpx_dem_ele_mae_m": 8.1
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 0.772,
+          "drivable_ratio": 0.723,
+          "dirt_track_ratio": 0.05,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.228,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.23,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": []
+        },
+        "terrain": {
+          "score": 5.77,
+          "badge": "🟠",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 4.52,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": 0.58,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(77%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ]
+        },
+        "combined_score": 3.38,
+        "combined_badge": "🟢",
+        "coupled_danger": false,
+        "combined_label": "🟢 常规耦合"
+      },
+      {
+        "seg_idx": 4,
+        "label": "20–25 km",
+        "start_km": 20.0,
+        "end_km": 25.0,
+        "length_km": 5.0,
+        "mid_lat": 39.639318,
+        "mid_lon": 114.888202,
+        "ele_min_m": 1982.4,
+        "ele_max_m": 2064.0,
+        "gain_smooth_m": 268,
+        "loss_smooth_m": 217,
+        "gain_raw_m": 305,
+        "loss_raw_m": 256,
+        "grade_p95_pct": 15.6,
+        "grade_max_pct": 24.0,
+        "waypoints": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "dem": {
+          "dem_samples": 26,
+          "dem_cross_p90_pct": 65.0,
+          "dem_cross_max_pct": 75.0,
+          "dem_terrain_p90_pct": 65.1,
+          "dem_terrain_max_pct": 75.6,
+          "gpx_dem_ele_mae_m": 10.8
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 0.98,
+          "drivable_ratio": 0.97,
+          "dirt_track_ratio": 0.01,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.02,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.07,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "草坨(peak,241m)"
+          ]
+        },
+        "terrain": {
+          "score": 6.95,
+          "badge": "🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 4.77,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(98%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+          ]
+        },
+        "combined_score": 3.62,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 5,
+        "label": "25–30 km",
+        "start_km": 25.0,
+        "end_km": 30.0,
+        "length_km": 5.0,
+        "mid_lat": 39.639982,
+        "mid_lon": 114.851631,
+        "ele_min_m": 1897.0,
+        "ele_max_m": 2067.6,
+        "gain_smooth_m": 353,
+        "loss_smooth_m": 442,
+        "gain_raw_m": 388,
+        "loss_raw_m": 478,
+        "grade_p95_pct": 29.0,
+        "grade_max_pct": 36.3,
+        "waypoints": [
+          "9",
+          "11",
+          "10",
+          "12"
+        ],
+        "dem": {
+          "dem_samples": 26,
+          "dem_cross_p90_pct": 94.2,
+          "dem_cross_max_pct": 98.3,
+          "dem_terrain_p90_pct": 95.5,
+          "dem_terrain_max_pct": 99.0,
+          "gpx_dem_ele_mae_m": 19.6
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 0.426,
+          "drivable_ratio": 0.426,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.574,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 1.14,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "马杓庵(locality,1194m)",
+            "青崖子村(village,1777m)",
+            "安全沟梁(peak,1066m)",
+            "大台子村(village,1518m)"
+          ]
+        },
+        "terrain": {
+          "score": 8.81,
+          "badge": "🔴🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 8.12,
+          "badge": "🔴"
+        },
+        "trail": {
+          "score": 4.89,
+          "badge": "🟡",
+          "evidence_level": "L2-OSM部分贴合(42%) + L1弱旁证(2025)",
+          "verdict": "🟡 部分有路网，局部需核实",
+          "reasons": [
+            "偏离常规20km主线切向大台子村，OSM贴合骤降至42%，且规划者在此密集打标1–12号路点"
+          ]
+        },
+        "combined_score": 7.07,
+        "combined_badge": "🔴",
+        "coupled_danger": false,
+        "combined_label": "🔴 常规耦合"
+      },
+      {
+        "seg_idx": 6,
+        "label": "30–35 km",
+        "start_km": 30.0,
+        "end_km": 35.0,
+        "length_km": 5.0,
+        "mid_lat": 39.641218,
+        "mid_lon": 114.806678,
+        "ele_min_m": 1593.0,
+        "ele_max_m": 2007.6,
+        "gain_smooth_m": 435,
+        "loss_smooth_m": 466,
+        "gain_raw_m": 454,
+        "loss_raw_m": 483,
+        "grade_p95_pct": 48.0,
+        "grade_max_pct": 66.0,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 26,
+          "dem_cross_p90_pct": 48.4,
+          "dem_cross_max_pct": 70.0,
+          "dem_terrain_p90_pct": 50.0,
+          "dem_terrain_max_pct": 83.9,
+          "gpx_dem_ele_mae_m": 10.2
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 0.238,
+          "drivable_ratio": 0.238,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.762,
+          "bailout_drivable_min_km": 0.05,
+          "bailout_drivable_max_km": 1.44,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "上里罗村(village,34m)",
+            "南水泉村(village,2221m)",
+            "孟家岭村(village,468m)",
+            "东店村(village,2120m)",
+            "下里罗村(village,1452m)"
+          ]
+        },
+        "terrain": {
+          "score": 10.0,
+          "badge": "🔴🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 9.19,
+          "badge": "🔴🔴"
+        },
+        "trail": {
+          "score": 6.37,
+          "badge": "🟠",
+          "evidence_level": "L2-OSM低贴合(23%) + L1弱旁证(—)",
+          "verdict": "🔴 脱离已知OSM路网，高概率野路/需强核实",
+          "reasons": [
+            "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
+          ]
+        },
+        "combined_score": 8.35,
+        "combined_badge": "🔴🔴",
+        "coupled_danger": false,
+        "combined_label": "🔴🔴 常规耦合"
+      },
+      {
+        "seg_idx": 7,
+        "label": "35–38.94 km",
+        "start_km": 35.0,
+        "end_km": 38.94,
+        "length_km": 3.94,
+        "mid_lat": 39.639504,
+        "mid_lon": 114.765918,
+        "ele_min_m": 1421.0,
+        "ele_max_m": 1974.0,
+        "gain_smooth_m": 68,
+        "loss_smooth_m": 588,
+        "gain_raw_m": 90,
+        "loss_raw_m": 610,
+        "grade_p95_pct": 42.5,
+        "grade_max_pct": 49.9,
+        "waypoints": [
+          "22",
+          "23",
+          "终点"
+        ],
+        "dem": {
+          "dem_samples": 20,
+          "dem_cross_p90_pct": 43.6,
+          "dem_cross_max_pct": 70.0,
+          "dem_terrain_p90_pct": 47.2,
+          "dem_terrain_max_pct": 72.6,
+          "gpx_dem_ele_mae_m": 13.3
+        },
+        "osm": {
+          "sample_points": 79,
+          "osm_match_ratio": 0.215,
+          "drivable_ratio": 0.215,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.785,
+          "bailout_drivable_min_km": 0.02,
+          "bailout_drivable_max_km": 1.44,
+          "waterway_near_count": 1,
+          "matched_way_names": [],
+          "nearby_pois": [
+            "华庭尖(peak,115m)",
+            "抢风崖村(village,1963m)",
+            "甄家湾村(village,1886m)",
+            "曹庄子村(village,100m)"
+          ]
+        },
+        "terrain": {
+          "score": 10.0,
+          "badge": "🔴🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 6.41,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 6.54,
+          "badge": "🟠",
+          "evidence_level": "L2-OSM低贴合(21%) + L1弱旁证(—)",
+          "verdict": "🔴 脱离已知OSM路网，高概率野路/需强核实",
+          "reasons": [
+            "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
+          ]
+        },
+        "combined_score": 8.72,
+        "combined_badge": "🔴🔴",
+        "coupled_danger": true,
+        "combined_label": "🔴🔴 危险未知段候选(高路况×高地形耦合)"
+      }
+    ],
+    "tab_b_zones": [
+      {
+        "start_km": 0.0,
+        "end_km": 15.0,
+        "badge": "🟡",
+        "gain_m": 1069,
+        "loss_m": 791,
+        "max_grade": 39.0,
+        "max_cross": 115.0,
+        "min_osm_match": 1.0,
+        "seg_count": 3,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 15.0,
+        "end_km": 20.0,
+        "badge": "🟢",
+        "gain_m": 203,
+        "loss_m": 312,
+        "max_grade": 28.0,
+        "max_cross": 33.3,
+        "min_osm_match": 0.772,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 20.0,
+        "end_km": 25.0,
+        "badge": "🟡",
+        "gain_m": 268,
+        "loss_m": 217,
+        "max_grade": 24.0,
+        "max_cross": 75.0,
+        "min_osm_match": 0.98,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 25.0,
+        "end_km": 30.0,
+        "badge": "🔴",
+        "gain_m": 353,
+        "loss_m": 442,
+        "max_grade": 36.3,
+        "max_cross": 98.3,
+        "min_osm_match": 0.426,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 30.0,
+        "end_km": 38.94,
+        "badge": "🔴🔴",
+        "gain_m": 503,
+        "loss_m": 1054,
+        "max_grade": 66.0,
+        "max_cross": 70.0,
+        "min_osm_match": 0.215,
+        "seg_count": 2,
+        "coupled_danger": true
+      }
+    ],
+    "dem_summary": {
+      "gpx_dem_ele_mae_m": 13.1,
+      "gpx_dem_ele_bias_m": 4.3,
+      "gpx_dem_ele_max_abs_diff_m": 69.0,
+      "dem_cross_p50_pct": 26.7,
+      "dem_cross_p90_pct": 74.2,
+      "dem_cross_max_pct": 115.0,
+      "dem_terrain_p90_pct": 75.5,
+      "dem_terrain_max_pct": 115.2
+    },
+    "osm_summary": {
+      "bbox_area_km2": 254.4,
+      "osm_highway_ways": 267,
+      "osm_waterway_ways": 80,
+      "osm_ways_per_km2": 1.05,
+      "osm_is_sparse": false,
+      "overall_osm_match_ratio": 0.719,
+      "max_bailout_drivable_km": 1.92,
+      "min_bailout_drivable_km": 0.0,
+      "anchored_poi_count": 28,
+      "top_anchored_pois": [
+        {
+          "name": "李家嘴村",
+          "kind": "village",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 1668
+        },
+        {
+          "name": "鲁庄子村",
+          "kind": "village",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 2405
+        },
+        {
+          "name": "麻田岭村",
+          "kind": "village",
+          "ele": null,
+          "km": 0.1,
+          "dist_m": 796
+        },
+        {
+          "name": "罗堂子村",
+          "kind": "village",
+          "ele": null,
+          "km": 0.45,
+          "dist_m": 1356
+        },
+        {
+          "name": "北沟村",
+          "kind": "village",
+          "ele": null,
+          "km": 1.1,
+          "dist_m": 430
+        },
+        {
+          "name": "南沟村",
+          "kind": "village",
+          "ele": null,
+          "km": 1.55,
+          "dist_m": 842
+        },
+        {
+          "name": "岳观村",
+          "kind": "village",
+          "ele": null,
+          "km": 2.75,
+          "dist_m": 1117
+        },
+        {
+          "name": "岳庄村",
+          "kind": "village",
+          "ele": null,
+          "km": 3.8,
+          "dist_m": 2082
+        },
+        {
+          "name": "张家店村",
+          "kind": "village",
+          "ele": null,
+          "km": 3.8,
+          "dist_m": 2294
+        },
+        {
+          "name": "东坡村",
+          "kind": "village",
+          "ele": null,
+          "km": 3.8,
+          "dist_m": 2489
+        },
+        {
+          "name": "割柴沟",
+          "kind": "locality",
+          "ele": null,
+          "km": 4.9,
+          "dist_m": 1414
+        },
+        {
+          "name": "沙沟村",
+          "kind": "village",
+          "ele": null,
+          "km": 6.2,
+          "dist_m": 2309
+        },
+        {
+          "name": "北骆驼庵村",
+          "kind": "village",
+          "ele": null,
+          "km": 9.35,
+          "dist_m": 1876
+        },
+        {
+          "name": "草坨",
+          "kind": "peak",
+          "ele": null,
+          "km": 23.9,
+          "dist_m": 241
+        },
+        {
+          "name": "马杓庵",
+          "kind": "locality",
+          "ele": null,
+          "km": 25.85,
+          "dist_m": 1194
+        },
+        {
+          "name": "青崖子村",
+          "kind": "village",
+          "ele": null,
+          "km": 26.65,
+          "dist_m": 1777
+        },
+        {
+          "name": "安全沟梁",
+          "kind": "peak",
+          "ele": null,
+          "km": 27.3,
+          "dist_m": 1066
+        },
+        {
+          "name": "大台子村",
+          "kind": "village",
+          "ele": null,
+          "km": 28.3,
+          "dist_m": 1518
+        },
+        {
+          "name": "上里罗村",
+          "kind": "village",
+          "ele": null,
+          "km": 31.4,
+          "dist_m": 34
+        },
+        {
+          "name": "南水泉村",
+          "kind": "village",
+          "ele": null,
+          "km": 31.6,
+          "dist_m": 2221
+        }
+      ]
+    },
+    "nominatim_anchors": [
+      {
+        "label": "起点",
+        "km": 0.0,
+        "lat": 39.72604,
+        "lon": 114.82981,
+        "name": "麻田岭村",
+        "display_name": "麻田岭村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "麻田岭村"
+      },
+      {
+        "label": "25%",
+        "km": 9.75,
+        "lat": 39.7088,
+        "lon": 114.89554,
+        "name": "北骆驼庵村",
+        "display_name": "北骆驼庵村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "北骆驼庵村"
+      },
+      {
+        "label": "50%",
+        "km": 19.48,
+        "lat": 39.65358,
+        "lon": 114.91311,
+        "name": "蔚县",
+        "display_name": "蔚县, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": ""
+      },
+      {
+        "label": "75%",
+        "km": 29.2,
+        "lat": 39.64598,
+        "lon": 114.83628,
+        "name": "大台子村",
+        "display_name": "大台子村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "大台子村"
+      },
+      {
+        "label": "终点",
+        "km": 38.94,
+        "lat": 39.63896,
+        "lon": 114.74709,
+        "name": "曹庄子村",
+        "display_name": "曹庄子村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "曹庄子村"
+      },
+      {
+        "label": "高峰1",
+        "km": 14.22,
+        "lat": 39.68612,
+        "lon": 114.92465,
+        "name": "阁上村",
+        "display_name": "阁上村, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": "阁上村"
+      },
+      {
+        "label": "高峰2",
+        "km": 17.2,
+        "lat": 39.66525,
+        "lon": 114.92519,
+        "name": "蔚县",
+        "display_name": "蔚县, 张家口市, 河北省, 中国",
+        "province": "河北省",
+        "city": "张家口市",
+        "county": "",
+        "village_or_road": ""
+      }
+    ],
+    "web_evidence": {
+      "track_identified_name": "蔚县麻田岭—东甸子梁长距离越野穿越（麻田岭村—北骆驼庵—大台子村—曹庄子村）",
+      "discovery_method": "coordinate_anchors_osm_nominatim",
+      "items": [
+        {
+          "title": "两步路/搜狐：麻田岭—东甸子梁—南/北骆驼庵—阁上村经典14–20km穿越",
+          "date": "2025-2026",
+          "anchor": "0–25km（麻田岭村/北骆驼庵村/东甸子梁）",
+          "fact": "京津冀高频成熟高山草甸与机耕道穿越线（常规14–20km，爬升400–600m），山脊无遮挡风大温差大、无商业补给"
+        },
+        {
+          "title": "两步路/携程/什么值得买：麻田岭外围大台子村/曹庄子村方向长线与陡坡提示",
+          "date": "2024-2026",
+          "anchor": "25–38.94km（大台子村—曹庄子村段）",
+          "fact": "公开高频线路多在20km内结束，25km后切入外围支梁与陡峻下山碎石土路（公开长线连续实测证据稀疏，且路线规划者在24.2–35.6km密集手工打了14个编号路标）"
+        }
+      ],
+      "segment_notes": {
+        "seg_classic": {
+          "start_km": 0.0,
+          "end_km": 25.0,
+          "corroboration": "strong",
+          "latest_year": "2026",
+          "note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
+        },
+        "seg_transition": {
+          "start_km": 25.0,
+          "end_km": 30.0,
+          "corroboration": "weak",
+          "latest_year": "2025",
+          "note": "偏离常规20km主线切向大台子村，OSM贴合骤降至42%，且规划者在此密集打标1–12号路点"
+        },
+        "seg_wild": {
+          "start_km": 30.0,
+          "end_km": 38.94,
+          "corroboration": "weak",
+          "latest_year": "—",
+          "note": "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
+        }
+      },
+      "valid": true
+    }
+  }
+}

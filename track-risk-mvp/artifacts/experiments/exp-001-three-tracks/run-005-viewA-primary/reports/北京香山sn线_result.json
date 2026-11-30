@@ -1,0 +1,1963 @@
+{
+  "track_summary": {
+    "total_km": 16.15,
+    "ele_min_m": 135.0,
+    "ele_max_m": 513.0,
+    "ele_span_m": 378.0,
+    "gain_smooth_m": 990,
+    "loss_smooth_m": 990,
+    "gain_raw_m": 1162,
+    "loss_raw_m": 1162,
+    "grade_p50_pct": 9.1,
+    "grade_p75_pct": 14.7,
+    "grade_p90_pct": 21.8,
+    "grade_p95_pct": 28.2,
+    "grade_p99_pct": 35.9,
+    "grade_max_pct": 42.0,
+    "forward_50m_p99_pct": 40.1,
+    "forward_50m_max_pct": 51.2,
+    "forward_cliff_event_count": 1,
+    "continuous_ge15": {
+      "length_m": 750,
+      "span_km": [
+        1.32,
+        2.05
+      ]
+    },
+    "continuous_ge20": {
+      "length_m": 575,
+      "span_km": [
+        14.2,
+        14.75
+      ]
+    },
+    "continuous_ge25": {
+      "length_m": 325,
+      "span_km": [
+        1.7,
+        2.0
+      ]
+    },
+    "continuous_ge30": {
+      "length_m": 300,
+      "span_km": [
+        14.22,
+        14.5
+      ]
+    },
+    "segment_step_km": 5.0,
+    "bbox": {
+      "min_lat": 39.968567,
+      "max_lat": 39.998217,
+      "min_lon": 116.158186,
+      "max_lon": 116.18795
+    }
+  },
+  "provenance": {
+    "has_trackpoint_timestamps": false,
+    "timestamp_ratio": 0.0,
+    "metadata_time": "2026-08-29T07:35:08Z",
+    "start_time_utc": null,
+    "end_time_utc": null,
+    "elapsed_hours": null,
+    "moving_hours": null,
+    "days_spanned": null,
+    "speed_p95_kmh": null,
+    "high_speed_segments_gt25kmh": 0,
+    "has_hr": false,
+    "hr_avg": null,
+    "hr_max": null,
+    "source_classification": "planned_or_stripped_route",
+    "raw_point_count": 4960,
+    "cleaned_point_count": 4960,
+    "valid_ele_ratio": 1.0,
+    "median_point_spacing_m": 1.42,
+    "jump_anomalies": [],
+    "waypoint_count": 2,
+    "route_shape": "loop",
+    "start_end_dist_m": 18.0
+  },
+  "peaks": [
+    {
+      "km": 3.62,
+      "ele_m": 500.0,
+      "prominence_m": 184.9,
+      "lat": 39.988989,
+      "lon": 116.17128
+    },
+    {
+      "km": 7.25,
+      "ele_m": 442.0,
+      "prominence_m": 126.9,
+      "lat": 39.977989,
+      "lon": 116.177435
+    },
+    {
+      "km": 13.38,
+      "ele_m": 511.3,
+      "prominence_m": 163.3,
+      "lat": 39.991804,
+      "lon": 116.167487
+    }
+  ],
+  "troughs": [
+    {
+      "km": 5.38,
+      "ele_m": 315.1,
+      "prominence_m": 126.9,
+      "lat": 39.976673,
+      "lon": 116.170774
+    },
+    {
+      "km": 10.72,
+      "ele_m": 256.8,
+      "prominence_m": 102.2,
+      "lat": 39.974407,
+      "lon": 116.161842
+    }
+  ],
+  "waypoints": [
+    {
+      "name": "陈家沟补水点",
+      "km": 8.57,
+      "offset_m": 10.6,
+      "lat": 39.96963,
+      "lon": 116.171192,
+      "ele": 371.0
+    },
+    {
+      "name": "终点",
+      "km": 16.15,
+      "offset_m": 0.0,
+      "lat": 39.99756,
+      "lon": 116.187943,
+      "ele": 136.0
+    }
+  ],
+  "baseline": {
+    "config_id": "baseline-gpx-only-v2",
+    "mode": "baseline_gpx_only",
+    "file_name": "北京香山sn线.gpx",
+    "scores": {
+      "primary_hazard_risk": 6.16,
+      "primary_hazard_badge": "🟠",
+      "route_hazard": 6.16,
+      "trail_risk": null,
+      "terrain_risk": 6.16,
+      "physical_reference_score": 3.69,
+      "physical_reference_badge": "🟡",
+      "overall_risk": 6.16,
+      "overall_badge": "🟠",
+      "coupled_danger_segments": 0,
+      "forward_cliff_events": 1
+    },
+    "hard_alerts": [],
+    "provenance_flags": [
+      "⚠️ 无逐点时间戳（规划/导出路线，无法核验真实行进速度与近期是否有人刚走通）"
+    ],
+    "segments": [
+      {
+        "seg_idx": 0,
+        "label": "0–5 km",
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "mid_lat": 39.991329,
+        "mid_lon": 116.165131,
+        "ele_min_m": 135.2,
+        "ele_max_m": 500.0,
+        "gain_smooth_m": 404,
+        "loss_smooth_m": 177,
+        "gain_raw_m": 416,
+        "loss_raw_m": 189,
+        "grade_p95_pct": 29.0,
+        "grade_max_pct": 42.0,
+        "forward_50m_max_pct": 51.2,
+        "forward_50m_max_vert_m": 25.6,
+        "forward_cliff_events": [
+          {
+            "km": 0.9,
+            "span_km": [
+              0.9,
+              0.95
+            ],
+            "span_m": 50,
+            "ele_m": 194.6,
+            "forward_50m_grade_pct": 51.2,
+            "vert_change_50m_m": -25.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.996804,
+            "lon": 116.179926
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 6.92,
+          "badge": "🔴",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 51.2,
+          "forward_50m_max_vert_m": 25.6,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [
+            {
+              "km": 0.9,
+              "span_km": [
+                0.9,
+                0.95
+              ],
+              "span_m": 50,
+              "ele_m": 194.6,
+              "forward_50m_grade_pct": 51.2,
+              "vert_change_50m_m": -25.6,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.996804,
+              "lon": 116.179926
+            }
+          ],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null,
+          "web_strength": "none"
+        },
+        "route_hazard": {
+          "score": 6.92,
+          "badge": "🔴",
+          "quadrant": "仅前进地形（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.05,
+          "effort_km": 9.75,
+          "effort_share_pct": 32.5,
+          "abs_score": 4.95
+        },
+        "primary_risk_score": 6.92,
+        "primary_badge": "🔴",
+        "risk_level": "高通险段",
+        "coupled_danger": false,
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：⚠️相对偏高负荷（1.05×全程均值，体力消耗略高于全程均值，注意配速与腿部保护）。"
+      },
+      {
+        "seg_idx": 1,
+        "label": "5–10 km",
+        "start_km": 5.0,
+        "end_km": 10.0,
+        "length_km": 5.0,
+        "mid_lat": 39.976389,
+        "mid_lon": 116.176781,
+        "ele_min_m": 307.2,
+        "ele_max_m": 442.0,
+        "gain_smooth_m": 257,
+        "loss_smooth_m": 274,
+        "gain_raw_m": 285,
+        "loss_raw_m": 303,
+        "grade_p95_pct": 19.8,
+        "grade_max_pct": 33.6,
+        "forward_50m_max_pct": 39.3,
+        "forward_50m_max_vert_m": 19.7,
+        "forward_cliff_events": [],
+        "waypoints": [
+          "陈家沟补水点"
+        ],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 5.02,
+          "badge": "🟠",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 39.3,
+          "forward_50m_max_vert_m": 19.7,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null,
+          "web_strength": "none"
+        },
+        "route_hazard": {
+          "score": 5.02,
+          "badge": "🟠",
+          "quadrant": "仅前进地形（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "relative_physical": {
+          "emoji": "🔼",
+          "color": "blue",
+          "tier": "相对常规负荷",
+          "role": "advice",
+          "short_tip": "接近全程平均体力消耗，按常规节奏推进即可",
+          "ratio": 0.93,
+          "effort_km": 8.67,
+          "effort_share_pct": 28.9,
+          "abs_score": 3.96
+        },
+        "primary_risk_score": 5.02,
+        "primary_badge": "🟠",
+        "risk_level": "中通险谨慎段",
+        "coupled_danger": false,
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：🔼相对常规负荷（0.93×全程均值，接近全程平均体力消耗，按常规节奏推进即可）。"
+      },
+      {
+        "seg_idx": 2,
+        "label": "10–15 km",
+        "start_km": 10.0,
+        "end_km": 15.0,
+        "length_km": 5.0,
+        "mid_lat": 39.986306,
+        "mid_lon": 116.161595,
+        "ele_min_m": 230.4,
+        "ele_max_m": 511.3,
+        "gain_smooth_m": 323,
+        "loss_smooth_m": 438,
+        "gain_raw_m": 346,
+        "loss_raw_m": 461,
+        "grade_p95_pct": 31.7,
+        "grade_max_pct": 40.1,
+        "forward_50m_max_pct": 42.0,
+        "forward_50m_max_vert_m": 21.0,
+        "forward_cliff_events": [],
+        "waypoints": [],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 6.38,
+          "badge": "🟠",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 42.0,
+          "forward_50m_max_vert_m": 21.0,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null,
+          "web_strength": "none"
+        },
+        "route_hazard": {
+          "score": 6.38,
+          "badge": "🟠",
+          "quadrant": "仅前进地形（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.07,
+          "effort_km": 9.98,
+          "effort_share_pct": 33.3,
+          "abs_score": 5.15
+        },
+        "primary_risk_score": 6.38,
+        "primary_badge": "🟠",
+        "risk_level": "中通险谨慎段",
+        "coupled_danger": false,
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：⚠️相对偏高负荷（1.07×全程均值，体力消耗略高于全程均值，注意配速与腿部保护）。"
+      },
+      {
+        "seg_idx": 3,
+        "label": "15–16.15 km",
+        "start_km": 15.0,
+        "end_km": 16.15,
+        "length_km": 1.15,
+        "mid_lat": 39.997645,
+        "mid_lon": 116.182507,
+        "ele_min_m": 135.2,
+        "ele_max_m": 230.4,
+        "gain_smooth_m": 6,
+        "loss_smooth_m": 101,
+        "gain_raw_m": 13,
+        "loss_raw_m": 107,
+        "grade_p95_pct": 16.0,
+        "grade_max_pct": 17.1,
+        "forward_50m_max_pct": 20.6,
+        "forward_50m_max_vert_m": 10.3,
+        "forward_cliff_events": [],
+        "waypoints": [],
+        "anchor_title": "山野区段",
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 3.11,
+          "badge": "🟢",
+          "basis": "仅GPX前进断崖 + 沿线坡度(无DEM)",
+          "forward_50m_max_pct": 20.6,
+          "forward_50m_max_vert_m": 10.3,
+          "dem_along_max_pct": 0.0,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性",
+          "reasons": [],
+          "web_note": null,
+          "web_strength": "none"
+        },
+        "route_hazard": {
+          "score": 3.11,
+          "badge": "🟢",
+          "quadrant": "仅前进地形（Baseline无路况数据）",
+          "coupled_danger": false
+        },
+        "relative_physical": {
+          "emoji": "🔽",
+          "color": "green",
+          "tier": "相对轻松恢复",
+          "role": "advice",
+          "short_tip": "低于全程平均消耗，适合调整呼吸、吃路餐与恢复",
+          "ratio": 0.76,
+          "effort_km": 1.61,
+          "effort_share_pct": 5.4,
+          "abs_score": 2.45
+        },
+        "primary_risk_score": 3.11,
+        "primary_badge": "🟢",
+        "risk_level": "安全顺行段",
+        "coupled_danger": false,
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：🔽相对轻松恢复（0.76×全程均值，低于全程平均消耗，适合调整呼吸、吃路餐与恢复）。"
+      }
+    ],
+    "risk_zone_cards": [
+      {
+        "zone_id": 1,
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "badge": "🔴",
+        "risk_level": "高通险段",
+        "coupled_danger": false,
+        "gain_m": 404,
+        "loss_m": 177,
+        "effort_km": 9.75,
+        "max_seg_rel_ratio": 1.05,
+        "max_hazard": 6.92,
+        "max_fwd_grade": 51.2,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": null,
+        "cliff_events": [
+          {
+            "km": 0.9,
+            "span_km": [
+              0.9,
+              0.95
+            ],
+            "span_m": 50,
+            "ele_m": 194.6,
+            "forward_50m_grade_pct": 51.2,
+            "vert_change_50m_m": -25.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.996804,
+            "lon": 116.179926
+          }
+        ],
+        "osm_cliffs": [],
+        "waypoints": [],
+        "quadrants": [
+          "仅前进地形（Baseline无路况数据）"
+        ],
+        "web_notes": [],
+        "segment_indices": [
+          0
+        ],
+        "anchor_title": "山野区段",
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.05,
+          "max_sub_ratio": 1.05,
+          "effort_share_pct": 32.5,
+          "advisory_text": "⚠️ **相对偏高负荷**（强度 `1.05×` 全程均值，占全程体能 `32.5%`）：体力消耗略高于全程均值，注意配速与腿部保护"
+        },
+        "headline": "高通险区（前方陡峭且路网显著衰减），需谨慎评估",
+        "action": "留意前方陡坎防滑与岔路偏航，看清前后段下撤口，严禁单独行动。"
+      },
+      {
+        "zone_id": 2,
+        "start_km": 5.0,
+        "end_km": 15.0,
+        "length_km": 10.0,
+        "badge": "🟠",
+        "risk_level": "中通险谨慎段",
+        "coupled_danger": false,
+        "gain_m": 580,
+        "loss_m": 712,
+        "effort_km": 18.65,
+        "max_seg_rel_ratio": 1.07,
+        "max_hazard": 6.38,
+        "max_fwd_grade": 42.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": null,
+        "cliff_events": [],
+        "osm_cliffs": [],
+        "waypoints": [
+          "陈家沟补水点"
+        ],
+        "quadrants": [
+          "仅前进地形（Baseline无路况数据）"
+        ],
+        "web_notes": [],
+        "segment_indices": [
+          1,
+          2
+        ],
+        "anchor_title": "山野区段",
+        "relative_physical": {
+          "emoji": "🔼",
+          "color": "blue",
+          "tier": "相对常规负荷",
+          "role": "advice",
+          "short_tip": "接近全程平均体力消耗，按常规节奏推进即可",
+          "ratio": 1.0,
+          "max_sub_ratio": 1.07,
+          "effort_share_pct": 62.1,
+          "advisory_text": "🔼 **相对常规负荷**（强度 `1.0×` 全程均值，占全程体能 `62.1%`）：接近全程平均体力消耗，按常规节奏推进即可"
+        },
+        "headline": "中通险谨慎段（局部前方陡峭或路网偏弱）",
+        "action": "注意前方局部急坎防滑与岔口辨认，建议携带登山杖并核对离线轨迹。"
+      },
+      {
+        "zone_id": 3,
+        "start_km": 15.0,
+        "end_km": 16.15,
+        "length_km": 1.15,
+        "badge": "🟢",
+        "risk_level": "安全顺行段",
+        "coupled_danger": false,
+        "gain_m": 6,
+        "loss_m": 101,
+        "effort_km": 1.61,
+        "max_seg_rel_ratio": 0.76,
+        "max_hazard": 3.11,
+        "max_fwd_grade": 20.6,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": null,
+        "cliff_events": [],
+        "osm_cliffs": [],
+        "waypoints": [],
+        "quadrants": [
+          "仅前进地形（Baseline无路况数据）"
+        ],
+        "web_notes": [],
+        "segment_indices": [
+          3
+        ],
+        "anchor_title": "山野区段",
+        "relative_physical": {
+          "emoji": "🔽",
+          "color": "green",
+          "tier": "相对轻松恢复",
+          "role": "advice",
+          "short_tip": "低于全程平均消耗，适合调整呼吸、吃路餐与恢复",
+          "ratio": 0.75,
+          "max_sub_ratio": 0.76,
+          "effort_share_pct": 5.4,
+          "advisory_text": "🔽 **相对轻松恢复**（强度 `0.75×` 全程均值，占全程体能 `5.4%`）：低于全程平均消耗，适合调整呼吸、吃路餐与恢复"
+        },
+        "headline": "安全成熟顺行段，路网清晰、下撤方便",
+        "action": "可放心正常行进，适合作为巡航段或安全撤离通道。"
+      }
+    ],
+    "km5_cards": [
+      {
+        "card_id": 1,
+        "label": "0–5 km",
+        "anchor_title": "山野区段",
+        "badge": "🔴",
+        "risk_level": "高通险段",
+        "quadrant": "仅前进地形（Baseline无路况数据）",
+        "route_hazard_score": 6.92,
+        "sub_trail_score": null,
+        "sub_terrain_score": 6.92,
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.05,
+          "effort_km": 9.75,
+          "effort_share_pct": 32.5,
+          "abs_score": 4.95
+        },
+        "gain_m": 404,
+        "loss_m": 177,
+        "forward_50m_max_pct": 51.2,
+        "forward_cliff_events": [
+          {
+            "km": 0.9,
+            "span_km": [
+              0.9,
+              0.95
+            ],
+            "span_m": 50,
+            "ele_m": 194.6,
+            "forward_50m_grade_pct": 51.2,
+            "vert_change_50m_m": -25.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.996804,
+            "lon": 116.179926
+          }
+        ],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：⚠️相对偏高负荷（1.05×全程均值，体力消耗略高于全程均值，注意配速与腿部保护）。"
+      },
+      {
+        "card_id": 2,
+        "label": "5–10 km",
+        "anchor_title": "山野区段",
+        "badge": "🟠",
+        "risk_level": "中通险谨慎段",
+        "quadrant": "仅前进地形（Baseline无路况数据）",
+        "route_hazard_score": 5.02,
+        "sub_trail_score": null,
+        "sub_terrain_score": 5.02,
+        "relative_physical": {
+          "emoji": "🔼",
+          "color": "blue",
+          "tier": "相对常规负荷",
+          "role": "advice",
+          "short_tip": "接近全程平均体力消耗，按常规节奏推进即可",
+          "ratio": 0.93,
+          "effort_km": 8.67,
+          "effort_share_pct": 28.9,
+          "abs_score": 3.96
+        },
+        "gain_m": 257,
+        "loss_m": 274,
+        "forward_50m_max_pct": 39.3,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [
+          "陈家沟补水点"
+        ],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：🔼相对常规负荷（0.93×全程均值，接近全程平均体力消耗，按常规节奏推进即可）。"
+      },
+      {
+        "card_id": 3,
+        "label": "10–15 km",
+        "anchor_title": "山野区段",
+        "badge": "🟠",
+        "risk_level": "中通险谨慎段",
+        "quadrant": "仅前进地形（Baseline无路况数据）",
+        "route_hazard_score": 6.38,
+        "sub_trail_score": null,
+        "sub_terrain_score": 6.38,
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.07,
+          "effort_km": 9.98,
+          "effort_share_pct": 33.3,
+          "abs_score": 5.15
+        },
+        "gain_m": 323,
+        "loss_m": 438,
+        "forward_50m_max_pct": 42.0,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：⚠️相对偏高负荷（1.07×全程均值，体力消耗略高于全程均值，注意配速与腿部保护）。"
+      },
+      {
+        "card_id": 4,
+        "label": "15–16.15 km",
+        "anchor_title": "山野区段",
+        "badge": "🟢",
+        "risk_level": "安全顺行段",
+        "quadrant": "仅前进地形（Baseline无路况数据）",
+        "route_hazard_score": 3.11,
+        "sub_trail_score": null,
+        "sub_terrain_score": 3.11,
+        "relative_physical": {
+          "emoji": "🔽",
+          "color": "green",
+          "tier": "相对轻松恢复",
+          "role": "advice",
+          "short_tip": "低于全程平均消耗，适合调整呼吸、吃路餐与恢复",
+          "ratio": 0.76,
+          "effort_km": 1.61,
+          "effort_share_pct": 5.4,
+          "abs_score": 2.45
+        },
+        "gain_m": 6,
+        "loss_m": 101,
+        "forward_50m_max_pct": 20.6,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": null,
+        "osm_match_pct": null,
+        "bailout_km": null,
+        "waypoints": [],
+        "evidence_level": "无外部证据(Baseline)",
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：🔽相对轻松恢复（0.76×全程均值，低于全程平均消耗，适合调整呼吸、吃路餐与恢复）。"
+      }
+    ],
+    "dem_summary": {},
+    "osm_summary": {},
+    "nominatim_anchors": [],
+    "web_evidence": {}
+  },
+  "candidate": {
+    "config_id": "candidate-hazard-primary-v4",
+    "mode": "candidate_hazard_primary_v4",
+    "file_name": "北京香山sn线.gpx",
+    "scores": {
+      "primary_hazard_risk": 4.25,
+      "primary_hazard_badge": "🟡",
+      "route_hazard": 4.25,
+      "trail_risk": 0.0,
+      "terrain_risk": 6.51,
+      "physical_reference_score": 3.69,
+      "physical_reference_badge": "🟡",
+      "overall_risk": 4.25,
+      "overall_badge": "🟡",
+      "coupled_danger_segments": 0,
+      "forward_cliff_events": 1
+    },
+    "hard_alerts": [],
+    "provenance_flags": [
+      "⚠️ 无逐点时间戳（规划/导出路线，无法核验真实行进速度与近期是否有人刚走通）",
+      "✅ GPX海拔 vs Copernicus DEM 平均绝对误差 20.5m（偏差 -9.3m）"
+    ],
+    "segments": [
+      {
+        "seg_idx": 0,
+        "label": "0–5 km",
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "mid_lat": 39.991329,
+        "mid_lon": 116.165131,
+        "ele_min_m": 135.2,
+        "ele_max_m": 500.0,
+        "gain_smooth_m": 404,
+        "loss_smooth_m": 177,
+        "gain_raw_m": 416,
+        "loss_raw_m": 189,
+        "grade_p95_pct": 29.0,
+        "grade_max_pct": 42.0,
+        "forward_50m_max_pct": 51.2,
+        "forward_50m_max_vert_m": 25.6,
+        "forward_cliff_events": [
+          {
+            "km": 0.9,
+            "span_km": [
+              0.9,
+              0.95
+            ],
+            "span_m": 50,
+            "ele_m": 194.6,
+            "forward_50m_grade_pct": 51.2,
+            "vert_change_50m_m": -25.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.996804,
+            "lon": 116.179926
+          }
+        ],
+        "waypoints": [],
+        "anchor_title": "万花山 → 牵你大斜坡 → 师竹轩",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 21.5,
+          "dem_along_max_pct": 33.8,
+          "dem_cross_p90_pct": 72.5,
+          "dem_cross_max_pct": 101.7,
+          "dem_terrain_p90_pct": 73.3,
+          "dem_terrain_max_pct": 107.2,
+          "gpx_dem_ele_mae_m": 27.0
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.604,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.396,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.01,
+          "bailout_drivable_max_km": 0.18,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "塔沟/向阳沟",
+            "致美沟",
+            "X1",
+            "香炉南坡"
+          ],
+          "nearby_pois": [
+            "万花山(peak,660m)",
+            "牵你大斜坡(rock,718m)",
+            "师竹轩(viewpoint,1412m)",
+            "寿安山石刻(attraction,1434m)",
+            "竹园(viewpoint,1435m)",
+            "公主坟(hamlet,131m)"
+          ],
+          "nearby_cliffs": [
+            {
+              "name": "北斗崖",
+              "km": 1.3,
+              "dist_m": 273
+            },
+            {
+              "name": "小崖壁",
+              "km": 1.3,
+              "dist_m": 286
+            },
+            {
+              "name": "断崖",
+              "km": 1.4,
+              "dist_m": 217
+            }
+          ]
+        },
+        "terrain": {
+          "score": 7.35,
+          "badge": "🔴",
+          "basis": "前进50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 51.2,
+          "forward_50m_max_vert_m": 25.6,
+          "dem_along_max_pct": 33.8,
+          "forward_cliff_events": [
+            {
+              "km": 0.9,
+              "span_km": [
+                0.9,
+                0.95
+              ],
+              "span_m": 50,
+              "ele_m": 194.6,
+              "forward_50m_grade_pct": 51.2,
+              "vert_change_50m_m": -25.6,
+              "direction": "前方陡降/断坎",
+              "severity": "前进极陡坡/急坎",
+              "lat": 39.996804,
+              "lon": 116.179926
+            }
+          ],
+          "osm_cliffs": [
+            {
+              "name": "北斗崖",
+              "km": 1.3,
+              "dist_m": 273
+            },
+            {
+              "name": "小崖壁",
+              "km": 1.3,
+              "dist_m": 286
+            },
+            {
+              "name": "断崖",
+              "km": 1.4,
+              "dist_m": 217
+            }
+          ],
+          "has_forward_cliff": true
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ],
+          "web_note": "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 5.0,
+          "badge": "🟠",
+          "quadrant": "🟠 有路但前方遇断崖/极陡坎",
+          "coupled_danger": false
+        },
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.05,
+          "effort_km": 9.75,
+          "effort_share_pct": 32.5,
+          "abs_score": 4.95
+        },
+        "primary_risk_score": 5.0,
+        "primary_badge": "🟠",
+        "risk_level": "中通险谨慎段",
+        "coupled_danger": false,
+        "user_advice": "路网明确但前进方向有局部陡坎/崖壁，手脚并用防滑慢下；体能提示：⚠️相对偏高负荷（1.05×全程均值，体力消耗略高于全程均值，注意配速与腿部保护）；距可通车公路仅 180m，随时可轻松下撤。"
+      },
+      {
+        "seg_idx": 1,
+        "label": "5–10 km",
+        "start_km": 5.0,
+        "end_km": 10.0,
+        "length_km": 5.0,
+        "mid_lat": 39.976389,
+        "mid_lon": 116.176781,
+        "ele_min_m": 307.2,
+        "ele_max_m": 442.0,
+        "gain_smooth_m": 257,
+        "loss_smooth_m": 274,
+        "gain_raw_m": 285,
+        "loss_raw_m": 303,
+        "grade_p95_pct": 19.8,
+        "grade_max_pct": 33.6,
+        "forward_50m_max_pct": 39.3,
+        "forward_50m_max_vert_m": 19.7,
+        "forward_cliff_events": [],
+        "waypoints": [
+          "陈家沟补水点"
+        ],
+        "anchor_title": "红山头",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 10.5,
+          "dem_along_max_pct": 15.0,
+          "dem_cross_p90_pct": 60.0,
+          "dem_cross_max_pct": 73.3,
+          "dem_terrain_p90_pct": 60.2,
+          "dem_terrain_max_pct": 73.4,
+          "gpx_dem_ele_mae_m": 12.5
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.376,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.624,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.2,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "X1",
+            "弹丸沟",
+            "快马小道",
+            "黑陈路"
+          ],
+          "nearby_pois": [
+            "红山头(peak,1128m)",
+            "老二胡崖(rock,481m)",
+            "晏公祠(attraction,1322m)",
+            "南河滩(village,1876m)",
+            "鬼笑石(viewpoint,244m)",
+            "白塔山/万安山(peak,189m)"
+          ],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 4.98,
+          "badge": "🟡",
+          "basis": "前进50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 39.3,
+          "forward_50m_max_vert_m": 19.7,
+          "dem_along_max_pct": 15.0,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ],
+          "web_note": "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 2.24,
+          "badge": "🟢",
+          "quadrant": "🟢 成熟顺行",
+          "coupled_danger": false
+        },
+        "relative_physical": {
+          "emoji": "🔼",
+          "color": "blue",
+          "tier": "相对常规负荷",
+          "role": "advice",
+          "short_tip": "接近全程平均体力消耗，按常规节奏推进即可",
+          "ratio": 0.93,
+          "effort_km": 8.67,
+          "effort_share_pct": 28.9,
+          "abs_score": 3.96
+        },
+        "primary_risk_score": 2.24,
+        "primary_badge": "🟢",
+        "risk_level": "安全顺行段",
+        "coupled_danger": false,
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：🔼相对常规负荷（0.93×全程均值，接近全程平均体力消耗，按常规节奏推进即可）；距可通车公路仅 200m，随时可轻松下撤。"
+      },
+      {
+        "seg_idx": 2,
+        "label": "10–15 km",
+        "start_km": 10.0,
+        "end_km": 15.0,
+        "length_km": 5.0,
+        "mid_lat": 39.986306,
+        "mid_lon": 116.161595,
+        "ele_min_m": 230.4,
+        "ele_max_m": 511.3,
+        "gain_smooth_m": 323,
+        "loss_smooth_m": 438,
+        "gain_raw_m": 346,
+        "loss_raw_m": 461,
+        "grade_p95_pct": 31.7,
+        "grade_max_pct": 40.1,
+        "forward_50m_max_pct": 42.0,
+        "forward_50m_max_vert_m": 21.0,
+        "forward_cliff_events": [],
+        "waypoints": [],
+        "anchor_title": "转马台 → 公主坟",
+        "dem": {
+          "dem_samples": 26,
+          "dem_along_p90_pct": 19.9,
+          "dem_along_max_pct": 33.0,
+          "dem_cross_p90_pct": 63.3,
+          "dem_cross_max_pct": 90.0,
+          "dem_terrain_p90_pct": 64.0,
+          "dem_terrain_max_pct": 91.1,
+          "gpx_dem_ele_mae_m": 23.5
+        },
+        "osm": {
+          "sample_points": 101,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.525,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.475,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.03,
+          "waterway_near_count": 1,
+          "matched_way_names": [
+            "黑陈路",
+            "黑石秘径（较险）",
+            "二号线高速路",
+            "X1"
+          ],
+          "nearby_pois": [
+            "Buddha Statue(viewpoint,771m)",
+            "双泉寺村(hamlet,767m)",
+            "小断崖(cliff,11m)",
+            "一二山(rock,27m)",
+            "小断崖(cliff,5m)",
+            "天泰山(peak,437m)"
+          ],
+          "nearby_cliffs": [
+            {
+              "name": "小断崖",
+              "km": 10.95,
+              "dist_m": 11
+            },
+            {
+              "name": "小断崖",
+              "km": 11.4,
+              "dist_m": 5
+            }
+          ]
+        },
+        "terrain": {
+          "score": 6.84,
+          "badge": "🔴",
+          "basis": "前进50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 42.0,
+          "forward_50m_max_vert_m": 21.0,
+          "dem_along_max_pct": 33.0,
+          "forward_cliff_events": [],
+          "osm_cliffs": [
+            {
+              "name": "小断崖",
+              "km": 10.95,
+              "dist_m": 11
+            },
+            {
+              "name": "小断崖",
+              "km": 11.4,
+              "dist_m": 5
+            }
+          ],
+          "has_forward_cliff": true
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ],
+          "web_note": "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 4.65,
+          "badge": "🟡",
+          "quadrant": "🟠 有路但前方遇断崖/极陡坎",
+          "coupled_danger": false
+        },
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.07,
+          "effort_km": 9.98,
+          "effort_share_pct": 33.3,
+          "abs_score": 5.15
+        },
+        "primary_risk_score": 4.65,
+        "primary_badge": "🟡",
+        "risk_level": "低中通险进阶段",
+        "coupled_danger": false,
+        "user_advice": "路网明确但前进方向有局部陡坎/崖壁，手脚并用防滑慢下；体能提示：⚠️相对偏高负荷（1.07×全程均值，体力消耗略高于全程均值，注意配速与腿部保护）；距可通车公路仅 30m，随时可轻松下撤。"
+      },
+      {
+        "seg_idx": 3,
+        "label": "15–16.15 km",
+        "start_km": 15.0,
+        "end_km": 16.15,
+        "length_km": 1.15,
+        "mid_lat": 39.997645,
+        "mid_lon": 116.182507,
+        "ele_min_m": 135.2,
+        "ele_max_m": 230.4,
+        "gain_smooth_m": 6,
+        "loss_smooth_m": 101,
+        "gain_raw_m": 13,
+        "loss_raw_m": 107,
+        "grade_p95_pct": 16.0,
+        "grade_max_pct": 17.1,
+        "forward_50m_max_pct": 20.6,
+        "forward_50m_max_vert_m": 10.3,
+        "forward_cliff_events": [],
+        "waypoints": [],
+        "anchor_title": "公主坟",
+        "dem": {
+          "dem_samples": 7,
+          "dem_along_p90_pct": 15.1,
+          "dem_along_max_pct": 19.7,
+          "dem_cross_p90_pct": 40.7,
+          "dem_cross_max_pct": 41.7,
+          "dem_terrain_p90_pct": 43.5,
+          "dem_terrain_max_pct": 46.1,
+          "gpx_dem_ele_mae_m": 15.2
+        },
+        "osm": {
+          "sample_points": 24,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.958,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.042,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.03,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "塔沟/向阳沟"
+          ],
+          "nearby_pois": [
+            "云豹岩(rock,689m)",
+            "双石洞山(peak,1176m)",
+            "隔云钟(attraction,649m)"
+          ],
+          "nearby_cliffs": []
+        },
+        "terrain": {
+          "score": 3.1,
+          "badge": "🟢",
+          "basis": "前进50m断崖(48%) + 沿线持续坡度(40%) + DEM侧坡辅助(12%)",
+          "forward_50m_max_pct": 20.6,
+          "forward_50m_max_vert_m": 10.3,
+          "dem_along_max_pct": 19.7,
+          "forward_cliff_events": [],
+          "osm_cliffs": [],
+          "has_forward_cliff": false
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ],
+          "web_note": "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内",
+          "web_strength": "strong"
+        },
+        "route_hazard": {
+          "score": 1.4,
+          "badge": "🟢",
+          "quadrant": "🟢 成熟顺行",
+          "coupled_danger": false
+        },
+        "relative_physical": {
+          "emoji": "🔽",
+          "color": "green",
+          "tier": "相对轻松恢复",
+          "role": "advice",
+          "short_tip": "低于全程平均消耗，适合调整呼吸、吃路餐与恢复",
+          "ratio": 0.76,
+          "effort_km": 1.61,
+          "effort_share_pct": 5.4,
+          "abs_score": 2.45
+        },
+        "primary_risk_score": 1.4,
+        "primary_badge": "🟢",
+        "risk_level": "安全顺行段",
+        "coupled_danger": false,
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：🔽相对轻松恢复（0.76×全程均值，低于全程平均消耗，适合调整呼吸、吃路餐与恢复）；距可通车公路仅 30m，随时可轻松下撤。"
+      }
+    ],
+    "risk_zone_cards": [
+      {
+        "zone_id": 1,
+        "start_km": 0.0,
+        "end_km": 5.0,
+        "length_km": 5.0,
+        "badge": "🟠",
+        "risk_level": "中通险谨慎段",
+        "coupled_danger": false,
+        "gain_m": 404,
+        "loss_m": 177,
+        "effort_km": 9.75,
+        "max_seg_rel_ratio": 1.05,
+        "max_hazard": 5.0,
+        "max_fwd_grade": 51.2,
+        "max_cross": 101.7,
+        "min_osm_match": 1.0,
+        "max_bailout_km": 0.18,
+        "cliff_events": [
+          {
+            "km": 0.9,
+            "span_km": [
+              0.9,
+              0.95
+            ],
+            "span_m": 50,
+            "ele_m": 194.6,
+            "forward_50m_grade_pct": 51.2,
+            "vert_change_50m_m": -25.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.996804,
+            "lon": 116.179926
+          }
+        ],
+        "osm_cliffs": [
+          {
+            "name": "北斗崖",
+            "km": 1.3,
+            "dist_m": 273
+          },
+          {
+            "name": "小崖壁",
+            "km": 1.3,
+            "dist_m": 286
+          },
+          {
+            "name": "断崖",
+            "km": 1.4,
+            "dist_m": 217
+          }
+        ],
+        "waypoints": [],
+        "quadrants": [
+          "🟠 有路但前方遇断崖/极陡坎"
+        ],
+        "web_notes": [
+          "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+        ],
+        "segment_indices": [
+          0
+        ],
+        "anchor_title": "万花山 → 牵你大斜坡 → 师竹轩",
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.05,
+          "max_sub_ratio": 1.05,
+          "effort_share_pct": 32.5,
+          "advisory_text": "⚠️ **相对偏高负荷**（强度 `1.05×` 全程均值，占全程体能 `32.5%`）：体力消耗略高于全程均值，注意配速与腿部保护"
+        },
+        "headline": "中通险谨慎段（局部前方陡峭或路网偏弱）",
+        "action": "注意前方局部急坎防滑与岔口辨认，建议携带登山杖并核对离线轨迹。"
+      },
+      {
+        "zone_id": 2,
+        "start_km": 5.0,
+        "end_km": 10.0,
+        "length_km": 5.0,
+        "badge": "🟢",
+        "risk_level": "安全顺行段",
+        "coupled_danger": false,
+        "gain_m": 257,
+        "loss_m": 274,
+        "effort_km": 8.67,
+        "max_seg_rel_ratio": 0.93,
+        "max_hazard": 2.24,
+        "max_fwd_grade": 39.3,
+        "max_cross": 73.3,
+        "min_osm_match": 1.0,
+        "max_bailout_km": 0.2,
+        "cliff_events": [],
+        "osm_cliffs": [],
+        "waypoints": [
+          "陈家沟补水点"
+        ],
+        "quadrants": [
+          "🟢 成熟顺行"
+        ],
+        "web_notes": [
+          "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+        ],
+        "segment_indices": [
+          1
+        ],
+        "anchor_title": "红山头",
+        "relative_physical": {
+          "emoji": "🔼",
+          "color": "blue",
+          "tier": "相对常规负荷",
+          "role": "advice",
+          "short_tip": "接近全程平均体力消耗，按常规节奏推进即可",
+          "ratio": 0.93,
+          "max_sub_ratio": 0.93,
+          "effort_share_pct": 28.9,
+          "advisory_text": "🔼 **相对常规负荷**（强度 `0.93×` 全程均值，占全程体能 `28.9%`）：接近全程平均体力消耗，按常规节奏推进即可"
+        },
+        "headline": "安全成熟顺行段，路网清晰、下撤方便",
+        "action": "可放心正常行进，适合作为巡航段或安全撤离通道。"
+      },
+      {
+        "zone_id": 3,
+        "start_km": 10.0,
+        "end_km": 15.0,
+        "length_km": 5.0,
+        "badge": "🟡",
+        "risk_level": "低中通险进阶段",
+        "coupled_danger": false,
+        "gain_m": 323,
+        "loss_m": 438,
+        "effort_km": 9.98,
+        "max_seg_rel_ratio": 1.07,
+        "max_hazard": 4.65,
+        "max_fwd_grade": 42.0,
+        "max_cross": 90.0,
+        "min_osm_match": 1.0,
+        "max_bailout_km": 0.03,
+        "cliff_events": [],
+        "osm_cliffs": [
+          {
+            "name": "小断崖",
+            "km": 10.95,
+            "dist_m": 11
+          },
+          {
+            "name": "小断崖",
+            "km": 11.4,
+            "dist_m": 5
+          }
+        ],
+        "waypoints": [],
+        "quadrants": [
+          "🟠 有路但前方遇断崖/极陡坎"
+        ],
+        "web_notes": [
+          "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+        ],
+        "segment_indices": [
+          2
+        ],
+        "anchor_title": "转马台 → 公主坟",
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.07,
+          "max_sub_ratio": 1.07,
+          "effort_share_pct": 33.3,
+          "advisory_text": "⚠️ **相对偏高负荷**（强度 `1.07×` 全程均值，占全程体能 `33.3%`）：体力消耗略高于全程均值，注意配速与腿部保护"
+        },
+        "headline": "低中通险进阶段（路网清晰，但前方有局部陡坎/崖壁）",
+        "action": "道路清晰不易迷路，遇到局部陡坎/崖壁路段防滑慢下即可。"
+      },
+      {
+        "zone_id": 4,
+        "start_km": 15.0,
+        "end_km": 16.15,
+        "length_km": 1.15,
+        "badge": "🟢",
+        "risk_level": "安全顺行段",
+        "coupled_danger": false,
+        "gain_m": 6,
+        "loss_m": 101,
+        "effort_km": 1.61,
+        "max_seg_rel_ratio": 0.76,
+        "max_hazard": 1.4,
+        "max_fwd_grade": 20.6,
+        "max_cross": 41.7,
+        "min_osm_match": 1.0,
+        "max_bailout_km": 0.03,
+        "cliff_events": [],
+        "osm_cliffs": [],
+        "waypoints": [],
+        "quadrants": [
+          "🟢 成熟顺行"
+        ],
+        "web_notes": [
+          "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+        ],
+        "segment_indices": [
+          3
+        ],
+        "anchor_title": "公主坟",
+        "relative_physical": {
+          "emoji": "🔽",
+          "color": "green",
+          "tier": "相对轻松恢复",
+          "role": "advice",
+          "short_tip": "低于全程平均消耗，适合调整呼吸、吃路餐与恢复",
+          "ratio": 0.75,
+          "max_sub_ratio": 0.76,
+          "effort_share_pct": 5.4,
+          "advisory_text": "🔽 **相对轻松恢复**（强度 `0.75×` 全程均值，占全程体能 `5.4%`）：低于全程平均消耗，适合调整呼吸、吃路餐与恢复"
+        },
+        "headline": "安全成熟顺行段，路网清晰、下撤方便",
+        "action": "可放心正常行进，适合作为巡航段或安全撤离通道。"
+      }
+    ],
+    "km5_cards": [
+      {
+        "card_id": 1,
+        "label": "0–5 km",
+        "anchor_title": "万花山 → 牵你大斜坡 → 师竹轩",
+        "badge": "🟠",
+        "risk_level": "中通险谨慎段",
+        "quadrant": "🟠 有路但前方遇断崖/极陡坎",
+        "route_hazard_score": 5.0,
+        "sub_trail_score": 0.0,
+        "sub_terrain_score": 7.35,
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.05,
+          "effort_km": 9.75,
+          "effort_share_pct": 32.5,
+          "abs_score": 4.95
+        },
+        "gain_m": 404,
+        "loss_m": 177,
+        "forward_50m_max_pct": 51.2,
+        "forward_cliff_events": [
+          {
+            "km": 0.9,
+            "span_km": [
+              0.9,
+              0.95
+            ],
+            "span_m": 50,
+            "ele_m": 194.6,
+            "forward_50m_grade_pct": 51.2,
+            "vert_change_50m_m": -25.6,
+            "direction": "前方陡降/断坎",
+            "severity": "前进极陡坡/急坎",
+            "lat": 39.996804,
+            "lon": 116.179926
+          }
+        ],
+        "osm_cliffs": [
+          {
+            "name": "北斗崖",
+            "km": 1.3,
+            "dist_m": 273
+          },
+          {
+            "name": "小崖壁",
+            "km": 1.3,
+            "dist_m": 286
+          },
+          {
+            "name": "断崖",
+            "km": 1.4,
+            "dist_m": 217
+          }
+        ],
+        "dem_cross_max_pct": 101.7,
+        "osm_match_pct": 100.0,
+        "bailout_km": 0.18,
+        "waypoints": [],
+        "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+        "user_advice": "路网明确但前进方向有局部陡坎/崖壁，手脚并用防滑慢下；体能提示：⚠️相对偏高负荷（1.05×全程均值，体力消耗略高于全程均值，注意配速与腿部保护）；距可通车公路仅 180m，随时可轻松下撤。"
+      },
+      {
+        "card_id": 2,
+        "label": "5–10 km",
+        "anchor_title": "红山头",
+        "badge": "🟢",
+        "risk_level": "安全顺行段",
+        "quadrant": "🟢 成熟顺行",
+        "route_hazard_score": 2.24,
+        "sub_trail_score": 0.0,
+        "sub_terrain_score": 4.98,
+        "relative_physical": {
+          "emoji": "🔼",
+          "color": "blue",
+          "tier": "相对常规负荷",
+          "role": "advice",
+          "short_tip": "接近全程平均体力消耗，按常规节奏推进即可",
+          "ratio": 0.93,
+          "effort_km": 8.67,
+          "effort_share_pct": 28.9,
+          "abs_score": 3.96
+        },
+        "gain_m": 257,
+        "loss_m": 274,
+        "forward_50m_max_pct": 39.3,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 73.3,
+        "osm_match_pct": 100.0,
+        "bailout_km": 0.2,
+        "waypoints": [
+          "陈家沟补水点"
+        ],
+        "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：🔼相对常规负荷（0.93×全程均值，接近全程平均体力消耗，按常规节奏推进即可）；距可通车公路仅 200m，随时可轻松下撤。"
+      },
+      {
+        "card_id": 3,
+        "label": "10–15 km",
+        "anchor_title": "转马台 → 公主坟",
+        "badge": "🟡",
+        "risk_level": "低中通险进阶段",
+        "quadrant": "🟠 有路但前方遇断崖/极陡坎",
+        "route_hazard_score": 4.65,
+        "sub_trail_score": 0.0,
+        "sub_terrain_score": 6.84,
+        "relative_physical": {
+          "emoji": "⚠️",
+          "color": "yellow",
+          "tier": "相对偏高负荷",
+          "role": "warning",
+          "short_tip": "体力消耗略高于全程均值，注意配速与腿部保护",
+          "ratio": 1.07,
+          "effort_km": 9.98,
+          "effort_share_pct": 33.3,
+          "abs_score": 5.15
+        },
+        "gain_m": 323,
+        "loss_m": 438,
+        "forward_50m_max_pct": 42.0,
+        "forward_cliff_events": [],
+        "osm_cliffs": [
+          {
+            "name": "小断崖",
+            "km": 10.95,
+            "dist_m": 11
+          },
+          {
+            "name": "小断崖",
+            "km": 11.4,
+            "dist_m": 5
+          }
+        ],
+        "dem_cross_max_pct": 90.0,
+        "osm_match_pct": 100.0,
+        "bailout_km": 0.03,
+        "waypoints": [],
+        "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+        "user_advice": "路网明确但前进方向有局部陡坎/崖壁，手脚并用防滑慢下；体能提示：⚠️相对偏高负荷（1.07×全程均值，体力消耗略高于全程均值，注意配速与腿部保护）；距可通车公路仅 30m，随时可轻松下撤。"
+      },
+      {
+        "card_id": 4,
+        "label": "15–16.15 km",
+        "anchor_title": "公主坟",
+        "badge": "🟢",
+        "risk_level": "安全顺行段",
+        "quadrant": "🟢 成熟顺行",
+        "route_hazard_score": 1.4,
+        "sub_trail_score": 0.0,
+        "sub_terrain_score": 3.1,
+        "relative_physical": {
+          "emoji": "🔽",
+          "color": "green",
+          "tier": "相对轻松恢复",
+          "role": "advice",
+          "short_tip": "低于全程平均消耗，适合调整呼吸、吃路餐与恢复",
+          "ratio": 0.76,
+          "effort_km": 1.61,
+          "effort_share_pct": 5.4,
+          "abs_score": 2.45
+        },
+        "gain_m": 6,
+        "loss_m": 101,
+        "forward_50m_max_pct": 20.6,
+        "forward_cliff_events": [],
+        "osm_cliffs": [],
+        "dem_cross_max_pct": 41.7,
+        "osm_match_pct": 100.0,
+        "bailout_km": 0.03,
+        "waypoints": [],
+        "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+        "user_advice": "通险度可控、路网清晰，可放心正常推进；体能提示：🔽相对轻松恢复（0.76×全程均值，低于全程平均消耗，适合调整呼吸、吃路餐与恢复）；距可通车公路仅 30m，随时可轻松下撤。"
+      }
+    ],
+    "dem_summary": {
+      "gpx_dem_ele_mae_m": 20.5,
+      "gpx_dem_ele_bias_m": -9.3,
+      "gpx_dem_ele_max_abs_diff_m": 77.0,
+      "dem_cross_p50_pct": 36.7,
+      "dem_cross_p90_pct": 63.0,
+      "dem_cross_max_pct": 101.7,
+      "dem_terrain_p90_pct": 63.0,
+      "dem_terrain_max_pct": 107.2
+    },
+    "osm_summary": {
+      "bbox_area_km2": 27.4,
+      "osm_highway_ways": 1672,
+      "osm_waterway_ways": 10,
+      "osm_ways_per_km2": 61.05,
+      "osm_is_sparse": false,
+      "overall_osm_match_ratio": 1.0,
+      "max_bailout_drivable_km": 0.2,
+      "min_bailout_drivable_km": 0.0,
+      "anchored_poi_count": 85,
+      "top_anchored_pois": [
+        {
+          "name": "万花山",
+          "kind": "peak",
+          "ele": "298.5",
+          "km": 0.0,
+          "dist_m": 660
+        },
+        {
+          "name": "牵你大斜坡",
+          "kind": "rock",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 718
+        },
+        {
+          "name": "师竹轩",
+          "kind": "viewpoint",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 1412
+        },
+        {
+          "name": "寿安山石刻",
+          "kind": "attraction",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 1434
+        },
+        {
+          "name": "竹园",
+          "kind": "viewpoint",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 1435
+        },
+        {
+          "name": "公主坟",
+          "kind": "hamlet",
+          "ele": null,
+          "km": 0.05,
+          "dist_m": 131
+        },
+        {
+          "name": "玉皇顶",
+          "kind": "peak",
+          "ele": "364",
+          "km": 0.5,
+          "dist_m": 517
+        },
+        {
+          "name": "塔后身",
+          "kind": "hamlet",
+          "ele": null,
+          "km": 1.0,
+          "dist_m": 40
+        },
+        {
+          "name": "北斗崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 1.3,
+          "dist_m": 273
+        },
+        {
+          "name": "小崖壁",
+          "kind": "cliff",
+          "ele": null,
+          "km": 1.3,
+          "dist_m": 286
+        },
+        {
+          "name": "断崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 1.4,
+          "dist_m": 217
+        },
+        {
+          "name": "狗头岭",
+          "kind": "peak",
+          "ele": "416",
+          "km": 1.55,
+          "dist_m": 173
+        },
+        {
+          "name": "猴石崖",
+          "kind": "peak",
+          "ele": "687",
+          "km": 2.0,
+          "dist_m": 619
+        },
+        {
+          "name": "五台山（五台）",
+          "kind": "peak",
+          "ele": "628",
+          "km": 2.0,
+          "dist_m": 1525
+        },
+        {
+          "name": "小断崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 2.0,
+          "dist_m": 1737
+        },
+        {
+          "name": "小断崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 2.0,
+          "dist_m": 1754
+        },
+        {
+          "name": "小断崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 2.0,
+          "dist_m": 1887
+        },
+        {
+          "name": "香炉峰",
+          "kind": "peak",
+          "ele": "575",
+          "km": 3.3,
+          "dist_m": 182
+        },
+        {
+          "name": "大梅字石刻",
+          "kind": "attraction",
+          "ele": null,
+          "km": 3.7,
+          "dist_m": 115
+        },
+        {
+          "name": "红山头",
+          "kind": "peak",
+          "ele": "256",
+          "km": 6.5,
+          "dist_m": 1128
+        }
+      ]
+    },
+    "nominatim_anchors": [
+      {
+        "label": "起点",
+        "km": 0.0,
+        "lat": 39.99772,
+        "lon": 116.18793,
+        "name": "公主坟",
+        "display_name": "公主坟, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "公主坟"
+      },
+      {
+        "label": "25%",
+        "km": 4.05,
+        "lat": 39.98587,
+        "lon": 116.17252,
+        "name": "塔后身",
+        "display_name": "塔后身, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "塔后身"
+      },
+      {
+        "label": "50%",
+        "km": 8.07,
+        "lat": 39.97308,
+        "lon": 116.17385,
+        "name": "陈家沟",
+        "display_name": "陈家沟, 五里坨街道, 石景山区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "石景山区",
+        "county": "五里坨街道",
+        "village_or_road": "陈家沟"
+      },
+      {
+        "label": "75%",
+        "km": 12.1,
+        "lat": 39.98333,
+        "lon": 116.16066,
+        "name": "转马台",
+        "display_name": "转马台, 五里坨街道, 石景山区, 北京市, 100042, 中国",
+        "province": "",
+        "city": "石景山区",
+        "county": "五里坨街道",
+        "village_or_road": "转马台"
+      },
+      {
+        "label": "终点",
+        "km": 16.15,
+        "lat": 39.99756,
+        "lon": 116.18794,
+        "name": "公主坟",
+        "display_name": "公主坟, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "公主坟"
+      },
+      {
+        "label": "高峰1",
+        "km": 13.38,
+        "lat": 39.9918,
+        "lon": 116.16749,
+        "name": "塔后身",
+        "display_name": "塔后身, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "塔后身"
+      },
+      {
+        "label": "高峰2",
+        "km": 3.62,
+        "lat": 39.98899,
+        "lon": 116.17128,
+        "name": "塔后身",
+        "display_name": "塔后身, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "塔后身"
+      }
+    ],
+    "web_evidence": {
+      "track_identified_name": "北京香山西山经典野线/SN线（公主坟—塔后身—北斗崖—陈家沟—转马台）",
+      "discovery_method": "coordinate_anchors_osm_nominatim",
+      "items": [
+        {
+          "title": "两步路/北京西山经典路线：塔后身—陈家沟—香八拉防火道与野路网",
+          "date": "2025-2026",
+          "anchor": "0–16.15km 全段（公主坟/塔后身/陈家沟/转马台）",
+          "fact": "高频成熟近郊徒步/越野拉练区，路网极密且紧邻城市道路，但西山野路岔口繁多，秋冬落叶碎石湿滑"
+        },
+        {
+          "title": "517户外/抖音/两步路公开讨论：北斗崖/SN线碎石岩壁与西山轨迹分享限制",
+          "date": "2025-2026",
+          "anchor": "1.3–1.6km 北斗崖/小崖壁/断崖",
+          "fact": "北斗崖及SN线属进阶越野/串崖地段，局部风化碎石坡度陡；另西山部分区域在两步路云端分享受限，需线下多轨迹比对并防滑"
+        }
+      ],
+      "segment_notes": {
+        "seg_cliff": {
+          "start_km": 0.0,
+          "end_km": 2.0,
+          "corroboration": "strong",
+          "latest_year": "2026",
+          "note": "塔后身—北斗崖/断崖陡爬段，成熟高热度路线但局部碎石坡度大(42%)"
+        },
+        "seg_main": {
+          "start_km": 2.0,
+          "end_km": 16.15,
+          "corroboration": "strong",
+          "latest_year": "2026",
+          "note": "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+        }
+      },
+      "valid": true
+    }
+  }
+}

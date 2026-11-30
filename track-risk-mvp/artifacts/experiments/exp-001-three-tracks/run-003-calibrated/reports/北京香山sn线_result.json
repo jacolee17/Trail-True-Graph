@@ -1,0 +1,1579 @@
+{
+  "track_summary": {
+    "total_km": 16.15,
+    "ele_min_m": 135.0,
+    "ele_max_m": 513.0,
+    "ele_span_m": 378.0,
+    "gain_smooth_m": 990,
+    "loss_smooth_m": 990,
+    "gain_raw_m": 1162,
+    "loss_raw_m": 1162,
+    "grade_p50_pct": 9.1,
+    "grade_p75_pct": 14.7,
+    "grade_p90_pct": 21.8,
+    "grade_p95_pct": 28.2,
+    "grade_p99_pct": 35.9,
+    "grade_max_pct": 42.0,
+    "continuous_ge15": {
+      "length_m": 750,
+      "span_km": [
+        1.32,
+        2.05
+      ]
+    },
+    "continuous_ge20": {
+      "length_m": 575,
+      "span_km": [
+        14.2,
+        14.75
+      ]
+    },
+    "continuous_ge25": {
+      "length_m": 325,
+      "span_km": [
+        1.7,
+        2.0
+      ]
+    },
+    "continuous_ge30": {
+      "length_m": 300,
+      "span_km": [
+        14.22,
+        14.5
+      ]
+    },
+    "segment_step_km": 2.0,
+    "bbox": {
+      "min_lat": 39.968567,
+      "max_lat": 39.998217,
+      "min_lon": 116.158186,
+      "max_lon": 116.18795
+    }
+  },
+  "provenance": {
+    "has_trackpoint_timestamps": false,
+    "timestamp_ratio": 0.0,
+    "metadata_time": "2026-08-29T07:35:08Z",
+    "start_time_utc": null,
+    "end_time_utc": null,
+    "elapsed_hours": null,
+    "moving_hours": null,
+    "days_spanned": null,
+    "speed_p95_kmh": null,
+    "high_speed_segments_gt25kmh": 0,
+    "has_hr": false,
+    "hr_avg": null,
+    "hr_max": null,
+    "source_classification": "planned_or_stripped_route",
+    "raw_point_count": 4960,
+    "cleaned_point_count": 4960,
+    "valid_ele_ratio": 1.0,
+    "median_point_spacing_m": 1.42,
+    "jump_anomalies": [],
+    "waypoint_count": 2,
+    "route_shape": "loop",
+    "start_end_dist_m": 18.0
+  },
+  "peaks": [
+    {
+      "km": 3.62,
+      "ele_m": 500.0,
+      "prominence_m": 184.9,
+      "lat": 39.988989,
+      "lon": 116.17128
+    },
+    {
+      "km": 7.25,
+      "ele_m": 442.0,
+      "prominence_m": 126.9,
+      "lat": 39.977989,
+      "lon": 116.177435
+    },
+    {
+      "km": 13.38,
+      "ele_m": 511.3,
+      "prominence_m": 163.3,
+      "lat": 39.991804,
+      "lon": 116.167487
+    }
+  ],
+  "troughs": [
+    {
+      "km": 5.38,
+      "ele_m": 315.1,
+      "prominence_m": 126.9,
+      "lat": 39.976673,
+      "lon": 116.170774
+    },
+    {
+      "km": 10.72,
+      "ele_m": 256.8,
+      "prominence_m": 102.2,
+      "lat": 39.974407,
+      "lon": 116.161842
+    }
+  ],
+  "waypoints": [
+    {
+      "name": "陈家沟补水点",
+      "km": 8.57,
+      "offset_m": 10.6,
+      "lat": 39.96963,
+      "lon": 116.171192,
+      "ele": 371.0
+    },
+    {
+      "name": "终点",
+      "km": 16.15,
+      "offset_m": 0.0,
+      "lat": 39.99756,
+      "lon": 116.187943,
+      "ele": 136.0
+    }
+  ],
+  "baseline": {
+    "config_id": "baseline-gpx-only-v1",
+    "mode": "baseline_gpx_only",
+    "file_name": "北京香山sn线.gpx",
+    "scores": {
+      "trail_risk": null,
+      "terrain_risk": 8.1,
+      "physical_risk": 4.21,
+      "overall_risk": 6.23,
+      "overall_badge": "🟠",
+      "coupled_danger_segments": 0
+    },
+    "hard_alerts": [],
+    "provenance_flags": [
+      "⚠️ 无逐点时间戳（COROS 规划/导出路线，无法核验真实行进速度与是否近期实走）"
+    ],
+    "segments": [
+      {
+        "seg_idx": 0,
+        "label": "0–2 km",
+        "start_km": 0.0,
+        "end_km": 2.0,
+        "length_km": 2.0,
+        "mid_lat": 39.996694,
+        "mid_lon": 116.178962,
+        "ele_min_m": 135.2,
+        "ele_max_m": 404.0,
+        "gain_smooth_m": 302,
+        "loss_smooth_m": 34,
+        "gain_raw_m": 305,
+        "loss_raw_m": 37,
+        "grade_p95_pct": 34.8,
+        "grade_max_pct": 42.0,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 9.33,
+          "badge": "🔴🔴",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 7.81,
+          "badge": "🔴"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 8.65,
+        "combined_badge": "🔴🔴",
+        "coupled_danger": false,
+        "combined_label": "🔴🔴 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 1,
+        "label": "2–4 km",
+        "start_km": 2.0,
+        "end_km": 4.0,
+        "length_km": 2.0,
+        "mid_lat": 39.991088,
+        "mid_lon": 116.167581,
+        "ele_min_m": 404.0,
+        "ele_max_m": 500.0,
+        "gain_smooth_m": 102,
+        "loss_smooth_m": 21,
+        "gain_raw_m": 109,
+        "loss_raw_m": 31,
+        "grade_p95_pct": 16.2,
+        "grade_max_pct": 29.0,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 4.85,
+          "badge": "🟡",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 3.15,
+          "badge": "🟢"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 4.08,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 2,
+        "label": "4–6 km",
+        "start_km": 4.0,
+        "end_km": 6.0,
+        "length_km": 2.0,
+        "mid_lat": 39.978951,
+        "mid_lon": 116.169699,
+        "ele_min_m": 315.1,
+        "ele_max_m": 482.0,
+        "gain_smooth_m": 52,
+        "loss_smooth_m": 174,
+        "gain_raw_m": 56,
+        "loss_raw_m": 177,
+        "grade_p95_pct": 22.2,
+        "grade_max_pct": 27.0,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 5.96,
+          "badge": "🟠",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 3.38,
+          "badge": "🟢"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 4.8,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 3,
+        "label": "6–8 km",
+        "start_km": 6.0,
+        "end_km": 8.0,
+        "length_km": 2.0,
+        "mid_lat": 39.979076,
+        "mid_lon": 116.178794,
+        "ele_min_m": 360.6,
+        "ele_max_m": 442.0,
+        "gain_smooth_m": 149,
+        "loss_smooth_m": 85,
+        "gain_raw_m": 166,
+        "loss_raw_m": 103,
+        "grade_p95_pct": 18.5,
+        "grade_max_pct": 22.4,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 4.96,
+          "badge": "🟡",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 4.79,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 4.88,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 4,
+        "label": "8–10 km",
+        "start_km": 8.0,
+        "end_km": 10.0,
+        "length_km": 2.0,
+        "mid_lat": 39.968921,
+        "mid_lon": 116.166477,
+        "ele_min_m": 307.2,
+        "ele_max_m": 422.9,
+        "gain_smooth_m": 55,
+        "loss_smooth_m": 133,
+        "gain_raw_m": 66,
+        "loss_raw_m": 144,
+        "grade_p95_pct": 25.5,
+        "grade_max_pct": 33.6,
+        "waypoints": [
+          "陈家沟补水点"
+        ],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 6.99,
+          "badge": "🔴",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 3.08,
+          "badge": "🟢"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 5.23,
+        "combined_badge": "🟠",
+        "coupled_danger": false,
+        "combined_label": "🟠 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 5,
+        "label": "10–12 km",
+        "start_km": 10.0,
+        "end_km": 12.0,
+        "length_km": 2.0,
+        "mid_lat": 39.976441,
+        "mid_lon": 116.162061,
+        "ele_min_m": 256.8,
+        "ele_max_m": 456.0,
+        "gain_smooth_m": 196,
+        "loss_smooth_m": 88,
+        "gain_raw_m": 206,
+        "loss_raw_m": 95,
+        "grade_p95_pct": 28.0,
+        "grade_max_pct": 31.0,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 7.36,
+          "badge": "🔴",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 5.89,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 6.7,
+        "combined_badge": "🟠",
+        "coupled_danger": false,
+        "combined_label": "🟠 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 6,
+        "label": "12–14 km",
+        "start_km": 12.0,
+        "end_km": 14.0,
+        "length_km": 2.0,
+        "mid_lat": 39.989277,
+        "mid_lon": 116.16542,
+        "ele_min_m": 447.0,
+        "ele_max_m": 511.3,
+        "gain_smooth_m": 120,
+        "loss_smooth_m": 129,
+        "gain_raw_m": 133,
+        "loss_raw_m": 142,
+        "grade_p95_pct": 19.0,
+        "grade_max_pct": 21.9,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 5.04,
+          "badge": "🟡",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 4.53,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 4.81,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 7,
+        "label": "14–16 km",
+        "start_km": 14.0,
+        "end_km": 16.0,
+        "length_km": 2.0,
+        "mid_lat": 39.996138,
+        "mid_lon": 116.177263,
+        "ele_min_m": 140.1,
+        "ele_max_m": 451.1,
+        "gain_smooth_m": 10,
+        "loss_smooth_m": 317,
+        "gain_raw_m": 19,
+        "loss_raw_m": 326,
+        "grade_p95_pct": 35.6,
+        "grade_max_pct": 40.1,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 9.39,
+          "badge": "🔴🔴",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 3.7,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 6.83,
+        "combined_badge": "🔴",
+        "coupled_danger": false,
+        "combined_label": "🔴 仅GPX地形体能(缺路况轴)"
+      },
+      {
+        "seg_idx": 8,
+        "label": "16–16.15 km",
+        "start_km": 16.0,
+        "end_km": 16.15,
+        "length_km": 0.15,
+        "mid_lat": 39.997066,
+        "mid_lon": 116.187554,
+        "ele_min_m": 135.2,
+        "ele_max_m": 140.1,
+        "gain_smooth_m": 0,
+        "loss_smooth_m": 5,
+        "gain_raw_m": 1,
+        "loss_raw_m": 5,
+        "grade_p95_pct": 7.5,
+        "grade_max_pct": 7.7,
+        "waypoints": [],
+        "dem": null,
+        "osm": null,
+        "terrain": {
+          "score": 1.94,
+          "badge": "🟢",
+          "basis": "仅GPX高程坡度代理(无DEM)"
+        },
+        "physical": {
+          "score": 0.82,
+          "badge": "🟢"
+        },
+        "trail": {
+          "score": null,
+          "badge": "⚪",
+          "evidence_level": "无外部证据(Baseline)",
+          "verdict": "仅GPX几何，无法判断路况/通行性"
+        },
+        "combined_score": 1.44,
+        "combined_badge": "🟢",
+        "coupled_danger": false,
+        "combined_label": "🟢 仅GPX地形体能(缺路况轴)"
+      }
+    ],
+    "tab_b_zones": [
+      {
+        "start_km": 0.0,
+        "end_km": 2.0,
+        "badge": "🔴🔴",
+        "gain_m": 302,
+        "loss_m": 34,
+        "max_grade": 42.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 2.0,
+        "end_km": 8.0,
+        "badge": "🟡",
+        "gain_m": 303,
+        "loss_m": 280,
+        "max_grade": 29.0,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 3,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 8.0,
+        "end_km": 12.0,
+        "badge": "🟠",
+        "gain_m": 251,
+        "loss_m": 221,
+        "max_grade": 33.6,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 2,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 12.0,
+        "end_km": 14.0,
+        "badge": "🟡",
+        "gain_m": 120,
+        "loss_m": 129,
+        "max_grade": 21.9,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 14.0,
+        "end_km": 16.0,
+        "badge": "🔴",
+        "gain_m": 10,
+        "loss_m": 317,
+        "max_grade": 40.1,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 16.0,
+        "end_km": 16.15,
+        "badge": "🟢",
+        "gain_m": 0,
+        "loss_m": 5,
+        "max_grade": 7.7,
+        "max_cross": 0.0,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      }
+    ],
+    "dem_summary": {},
+    "osm_summary": {},
+    "nominatim_anchors": [],
+    "web_evidence": {}
+  },
+  "candidate": {
+    "config_id": "candidate-multilayer-v1",
+    "mode": "candidate_multilayer_v1",
+    "file_name": "北京香山sn线.gpx",
+    "scores": {
+      "trail_risk": 0.0,
+      "terrain_risk": 8.58,
+      "physical_risk": 4.21,
+      "overall_risk": 4.01,
+      "overall_badge": "🟡",
+      "coupled_danger_segments": 0
+    },
+    "hard_alerts": [],
+    "provenance_flags": [
+      "⚠️ 无逐点时间戳（COROS 规划/导出路线，无法核验真实行进速度与是否近期实走）",
+      "✅ GPX海拔 vs Copernicus DEM 平均绝对误差 20.5m（偏差 -9.3m）"
+    ],
+    "segments": [
+      {
+        "seg_idx": 0,
+        "label": "0–2 km",
+        "start_km": 0.0,
+        "end_km": 2.0,
+        "length_km": 2.0,
+        "mid_lat": 39.996694,
+        "mid_lon": 116.178962,
+        "ele_min_m": 135.2,
+        "ele_max_m": 404.0,
+        "gain_smooth_m": 302,
+        "loss_smooth_m": 34,
+        "gain_raw_m": 305,
+        "loss_raw_m": 37,
+        "grade_p95_pct": 34.8,
+        "grade_max_pct": 42.0,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 11,
+          "dem_cross_p90_pct": 81.7,
+          "dem_cross_max_pct": 101.7,
+          "dem_terrain_p90_pct": 83.2,
+          "dem_terrain_max_pct": 107.2,
+          "gpx_dem_ele_mae_m": 39.3
+        },
+        "osm": {
+          "sample_points": 41,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.561,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.439,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.04,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "塔沟/向阳沟",
+            "致美沟"
+          ],
+          "nearby_pois": [
+            "万花山(peak,660m)",
+            "牵你大斜坡(rock,718m)",
+            "师竹轩(viewpoint,1412m)",
+            "寿安山石刻(attraction,1434m)",
+            "竹园(viewpoint,1435m)"
+          ]
+        },
+        "terrain": {
+          "score": 9.63,
+          "badge": "🔴🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 7.81,
+          "badge": "🔴"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "塔后身—北斗崖/断崖陡爬段，成熟高热度路线但局部碎石坡度大(42%)"
+          ]
+        },
+        "combined_score": 5.32,
+        "combined_badge": "🟠",
+        "coupled_danger": false,
+        "combined_label": "🟠 常规耦合"
+      },
+      {
+        "seg_idx": 1,
+        "label": "2–4 km",
+        "start_km": 2.0,
+        "end_km": 4.0,
+        "length_km": 2.0,
+        "mid_lat": 39.991088,
+        "mid_lon": 116.167581,
+        "ele_min_m": 404.0,
+        "ele_max_m": 500.0,
+        "gain_smooth_m": 102,
+        "loss_smooth_m": 21,
+        "gain_raw_m": 109,
+        "loss_raw_m": 31,
+        "grade_p95_pct": 16.2,
+        "grade_max_pct": 29.0,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 11,
+          "dem_cross_p90_pct": 63.3,
+          "dem_cross_max_pct": 90.0,
+          "dem_terrain_p90_pct": 63.4,
+          "dem_terrain_max_pct": 91.1,
+          "gpx_dem_ele_mae_m": 24.4
+        },
+        "osm": {
+          "sample_points": 41,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.902,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.098,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.01,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "塔沟/向阳沟",
+            "X1"
+          ],
+          "nearby_pois": [
+            "猴石崖(peak,619m)",
+            "五台山（五台）(peak,1525m)",
+            "小断崖(cliff,1737m)",
+            "小断崖(cliff,1754m)",
+            "小断崖(cliff,1887m)"
+          ]
+        },
+        "terrain": {
+          "score": 7.17,
+          "badge": "🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 3.15,
+          "badge": "🟢"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ]
+        },
+        "combined_score": 3.3,
+        "combined_badge": "🟢",
+        "coupled_danger": false,
+        "combined_label": "🟢 常规耦合"
+      },
+      {
+        "seg_idx": 2,
+        "label": "4–6 km",
+        "start_km": 4.0,
+        "end_km": 6.0,
+        "length_km": 2.0,
+        "mid_lat": 39.978951,
+        "mid_lon": 116.169699,
+        "ele_min_m": 315.1,
+        "ele_max_m": 482.0,
+        "gain_smooth_m": 52,
+        "loss_smooth_m": 174,
+        "gain_raw_m": 56,
+        "loss_raw_m": 177,
+        "grade_p95_pct": 22.2,
+        "grade_max_pct": 27.0,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 11,
+          "dem_cross_p90_pct": 51.7,
+          "dem_cross_max_pct": 55.0,
+          "dem_terrain_p90_pct": 53.7,
+          "dem_terrain_max_pct": 55.7,
+          "gpx_dem_ele_mae_m": 11.2
+        },
+        "osm": {
+          "sample_points": 41,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.049,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.951,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.41,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "X1",
+            "香炉南坡",
+            "弹丸沟",
+            "快马小道"
+          ],
+          "nearby_pois": []
+        },
+        "terrain": {
+          "score": 7.78,
+          "badge": "🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 3.38,
+          "badge": "🟢"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ]
+        },
+        "combined_score": 3.57,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 3,
+        "label": "6–8 km",
+        "start_km": 6.0,
+        "end_km": 8.0,
+        "length_km": 2.0,
+        "mid_lat": 39.979076,
+        "mid_lon": 116.178794,
+        "ele_min_m": 360.6,
+        "ele_max_m": 442.0,
+        "gain_smooth_m": 149,
+        "loss_smooth_m": 85,
+        "gain_raw_m": 166,
+        "loss_raw_m": 103,
+        "grade_p95_pct": 18.5,
+        "grade_max_pct": 22.4,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 11,
+          "dem_cross_p90_pct": 60.0,
+          "dem_cross_max_pct": 73.3,
+          "dem_terrain_p90_pct": 60.2,
+          "dem_terrain_max_pct": 73.4,
+          "gpx_dem_ele_mae_m": 17.1
+        },
+        "osm": {
+          "sample_points": 41,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.0,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 1.0,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.1,
+          "bailout_drivable_max_km": 0.41,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "快马小道"
+          ],
+          "nearby_pois": [
+            "红山头(peak,1128m)",
+            "老二胡崖(rock,481m)",
+            "晏公祠(attraction,1322m)",
+            "南河滩(village,1876m)",
+            "鬼笑石(viewpoint,244m)"
+          ]
+        },
+        "terrain": {
+          "score": 7.23,
+          "badge": "🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 4.79,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ]
+        },
+        "combined_score": 3.73,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 4,
+        "label": "8–10 km",
+        "start_km": 8.0,
+        "end_km": 10.0,
+        "length_km": 2.0,
+        "mid_lat": 39.968921,
+        "mid_lon": 116.166477,
+        "ele_min_m": 307.2,
+        "ele_max_m": 422.9,
+        "gain_smooth_m": 55,
+        "loss_smooth_m": 133,
+        "gain_raw_m": 66,
+        "loss_raw_m": 144,
+        "grade_p95_pct": 25.5,
+        "grade_max_pct": 33.6,
+        "waypoints": [
+          "陈家沟补水点"
+        ],
+        "dem": {
+          "dem_samples": 11,
+          "dem_cross_p90_pct": 35.0,
+          "dem_cross_max_pct": 60.0,
+          "dem_terrain_p90_pct": 36.3,
+          "dem_terrain_max_pct": 60.4,
+          "gpx_dem_ele_mae_m": 8.9
+        },
+        "osm": {
+          "sample_points": 41,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.927,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.073,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.1,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "黑陈路"
+          ],
+          "nearby_pois": [
+            "青龙山(peak,490m)",
+            "老虎嘴(cliff,1203m)",
+            "菩萨坡(locality,17m)",
+            "石碑(attraction,193m)",
+            "平坡山(peak,897m)"
+          ]
+        },
+        "terrain": {
+          "score": 7.65,
+          "badge": "🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 3.08,
+          "badge": "🟢"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ]
+        },
+        "combined_score": 3.45,
+        "combined_badge": "🟢",
+        "coupled_danger": false,
+        "combined_label": "🟢 常规耦合"
+      },
+      {
+        "seg_idx": 5,
+        "label": "10–12 km",
+        "start_km": 10.0,
+        "end_km": 12.0,
+        "length_km": 2.0,
+        "mid_lat": 39.976441,
+        "mid_lon": 116.162061,
+        "ele_min_m": 256.8,
+        "ele_max_m": 456.0,
+        "gain_smooth_m": 196,
+        "loss_smooth_m": 88,
+        "gain_raw_m": 206,
+        "loss_raw_m": 95,
+        "grade_p95_pct": 28.0,
+        "grade_max_pct": 31.0,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 11,
+          "dem_cross_p90_pct": 60.0,
+          "dem_cross_max_pct": 63.3,
+          "dem_terrain_p90_pct": 60.4,
+          "dem_terrain_max_pct": 64.8,
+          "gpx_dem_ele_mae_m": 21.5
+        },
+        "osm": {
+          "sample_points": 41,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.366,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.634,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.24,
+          "waterway_near_count": 1,
+          "matched_way_names": [
+            "黑陈路",
+            "黑石秘径（较险）",
+            "二号线高速路"
+          ],
+          "nearby_pois": [
+            "Buddha Statue(viewpoint,771m)",
+            "双泉寺村(hamlet,767m)",
+            "小断崖(cliff,11m)",
+            "一二山(rock,27m)",
+            "小断崖(cliff,5m)"
+          ]
+        },
+        "terrain": {
+          "score": 8.55,
+          "badge": "🔴🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 5.89,
+          "badge": "🟠"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ]
+        },
+        "combined_score": 4.46,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 6,
+        "label": "12–14 km",
+        "start_km": 12.0,
+        "end_km": 14.0,
+        "length_km": 2.0,
+        "mid_lat": 39.989277,
+        "mid_lon": 116.16542,
+        "ele_min_m": 447.0,
+        "ele_max_m": 511.3,
+        "gain_smooth_m": 120,
+        "loss_smooth_m": 129,
+        "gain_raw_m": 133,
+        "loss_raw_m": 142,
+        "grade_p95_pct": 19.0,
+        "grade_max_pct": 21.9,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 11,
+          "dem_cross_p90_pct": 90.0,
+          "dem_cross_max_pct": 90.0,
+          "dem_terrain_p90_pct": 90.1,
+          "dem_terrain_max_pct": 91.1,
+          "gpx_dem_ele_mae_m": 25.2
+        },
+        "osm": {
+          "sample_points": 41,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.829,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.171,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.14,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "二号线高速路",
+            "X1"
+          ],
+          "nearby_pois": [
+            "白石岗(peak,232m)",
+            "狮王岩(peak,427m)",
+            "十字岭(saddle,39m)",
+            "一线天(attraction,861m)",
+            "聚缘崖(cliff,954m)"
+          ]
+        },
+        "terrain": {
+          "score": 7.27,
+          "badge": "🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 4.53,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ]
+        },
+        "combined_score": 3.68,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 7,
+        "label": "14–16 km",
+        "start_km": 14.0,
+        "end_km": 16.0,
+        "length_km": 2.0,
+        "mid_lat": 39.996138,
+        "mid_lon": 116.177263,
+        "ele_min_m": 140.1,
+        "ele_max_m": 451.1,
+        "gain_smooth_m": 10,
+        "loss_smooth_m": 317,
+        "gain_raw_m": 19,
+        "loss_raw_m": 326,
+        "grade_p95_pct": 35.6,
+        "grade_max_pct": 40.1,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 11,
+          "dem_cross_p90_pct": 43.3,
+          "dem_cross_max_pct": 45.0,
+          "dem_terrain_p90_pct": 50.6,
+          "dem_terrain_max_pct": 51.6,
+          "gpx_dem_ele_mae_m": 17.8
+        },
+        "osm": {
+          "sample_points": 41,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 0.61,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.39,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.03,
+          "waterway_near_count": 0,
+          "matched_way_names": [
+            "塔沟/向阳沟"
+          ],
+          "nearby_pois": [
+            "打鹰洼(locality,866m)",
+            "落鹰崖(cliff,1045m)",
+            "悟道崖(cliff,1134m)",
+            "金三角(rock,1146m)",
+            "长岭(locality,2050m)"
+          ]
+        },
+        "terrain": {
+          "score": 9.17,
+          "badge": "🔴🔴",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 3.7,
+          "badge": "🟡"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ]
+        },
+        "combined_score": 4.13,
+        "combined_badge": "🟡",
+        "coupled_danger": false,
+        "combined_label": "🟡 常规耦合"
+      },
+      {
+        "seg_idx": 8,
+        "label": "16–16.15 km",
+        "start_km": 16.0,
+        "end_km": 16.15,
+        "length_km": 0.15,
+        "mid_lat": 39.997066,
+        "mid_lon": 116.187554,
+        "ele_min_m": 135.2,
+        "ele_max_m": 140.1,
+        "gain_smooth_m": 0,
+        "loss_smooth_m": 5,
+        "gain_raw_m": 1,
+        "loss_raw_m": 5,
+        "grade_p95_pct": 7.5,
+        "grade_max_pct": 7.7,
+        "waypoints": [],
+        "dem": {
+          "dem_samples": 2,
+          "dem_cross_p90_pct": 8.0,
+          "dem_cross_max_pct": 8.3,
+          "dem_terrain_p90_pct": 12.2,
+          "dem_terrain_max_pct": 12.6,
+          "gpx_dem_ele_mae_m": 4.0
+        },
+        "osm": {
+          "sample_points": 4,
+          "osm_match_ratio": 1.0,
+          "drivable_ratio": 1.0,
+          "dirt_track_ratio": 0.0,
+          "foot_trail_ratio": 0.0,
+          "off_osm_ratio": 0.0,
+          "bailout_drivable_min_km": 0.0,
+          "bailout_drivable_max_km": 0.02,
+          "waterway_near_count": 0,
+          "matched_way_names": [],
+          "nearby_pois": []
+        },
+        "terrain": {
+          "score": 1.81,
+          "badge": "🟢",
+          "basis": "GPX坡度 + Copernicus DEM 侧坡(等高线密度)"
+        },
+        "physical": {
+          "score": 0.82,
+          "badge": "🟢"
+        },
+        "trail": {
+          "score": 0.0,
+          "badge": "🟢",
+          "evidence_level": "L2-OSM路网高贴合(100%) + L1强旁证(2026)",
+          "verdict": "✅ 成熟明确路网",
+          "reasons": [
+            "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+          ]
+        },
+        "combined_score": 0.84,
+        "combined_badge": "🟢",
+        "coupled_danger": false,
+        "combined_label": "🟢 常规耦合"
+      }
+    ],
+    "tab_b_zones": [
+      {
+        "start_km": 0.0,
+        "end_km": 2.0,
+        "badge": "🟠",
+        "gain_m": 302,
+        "loss_m": 34,
+        "max_grade": 42.0,
+        "max_cross": 101.7,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 2.0,
+        "end_km": 4.0,
+        "badge": "🟢",
+        "gain_m": 102,
+        "loss_m": 21,
+        "max_grade": 29.0,
+        "max_cross": 90.0,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 4.0,
+        "end_km": 8.0,
+        "badge": "🟡",
+        "gain_m": 201,
+        "loss_m": 259,
+        "max_grade": 27.0,
+        "max_cross": 73.3,
+        "min_osm_match": 1.0,
+        "seg_count": 2,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 8.0,
+        "end_km": 10.0,
+        "badge": "🟢",
+        "gain_m": 55,
+        "loss_m": 133,
+        "max_grade": 33.6,
+        "max_cross": 60.0,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 10.0,
+        "end_km": 16.0,
+        "badge": "🟡",
+        "gain_m": 326,
+        "loss_m": 534,
+        "max_grade": 40.1,
+        "max_cross": 90.0,
+        "min_osm_match": 1.0,
+        "seg_count": 3,
+        "coupled_danger": false
+      },
+      {
+        "start_km": 16.0,
+        "end_km": 16.15,
+        "badge": "🟢",
+        "gain_m": 0,
+        "loss_m": 5,
+        "max_grade": 7.7,
+        "max_cross": 8.3,
+        "min_osm_match": 1.0,
+        "seg_count": 1,
+        "coupled_danger": false
+      }
+    ],
+    "dem_summary": {
+      "gpx_dem_ele_mae_m": 20.5,
+      "gpx_dem_ele_bias_m": -9.3,
+      "gpx_dem_ele_max_abs_diff_m": 77.0,
+      "dem_cross_p50_pct": 36.7,
+      "dem_cross_p90_pct": 63.0,
+      "dem_cross_max_pct": 101.7,
+      "dem_terrain_p90_pct": 63.0,
+      "dem_terrain_max_pct": 107.2
+    },
+    "osm_summary": {
+      "bbox_area_km2": 27.4,
+      "osm_highway_ways": 1672,
+      "osm_waterway_ways": 10,
+      "osm_ways_per_km2": 61.05,
+      "osm_is_sparse": false,
+      "overall_osm_match_ratio": 1.0,
+      "max_bailout_drivable_km": 0.41,
+      "min_bailout_drivable_km": 0.0,
+      "anchored_poi_count": 85,
+      "top_anchored_pois": [
+        {
+          "name": "万花山",
+          "kind": "peak",
+          "ele": "298.5",
+          "km": 0.0,
+          "dist_m": 660
+        },
+        {
+          "name": "牵你大斜坡",
+          "kind": "rock",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 718
+        },
+        {
+          "name": "师竹轩",
+          "kind": "viewpoint",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 1412
+        },
+        {
+          "name": "寿安山石刻",
+          "kind": "attraction",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 1434
+        },
+        {
+          "name": "竹园",
+          "kind": "viewpoint",
+          "ele": null,
+          "km": 0.0,
+          "dist_m": 1435
+        },
+        {
+          "name": "公主坟",
+          "kind": "hamlet",
+          "ele": null,
+          "km": 0.05,
+          "dist_m": 131
+        },
+        {
+          "name": "玉皇顶",
+          "kind": "peak",
+          "ele": "364",
+          "km": 0.5,
+          "dist_m": 517
+        },
+        {
+          "name": "塔后身",
+          "kind": "hamlet",
+          "ele": null,
+          "km": 1.0,
+          "dist_m": 40
+        },
+        {
+          "name": "北斗崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 1.3,
+          "dist_m": 273
+        },
+        {
+          "name": "小崖壁",
+          "kind": "cliff",
+          "ele": null,
+          "km": 1.3,
+          "dist_m": 286
+        },
+        {
+          "name": "断崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 1.4,
+          "dist_m": 217
+        },
+        {
+          "name": "狗头岭",
+          "kind": "peak",
+          "ele": "416",
+          "km": 1.55,
+          "dist_m": 173
+        },
+        {
+          "name": "猴石崖",
+          "kind": "peak",
+          "ele": "687",
+          "km": 2.0,
+          "dist_m": 619
+        },
+        {
+          "name": "五台山（五台）",
+          "kind": "peak",
+          "ele": "628",
+          "km": 2.0,
+          "dist_m": 1525
+        },
+        {
+          "name": "小断崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 2.0,
+          "dist_m": 1737
+        },
+        {
+          "name": "小断崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 2.0,
+          "dist_m": 1754
+        },
+        {
+          "name": "小断崖",
+          "kind": "cliff",
+          "ele": null,
+          "km": 2.0,
+          "dist_m": 1887
+        },
+        {
+          "name": "香炉峰",
+          "kind": "peak",
+          "ele": "575",
+          "km": 3.3,
+          "dist_m": 182
+        },
+        {
+          "name": "大梅字石刻",
+          "kind": "attraction",
+          "ele": null,
+          "km": 3.7,
+          "dist_m": 115
+        },
+        {
+          "name": "红山头",
+          "kind": "peak",
+          "ele": "256",
+          "km": 6.5,
+          "dist_m": 1128
+        }
+      ]
+    },
+    "nominatim_anchors": [
+      {
+        "label": "起点",
+        "km": 0.0,
+        "lat": 39.99772,
+        "lon": 116.18793,
+        "name": "公主坟",
+        "display_name": "公主坟, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "公主坟"
+      },
+      {
+        "label": "25%",
+        "km": 4.05,
+        "lat": 39.98587,
+        "lon": 116.17252,
+        "name": "塔后身",
+        "display_name": "塔后身, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "塔后身"
+      },
+      {
+        "label": "50%",
+        "km": 8.07,
+        "lat": 39.97308,
+        "lon": 116.17385,
+        "name": "陈家沟",
+        "display_name": "陈家沟, 五里坨街道, 石景山区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "石景山区",
+        "county": "五里坨街道",
+        "village_or_road": "陈家沟"
+      },
+      {
+        "label": "75%",
+        "km": 12.1,
+        "lat": 39.98333,
+        "lon": 116.16066,
+        "name": "转马台",
+        "display_name": "转马台, 五里坨街道, 石景山区, 北京市, 100042, 中国",
+        "province": "",
+        "city": "石景山区",
+        "county": "五里坨街道",
+        "village_or_road": "转马台"
+      },
+      {
+        "label": "终点",
+        "km": 16.15,
+        "lat": 39.99756,
+        "lon": 116.18794,
+        "name": "公主坟",
+        "display_name": "公主坟, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "公主坟"
+      },
+      {
+        "label": "高峰1",
+        "km": 13.38,
+        "lat": 39.9918,
+        "lon": 116.16749,
+        "name": "塔后身",
+        "display_name": "塔后身, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "塔后身"
+      },
+      {
+        "label": "高峰2",
+        "km": 3.62,
+        "lat": 39.98899,
+        "lon": 116.17128,
+        "name": "塔后身",
+        "display_name": "塔后身, 香山街道, 海淀区, 北京市, 100094, 中国",
+        "province": "",
+        "city": "海淀区",
+        "county": "香山街道",
+        "village_or_road": "塔后身"
+      }
+    ],
+    "web_evidence": {
+      "track_identified_name": "北京香山西山经典野线/SN线（公主坟—塔后身—北斗崖—陈家沟—转马台）",
+      "discovery_method": "coordinate_anchors_osm_nominatim",
+      "items": [
+        {
+          "title": "两步路/北京西山经典路线：塔后身—陈家沟—香八拉防火道与野路网",
+          "date": "2025-2026",
+          "anchor": "0–16.15km 全段（公主坟/塔后身/陈家沟/转马台）",
+          "fact": "高频成熟近郊徒步/越野拉练区，路网极密且紧邻城市道路，但西山野路岔口繁多，秋冬落叶碎石湿滑"
+        },
+        {
+          "title": "517户外/抖音/两步路公开讨论：北斗崖/SN线碎石岩壁与西山轨迹分享限制",
+          "date": "2025-2026",
+          "anchor": "1.3–1.6km 北斗崖/小崖壁/断崖",
+          "fact": "北斗崖及SN线属进阶越野/串崖地段，局部风化碎石坡度陡；另西山部分区域在两步路云端分享受限，需线下多轨迹比对并防滑"
+        }
+      ],
+      "segment_notes": {
+        "seg_cliff": {
+          "start_km": 0.0,
+          "end_km": 2.0,
+          "corroboration": "strong",
+          "latest_year": "2026",
+          "note": "塔后身—北斗崖/断崖陡爬段，成熟高热度路线但局部碎石坡度大(42%)"
+        },
+        "seg_main": {
+          "start_km": 2.0,
+          "end_km": 16.15,
+          "corroboration": "strong",
+          "latest_year": "2026",
+          "note": "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
+        }
+      },
+      "valid": true
+    }
+  }
+}
