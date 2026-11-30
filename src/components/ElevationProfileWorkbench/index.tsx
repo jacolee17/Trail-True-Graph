@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import classnames from 'classnames'
-import type { ProfilePoint, RiskTone, RouteSegment } from '@/types/route'
+import type { EvidenceType, ProfilePoint, RiskTone, RouteSegment } from '@/types/route'
 import styles from './index.module.scss'
 
 interface ElevationProfileWorkbenchProps {
@@ -14,24 +14,39 @@ interface ElevationProfileWorkbenchProps {
 }
 
 const TONE_COLOR: Record<RiskTone, string> = {
-  safe: '#6d967e',
-  caution: '#c38a24',
-  uncertain: '#d46b43',
-  critical: '#bd3c2f',
-  unknown: '#626a64'
+  safe: '#4f8e6d',
+  caution: '#d9a12e',
+  uncertain: '#d66a43',
+  critical: '#b84235',
+  unknown: '#6f625d'
 }
 
 const TONE_BG: Record<RiskTone, string> = {
-  safe: 'rgba(109, 150, 126, 0.08)',
-  caution: 'rgba(195, 138, 36, 0.09)',
-  uncertain: 'rgba(212, 107, 67, 0.09)',
-  critical: 'rgba(189, 60, 47, 0.15)',
-  unknown: 'rgba(98, 106, 100, 0.08)'
+  safe: 'rgba(79, 142, 109, 0.09)',
+  caution: 'rgba(217, 161, 46, 0.11)',
+  uncertain: 'rgba(214, 106, 67, 0.11)',
+  critical: 'rgba(184, 66, 53, 0.14)',
+  unknown: 'rgba(111, 98, 93, 0.09)'
 }
 
-const TRACK_PAD_X = 21
-const MAIN_HEIGHT = 184
-const MINI_HEIGHT = 55
+const TONE_BG_ACTIVE: Record<RiskTone, string> = {
+  safe: 'rgba(79, 142, 109, 0.20)',
+  caution: 'rgba(217, 161, 46, 0.22)',
+  uncertain: 'rgba(214, 106, 67, 0.22)',
+  critical: 'rgba(184, 66, 53, 0.24)',
+  unknown: 'rgba(111, 98, 93, 0.18)'
+}
+
+const EVIDENCE_LABELS: Record<EvidenceType, string> = {
+  direct: '直接证据',
+  partial: '部分证据',
+  indirect: '间接证据',
+  negative: '负证据'
+}
+
+const TRACK_PAD_X = 20
+const MAIN_HEIGHT = 156
+const MINI_HEIGHT = 48
 
 const getPixelRatio = (): number => {
   try {
@@ -101,7 +116,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   }, [distanceKm, segments])
 
   const trackWidth = useMemo(() => {
-    return Math.max(820, Math.min(1360, Math.round(totalKm * 24 + TRACK_PAD_X * 2)))
+    return Math.max(760, Math.min(1320, Math.round(totalKm * 24 + TRACK_PAD_X * 2)))
   }, [totalKm])
 
   const validPoints = useMemo(() => {
@@ -131,11 +146,11 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return { min, max, span: Math.max(1, max - min) }
   }, [validPoints])
 
-  const [viewportWidth, setViewportWidth] = useState(375)
+  const [viewportWidth, setViewportWidth] = useState(340)
   const [scrollLeft, setScrollLeft] = useState(0)
   const [windowRatio, setWindowRatio] = useState({ left: 0, width: 0.45 })
   const currentScrollLeftRef = useRef(0)
-  const minimapRectRef = useRef<{ left: number; width: number }>({ left: 0, width: 330 })
+  const minimapRectRef = useRef<{ left: number; width: number }>({ left: 0, width: 320 })
   const instanceId = useRef(`epw-${Math.random().toString(36).slice(2, 8)}`).current
   const mainCanvasId = `${instanceId}-main`
   const miniCanvasId = `${instanceId}-mini`
@@ -190,8 +205,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   const drawMainProfile = useCallback(() => {
     resolveCanvasContext(mainCanvasId, trackWidth, MAIN_HEIGHT, (ctx, width, height) => {
       ctx.clearRect(0, 0, width, height)
-      const padTop = 26
-      const padBottom = 26
+      const padTop = 18
+      const padBottom = 8
       const plotW = Math.max(1, width - TRACK_PAD_X * 2)
       const plotH = Math.max(1, height - padTop - padBottom)
       const xOf = (km: number) =>
@@ -201,19 +216,38 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
           : padTop + plotH * 0.55
 
-      // 1. Segment risk tint bands (matching flash-risk-result.html)
+      const baseLineY = height - padBottom
+
+      // 1. Segment risk tint bands + dashed boundary guides
       segments.forEach((seg) => {
         const x1 = xOf(seg.startKm)
         const x2 = xOf(seg.endKm)
-        ctx.fillStyle = TONE_BG[seg.road.tone]
-        ctx.fillRect(x1, 0, Math.max(1, x2 - x1), height - padBottom)
+        const active = seg.id === selectedSegment?.id
+        ctx.fillStyle = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone]
+        ctx.fillRect(x1, 0, Math.max(1, x2 - x1), baseLineY)
+
+        if (active) {
+          ctx.fillStyle = TONE_COLOR[seg.road.tone]
+          ctx.fillRect(x1, 0, Math.max(1, x2 - x1), 3)
+        }
+
+        if (seg.startKm > 0) {
+          ctx.save()
+          ctx.strokeStyle = 'rgba(29, 41, 36, 0.10)'
+          ctx.lineWidth = 1
+          ctx.setLineDash([3, 3])
+          ctx.beginPath()
+          ctx.moveTo(x1, 4)
+          ctx.lineTo(x1, baseLineY)
+          ctx.stroke()
+          ctx.restore()
+        }
       })
 
       // 2. Terrain area fill
-      const baseLineY = height - padBottom
       const gradient = ctx.createLinearGradient(0, padTop, 0, baseLineY)
-      gradient.addColorStop(0, 'rgba(45, 102, 82, 0.18)')
-      gradient.addColorStop(1, 'rgba(45, 102, 82, 0.02)')
+      gradient.addColorStop(0, 'rgba(40, 72, 61, 0.16)')
+      gradient.addColorStop(1, 'rgba(40, 72, 61, 0.02)')
       ctx.beginPath()
       validPoints.forEach((pt, idx) => {
         const x = xOf(pt.distanceKm)
@@ -228,7 +262,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       ctx.fill()
 
       // 3. Risk-colored elevation stroke
-      ctx.lineWidth = 3.2
+      ctx.lineWidth = 2.8
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
       for (let i = 1; i < validPoints.length; i += 1) {
@@ -242,26 +276,38 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         ctx.stroke()
       }
 
-      // 4. Baseline
-      ctx.strokeStyle = 'rgba(23, 39, 32, 0.18)'
+      // 4. Baseline + tick marks aligned with axis labels below
+      ctx.strokeStyle = 'rgba(29, 41, 36, 0.16)'
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.moveTo(TRACK_PAD_X, baseLineY)
       ctx.lineTo(width - TRACK_PAD_X, baseLineY)
       ctx.stroke()
 
-      // 5. Start & finish endpoint badges
+      const tickKms = [0, ...segments.map((s) => s.endKm)]
+      tickKms.forEach((km) => {
+        const tx = xOf(km)
+        ctx.beginPath()
+        ctx.moveTo(tx, baseLineY - 3)
+        ctx.lineTo(tx, baseLineY + 4)
+        ctx.stroke()
+      })
+
+      // 5. Start & finish dots
       const first = validPoints[0]
       const last = validPoints[validPoints.length - 1]
-      ;[first, last].forEach((pt) => {
+      ;[
+        { pt: first, stroke: '#28483d' },
+        { pt: last, stroke: '#b84235' }
+      ].forEach(({ pt, stroke }) => {
         const cx = xOf(pt.distanceKm)
         const cy = yOf(pt.elevationM)
         ctx.beginPath()
-        ctx.arc(cx, cy, 5, 0, Math.PI * 2)
-        ctx.fillStyle = '#dbe5dc'
+        ctx.arc(cx, cy, 4, 0, Math.PI * 2)
+        ctx.fillStyle = '#ffffff'
         ctx.fill()
-        ctx.lineWidth = 1.5
-        ctx.strokeStyle = '#173e32'
+        ctx.lineWidth = 2
+        ctx.strokeStyle = stroke
         ctx.stroke()
       })
     })
@@ -272,17 +318,18 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     mainCanvasId,
     segmentToneAtKm,
     segments,
+    selectedSegment?.id,
     totalKm,
     trackWidth,
     validPoints
   ])
 
   const drawMinimap = useCallback(() => {
-    const miniW = minimapRectRef.current.width || 330
+    const miniW = minimapRectRef.current.width || 320
     resolveCanvasContext(miniCanvasId, miniW, MINI_HEIGHT, (ctx, width, height) => {
       ctx.clearRect(0, 0, width, height)
       const padX = 8
-      const padY = 8
+      const padY = 7
       const plotW = Math.max(1, width - padX * 2)
       const plotH = Math.max(1, height - padY * 2)
       const xOf = (km: number) =>
@@ -302,10 +349,10 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       ctx.lineTo(xOf(validPoints[validPoints.length - 1].distanceKm), height - padY)
       ctx.lineTo(xOf(validPoints[0].distanceKm), height - padY)
       ctx.closePath()
-      ctx.fillStyle = 'rgba(45, 102, 82, 0.08)'
+      ctx.fillStyle = 'rgba(40, 72, 61, 0.09)'
       ctx.fill()
 
-      ctx.lineWidth = 2.4
+      ctx.lineWidth = 2.2
       ctx.lineCap = 'round'
       for (let i = 1; i < validPoints.length; i += 1) {
         const prev = validPoints[i - 1]
@@ -383,188 +430,182 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   const plotW = trackWidth - TRACK_PAD_X * 2
   const boundaryTicks = useMemo(() => {
     const ticks: { km: number; left: number; label: string }[] = [
-      { km: 0, left: TRACK_PAD_X, label: '起点 · 0 km' }
+      { km: 0, left: TRACK_PAD_X, label: '0 km' }
     ]
-    segments.forEach((seg, idx) => {
-      const isLast = idx === segments.length - 1
+    segments.forEach((seg) => {
       ticks.push({
         km: seg.endKm,
         left: TRACK_PAD_X + (Math.min(totalKm, seg.endKm) / totalKm) * plotW,
-        label: isLast
-          ? `终点 · ${Number(seg.endKm.toFixed(1))} km`
-          : `${Number(seg.endKm.toFixed(1))} km`
+        label: `${Number(seg.endKm.toFixed(1))} km`
       })
     })
     return ticks
   }, [plotW, segments, totalKm])
 
-  const activeColor = selectedSegment ? TONE_COLOR[selectedSegment.road.tone] : '#626a64'
+  const activeColor = selectedSegment ? TONE_COLOR[selectedSegment.road.tone] : '#6f625d'
 
   return (
     <View className={styles.workbench}>
-      <View id={viewportId} className={styles.viewport}>
-        <ScrollView
-          className={styles.scroll}
-          scrollX
-          enhanced
-          showScrollbar={false}
-          scrollLeft={scrollLeft}
-          onScroll={handleScroll}
-        >
-          <View className={styles.track} style={{ width: `${trackWidth}px` }}>
-            <Canvas
-              id={mainCanvasId}
-              canvasId={mainCanvasId}
-              type='2d'
-              className={styles.mainCanvas}
-              style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
-            />
-            {segments.map((seg) => {
-              const segLeft = TRACK_PAD_X + (seg.startKm / totalKm) * plotW
-              const segW = Math.max(16, ((seg.endKm - seg.startKm) / totalKm) * plotW)
-              const active = seg.id === selectedSegment?.id
-              const segColor = TONE_COLOR[seg.road.tone]
-              return (
-                <View
-                  key={seg.id}
-                  className={styles.hitZone}
-                  style={{
-                    left: `${segLeft}px`,
-                    width: `${segW}px`,
-                    borderColor: active ? segColor : 'transparent'
-                  }}
-                  onClick={() => handleSelectSegment(seg)}
-                />
-              )
-            })}
-            <View className={styles.axis}>
-              {boundaryTicks.map((tick, index) => (
-                <Text
-                  key={`${tick.km}-${index}`}
-                  className={classnames(
-                    styles.axisPill,
-                    index === 0 && styles.axisPillStart,
-                    index === boundaryTicks.length - 1 && styles.axisPillEnd
-                  )}
-                  style={{ left: `${tick.left}px` }}
-                >
-                  {tick.label}
-                </Text>
-              ))}
-            </View>
-          </View>
-        </ScrollView>
-      </View>
+      <View className={styles.profileCard}>
+        <View className={styles.profileHead}>
+          <Text className={styles.profileTitle}>路线海拔与风险剖面</Text>
+          <Text className={styles.profileMeta}>
+            {hasElevation
+              ? `${elevationBounds.min}–${elevationBounds.max} m · 横滑浏览`
+              : '无高程数据'}
+          </Text>
+        </View>
 
-      <View
-        id={minimapId}
-        className={styles.minimap}
-        onTouchStart={handleMinimapTouch}
-        onTouchMove={handleMinimapTouch}
-        onClick={handleMinimapTouch}
-      >
-        <View className={styles.minimapArt}>
-          <Canvas
-            id={miniCanvasId}
-            canvasId={miniCanvasId}
-            type='2d'
-            className={styles.miniCanvas}
+        <View id={viewportId} className={styles.viewport}>
+          <ScrollView
+            className={styles.scroll}
+            scrollX
+            enhanced
+            showScrollbar={false}
+            scrollLeft={scrollLeft}
+            onScroll={handleScroll}
+          >
+            <View className={styles.track} style={{ width: `${trackWidth}px` }}>
+              <View className={styles.canvasWrap} style={{ width: `${trackWidth}px` }}>
+                <Canvas
+                  id={mainCanvasId}
+                  canvasId={mainCanvasId}
+                  type='2d'
+                  className={styles.mainCanvas}
+                  style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
+                />
+                {segments.map((seg) => {
+                  const segLeft = TRACK_PAD_X + (seg.startKm / totalKm) * plotW
+                  const segW = Math.max(16, ((seg.endKm - seg.startKm) / totalKm) * plotW)
+                  const active = seg.id === selectedSegment?.id
+                  const segColor = TONE_COLOR[seg.road.tone]
+                  return (
+                    <View
+                      key={seg.id}
+                      className={styles.hitZone}
+                      style={{
+                        left: `${segLeft}px`,
+                        width: `${segW}px`,
+                        borderColor: active ? segColor : 'transparent'
+                      }}
+                      onClick={() => handleSelectSegment(seg)}
+                    />
+                  )
+                })}
+              </View>
+              <View className={styles.axis}>
+                {boundaryTicks.map((tick, index) => (
+                  <Text
+                    key={`${tick.km}-${index}`}
+                    className={classnames(
+                      styles.axisTick,
+                      index === 0 && styles.axisTickStart,
+                      index === boundaryTicks.length - 1 && styles.axisTickEnd
+                    )}
+                    style={{ left: `${tick.left}px` }}
+                  >
+                    {tick.label}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+
+        <View
+          id={minimapId}
+          className={styles.minimap}
+          onTouchStart={handleMinimapTouch}
+          onTouchMove={handleMinimapTouch}
+          onClick={handleMinimapTouch}
+        >
+          <View className={styles.minimapArt}>
+            <Canvas
+              id={miniCanvasId}
+              canvasId={miniCanvasId}
+              type='2d'
+              className={styles.miniCanvas}
+            />
+          </View>
+          <View
+            className={styles.minimapWindow}
+            style={{
+              left: `${(windowRatio.left * 100).toFixed(2)}%`,
+              width: `${(windowRatio.width * 100).toFixed(2)}%`
+            }}
           />
         </View>
-        <View
-          className={styles.minimapWindow}
-          style={{
-            left: `${(windowRatio.left * 100).toFixed(2)}%`,
-            width: `${(windowRatio.width * 100).toFixed(2)}%`
-          }}
-        />
       </View>
 
       {selectedSegment && (
         <View
-          className={styles.segmentEvidence}
-          style={{ borderLeftColor: activeColor }}
+          className={styles.detailCard}
+          style={{ borderTopColor: activeColor }}
         >
-          <View className={styles.segmentHead}>
-            <View className={styles.segmentHeadingCopy}>
-              <Text className={styles.segmentDistance}>{selectedSegment.label}</Text>
-              <Text className={styles.segmentTitle}>{selectedSegment.road.level}</Text>
-            </View>
-            <Text className={styles.segmentLevel} style={{ color: activeColor }}>
+          <View className={styles.detailHead}>
+            <Text className={styles.detailRange}>{selectedSegment.label}</Text>
+            <Text className={classnames(styles.detailBadge, styles[selectedSegment.road.tone])}>
               {selectedSegment.road.level}
             </Text>
           </View>
 
-          <Text className={styles.segmentSummary}>{selectedSegment.conclusion}</Text>
+          <Text className={styles.detailConclusion}>{selectedSegment.conclusion}</Text>
 
-          <View className={styles.segmentMetrics}>
-            <View className={styles.segmentMetric}>
-              <Text className={styles.metricIcon}>↗</Text>
-              <View className={styles.metricCopy}>
-                <Text className={styles.metricLabel}>最大坡度</Text>
-                <Text className={styles.metricValue}>
-                  {selectedSegment.maxSlopePercent === undefined
-                    ? '未知'
-                    : `${selectedSegment.maxSlopePercent}%`}
-                </Text>
-              </View>
+          <View className={styles.metricGrid}>
+            <View className={styles.metricTile}>
+              <Text className={styles.metricLabel}>最大坡度</Text>
+              <Text className={styles.metricValue}>
+                {selectedSegment.maxSlopePercent === undefined
+                  ? '未知'
+                  : `${selectedSegment.maxSlopePercent}%`}
+              </Text>
             </View>
-            <View className={classnames(styles.segmentMetric, styles.segmentMetricBorder)}>
-              <Text className={styles.metricIcon}>↑</Text>
-              <View className={styles.metricCopy}>
-                <Text className={styles.metricLabel}>爬升</Text>
-                <Text className={styles.metricValue}>
-                  {selectedSegment.ascentM === undefined ? '未知' : `${selectedSegment.ascentM} m`}
-                </Text>
-              </View>
+            <View className={styles.metricTile}>
+              <Text className={styles.metricLabel}>路段爬升</Text>
+              <Text className={styles.metricValue}>
+                {selectedSegment.ascentM === undefined ? '未知' : `${selectedSegment.ascentM} m`}
+              </Text>
             </View>
-            <View className={classnames(styles.segmentMetric, styles.segmentMetricBorder)}>
-              <Text className={styles.metricIcon}>↓</Text>
-              <View className={styles.metricCopy}>
-                <Text className={styles.metricLabel}>下降</Text>
-                <Text className={styles.metricValue}>
-                  {selectedSegment.descentM === undefined
-                    ? '未知'
-                    : `${selectedSegment.descentM} m`}
-                </Text>
-              </View>
+            <View className={styles.metricTile}>
+              <Text className={styles.metricLabel}>路段下降</Text>
+              <Text className={styles.metricValue}>
+                {selectedSegment.descentM === undefined
+                  ? '未知'
+                  : `${selectedSegment.descentM} m`}
+              </Text>
             </View>
           </View>
 
-          {selectedSegment.evidence.length > 0 ? (
-            <View className={styles.proofList}>
-              {selectedSegment.evidence.map((item) => {
-                const isNeg = item.type === 'negative'
-                const isDirect = item.type === 'direct'
-                return (
-                  <View key={item.id} className={styles.proofRow}>
-                    <Text
-                      className={classnames(
-                        styles.proofIcon,
-                        isNeg
-                          ? styles.proofIconNeg
-                          : isDirect
-                            ? styles.proofIconDirect
-                            : styles.proofIconIndirect
-                      )}
-                    >
-                      {isNeg ? '×' : isDirect ? '✓' : '?'}
+          <View className={styles.evidenceSection}>
+            <Text className={styles.evidenceTitle}>证据库</Text>
+            {selectedSegment.evidence.length > 0 ? (
+              selectedSegment.evidence.map((item) => (
+                <View key={item.id} className={styles.evidenceRow}>
+                  <Text
+                    className={classnames(
+                      styles.evidenceTag,
+                      item.type === 'negative' && styles.negativeTag
+                    )}
+                  >
+                    {EVIDENCE_LABELS[item.type]}
+                  </Text>
+                  <View className={styles.evidenceBody}>
+                    <Text className={styles.evidenceSummary}>{item.summary}</Text>
+                    <Text className={styles.evidenceSource}>
+                      {item.source ?? '来源未提供'}
                     </Text>
-                    <Text className={styles.proofText}>{item.summary}</Text>
                   </View>
-                )
-              })}
-            </View>
-          ) : (
-            <View className={styles.proofList}>
-              <View className={styles.proofRow}>
-                <Text className={classnames(styles.proofIcon, styles.proofIconIndirect)}>?</Text>
-                <Text className={styles.proofText}>
-                  暂无逐段轨迹文件证据，地形指标已计算，出行前请核验近期通过记录。
+                </View>
+              ))
+            ) : (
+              <View className={styles.emptyEvidence}>
+                <Text className={styles.emptyTitle}>历史轨迹证据未接入</Text>
+                <Text className={styles.emptyText}>
+                  不能确认该段是否真实可通，请人工补充近期通过记录。
                 </Text>
               </View>
-            </View>
-          )}
+            )}
+          </View>
         </View>
       )}
     </View>

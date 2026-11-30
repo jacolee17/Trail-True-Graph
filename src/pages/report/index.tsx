@@ -41,10 +41,6 @@ const ReportPage: React.FC = () => {
     metaParts.push(`累计爬升 ${report.ascentM.toLocaleString()} m`)
   }
 
-  const isUnknownDecision =
-    report.overallTone === 'unknown' || report.dataStatus === 'unknown'
-  const isSafeDecision = report.overallTone === 'safe'
-
   return (
     <View className={styles.page}>
       <View className={styles.reportHead}>
@@ -64,15 +60,14 @@ const ReportPage: React.FC = () => {
         </View>
       </View>
 
-      <View
-        className={classnames(
-          styles.decisionPanel,
-          isUnknownDecision && styles.decisionUnknown,
-          isSafeDecision && styles.decisionSafe
-        )}
-      >
-        <Text className={styles.decisionTitle}>{report.conclusion || report.overallLevel}</Text>
-        <Text className={styles.decisionWatermark}>!</Text>
+      <View className={styles.conclusionCard}>
+        <View className={styles.conclusionHead}>
+          <Text className={styles.conclusionLabel}>综合结论</Text>
+          <Text className={classnames(styles.conclusionBadge, styles[report.overallTone])}>
+            {report.overallLevel}
+          </Text>
+        </View>
+        <Text className={styles.conclusionText}>{report.conclusion || report.overallLevel}</Text>
       </View>
 
       <View className={styles.workbenchSection}>

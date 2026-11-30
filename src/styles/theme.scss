@@ -2,35 +2,35 @@
 // 主题配色变量（第二阶段模型可修改此文件）
 // ============================================
 
-// Trail Intelligence：暖纸山林色系（对齐最新原型 flash-risk-result.html）
-$color-primary: #173e32;
-$color-primary-light: #2d6652;
-$color-primary-dark: #102b22;
+// Trail Intelligence：克制的低饱和山林灰绿色系，风险色只用于风险表达
+$color-primary: #28483d;
+$color-primary-light: #477363;
+$color-primary-dark: #183129;
 
 // 功能色
-$color-success: #2d6652;
-$color-warning: #c38a24;
-$color-error: #bd3c2f;
-$color-info: #2d6652;
-$color-risk-medium: #c38a24;
-$color-risk-high: #d46b43;
-$color-risk-critical: #bd3c2f;
-$color-risk-unknown: #626a64;
+$color-success: #4f8e6d;
+$color-warning: #d9a12e;
+$color-error: #b84235;
+$color-info: #477363;
+$color-risk-medium: #d9a12e;
+$color-risk-high: #d66a43;
+$color-risk-critical: #b84235;
+$color-risk-unknown: #6f625d;
 
 // 背景色
-$color-bg-page: #f4f0e6;
+$color-bg-page: #f3f5f1;
 $color-bg-card: #ffffff;
-$color-bg-hover: #e9e4d8;
-$color-bg-soft: #dbe5dc;
-$color-bg-warm: #f0e4c7;
+$color-bg-hover: #edf1ed;
+$color-bg-soft: #e7ede8;
+$color-bg-warm: #f8f1e6;
 
 // 文本色
-$color-text-primary: #172720;
-$color-text-secondary: #3f5149;
-$color-text-tertiary: #626a64;
-$color-text-disabled: #b4b2aa;
+$color-text-primary: #1d2924;
+$color-text-secondary: #52615a;
+$color-text-tertiary: #7f8b85;
+$color-text-disabled: #bdc5c0;
 $color-text-white: #ffffff;
 
 // 边框色
-$color-border: #d9d5cc;
-$color-divider: #e5e1d8;
+$color-border: #dfe5e1;
+$color-divider: #edf1ee;
