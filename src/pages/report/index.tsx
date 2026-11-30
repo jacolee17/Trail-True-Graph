@@ -56,12 +56,9 @@ const ReportPage: React.FC = () => {
       </View>
 
       <View className={styles.conclusionCard}>
-        <View className={styles.conclusionHead}>
-          <Text className={styles.conclusionLabel}>综合结论</Text>
-          <Text className={classnames(styles.conclusionBadge, styles[report.overallTone])}>
-            {report.overallLevel}
-          </Text>
-        </View>
+        <Text className={classnames(styles.conclusionLevel, styles[report.overallTone])}>
+          {report.overallLevel}
+        </Text>
         <Text className={styles.conclusionText}>{report.conclusion || report.overallLevel}</Text>
       </View>
 

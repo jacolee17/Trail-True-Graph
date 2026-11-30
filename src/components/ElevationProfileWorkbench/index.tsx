@@ -447,10 +447,6 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   return (
     <View className={styles.workbench}>
       <View className={styles.profileCard}>
-        <View className={styles.profileHead}>
-          <Text className={styles.profileTitle}>路线海拔与风险剖面</Text>
-        </View>
-
         <View id={viewportId} className={styles.viewport}>
           <ScrollView
             className={styles.scroll}

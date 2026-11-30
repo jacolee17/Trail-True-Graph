@@ -7,7 +7,7 @@
 .profileCard {
   margin-left: -42rpx;
   margin-right: -42rpx;
-  padding: $spacing-md 0 $spacing-md;
+  padding: 0 0 $spacing-md;
   border-top: 1rpx solid $color-border;
   border-bottom: 1rpx solid $color-border;
   border-left: 0;
@@ -16,22 +16,9 @@
   background: $color-bg-card;
 }
 
-.profileHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 42rpx $spacing-sm;
-}
-
-.profileTitle {
-  color: $color-text-primary;
-  font-size: $font-size-md;
-  font-weight: $font-weight-semibold;
-}
-
 .viewport {
   width: 100%;
-  border-top: 1rpx solid $color-divider;
+  border-top: 0;
   border-bottom: 1rpx solid $color-divider;
   border-left: 0;
   border-right: 0;

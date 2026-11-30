@@ -60,55 +60,36 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   margin-bottom: $spacing-md;
 }
 
-.conclusionHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.conclusionLabel {
-  color: $color-primary-light;
-  font-size: 20rpx;
-  font-weight: $font-weight-semibold;
-  letter-spacing: 2rpx;
-}
-
-.conclusionBadge {
-  padding: 4rpx 14rpx;
-  border-radius: $radius-round;
-  font-size: 20rpx;
-  font-weight: $font-weight-semibold;
-  white-space: nowrap;
+.conclusionLevel {
+  display: block;
+  font-size: 44rpx;
+  font-weight: $font-weight-bold;
+  line-height: 1.25;
 }
 
 .safe {
   color: $color-success;
-  background: rgba(79, 142, 109, 0.12);
 }
 
 .caution {
-  color: #82530d;
-  background: $color-bg-warm;
+  color: $color-warning;
 }
 
 .uncertain {
   color: $color-risk-high;
-  background: rgba(214, 106, 67, 0.12);
 }
 
 .critical {
   color: $color-error;
-  background: rgba(184, 66, 53, 0.12);
 }
 
 .unknown {
   color: $color-risk-unknown;
-  background: $color-bg-hover;
 }
 
 .conclusionText {
   display: block;
-  margin-top: $spacing-sm;
+  margin-top: $spacing-xs;
   color: $color-text-primary;
   font-size: $font-size-md;
   line-height: $line-height-loose;
