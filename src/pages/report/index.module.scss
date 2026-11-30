@@ -94,8 +94,8 @@ $type-lg: 62rpx;
   display: block;
   margin-top: $spacing-xs;
   color: $color-text-primary;
-  font-size: $type-md;
-  line-height: 1.45;
+  font-size: $type-sm;
+  line-height: $line-height-loose;
   font-weight: $font-weight-medium;
 }
 
