@@ -494,8 +494,6 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return ticks
   }, [plotW, riskZones, totalKm])
 
-  const activeColor = selectedSegment ? TONE_COLOR[selectedSegment.road.tone] : '#6f625d'
-
   const metricLine = selectedSegment
     ? [
         `最大坡度 ${selectedSegment.maxSlopePercent === undefined ? '未知' : `${selectedSegment.maxSlopePercent}%`}`,
@@ -589,10 +587,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       </View>
 
       {selectedSegment && (
-        <View
-          className={styles.detailCard}
-          style={{ borderTopColor: activeColor }}
-        >
+        <View className={styles.detailCard}>
           <Text className={styles.detailRange}>{selectedSegment.label}</Text>
           <View className={styles.detailBadgeWrap}>
             <Text className={classnames(styles.detailBadge, styles[selectedSegment.road.tone])}>
