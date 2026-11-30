@@ -9,14 +9,14 @@ export default defineAppConfig({
   ],
   window: {
     backgroundTextStyle: 'dark',
-    navigationBarBackgroundColor: '#f3f5f1',
+    navigationBarBackgroundColor: '#f4f0e6',
     navigationBarTitleText: 'Trail Intelligence',
     navigationBarTextStyle: 'black'
   },
   tabBar: {
-    color: '#7f8b85',
-    selectedColor: '#28483d',
-    backgroundColor: '#ffffff',
+    color: '#626a64',
+    selectedColor: '#173e32',
+    backgroundColor: '#f4f0e6',
     borderStyle: 'white',
     list: [
       {

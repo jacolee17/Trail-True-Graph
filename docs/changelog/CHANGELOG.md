@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-11-30 — 微信小程序报告页 1:1 对齐最新版原型 (`flash-risk-result.html`)
+
+### 界面与交互重构
+- **视觉色系对齐**：[`src/styles/theme.scss`](../../src/styles/theme.scss) 与 [`src/app.config.ts`](../../src/app.config.ts) 切换为暖纸山林色系（`#f4f0e6` 背景、`#173e32` 山林绿、`#bd3c2f` 警示红、`#c38a24` 琥珀黄）及宋体标题层级。
+- **报告页极简工作台重构**：[`src/pages/report/index.tsx`](../../src/pages/report/index.tsx) 去除早期多卡片冗余堆叠，改为「顶部下划线轨迹证据入口 + 路线名与里程爬升 + 不对称圆角决策结论卡（含 `!` 水印）+ 全宽剖面工作台 + 底部轨迹证据上拉抽屉（支持半屏/全屏切换）」。
+- **同屏分段证据卡**：[`src/components/ElevationProfileWorkbench/index.tsx`](../../src/components/ElevationProfileWorkbench/index.tsx) 对齐 `184px` 海拔剖面、`55px` Minimap（含 `60px` 外溢视口框）及同屏分段证据卡（4px 风险左边框、3 列地形指标、`×`/`?`/`✓` 事实证据列表），无需跳转二级页。
+
+---
+
 ## 2026-11-29 — 微信小程序样式修复 & 移植可横滑海拔剖面 + 缩略导航 Minimap
 
 ### 微信小程序 Bug 修复
