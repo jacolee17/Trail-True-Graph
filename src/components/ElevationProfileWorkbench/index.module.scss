@@ -130,7 +130,7 @@ $type-md: 38rpx;
 
 .detailRange {
   display: block;
-  color: $color-text-tertiary;
+  color: #8c8c8c;
   font-size: $type-md;
   font-weight: $font-weight-semibold;
 }
@@ -177,8 +177,9 @@ $type-md: 38rpx;
 .detailConclusion {
   display: block;
   margin-top: $spacing-sm;
-  color: $color-text-secondary;
+  color: $color-text-primary;
   font-size: $type-sm;
+  font-weight: $font-weight-medium;
   line-height: $line-height-loose;
   letter-spacing: 2rpx;
 }
