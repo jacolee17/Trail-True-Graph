@@ -83,7 +83,6 @@
 
 .rule {
   display: flex;
-  gap: $spacing-md;
   padding: $spacing-lg 0;
   border-bottom: 1rpx solid $color-divider;
 
@@ -94,6 +93,7 @@
 
 .ruleIndex {
   flex: 0 0 auto;
+  margin-right: $spacing-md;
   color: $color-primary-light;
   font-size: $font-size-xs;
   font-weight: $font-weight-bold;
@@ -136,7 +136,6 @@
 .dataRow {
   display: flex;
   align-items: flex-start;
-  gap: $spacing-sm;
   margin-top: $spacing-md;
 }
 
@@ -144,6 +143,7 @@
 .sampleTag,
 .unknownTag {
   flex: 0 0 80rpx;
+  margin-right: $spacing-sm;
   padding: 6rpx 0;
   border-radius: $radius-round;
   text-align: center;

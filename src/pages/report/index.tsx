@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import classnames from 'classnames'
+import ElevationProfileWorkbench from '@/components/ElevationProfileWorkbench'
 import RiskAxisCard from '@/components/RiskAxisCard'
 import RouteStrip from '@/components/RouteStrip'
 import { useReportStore } from '@/store/reportStore'
@@ -13,10 +14,12 @@ type SegmentMode = 'distance' | 'risk'
 const ReportPage: React.FC = () => {
   const [segmentMode, setSegmentMode] = useState<SegmentMode>('distance')
   const report = useReportStore((state) => state.report)
+  const selectedSegmentId = useReportStore((state) => state.selectedSegmentId)
   const selectSegment = useReportStore((state) => state.selectSegment)
   const segments =
     segmentMode === 'distance' ? report.fixedDistanceSegments : report.riskSegments
   const topRisk = report.riskSegments[0]
+  const activeSegmentId = selectedSegmentId || topRisk?.id || report.fixedDistanceSegments[0]?.id
 
   const openSegment = async (segment: RouteSegment) => {
     selectSegment(segment.id)
@@ -51,7 +54,7 @@ const ReportPage: React.FC = () => {
             <Text className={styles.overallLabel}>综合判断</Text>
             <Text className={styles.overallLevel}>{report.overallLevel}</Text>
           </View>
-          <View className={styles.overallScore}>
+          <View className={classnames(styles.overallScore, styles[report.overallTone])}>
             <Text className={styles.overallNumber}>
               {report.overallScore === undefined ? '—' : report.overallScore.toFixed(1)}
             </Text>
@@ -80,6 +83,15 @@ const ReportPage: React.FC = () => {
         <RiskAxisCard title='地形' axis={report.terrain} />
         <RiskAxisCard title='体能' axis={report.fitness} />
       </View>
+
+      <ElevationProfileWorkbench
+        distanceKm={report.distanceKm}
+        segments={report.fixedDistanceSegments}
+        profilePoints={report.profilePoints}
+        selectedSegmentId={activeSegmentId}
+        onSelectSegment={(segment) => selectSegment(segment.id)}
+        onOpenSegmentDetail={openSegment}
+      />
 
       {topRisk && (
         <View className={styles.topRisk} onClick={() => openSegment(topRisk)}>

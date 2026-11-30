@@ -22,20 +22,20 @@ export default defineAppConfig({
       {
         pagePath: 'pages/index/index',
         text: '评估',
-        iconPath: 'assets/tabbar/analyze.svg',
-        selectedIconPath: 'assets/tabbar/analyze-selected.svg'
+        iconPath: 'assets/tabbar/analyze.png',
+        selectedIconPath: 'assets/tabbar/analyze-selected.png'
       },
       {
         pagePath: 'pages/examples/index',
         text: '示例',
-        iconPath: 'assets/tabbar/examples.svg',
-        selectedIconPath: 'assets/tabbar/examples-selected.svg'
+        iconPath: 'assets/tabbar/examples.png',
+        selectedIconPath: 'assets/tabbar/examples-selected.png'
       },
       {
         pagePath: 'pages/guide/index',
         text: '须知',
-        iconPath: 'assets/tabbar/guide.svg',
-        selectedIconPath: 'assets/tabbar/guide-selected.svg'
+        iconPath: 'assets/tabbar/guide.png',
+        selectedIconPath: 'assets/tabbar/guide-selected.png'
       }
     ]
   }

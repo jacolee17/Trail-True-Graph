@@ -97,7 +97,7 @@
 .secondaryGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: $spacing-md;
+  grid-gap: $spacing-md;
   margin-top: $spacing-md;
 }
 
@@ -119,7 +119,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: $spacing-xs;
 }
 
 .secondaryIcon {
@@ -130,6 +129,7 @@
 
 .comingTag,
 .sampleTag {
+  margin-left: $spacing-xs;
   padding: 6rpx 12rpx;
   border-radius: $radius-round;
   font-size: 18rpx;

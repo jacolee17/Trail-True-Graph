@@ -15,14 +15,40 @@ const evidenceLabels: Record<EvidenceType, string> = {
 const SegmentPage: React.FC = () => {
   const segment = useReportStore((state) => state.getSelectedSegment())
   const report = useReportStore((state) => state.report)
-  const profileBars = [28, 35, 46, 62, 78, 66, 88, 72, 52, 38, 24]
+
+  const segmentPoints = (report.profilePoints || []).filter(
+    (pt): pt is { distanceKm: number; elevationM: number } =>
+      typeof pt.elevationM === 'number' &&
+      Number.isFinite(pt.elevationM) &&
+      pt.distanceKm >= segment.startKm - 0.2 &&
+      pt.distanceKm <= segment.endKm + 0.2
+  )
+  const hasRealProfile = segmentPoints.length >= 2
+  const minElev = hasRealProfile ? Math.min(...segmentPoints.map((pt) => pt.elevationM)) : 0
+  const maxElev = hasRealProfile ? Math.max(...segmentPoints.map((pt) => pt.elevationM)) : 0
+  const elevSpan = Math.max(1, maxElev - minElev)
+  const barCount = 12
+  const profileBars = hasRealProfile
+    ? Array.from({ length: barCount }, (_, idx) => {
+        const ptIdx = Math.round((idx / (barCount - 1)) * (segmentPoints.length - 1))
+        const elev = segmentPoints[ptIdx].elevationM
+        return Math.max(14, Math.min(96, Math.round(18 + ((elev - minElev) / elevSpan) * 74)))
+      })
+    : Array.from({ length: barCount }, () => 30)
+
+  const dataStatusLabel =
+    report.dataStatus === 'sample'
+      ? '示例数据'
+      : report.dataStatus === 'available'
+        ? '数据完整'
+        : '部分评估'
 
   return (
     <View className={styles.page}>
       <View className={styles.hero}>
         <View className={styles.heroTop}>
           <Text className={styles.range}>{segment.label}</Text>
-          <Text className={styles.dataTag}>{report.dataStatus === 'sample' ? '示例数据' : '部分评估'}</Text>
+          <Text className={styles.dataTag}>{dataStatusLabel}</Text>
         </View>
         <Text className={styles.level}>{segment.road.level}</Text>
         <Text className={styles.conclusion}>{segment.conclusion}</Text>
@@ -30,14 +56,20 @@ const SegmentPage: React.FC = () => {
 
       <View className={styles.profileCard}>
         <View className={styles.cardHeader}>
-          <Text className={styles.cardTitle}>海拔剖面</Text>
-          <Text className={styles.cardMeta}>示意</Text>
+          <Text className={styles.cardTitle}>本段海拔剖面</Text>
+          <Text className={styles.cardMeta}>
+            {hasRealProfile ? `${minElev}–${maxElev} m` : '无高程数据'}
+          </Text>
         </View>
         <View className={styles.profile}>
           {profileBars.map((height, index) => (
             <View
               key={`${height}-${index}`}
-              className={classnames(styles.profileBar, index >= 6 && styles.profileBarRisk)}
+              className={classnames(
+                styles.profileBar,
+                (segment.road.tone === 'critical' || segment.road.tone === 'uncertain') &&
+                  styles.profileBarRisk
+              )}
               style={{ height: `${height}%` }}
             />
           ))}

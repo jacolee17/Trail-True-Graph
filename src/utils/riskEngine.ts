@@ -113,6 +113,7 @@ export const buildImportedReport = (route: ParsedRoute, analysis: RouteAnalysis)
     conclusion: '当前只能确认路线几何难度，不能确认路线真实存在或连续可通。',
     fixedDistanceSegments: segments,
     riskSegments: [...segments].sort((a, b) => b.priority - a.priority),
+    profilePoints: analysis.profilePoints,
     pointCount: route.points.length,
     generatedAt: Date.now()
   }

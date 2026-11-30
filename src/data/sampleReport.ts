@@ -81,6 +81,13 @@ export const sampleSegments: RouteSegment[] = [
   ])
 ]
 
+const sampleProfilePoints = [
+  [0, 1420], [1.7, 1780], [3.3, 1620], [5.3, 2190], [7.1, 1980],
+  [8.8, 2610], [10.4, 2320], [12.6, 2820], [14.6, 2390], [16.5, 2580],
+  [18.4, 1950], [20.4, 2290], [21.2, 2680], [22.6, 2890], [24.6, 1710],
+  [26.6, 2290], [28.6, 1880], [30.6, 2190], [32.6, 1810]
+].map(([distanceKm, elevationM]) => ({ distanceKm, elevationM }))
+
 export const sampleReport: RiskReport = {
   id: 'sample-aotai',
   routeName: '高山穿越示例路线',
@@ -98,6 +105,7 @@ export const sampleReport: RiskReport = {
   conclusion: '20–25 km 出现“无路且恶劣地形”叠加风险，不建议按原路线直接通过。',
   fixedDistanceSegments: sampleSegments,
   riskSegments: [...sampleSegments].sort((a, b) => b.priority - a.priority),
+  profilePoints: sampleProfilePoints,
   pointCount: 1842,
   generatedAt: Date.now()
 }

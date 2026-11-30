@@ -47,6 +47,11 @@ export interface RouteSegment {
   advice: string
 }
 
+export interface ProfilePoint {
+  distanceKm: number
+  elevationM?: number
+}
+
 export interface RiskReport {
   id: string
   routeName: string
@@ -64,6 +69,7 @@ export interface RiskReport {
   conclusion: string
   fixedDistanceSegments: RouteSegment[]
   riskSegments: RouteSegment[]
+  profilePoints?: ProfilePoint[]
   pointCount: number
   generatedAt: number
 }

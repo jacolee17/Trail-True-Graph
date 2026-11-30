@@ -52,12 +52,12 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: $spacing-md;
 }
 
 .reportIdentity {
   min-width: 0;
   flex: 1;
+  margin-right: $spacing-md;
 }
 
 .reportName,
@@ -99,7 +99,7 @@
 .axisGrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: $spacing-sm;
+  grid-gap: $spacing-sm;
   margin-top: $spacing-lg;
 }
 
@@ -170,7 +170,6 @@
 
 .logicRow {
   display: flex;
-  gap: $spacing-md;
   padding: $spacing-md 0;
   border-bottom: 1rpx solid $color-divider;
 
@@ -181,6 +180,7 @@
 
 .logicNumber {
   flex: 0 0 auto;
+  margin-right: $spacing-md;
   color: $color-primary-light;
   font-size: $font-size-xs;
   font-weight: $font-weight-bold;

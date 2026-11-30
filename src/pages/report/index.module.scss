@@ -2,7 +2,7 @@
 
 .page {
   min-height: 100vh;
-  padding: $spacing-lg $page-padding $spacing-xl;
+  padding: $spacing-lg $page-padding calc($spacing-xl + env(safe-area-inset-bottom));
   background: $color-bg-page;
 }
 
@@ -27,7 +27,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: $spacing-md;
 }
 
 .dataTag {
@@ -51,6 +50,7 @@
 
 .routeMeta {
   min-width: 0;
+  margin-left: $spacing-md;
   color: $color-text-tertiary;
   font-size: $font-size-xs;
   @include text-ellipsis;
@@ -72,6 +72,7 @@
 
 .overallIdentity {
   min-width: 0;
+  margin-right: $spacing-md;
 }
 
 .overallLabel,
@@ -99,7 +100,27 @@
 .overallScore {
   display: flex;
   align-items: baseline;
+  color: $color-risk-unknown;
+}
+
+.safe {
+  color: $color-success;
+}
+
+.caution {
+  color: $color-warning;
+}
+
+.uncertain {
+  color: $color-risk-high;
+}
+
+.critical {
   color: $color-error;
+}
+
+.unknown {
+  color: $color-risk-unknown;
 }
 
 .overallNumber {
@@ -115,7 +136,7 @@
 .metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: $spacing-sm;
+  grid-gap: $spacing-sm;
   margin-top: $spacing-lg;
   padding-top: $spacing-md;
   border-top: 1rpx solid $color-divider;
@@ -140,7 +161,7 @@
 .axisGrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: $spacing-sm;
+  grid-gap: $spacing-sm;
   margin-top: $spacing-md;
 }
 

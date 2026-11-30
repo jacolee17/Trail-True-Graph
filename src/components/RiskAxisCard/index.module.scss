@@ -9,7 +9,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: $spacing-xs;
 }
 
 .title {
@@ -18,6 +17,7 @@
 }
 
 .score {
+  margin-top: $spacing-xs;
   color: $color-text-primary;
   font-size: $font-size-xl;
   line-height: $line-height-tight;
@@ -25,6 +25,7 @@
 }
 
 .level {
+  margin-top: $spacing-xs;
   max-width: 100%;
   color: $color-text-secondary;
   font-size: 20rpx;

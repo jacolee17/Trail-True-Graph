@@ -22,6 +22,10 @@
     opacity: 0.88;
     transform: scale(0.98);
   }
+
+  &:last-child {
+    margin-right: 0;
+  }
 }
 
 .range,

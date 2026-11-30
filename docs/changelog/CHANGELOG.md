@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-11-29 — 微信小程序样式修复 & 移植可横滑海拔剖面 + 缩略导航 Minimap
+
+### 微信小程序 Bug 修复
+- **TabBar 图标转 PNG**：将 `src/assets/tabbar/*.svg` 渲染为 81×81 PNG 图标，并更新 [`src/app.config.ts`](../../src/app.config.ts) 以兼容微信小程序原生 `tabBar`。
+- **统一设计稿基准**：[`config/index.ts`](../../config/index.ts) `designWidth` 从 `375` 改为 `750`，与 750rpx 变量体系保持一致。
+- **兼容性与视觉修复**：全量移除 `flex + gap` 改为 `margin` / `grid-gap`；非 TabBar 页面增加 `env(safe-area-inset-bottom)` 安全区留白；修复报告页综合评分按风险等级动态配色；修复分段详情页 `dataStatus === 'available'` 误显示“部分评估”问题，并改为基于真实 `profilePoints` 渲染本段海拔柱状图。
+
+### 新增组件
+- **可横滑真实海拔剖面 + 缩略导航 Minimap**（[`src/components/ElevationProfileWorkbench/`](../../src/components/ElevationProfileWorkbench/index.tsx)）：使用 Taro `ScrollView` + `Canvas 2D` 实现，支持按分段风险着色、点选分段联动摘要卡与跳转分段详情、上方滑动与下方 Minimap 视口框双向联动（同时兼容 `weapp` 与 `h5`）。
+
+---
+
 ## 2026-11-29 — 新增 AGY 网关与 Google Gemini 测试模型选项
 
 ### 新增功能

@@ -1,8 +1,9 @@
-import type { ParsedRoute, RoutePoint, SegmentMetrics } from '@/types/route'
+import type { ParsedRoute, ProfilePoint, RoutePoint, SegmentMetrics } from '@/types/route'
 
 const EARTH_RADIUS_M = 6371000
 const ELEVATION_NOISE_M = 3
 const MIN_SLOPE_DISTANCE_M = 8
+const MAX_PROFILE_POINTS = 180
 
 const toRadians = (degrees: number): number => (degrees * Math.PI) / 180
 
@@ -23,8 +24,30 @@ const filteredElevationDelta = (a: RoutePoint, b: RoutePoint): number | undefine
   return Math.abs(delta) >= ELEVATION_NOISE_M ? delta : 0
 }
 
+const downsampleProfile = (points: RoutePoint[], maxCount = MAX_PROFILE_POINTS): ProfilePoint[] => {
+  if (!points.length) return []
+  if (points.length <= maxCount) {
+    return points.map((pt) => ({
+      distanceKm: Number((pt.cumulativeDistanceM / 1000).toFixed(3)),
+      elevationM: pt.elevation === undefined ? undefined : Math.round(pt.elevation)
+    }))
+  }
+  const step = (points.length - 1) / (maxCount - 1)
+  const sampled: ProfilePoint[] = []
+  for (let i = 0; i < maxCount; i += 1) {
+    const idx = i === maxCount - 1 ? points.length - 1 : Math.round(i * step)
+    const pt = points[idx]
+    sampled.push({
+      distanceKm: Number((pt.cumulativeDistanceM / 1000).toFixed(3)),
+      elevationM: pt.elevation === undefined ? undefined : Math.round(pt.elevation)
+    })
+  }
+  return sampled
+}
+
 export interface RouteAnalysis {
   points: RoutePoint[]
+  profilePoints: ProfilePoint[]
   distanceKm: number
   ascentM?: number
   descentM?: number
@@ -65,6 +88,7 @@ export const analyzeRoute = (route: ParsedRoute): RouteAnalysis => {
 
   const result: RouteAnalysis = {
     points,
+    profilePoints: downsampleProfile(points),
     distanceKm: totalKm,
     ascentM: hasElevation ? Math.round(ascentM) : undefined,
     descentM: hasElevation ? Math.round(descentM) : undefined,

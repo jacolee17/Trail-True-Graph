@@ -1,0 +1,211 @@
+@use '@/styles/variables.scss' as *;
+
+.workbench {
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: $spacing-sm;
+}
+
+.title {
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
+.meta {
+  margin-left: $spacing-sm;
+  color: $color-text-tertiary;
+  font-size: 20rpx;
+  @include text-ellipsis;
+}
+
+.viewport {
+  width: 100%;
+  border: 1rpx solid $color-divider;
+  border-radius: $radius-lg;
+  background: #fbfcfa;
+  overflow: hidden;
+}
+
+.scroll {
+  width: 100%;
+}
+
+.track {
+  position: relative;
+  padding-bottom: 36rpx;
+}
+
+.mainCanvas {
+  display: block;
+}
+
+.hitZone {
+  position: absolute;
+  top: 0;
+  bottom: 36rpx;
+  z-index: 2;
+}
+
+.hitZoneActive {
+  border-bottom: 4rpx solid $color-primary;
+}
+
+.axis {
+  position: relative;
+  height: 36rpx;
+}
+
+.axisTick {
+  position: absolute;
+  top: 6rpx;
+  transform: translateX(-50%);
+  color: $color-text-tertiary;
+  font-size: 18rpx;
+  white-space: nowrap;
+}
+
+.axisTickStart {
+  transform: none;
+}
+
+.axisTickEnd {
+  transform: translateX(-100%);
+}
+
+.minimap {
+  position: relative;
+  height: 44px;
+  margin-top: $spacing-sm;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.miniCanvas {
+  width: 100%;
+  height: 44px;
+  display: block;
+}
+
+.minimapWindow {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border: 2px solid $color-primary;
+  border-radius: 6px;
+  background: rgba(40, 72, 61, 0.12);
+  pointer-events: none;
+}
+
+.selectedPanel {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  background: $color-bg-hover;
+}
+
+.selectedHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.selectedMeta {
+  display: flex;
+  align-items: center;
+}
+
+.selectedRange {
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.selectedBadge {
+  margin-left: $spacing-xs;
+  padding: 4rpx 12rpx;
+  border-radius: $radius-round;
+  font-size: 18rpx;
+  white-space: nowrap;
+}
+
+.safe {
+  color: $color-success;
+  background: rgba(79, 142, 109, 0.12);
+}
+
+.caution {
+  color: #82530d;
+  background: $color-bg-warm;
+}
+
+.uncertain {
+  color: $color-risk-high;
+  background: rgba(214, 106, 67, 0.12);
+}
+
+.critical {
+  color: $color-error;
+  background: rgba(184, 66, 53, 0.12);
+}
+
+.unknown {
+  color: $color-risk-unknown;
+  background: rgba(111, 98, 93, 0.12);
+}
+
+.selectedLink {
+  color: $color-primary;
+  font-size: 20rpx;
+  font-weight: $font-weight-medium;
+  white-space: nowrap;
+}
+
+.selectedSummary {
+  display: block;
+  margin-top: $spacing-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+}
+
+.selectedMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-gap: $spacing-xs;
+  margin-top: $spacing-sm;
+  padding-top: $spacing-sm;
+  border-top: 1rpx solid $color-border;
+}
+
+.selectedMetricItem {
+  min-width: 0;
+}
+
+.selectedMetricLabel,
+.selectedMetricVal {
+  display: block;
+}
+
+.selectedMetricLabel {
+  color: $color-text-tertiary;
+  font-size: 18rpx;
+}
+
+.selectedMetricVal {
+  margin-top: 4rpx;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}

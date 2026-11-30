@@ -2,7 +2,7 @@
 
 .page {
   min-height: 100vh;
-  padding: $spacing-xl $page-padding;
+  padding: $spacing-xl $page-padding calc($spacing-xl + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #e8eee9 0%, $color-bg-page 520rpx);
 }
 
@@ -65,7 +65,6 @@
   min-height: 96rpx;
   display: flex;
   align-items: center;
-  gap: $spacing-md;
   border-bottom: 1rpx solid $color-divider;
 
   &:last-child {
@@ -78,6 +77,7 @@
   width: 48rpx;
   height: 48rpx;
   flex: 0 0 48rpx;
+  margin-right: $spacing-md;
   border-radius: $radius-round;
   @include flex-center;
 }
@@ -119,6 +119,7 @@
 
 .stepState {
   flex: 0 0 auto;
+  margin-left: $spacing-md;
   color: $color-primary-light;
   font-size: 20rpx;
 }
