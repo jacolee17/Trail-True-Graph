@@ -152,22 +152,22 @@ $type-md: 38rpx;
 
 .safe {
   color: $color-success;
-  background: rgba(79, 142, 109, 0.12);
+  background: rgba(77, 125, 102, 0.11);
 }
 
 .caution {
-  color: #82530d;
-  background: $color-bg-warm;
+  color: #826227;
+  background: rgba(181, 139, 60, 0.12);
 }
 
 .uncertain {
   color: $color-risk-high;
-  background: rgba(214, 106, 67, 0.12);
+  background: rgba(188, 108, 77, 0.12);
 }
 
 .critical {
   color: $color-error;
-  background: rgba(184, 66, 53, 0.12);
+  background: rgba(166, 75, 66, 0.11);
 }
 
 .unknown {

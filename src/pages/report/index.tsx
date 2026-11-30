@@ -124,7 +124,9 @@ const ReportPage: React.FC = () => {
                     <View className={styles.recordCopy}>
                       <Text className={styles.recordTitle}>{item.summary}</Text>
                       <Text className={styles.recordMeta}>
-                        {item.segmentLabel} · {item.source || '来源未提供'}
+                        {item.source && item.source !== '结构化示例'
+                          ? `${item.segmentLabel} · ${item.source}`
+                          : item.segmentLabel}
                       </Text>
                     </View>
                   </View>

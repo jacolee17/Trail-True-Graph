@@ -14,27 +14,27 @@ interface ElevationProfileWorkbenchProps {
 }
 
 const TONE_COLOR: Record<RiskTone, string> = {
-  safe: '#4f8e6d',
-  caution: '#d9a12e',
-  uncertain: '#d66a43',
-  critical: '#b84235',
-  unknown: '#6f625d'
+  safe: '#4d7d66',
+  caution: '#b58b3c',
+  uncertain: '#bc6c4d',
+  critical: '#a64b42',
+  unknown: '#6d726e'
 }
 
 const TONE_BG: Record<RiskTone, string> = {
-  safe: 'rgba(79, 142, 109, 0.09)',
-  caution: 'rgba(217, 161, 46, 0.11)',
-  uncertain: 'rgba(214, 106, 67, 0.11)',
-  critical: 'rgba(184, 66, 53, 0.14)',
-  unknown: 'rgba(111, 98, 93, 0.09)'
+  safe: 'rgba(77, 125, 102, 0.08)',
+  caution: 'rgba(181, 139, 60, 0.09)',
+  uncertain: 'rgba(188, 108, 77, 0.10)',
+  critical: 'rgba(166, 75, 66, 0.12)',
+  unknown: 'rgba(109, 114, 110, 0.08)'
 }
 
 const TONE_BG_ACTIVE: Record<RiskTone, string> = {
-  safe: 'rgba(79, 142, 109, 0.20)',
-  caution: 'rgba(217, 161, 46, 0.22)',
-  uncertain: 'rgba(214, 106, 67, 0.22)',
-  critical: 'rgba(184, 66, 53, 0.24)',
-  unknown: 'rgba(111, 98, 93, 0.18)'
+  safe: 'rgba(77, 125, 102, 0.17)',
+  caution: 'rgba(181, 139, 60, 0.19)',
+  uncertain: 'rgba(188, 108, 77, 0.20)',
+  critical: 'rgba(166, 75, 66, 0.22)',
+  unknown: 'rgba(109, 114, 110, 0.16)'
 }
 
 const TRACK_PAD_X = 20
@@ -615,9 +615,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                   />
                   <View className={styles.evidenceBody}>
                     <Text className={styles.evidenceSummary}>{item.summary}</Text>
-                    <Text className={styles.evidenceSource}>
-                      {item.source ?? '来源未提供'}
-                    </Text>
+                    {item.source && item.source !== '结构化示例' && (
+                      <Text className={styles.evidenceSource}>{item.source}</Text>
+                    )}
                   </View>
                 </View>
               ))
