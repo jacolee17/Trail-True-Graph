@@ -600,8 +600,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           className={styles.detailCard}
           style={{ borderTopColor: activeColor }}
         >
-          <View className={styles.detailHead}>
-            <Text className={styles.detailRange}>{selectedSegment.label}</Text>
+          <Text className={styles.detailRange}>{selectedSegment.label}</Text>
+          <View className={styles.detailBadgeWrap}>
             <Text className={classnames(styles.detailBadge, styles[selectedSegment.road.tone])}>
               {selectedSegment.road.level}
             </Text>

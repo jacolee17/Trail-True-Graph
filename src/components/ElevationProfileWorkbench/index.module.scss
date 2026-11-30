@@ -129,22 +129,21 @@ $type-md: 38rpx;
   box-shadow: $shadow-card;
 }
 
-.detailHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .detailRange {
+  display: block;
   color: $color-text-primary;
   font-size: $type-md;
   font-weight: $font-weight-semibold;
 }
 
+.detailBadgeWrap {
+  margin: $spacing-md 0;
+}
+
 .detailBadge {
-  margin-left: $spacing-sm;
-  padding: 6rpx 20rpx;
-  border-radius: $radius-round;
+  display: inline-block;
+  padding: 12rpx 22rpx;
+  border-radius: $radius-md;
   font-size: $type-md;
   font-weight: $font-weight-semibold;
   line-height: 1.2;
