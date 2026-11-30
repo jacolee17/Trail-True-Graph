@@ -143,10 +143,11 @@ $type-md: 38rpx;
 
 .detailBadge {
   margin-left: $spacing-sm;
-  padding: 6rpx 16rpx;
+  padding: 6rpx 20rpx;
   border-radius: $radius-round;
-  font-size: $type-sm;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
@@ -183,50 +184,18 @@ $type-md: 38rpx;
   line-height: $line-height-loose;
 }
 
-.metricGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-gap: $spacing-sm;
-  margin-top: $spacing-md;
-}
-
-.metricTile {
-  min-width: 0;
-  padding: $spacing-sm $spacing-md;
-  border-radius: $radius-md;
-  background: $color-bg-hover;
-}
-
-.metricLabel,
-.metricValue {
+.inlineMetrics {
   display: block;
-}
-
-.metricLabel {
+  margin-top: $spacing-sm;
   color: $color-text-tertiary;
   font-size: $type-sm;
-}
-
-.metricValue {
-  margin-top: 6rpx;
-  color: $color-text-primary;
-  font-size: $type-md;
-  font-weight: $font-weight-semibold;
-  line-height: 1.2;
+  line-height: 1.5;
 }
 
 .evidenceSection {
-  margin-top: $spacing-lg;
-  padding-top: $spacing-md;
+  margin-top: $spacing-md;
+  padding-top: $spacing-sm;
   border-top: 1rpx solid $color-divider;
-}
-
-.evidenceTitle {
-  display: block;
-  margin-bottom: $spacing-xs;
-  color: $color-text-primary;
-  font-size: $type-md;
-  font-weight: $font-weight-semibold;
 }
 
 .evidenceRow {

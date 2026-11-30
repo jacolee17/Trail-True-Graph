@@ -103,6 +103,55 @@ const resolveCanvasContext = (
     })
 }
 
+const mergeSegmentsByRisk = (segments: RouteSegment[]): RouteSegment[] => {
+  if (!segments.length) return []
+  const merged: RouteSegment[] = []
+  segments.forEach((seg) => {
+    const prev = merged[merged.length - 1]
+    if (prev && prev.road.tone === seg.road.tone) {
+      const seen = new Set(prev.evidence.map((e) => e.summary))
+      const combinedEvidence = [...prev.evidence]
+      seg.evidence.forEach((ev) => {
+        if (!seen.has(ev.summary)) {
+          seen.add(ev.summary)
+          combinedEvidence.push(ev)
+        }
+      })
+      const startKm = prev.startKm
+      const endKm = seg.endKm
+      const maxSlope =
+        prev.maxSlopePercent !== undefined && seg.maxSlopePercent !== undefined
+          ? Math.max(prev.maxSlopePercent, seg.maxSlopePercent)
+          : (prev.maxSlopePercent ?? seg.maxSlopePercent)
+      const ascentM =
+        prev.ascentM !== undefined || seg.ascentM !== undefined
+          ? (prev.ascentM ?? 0) + (seg.ascentM ?? 0)
+          : undefined
+      const descentM =
+        prev.descentM !== undefined || seg.descentM !== undefined
+          ? (prev.descentM ?? 0) + (seg.descentM ?? 0)
+          : undefined
+      merged[merged.length - 1] = {
+        ...prev,
+        id: prev.id,
+        startKm,
+        endKm,
+        label: `${Number(startKm.toFixed(1))}–${Number(endKm.toFixed(1))} km`,
+        ascentM,
+        descentM,
+        maxSlopePercent: maxSlope,
+        road: seg.priority >= prev.priority ? seg.road : prev.road,
+        conclusion: seg.priority >= prev.priority ? seg.conclusion : prev.conclusion,
+        evidence: combinedEvidence,
+        priority: Math.max(prev.priority, seg.priority)
+      }
+      return
+    }
+    merged.push({ ...seg, evidence: [...seg.evidence] })
+  })
+  return merged
+}
+
 const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   distanceKm,
   segments,
@@ -110,10 +159,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   selectedSegmentId,
   onSelectSegment
 }) => {
+  const riskZones = useMemo(() => mergeSegmentsByRisk(segments), [segments])
+
   const totalKm = useMemo(() => {
-    const segMax = segments.reduce((max, seg) => Math.max(max, seg.endKm), 0)
+    const segMax = riskZones.reduce((max, seg) => Math.max(max, seg.endKm), 0)
     return Math.max(0.1, distanceKm || segMax || 1)
-  }, [distanceKm, segments])
+  }, [distanceKm, riskZones])
 
   const trackWidth = useMemo(() => {
     return Math.max(760, Math.min(1320, Math.round(totalKm * 24 + TRACK_PAD_X * 2)))
@@ -157,19 +208,27 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   const viewportId = `${instanceId}-vp`
   const minimapId = `${instanceId}-mm`
 
-  const selectedSegment = useMemo(
-    () => segments.find((seg) => seg.id === selectedSegmentId) || segments[0],
-    [segments, selectedSegmentId]
-  )
+  const selectedSegment = useMemo(() => {
+    const direct = riskZones.find((seg) => seg.id === selectedSegmentId)
+    if (direct) return direct
+    const rawSeg = segments.find((seg) => seg.id === selectedSegmentId)
+    if (rawSeg) {
+      const containing = riskZones.find(
+        (zone) => rawSeg.startKm >= zone.startKm && rawSeg.endKm <= zone.endKm
+      )
+      if (containing) return containing
+    }
+    return riskZones[0]
+  }, [riskZones, segments, selectedSegmentId])
 
   const segmentToneAtKm = useCallback(
     (km: number): RiskTone => {
       const hit =
-        segments.find((seg) => km >= seg.startKm && km <= seg.endKm) ||
-        segments[segments.length - 1]
+        riskZones.find((seg) => km >= seg.startKm && km <= seg.endKm) ||
+        riskZones[riskZones.length - 1]
       return hit?.road.tone || 'unknown'
     },
-    [segments]
+    [riskZones]
   )
 
   const updateWindowRatio = useCallback(
@@ -218,8 +277,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
       const baseLineY = height - padBottom
 
-      // 1. Segment risk tint bands + dashed boundary guides
-      segments.forEach((seg) => {
+      // 1. Risk-zone tint bands + dashed boundary guides
+      riskZones.forEach((seg) => {
         const x1 = xOf(seg.startKm)
         const x2 = xOf(seg.endKm)
         const active = seg.id === selectedSegment?.id
@@ -233,7 +292,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
         if (seg.startKm > 0) {
           ctx.save()
-          ctx.strokeStyle = 'rgba(29, 41, 36, 0.10)'
+          ctx.strokeStyle = 'rgba(29, 41, 36, 0.14)'
           ctx.lineWidth = 1
           ctx.setLineDash([3, 3])
           ctx.beginPath()
@@ -276,7 +335,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         ctx.stroke()
       }
 
-      // 4. Baseline + tick marks aligned with axis labels below
+      // 4. Baseline + tick marks aligned with risk-zone axis labels below
       ctx.strokeStyle = 'rgba(29, 41, 36, 0.16)'
       ctx.lineWidth = 1
       ctx.beginPath()
@@ -284,7 +343,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       ctx.lineTo(width - TRACK_PAD_X, baseLineY)
       ctx.stroke()
 
-      const tickKms = [0, ...segments.map((s) => s.endKm)]
+      const tickKms = [0, ...riskZones.map((s) => s.endKm)]
       tickKms.forEach((km) => {
         const tx = xOf(km)
         ctx.beginPath()
@@ -316,8 +375,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     elevationBounds.span,
     hasElevation,
     mainCanvasId,
+    riskZones,
     segmentToneAtKm,
-    segments,
     selectedSegment?.id,
     totalKm,
     trackWidth,
@@ -432,7 +491,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     const ticks: { km: number; left: number; label: string }[] = [
       { km: 0, left: TRACK_PAD_X, label: '0 km' }
     ]
-    segments.forEach((seg) => {
+    riskZones.forEach((seg) => {
       ticks.push({
         km: seg.endKm,
         left: TRACK_PAD_X + (Math.min(totalKm, seg.endKm) / totalKm) * plotW,
@@ -440,9 +499,17 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       })
     })
     return ticks
-  }, [plotW, segments, totalKm])
+  }, [plotW, riskZones, totalKm])
 
   const activeColor = selectedSegment ? TONE_COLOR[selectedSegment.road.tone] : '#6f625d'
+
+  const metricLine = selectedSegment
+    ? [
+        `最大坡度 ${selectedSegment.maxSlopePercent === undefined ? '未知' : `${selectedSegment.maxSlopePercent}%`}`,
+        `爬升 ${selectedSegment.ascentM === undefined ? '未知' : `${selectedSegment.ascentM} m`}`,
+        `下降 ${selectedSegment.descentM === undefined ? '未知' : `${selectedSegment.descentM} m`}`
+      ].join(' · ')
+    : ''
 
   return (
     <View className={styles.workbench}>
@@ -465,7 +532,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                   className={styles.mainCanvas}
                   style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
                 />
-                {segments.map((seg) => {
+                {riskZones.map((seg) => {
                   const segLeft = TRACK_PAD_X + (seg.startKm / totalKm) * plotW
                   const segW = Math.max(16, ((seg.endKm - seg.startKm) / totalKm) * plotW)
                   const active = seg.id === selectedSegment?.id
@@ -541,34 +608,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           </View>
 
           <Text className={styles.detailConclusion}>{selectedSegment.conclusion}</Text>
-
-          <View className={styles.metricGrid}>
-            <View className={styles.metricTile}>
-              <Text className={styles.metricLabel}>最大坡度</Text>
-              <Text className={styles.metricValue}>
-                {selectedSegment.maxSlopePercent === undefined
-                  ? '未知'
-                  : `${selectedSegment.maxSlopePercent}%`}
-              </Text>
-            </View>
-            <View className={styles.metricTile}>
-              <Text className={styles.metricLabel}>路段爬升</Text>
-              <Text className={styles.metricValue}>
-                {selectedSegment.ascentM === undefined ? '未知' : `${selectedSegment.ascentM} m`}
-              </Text>
-            </View>
-            <View className={styles.metricTile}>
-              <Text className={styles.metricLabel}>路段下降</Text>
-              <Text className={styles.metricValue}>
-                {selectedSegment.descentM === undefined
-                  ? '未知'
-                  : `${selectedSegment.descentM} m`}
-              </Text>
-            </View>
-          </View>
+          <Text className={styles.inlineMetrics}>{metricLine}</Text>
 
           <View className={styles.evidenceSection}>
-            <Text className={styles.evidenceTitle}>证据库</Text>
             {selectedSegment.evidence.length > 0 ? (
               selectedSegment.evidence.map((item) => (
                 <View key={item.id} className={styles.evidenceRow}>
