@@ -492,6 +492,16 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       ].join(' · ')
     : ''
 
+  const padTop = 18
+  const curveBottomPad = 10
+  const plotH = Math.max(1, MAIN_HEIGHT - padTop - curveBottomPad)
+  const dotYOf = (elev: number) =>
+    hasElevation
+      ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
+      : padTop + plotH * 0.55
+  const startDotY = Number(dotYOf(validPoints[0].elevationM).toFixed(2))
+  const finishDotY = Number(dotYOf(validPoints[validPoints.length - 1].elevationM).toFixed(2))
+
   return (
     <View className={styles.workbench}>
       <View className={styles.profileCard}>
@@ -537,11 +547,11 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
               </View>
               <View
                 className={classnames(styles.endpointDot, styles.endpointStart)}
-                style={{ left: `${TRACK_PAD_X}px`, top: `${MAIN_HEIGHT}px` }}
+                style={{ left: `${TRACK_PAD_X}px`, top: `${startDotY}px` }}
               />
               <View
                 className={classnames(styles.endpointDot, styles.endpointFinish)}
-                style={{ left: `${trackWidth - TRACK_PAD_X}px`, top: `${MAIN_HEIGHT}px` }}
+                style={{ left: `${trackWidth - TRACK_PAD_X}px`, top: `${finishDotY}px` }}
               />
               <View className={styles.axis}>
                 {boundaryTicks.map((tick, index) => (
