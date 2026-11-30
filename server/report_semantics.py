@@ -20,6 +20,7 @@ TEXT_RISK_LABEL = {
 }
 
 EDITORIAL_PRIORITY = {
+    "unknown": "unknown",
     "low": "normal",
     "moderate": "elevated",
     "high": "high",
@@ -27,6 +28,7 @@ EDITORIAL_PRIORITY = {
 }
 
 EDITORIAL_LABEL = {
+    "unknown": "风险待定",
     "low": "较低风险",
     "moderate": "中等风险",
     "high": "高风险",
@@ -40,22 +42,27 @@ def _format_km(value) -> str:
 
 
 def terrain_focus(terrain: Dict) -> Dict:
+    mean = terrain.get("grade_abs_mean_percent") or 0
     p95 = terrain.get("grade_abs_p95_percent") or 0
-    max_slope = terrain.get("max_slope_percent") or 0
     spans = terrain.get("continuous_steep_m") or {}
     continuous_20 = spans.get("20", 0) or 0
     continuous_15 = spans.get("15", 0) or 0
-    if p95 >= 30 or continuous_20 >= 500:
+    if (
+        terrain.get("grade_abs_mean_percent") is None
+        and terrain.get("grade_abs_p95_percent") is None
+    ) or terrain.get("elevation_coverage_ratio", 1) < 0.999999:
+        level = "unknown"
+    elif p95 >= 30 or continuous_20 >= 500:
         level = "high"
     elif p95 >= 20 or continuous_15 >= 500:
         level = "notable"
     else:
         level = "normal"
     facts: List[str] = []
+    if mean:
+        facts.append("平均坡度{}%".format(mean))
     if p95:
         facts.append("P95坡度{}%".format(p95))
-    if max_slope:
-        facts.append("100米窗口最大坡度{}%".format(max_slope))
     if continuous_20:
         facts.append("连续≥20%约{}米".format(continuous_20))
     return {"level": level, "facts": facts}
@@ -65,8 +72,8 @@ def _terrain_rank(segment: Dict):
     terrain = segment.get("terrain", {})
     focus = segment.get("terrain_focus") or terrain_focus(terrain)
     return (
-        {"normal": 0, "notable": 1, "high": 2}.get(focus["level"], 0),
-        terrain.get("max_slope_percent") or 0,
+        {"unknown": -1, "normal": 0, "notable": 1, "high": 2}.get(focus["level"], 0),
+        terrain.get("grade_abs_mean_percent") or 0,
         terrain.get("grade_abs_p95_percent") or 0,
         terrain.get("ascent_m") or 0,
     )
@@ -278,6 +285,13 @@ def apply_web_text_segment_inference(report: Dict) -> Dict:
 def apply_editorial_risk(report: Dict) -> Dict:
     editorial = report.get("editorial_risk") or {}
     if editorial.get("status") != "completed":
+        if editorial.get("status") in {"not_available", "failed", "needs_reanalysis"}:
+            for segment in report.get("segments", []):
+                segment.pop("editorial_risk", None)
+            report.setdefault("overall", {}).update(
+                conclusion=editorial.get("conclusion") or "综合风险待定",
+                summary=editorial.get("summary") or "轨迹与地形事实仍可查看。",
+            )
         return report
     segment_map = {
         item.get("id"): item
@@ -317,6 +331,10 @@ def apply_editorial_risk(report: Dict) -> Dict:
             "method",
             "editorial_inference",
         )
+    else:
+        overall["conclusion"] = editorial.get("conclusion") or "综合风险待定"
+        overall["summary"] = editorial.get("summary") or "部分数据缺失，不能给出完整风险评分。"
+        overall.pop("editorial_scores", None)
     if applied:
         focus = max(
             applied,

@@ -191,6 +191,7 @@ def apply_library_matches(report: Dict, result: Dict) -> Dict:
     known = {
         (item.get("source", {}).get("track_id"), item.get("segment_id"))
         for item in evidence
+        if item.get("status") == "admitted"
     }
     matched_dates = []
     for match in result["matches"]:
@@ -252,6 +253,7 @@ def apply_library_matches(report: Dict, result: Dict) -> Dict:
             item
             for item in evidence
             if item["segment_id"] == segment["id"]
+            and item.get("status") == "admitted"
             and item["overlap"].get("method", "").startswith("backend_geometry")
         ]
         track_ids = {
@@ -267,14 +269,17 @@ def apply_library_matches(report: Dict, result: Dict) -> Dict:
             item["source"].get("track_id") or item["source"].get("entity_id")
             for item in items
             if item["overlap"].get("continuous")
-            or item["overlap"].get("coverage_ratio", 0) >= CONTINUOUS_RATIO
         }
-        if len(continuous_ids) >= 2 and recent_ids:
+        if len(continuous_ids) >= 2 and continuous_ids & recent_ids:
             status = "confirmed_traversed"
         elif track_ids:
             status = "partially_supported"
         else:
-            status = segment.get("route_status", "insufficient_evidence")
+            status = (
+                "possible_no_route"
+                if segment.get("route_status") == "possible_no_route"
+                else "insufficient_evidence"
+            )
         latest = max(
             (
                 item["activity"]["date"]
@@ -332,11 +337,7 @@ def apply_library_matches(report: Dict, result: Dict) -> Dict:
     }
     evidence_summary["admitted_count"] = len(admitted_ids)
     evidence_summary["recent_count"] = len(recent_ids)
-    evidence_summary["candidate_count"] = max(
-        evidence_summary.get("candidate_count", 0),
-        len(admitted_ids),
-        evidence_summary.get("clue_count", 0),
-    )
+    # Search candidates count web pages, not privately imported tracks.
     report["route_library"] = {
         "track_count": result["library_track_count"],
         "matched_track_count": result["matched_track_count"],

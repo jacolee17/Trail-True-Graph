@@ -10,11 +10,13 @@ import socket
 import ssl
 import urllib.error
 import urllib.request
+from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
 
 try:
+    from responses_stream import IncompleteResponseError, read_response_stream
     from editorial_scoring import calibrate_editorial_risk
     from report_semantics import refresh_report_semantics
     from place_node_mapper import (
@@ -22,10 +24,11 @@ try:
         normalize_place_node_mapping,
     )
     from route_engine import RoutePoint, parse_route_geometry
-    from search_cache import merge_candidates
+    from search_cache import canonical_source_url, merge_candidates
     from similarity_engine import match_segment
     from web_page_extractor import PublicPageExtractor, parse_page
 except ModuleNotFoundError:
+    from .responses_stream import IncompleteResponseError, read_response_stream
     from .editorial_scoring import calibrate_editorial_risk
     from .report_semantics import refresh_report_semantics
     from .place_node_mapper import (
@@ -33,7 +36,7 @@ except ModuleNotFoundError:
         normalize_place_node_mapping,
     )
     from .route_engine import RoutePoint, parse_route_geometry
-    from .search_cache import merge_candidates
+    from .search_cache import canonical_source_url, merge_candidates
     from .similarity_engine import match_segment
     from .web_page_extractor import PublicPageExtractor, parse_page
 
@@ -41,6 +44,8 @@ DEFAULT_ENDPOINT = "https://api.deepseek.com/responses"
 DEFAULT_MODEL = "deepseek-v4-pro"
 DEFAULT_TEXT_RISK_MODEL = "deepseek-v4-flash"
 DEFAULT_ARK_ENDPOINT = "https://ark.cn-beijing.volces.com/api/v3/responses"
+DEFAULT_ARK_DEEPSEEK_MODEL = "deepseek-v4-pro-ga-260813"
+DEFAULT_ARK_FLASH_MODEL = "deepseek-v4-1-flash-260910"
 DEFAULT_DOUBAO_MODEL = "doubao-seed-2-1-pro-260628"
 MAX_EVIDENCE_ITEMS = 24
 MAX_WEB_TEXT_SOURCES = 8
@@ -549,6 +554,7 @@ def _mapping_sources(page_results: List[Dict]) -> List[Dict]:
                     if verified
                     else "search_excerpt"
                 ),
+                "content_hash": page.get("content_hash") if verified else None,
                 "page_text": facts,
             }
         )
@@ -596,6 +602,8 @@ def _place_node_mapping_prompt(sources: List[Dict], report: Dict) -> str:
 9. 同一节点不得同时放入彼此分离的目标区间；无法确定唯一连续区间时降低置信度
    或不映射。
 10. 输出中文 JSON，不联网，不提供建议。
+11. 搜索摘录和区域描述只能作为弱旁证；活动招募不等于已经成行的通过记录。
+    高置信度需要共享节点的目标里程依据，不得仅凭来源总里程推断位置。
 """.format(
         target=json.dumps(_target_segment_context(report), ensure_ascii=False),
         sources=json.dumps(sources, ensure_ascii=False),
@@ -640,6 +648,14 @@ def _web_text_risk_prompt(sources: List[Dict], report: Dict) -> str:
     ).strip()
 
 
+def _editorial_terrain(terrain: Dict) -> Dict:
+    return {
+        key: value
+        for key, value in (terrain or {}).items()
+        if key != "max_slope_percent"
+    }
+
+
 def _editorial_risk_prompt(report: Dict) -> str:
     route = report.get("route", {})
     mapping = report.get("place_node_mapping") or empty_place_node_mapping(
@@ -654,13 +670,15 @@ def _editorial_risk_prompt(report: Dict) -> str:
             "raw_ascent_m": route.get("raw_ascent_m"),
             "raw_descent_m": route.get("raw_descent_m"),
         },
-        "terrain_summary": report.get("terrain_summary", {}),
+        "terrain_summary": _editorial_terrain(
+            report.get("terrain_summary", {}),
+        ),
         "segments": [
             {
                 "segment_id": item.get("id"),
                 "start_km": item.get("start_km"),
                 "end_km": item.get("end_km"),
-                "terrain": item.get("terrain", {}),
+                "terrain": _editorial_terrain(item.get("terrain", {})),
                 "route_status": item.get(
                     "route_status",
                     "insufficient_evidence",
@@ -699,9 +717,12 @@ def _editorial_risk_prompt(report: Dict) -> str:
 - peripheral 通常对应 moderate 路况不确定性；连续性缺失且地形恶劣时可为 high。
 - weak 或 none 可对应 high 路况不确定性，但仍不能表述为已经证明没路。
 - 地形分只依据输入坡度与连续陡坡。
+- grade_abs_mean_percent 是100米中心窗口坡度绝对值的样本均值。
+  elevation_coverage_ratio 小于1或指标为null时，地形/体能证据不完整；
+  不得将缺测解释为平缓或低风险。后台会将相应轴标为unknown。
 - 体能分只依据距离、累计升降及后程反复爬升。
 - 综合分不是简单平均，应突出“证据不足 + 恶劣地形”的叠加段。
-- 校准范例：约48km、累计爬升约2400m、P95约33%、最大坡度约68%，
+- 校准范例：约48km、累计爬升约2400m、平均绝对坡度约12%、P95约33%，
   核心区有多条网页路线旁证但中后段目标线不闭环，可对应路况约7.5、
   地形约8.5、体能约8.5、综合约8.2。该范例只用于校准尺度，实际分数
   仍须依据本次输入。
@@ -884,6 +905,7 @@ class DeepSeekClient:
                     "schema": _json_schema(),
                 }
             },
+            **self._thinking_fields(),
         }
         try:
             response = self._request(payload)
@@ -949,6 +971,7 @@ class DeepSeekClient:
                 "tool_choice": "none",
                 "max_output_tokens": 12000,
                 "text": payload["text"],
+                **self._thinking_fields(low=True),
             }
             # #region debug-point C:synthesis-retry
             _debug_event(
@@ -1034,6 +1057,7 @@ class DeepSeekClient:
                     "tool_choice": "none",
                     "max_output_tokens": 12000,
                     "text": retry_payload["text"],
+                    **self._thinking_fields(low=True),
                 }
                 retry_response = self._request(retry_synthesis)
                 retry_text = _extract_output_text(retry_response)
@@ -1355,13 +1379,24 @@ class DeepSeekClient:
             timeout=max(120, self.request_timeout),
         )
         output_text = _extract_output_text(response)
-        if not output_text.strip():
+        try:
+            model_result = _parse_json_text(output_text)
+            if not isinstance(model_result.get("nodes"), list) or not isinstance(model_result.get("source_routes"), list):
+                raise ValueError("地名映射 JSON 缺少节点或来源数组")
+        except ValueError as parse_error:
+            if event_callback:
+                event_callback("place_mapping", "地名映射格式校验失败，重试一次", {
+                    "error_type": type(parse_error).__name__,
+                    "response_status": response.get("status"),
+                    "output_chars": len(output_text),
+                })
             synthesis = {
                 "model": self.text_risk_model,
                 "input": payload["input"]
-                + "\n\n请只返回 trail_place_node_mapping JSON。",
+                + "\n\n上一轮结果未通过JSON校验。请仅返回完整的 trail_place_node_mapping JSON；"
+                "节点最多12个，每条basis不超过80字，保留全部来源，禁止截断JSON。",
                 "tool_choice": "none",
-                "max_output_tokens": 12000,
+                "max_output_tokens": 16000,
                 "text": payload["text"],
                 **self._thinking_fields(low=True),
             }
@@ -1370,7 +1405,9 @@ class DeepSeekClient:
                 timeout=max(120, self.request_timeout),
             )
             output_text = _extract_output_text(response)
-        model_result = _parse_json_text(output_text)
+            model_result = _parse_json_text(output_text)
+            if not isinstance(model_result.get("nodes"), list) or not isinstance(model_result.get("source_routes"), list):
+                raise ValueError("地名映射 JSON 缺少节点或来源数组")
         result = normalize_place_node_mapping(
             report,
             model_result,
@@ -1406,6 +1443,18 @@ class DeepSeekClient:
         mapping = report.get("place_node_mapping") or empty_place_node_mapping(
             report,
         )
+        if mapping.get("status") in {"failed", "pending", "needs_reanalysis"}:
+            return {
+                "status": "not_available",
+                "scope": "editorial_risk",
+                "provider": self.provider_name,
+                "model": self.text_risk_model,
+                "conclusion": "地名归段未完成，综合风险待定",
+                "summary": "保留几何与轨迹事实；归段失败不代表没有旁证。",
+                "scores": {},
+                "segments": [],
+                "limitations": list(mapping.get("limitations", [])),
+            }
         source_routes = mapping.get("source_routes", [])
         mapping_sources = _mapping_sources(page_results)
         source_urls = {
@@ -1494,12 +1543,24 @@ class DeepSeekClient:
         result = _parse_json_text(output_text)
         if report.get("segments") and not result.get("segments"):
             raise ValueError("AI 综合风险结果缺少分段判断")
+        raw_model_output = json.loads(json.dumps(result))
+        result.pop("model_output", None)
         allowed_urls = source_urls
         allowed_segments = {
             str(item.get("id"))
             for item in report.get("segments", [])
             if item.get("id")
         }
+        returned_ids = [
+            str(item.get("segment_id") or "")
+            for item in result.get("segments", []) if isinstance(item, dict)
+        ]
+        if (
+            len(returned_ids) != len(result.get("segments", []))
+            or len(returned_ids) != len(allowed_segments)
+            or set(returned_ids) != allowed_segments
+        ):
+            raise ValueError("AI 综合风险分段必须与目标分段一一对应")
 
         scores = result.get("scores") or {}
         result["scores"] = {
@@ -1583,7 +1644,7 @@ class DeepSeekClient:
                         and value in allowed_segment_urls
                     ][:8],
                     "mapping_basis": (
-                        "证据账本：{}，{}条独立来源，映射置信度{}。".format(
+                        "证据账本：{}，{}条去重来源，映射置信度{}。".format(
                             ledger.get("evidence_strength", "none"),
                             ledger.get("supporting_route_count", 0),
                             ledger.get("mapping_confidence", "low"),
@@ -1626,6 +1687,7 @@ class DeepSeekClient:
                 "method": "editorial_inference",
             }
         )
+        result["raw_model_output"] = raw_model_output
         result = calibrate_editorial_risk(report, result)
         self.last_model = self.text_risk_model
         if event_callback:
@@ -1662,6 +1724,8 @@ class DeepSeekClient:
                 request,
                 timeout=effective_timeout,
             ) as response:
+                if payload.get("stream"):
+                    return read_response_stream(response)
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
             body = error.read().decode("utf-8", errors="replace")[:1200]
@@ -1688,6 +1752,87 @@ class DeepSeekClient:
             ) from error
 
 
+class ArkDeepSeekClient(DeepSeekClient):
+    def __init__(self) -> None:
+        model = os.environ.get(
+            "ARK_DEEPSEEK_MODEL",
+            DEFAULT_ARK_DEEPSEEK_MODEL,
+        )
+        super().__init__(
+            provider_name="deepseek",
+            api_key=os.environ.get("ARK_API_KEY", "").strip(),
+            endpoint=os.environ.get("ARK_API_URL", DEFAULT_ARK_ENDPOINT),
+            model=model,
+            text_risk_model=model,
+            request_timeout=300,
+        )
+
+
+class ArkFlashClient(DeepSeekClient):
+    def __init__(self) -> None:
+        model = os.environ.get("ARK_FLASH_MODEL", DEFAULT_ARK_FLASH_MODEL)
+        super().__init__(
+            provider_name="deepseek",
+            api_key=os.environ.get("ARK_API_KEY", "").strip(),
+            endpoint=os.environ.get("ARK_API_URL", DEFAULT_ARK_ENDPOINT),
+            model=model,
+            text_risk_model=model,
+            request_timeout=300,
+        )
+
+    def _request(self, payload: Dict, timeout: Optional[int] = None) -> Dict:
+        prepared = dict(payload, stream=True)
+        text_format = (payload.get("text") or {}).get("format") or {}
+        if text_format.get("type") == "json_schema":
+            # Flash rejects server-enforced schemas; keep the schema as an
+            # output instruction and retain downstream validation/repair.
+            prepared.pop("text", None)
+            schema_instruction = (
+                "Return only one JSON object matching this schema, with no "
+                "markdown fences or commentary:\n"
+                + json.dumps(text_format["schema"], ensure_ascii=False)
+            )
+            if isinstance(payload.get("input"), str):
+                prepared["input"] = payload["input"] + "\n\n" + schema_instruction
+            else:
+                prepared["input"] = list(payload.get("input") or []) + [
+                    {"role": "user", "content": schema_instruction}
+                ]
+        if "tools" in payload:
+            prepared["tools"] = [
+                dict(tool, max_keyword=3)
+                if tool.get("type") == "web_search" else dict(tool)
+                for tool in payload["tools"]
+            ]
+        try:
+            response = super()._request(prepared, timeout)
+        except IncompleteResponseError as error:
+            if error.reason != "max_output_tokens":
+                raise
+            prepared["max_output_tokens"] = max(
+                24000, prepared.get("max_output_tokens", 12000) * 2
+            )
+            response = super()._request(prepared, timeout)
+            response = dict(response, adapter_retry={"reason": error.reason, "attempts": 2})
+        response = deepcopy(response)
+        response["output"] = [
+            item for item in response.get("output", [])
+            if item.get("type") != "reasoning"
+        ]
+        for item in response["output"]:
+            if item.get("type") != "message":
+                continue
+            for content in item.get("content", []):
+                if content.get("type") != "output_text":
+                    continue
+                text = content.get("text", "")
+                if "</think>" in text:
+                    content["text"] = text.rsplit("</think>", 1)[1].strip()
+                elif "<think>" in text:
+                    raise RuntimeError("Flash returned an unfinished reasoning block")
+        return response
+
+
 class DoubaoClient(DeepSeekClient):
     def __init__(self) -> None:
         model = os.environ.get("DOUBAO_MODEL", DEFAULT_DOUBAO_MODEL)
@@ -1699,6 +1844,12 @@ class DoubaoClient(DeepSeekClient):
             text_risk_model=model,
             request_timeout=300,
         )
+
+    def _thinking_fields(self, low: bool = False) -> Dict:
+        return {
+            "thinking": {"type": "enabled"},
+            "reasoning": {"effort": "medium"},
+        }
 
 
 def _public_source_url(url: str) -> bool:
@@ -1861,7 +2012,7 @@ def merge_ai_result(
     rejected = 0
     candidate_identities = set()
     candidate_observation_count = 0
-    clue_by_identity: Dict[Tuple[str, str], Dict] = {}
+    clue_by_identity: Dict[str, Dict] = {}
     verified_web_identities = set()
     search_result_only_identities = set()
     blocked_web_identities = set()
@@ -1874,15 +2025,8 @@ def merge_ai_result(
         )
     }
 
-    def candidate_identity(candidate: Dict) -> Tuple[str, str]:
-        source_url = str(candidate.get("source_url") or "").strip().rstrip("/")
-        identity = str(
-            candidate.get("entity_id")
-            or candidate.get("track_id")
-            or candidate.get("source_title")
-            or ""
-        ).strip()
-        return source_url, identity
+    def candidate_identity(candidate: Dict) -> str:
+        return canonical_source_url(candidate.get("source_url", ""))
 
     def add_clue(
         candidate: Dict,
@@ -1890,13 +2034,10 @@ def merge_ai_result(
         web_validation: Optional[Dict] = None,
         route_file_urls: Optional[List[str]] = None,
     ) -> None:
-        source_url = str(candidate.get("source_url") or "").strip()
+        source_url = canonical_source_url(candidate.get("source_url", ""))
         source_title = str(candidate.get("source_title") or "").strip()
         entity_id = str(candidate.get("entity_id") or "").strip()
-        clue_identity = (
-            source_url.rstrip("/"),
-            entity_id or source_title,
-        )
+        clue_identity = source_url
         existing = clue_by_identity.get(clue_identity)
         if existing:
             if reason not in existing["reasons"]:
@@ -1906,8 +2047,8 @@ def merge_ai_result(
             return
         validation_status = (web_validation or {}).get("status")
         clue_status = {
-            "verified": "verified_web_clue",
-            "blocked": "blocked_web_clue",
+            "verified": "verified",
+            "blocked": "blocked",
             "unverified": "search_result_only",
         }.get(validation_status, "search_result_only")
         clue = {
@@ -1967,16 +2108,24 @@ def merge_ai_result(
 
     seen_candidates = set()
     for candidate in candidates[:MAX_EVIDENCE_ITEMS]:
-        candidate_observation_count += 1
         if not isinstance(candidate, dict):
+            candidate_observation_count += 1
             rejected += 1
             continue
+        candidate_observation_count += max(
+            1,
+            int(candidate.get("_observation_count") or 1),
+        )
         identity = candidate_identity(candidate)
+        if not identity:
+            rejected += 1
+            continue
         candidate_identities.add(identity)
         if identity in seen_candidates:
             continue
         seen_candidates.add(identity)
-        url = str(candidate.get("source_url") or "").strip()
+        candidate = {**candidate, "source_url": identity}
+        url = identity
         title = str(candidate.get("source_title") or "").strip()
         entity_id = str(candidate.get("entity_id") or "").strip()
         excerpt = str(candidate.get("excerpt") or "").strip()
@@ -2022,9 +2171,8 @@ def merge_ai_result(
             for key, value in web_validation.items()
             if key not in {"text", "raw_html", "title"}
         }
-        validation_identity = (
-            str(web_validation.get("final_url") or url).rstrip("/"),
-            entity_id,
+        validation_identity = canonical_source_url(
+            web_validation.get("final_url") or url,
         )
         validation_status = web_validation.get("status")
         if validation_status == "verified":
@@ -2227,7 +2375,7 @@ def merge_ai_result(
             for item in items
             if item["overlap"].get("continuous")
         }
-        if len(continuous_ids) >= 2 and recent_ids:
+        if len(continuous_ids) >= 2 and continuous_ids & recent_ids:
             status = "confirmed_traversed"
         elif track_ids:
             status = "partially_supported"
@@ -2284,9 +2432,9 @@ def merge_ai_result(
         "recent_count": len(recent_identities),
         "priority_segment_admitted_count": 0,
         "clue_count": len(clues),
-        "verified_web_clue_count": len(verified_web_identities),
-        "search_result_only_count": len(search_result_only_identities),
-        "blocked_web_clue_count": len(blocked_web_identities),
+        "verified_web_clue_count": sum(c["status"] == "verified" for c in clues),
+        "search_result_only_count": sum(c["status"] == "search_result_only" for c in clues),
+        "blocked_web_clue_count": sum(c["status"] == "blocked" for c in clues),
         "discovered_route_file_count": len(discovered_route_file_urls),
         "rejected_count": rejected,
     }

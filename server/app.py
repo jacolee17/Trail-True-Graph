@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
+import re
 import threading
 import traceback
 import uuid
+from copy import deepcopy
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -17,6 +19,8 @@ from urllib import request as urllib_request
 from urllib.parse import parse_qs, unquote, urlparse
 
 from deepseek_client import (
+    ArkDeepSeekClient,
+    ArkFlashClient,
     DeepSeekClient,
     DoubaoClient,
     extract_public_page,
@@ -27,10 +31,21 @@ from report_semantics import (
     apply_editorial_risk,
     apply_report_presentation,
     apply_web_text_segment_inference,
+    refresh_report_semantics,
 )
-from place_node_mapper import empty_place_node_mapping
-from route_engine import analyze_route
-from search_cache import EvidenceSearchCache, merge_candidates
+from report_integrity import validate_report_integrity
+from editorial_scoring import CALIBRATION_VERSION, calibrate_editorial_risk
+from place_node_mapper import (
+    empty_place_node_mapping,
+    normalize_place_node_mapping,
+)
+from route_engine import GEOMETRY_VERSION, analyze_route
+from runtime_paths import resolve_runtime_root
+from search_cache import (
+    EvidenceSearchCache,
+    canonical_source_url,
+    merge_candidates,
+)
 from similarity_engine import apply_library_matches, match_library
 from track_library import TrackLibrary
 
@@ -62,7 +77,8 @@ def _debug_event(hypothesis_id: str, message: str, data: Dict) -> None:
 # #endregion
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = Path(os.environ.get("TRAIL_RUNTIME", str(ROOT / ".runtime"))).resolve()
+RUNTIME_LOCATION = resolve_runtime_root(ROOT)
+RUNTIME = RUNTIME_LOCATION.path
 UPLOADS = RUNTIME / "uploads"
 REPORTS = RUNTIME / "reports"
 AUDIT = RUNTIME / "audit"
@@ -76,6 +92,7 @@ MAX_BODY_BYTES = 9 * 1024 * 1024
 MAX_AI_LOG_EVENTS = 120
 MAX_AI_LOG_STRING = 12000
 MAX_AI_LOG_PAYLOAD_BYTES = 120000
+DELIVERY_VERSION = "analysis-delivery/2.0"
 REDACTED_AI_FIELDS = {
     "ark_api_key",
     "api_key",
@@ -91,12 +108,19 @@ REDACTED_AI_FIELDS = {
 JOBS: Dict[str, Dict] = {}
 JOBS_LOCK = threading.Lock()
 MOCK_TRACKS: Dict[str, str] = {}
-DEEPSEEK = DeepSeekClient()
+DEEPSEEK = (
+    ArkDeepSeekClient()
+    if os.environ.get("ARK_API_KEY", "").strip()
+    else DeepSeekClient()
+)
 DOUBAO = DoubaoClient()
+FLASH = ArkFlashClient()
 TRACK_LIBRARY = TrackLibrary(TRACK_LIBRARY_ROOT)
 SEARCH_CACHE = EvidenceSearchCache(SEARCH_CACHE_ROOT)
 MODEL_PROVIDERS = {
     "deepseek-v4-pro": DEEPSEEK,
+    "deepseek-v4.1-flash": FLASH,
+    "deepseek-v4-1-flash-260910": FLASH,
     "doubao-seed-2.1-pro": DOUBAO,
     "doubao-seed-2-1-pro-260628": DOUBAO,
 }
@@ -124,6 +148,141 @@ def _write_json(path: Path, value: Dict) -> None:
         json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     temporary.replace(path)
+
+
+def _prepare_report_for_delivery(report: Dict) -> Dict:
+    current = (
+        report.get("delivery_version") == DELIVERY_VERSION
+        and all("grade_abs_mean_percent" in s.get("terrain", {}) for s in report.get("segments", []))
+        and (
+            (report.get("editorial_risk") or {}).get("status") != "completed"
+            or (report.get("editorial_risk", {}).get("score_calibration") or {}).get("method") == CALIBRATION_VERSION
+        )
+    )
+    if current:
+        prepared = deepcopy(report)
+        prepared["integrity"] = validate_report_integrity(prepared)
+        return prepared
+    prepared = deepcopy(report)
+    prepared["legacy_analysis"] = {
+        "editorial_risk": deepcopy(report.get("editorial_risk", {})),
+        "provenance": deepcopy(report.get("provenance", {})),
+        "integrity": deepcopy(report.get("integrity", {})),
+        "route": deepcopy(report.get("route", {})),
+        "evidence": deepcopy(report.get("evidence", [])),
+    }
+    job_id = str(report.get("job_id") or "")
+    source_format = report.get("route", {}).get("source_format")
+    if re.fullmatch(r"job_[a-f0-9]+", job_id) and source_format in {"gpx", "kml"}:
+        upload = UPLOADS / (job_id + "." + source_format)
+        if upload.is_file():
+            try:
+                fresh, packages = analyze_route(upload.read_text(encoding="utf-8"), upload.name)
+                for key in ("route", "segments", "terrain_summary", "profile",
+                            "normalization", "analysis_grid", "search_context"):
+                    prepared[key] = fresh[key]
+                prepared["evidence"] = []
+                prepared = apply_library_matches(prepared, _match_private_library(packages))
+                prepared["provenance"].update({
+                    key: fresh["provenance"][key]
+                    for key in ("geometry_engine_version", "elevation_method", "slope_method")
+                })
+                prepared["geometry_migration"] = "recomputed_from_upload"
+            except (OSError, ValueError):
+                prepared["geometry_migration"] = "source_unavailable"
+    if prepared.get("geometry_migration") != "recomputed_from_upload":
+        prepared["geometry_migration"] = (
+            "current" if report.get("provenance", {}).get("geometry_engine_version") == GEOMETRY_VERSION
+            else "legacy_unverified"
+        )
+    for segment in prepared.get("segments", []):
+        terrain = segment.setdefault("terrain", {})
+        terrain.setdefault("grade_abs_mean_percent", None)
+        segment.pop("editorial_risk", None)
+        segment.pop("text_inference", None)
+    prepared.setdefault("terrain_summary", {}).setdefault("grade_abs_mean_percent", None)
+    original_clues = prepared.get("clues", [])
+    unique_clues = {}
+    order = []
+    for clue in original_clues:
+        identity = canonical_source_url(
+            (clue.get("source") or {}).get("url", "")
+        )
+        if not identity:
+            continue
+        normalized = deepcopy(clue)
+        normalized["status"] = {
+            "verified_web_clue": "verified", "blocked_web_clue": "blocked",
+        }.get(normalized.get("status"), normalized.get("status", "search_result_only"))
+        normalized.setdefault("source", {})["url"] = identity
+        if identity not in unique_clues:
+            order.append(identity)
+            unique_clues[identity] = normalized
+        elif normalized.get("status") == "verified":
+            unique_clues[identity] = normalized
+    prepared["clues"] = [unique_clues[item] for item in order]
+    summary = prepared.setdefault("evidence_summary", {})
+    summary["candidate_observation_count"] = max(
+        int(summary.get("candidate_observation_count") or 0),
+        int(summary.get("candidate_count") or 0),
+        len(original_clues),
+    )
+    summary["candidate_count"] = len(prepared["clues"])
+    summary["clue_count"] = len(prepared["clues"])
+    summary["verified_web_clue_count"] = sum(
+        item.get("status") == "verified"
+        for item in prepared["clues"]
+    )
+    summary["search_result_only_count"] = sum(
+        item.get("status") == "search_result_only"
+        for item in prepared["clues"]
+    )
+    summary["blocked_web_clue_count"] = sum(
+        item.get("status") == "blocked"
+        for item in prepared["clues"]
+    )
+
+    mapping = prepared.get("place_node_mapping") or {}
+    if mapping.get("source_routes"):
+        sources = [
+            {
+                "source_url": (item.get("source") or {}).get("url"),
+                "source_title": (item.get("source") or {}).get("title"),
+                "activity_date": (item.get("activity") or {}).get("date"),
+                "verification_status": (
+                    "verified_page_body" if item.get("status") == "verified" else "search_excerpt"
+                ),
+                "content_hash": (item.get("web_validation") or {}).get("content_hash"),
+            }
+            for item in prepared["clues"]
+        ]
+        prepared["place_node_mapping"] = normalize_place_node_mapping(
+            prepared,
+            mapping,
+            sources,
+            provider=str(mapping.get("provider") or "legacy"),
+            model=str(mapping.get("model") or "legacy"),
+        )
+    if not mapping.get("segment_ledger"):
+        prepared["place_node_mapping"] = empty_place_node_mapping(
+            prepared, status="needs_reanalysis",
+        )
+    # Old calibrated scores are not model originals. Do not recalibrate them.
+    prepared["editorial_risk"] = {
+        "status": "needs_reanalysis", "scores": {}, "segments": [],
+        "conclusion": "分析规则已更新，综合风险待重新分析",
+        "summary": "轨迹数据仍可查看；缺失的平均坡度待原始轨迹重算。",
+        "limitations": ["历史评分与解释保存在 legacy_analysis，未按新规则重新推理。"],
+    }
+    prepared = apply_library_matches(prepared, {
+        "matches": [], "library_track_count": 0, "matched_track_count": 0, "skipped": [],
+    })
+    prepared = apply_editorial_risk(prepared)
+    prepared = apply_report_presentation(prepared)
+    prepared.setdefault("provenance", {})["analysis_status"] = "partial"
+    prepared["delivery_version"] = DELIVERY_VERSION
+    prepared["integrity"] = validate_report_integrity(prepared)
+    return prepared
 
 
 def _public_job(job: Dict) -> Dict:
@@ -154,7 +313,7 @@ def _safe_ai_payload(value, depth: int = 0):
     if isinstance(value, list):
         return [_safe_ai_payload(item, depth + 1) for item in value[:100]]
     if isinstance(value, str):
-        if value in {DEEPSEEK.api_key, DOUBAO.api_key} and value:
+        if value in {provider.api_key for provider in MODEL_PROVIDERS.values()} and value:
             return "[redacted]"
         if len(value) > MAX_AI_LOG_STRING:
             return value[:MAX_AI_LOG_STRING] + "\n...[truncated]"
@@ -475,6 +634,7 @@ def _process_job(job_id: str) -> None:
                     ai_provider.model,
                     report,
                 )
+                used_cache_fallback = False
                 try:
                     ai_result = ai_provider.search(
                         report,
@@ -488,6 +648,7 @@ def _process_job(job_id: str) -> None:
                     if not cached_result:
                         raise
                     ai_result = cached_result
+                    used_cache_fallback = True
                     _append_ai_log(
                         job_id,
                         "cache",
@@ -498,7 +659,7 @@ def _process_job(job_id: str) -> None:
                             )
                         },
                     )
-                if cached_result:
+                if cached_result and not used_cache_fallback:
                     ai_result = {
                         "summary": ai_result.get("summary")
                         or cached_result.get("summary")
@@ -562,6 +723,7 @@ def _process_job(job_id: str) -> None:
                         data,
                     ),
                 )
+                report = apply_library_matches(report, initial_library_result)
                 _append_ai_log(
                     job_id,
                     "admission",
@@ -760,9 +922,35 @@ def _process_job(job_id: str) -> None:
 
         library_result = _match_private_library(search_packages)
         report = apply_library_matches(report, library_result)
+        if (report.get("editorial_risk") or {}).get("status") == "completed":
+            report["editorial_risk"] = calibrate_editorial_risk(report, report["editorial_risk"])
+        report = refresh_report_semantics(report)
         report = apply_web_text_segment_inference(report)
         report = apply_editorial_risk(report)
         report = apply_report_presentation(report)
+        report["provenance"]["analysis_status"] = (
+            "completed" if (report.get("editorial_risk") or {}).get("status") == "completed"
+            else "partial"
+        )
+        if (report.get("place_node_mapping") or {}).get("status") == "failed":
+            warning = "地名归段失败，综合风险待定；轨迹与地形事实已保留"
+        report["delivery_version"] = DELIVERY_VERSION
+        report["integrity"] = validate_report_integrity(report)
+        if report["integrity"]["status"] != "passed":
+            _append_ai_log(
+                job_id,
+                "error",
+                "报告完整性校验失败",
+                report["integrity"],
+            )
+            raise ValueError(
+                "报告完整性校验失败：{}".format(
+                    ", ".join(
+                        item["code"]
+                        for item in report["integrity"]["violations"]
+                    )
+                )
+            )
         _append_ai_log(
             job_id,
             "library",
@@ -931,8 +1119,16 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
 
         job_id = "job_" + uuid.uuid4().hex[:16]
         upload_path = UPLOADS / (job_id + Path(file_name).suffix.lower())
-        upload_path.parent.mkdir(parents=True, exist_ok=True)
-        upload_path.write_text(content, encoding="utf-8")
+        try:
+            upload_path.parent.mkdir(parents=True, exist_ok=True)
+            upload_path.write_text(content, encoding="utf-8")
+        except OSError:
+            self._error(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                "RUNTIME_WRITE_FAILED",
+                "服务器暂时无法保存路线文件，请稍后重试。",
+            )
+            return
         job = {
             "job_id": job_id,
             "file_name": Path(file_name).name,
@@ -993,6 +1189,11 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     "ai_configured": AI_MODE == "mock"
                     or any(item.configured for item in MODEL_PROVIDERS.values()),
                     "model": DEEPSEEK.model,
+                    "runtime": {
+                        "path": str(RUNTIME_LOCATION.path),
+                        "source": RUNTIME_LOCATION.source,
+                        "writable": RUNTIME_LOCATION.writable,
+                    },
                     "models": {
                         alias: {
                             "provider": provider.provider_name,
@@ -1001,7 +1202,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                         }
                         for alias, provider in MODEL_PROVIDERS.items()
                         if alias
-                        in {"deepseek-v4-pro", "doubao-seed-2.1-pro"}
+                        in {"deepseek-v4-pro", "deepseek-v4.1-flash", "doubao-seed-2.1-pro"}
                     },
                 }
             )
@@ -1054,7 +1255,16 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             if not report_path.exists():
                 self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
             else:
-                self._json(json.loads(report_path.read_text(encoding="utf-8")))
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                prepared = _prepare_report_for_delivery(report)
+                if prepared["integrity"]["status"] != "passed":
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "REPORT_INTEGRITY_FAILED",
+                        "报告完整性校验失败，未向前端发布。",
+                    )
+                else:
+                    self._json(prepared)
             return
         if path.startswith("/api/mock-source/") and AI_MODE == "mock":
             body = (
@@ -1122,7 +1332,7 @@ def main() -> None:
             ", ".join(
                 "{}={}".format(alias, provider.configured)
                 for alias, provider in MODEL_PROVIDERS.items()
-                if alias in {"deepseek-v4-pro", "doubao-seed-2.1-pro"}
+                if alias in {"deepseek-v4-pro", "deepseek-v4.1-flash", "doubao-seed-2.1-pro"}
             ),
         )
     )

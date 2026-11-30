@@ -279,3 +279,99 @@ The secondary title defect was caused by selecting the first arbitrary GPX
 - Regression suite passed: 62/62 tests. Browser verification retained a
   393 x 852 phone, 184 px profile, 64.5 px decision panel, 30-35 km initial
   focus, no horizontal overflow, and no console errors.
+
+## Evidence Count Accuracy
+
+- Search candidates and webpage clues now use canonical source URL identity.
+  Different AI-generated entity IDs, fragments, trailing slashes, and tracking
+  parameters cannot make one public page count more than once.
+- `candidate_observation_count` preserves repeated search/cache observations;
+  `candidate_count` and webpage clue counts represent distinct pages.
+- Replaying report `rpt_f9821bc526044d4d` changed the misleading 9-page count
+  to 9 observations and 5 distinct evidence pages.
+- Fresh Doubao job `job_65b25db9d15c4295` completed with 5 observations,
+  4 distinct pages, 1 verified webpage clue, 3 search-only clues, and 0
+  admitted route files. The phone report displayed those exact counts.
+- Regression suite passed: 66/66 tests.
+
+## Track Platform Research
+
+- Two Steps currently returns HTTP 468 with a Chaitin browser challenge before
+  public track details load. The official app supports user-driven GPX/KML
+  export, but no stable documented server API was found. An authenticated
+  scraper is therefore not added to the production pipeline.
+- Six Feet historically exposed public coordinate JSON at
+  `/trip/{id}/trackjson/`, and current app instructions describe GPX export.
+  During verification, its website, search, trip, and JSON endpoints all
+  returned HTTP 504, so availability and current schema could not be validated.
+- The reference GPT Markdown contains seven Two Steps route pages and three
+  activity sources. The latest live report has only four to five distinct
+  pages and no Two Steps track detail page, so it still lacks the reference
+  report's direct core/peripheral route coverage.
+- The current place mapper can overextend a 19 km source across roughly 45 km
+  of the target and can assign place nodes broad ranges instead of positions.
+  This remains a separate mapping-span defect; evidence count correction does
+  not disguise or compensate for it.
+
+## Evidence Integrity Gates
+
+- The mapping-span defect is fixed by deterministic source-distance caps.
+  The 19 km and 8.5 km reference sources now cover at most five and three
+  5 km segments respectively.
+- Unknown-distance sources are weak/low and cover at most two adjacent
+  segments. Editorial place nodes are position hints only and no longer
+  inflate the segment ledger.
+- `core_route` requires two distinct medium/high-confidence core sources.
+  Low-confidence core labels contribute at most weak evidence.
+- Risk calibration now preserves model wording under `model_conclusion` and
+  generates the displayed conclusion from the final calibrated levels.
+- A publication gate rejects level mismatch, stale narrative labels,
+  over-cap source coverage, missing ledger rows, and duplicate evidence URLs.
+- Runtime selection performs a real create/write/delete probe and falls back
+  away from an unwritable project `.runtime`. Upload write failures return a
+  structured `RUNTIME_WRITE_FAILED` response.
+- Fresh Doubao report `rpt_833fcbfb7a7f4d7d` passed all integrity checks,
+  identified segments 07 and 09 as critical, retained zero admitted tracks,
+  and kept all route statuses as `insufficient_evidence`.
+- Full regression suite passed: 80/80 tests. Browser verification retained the
+  184 px profile, selected segment 07, displayed six unique search results,
+  had no horizontal overflow, and emitted no console errors.
+
+## Doubao Medium Reasoning
+
+- `DoubaoClient` now overrides the shared low-cost hint, so every search,
+  supplemental search, web-text risk, place mapping, editorial risk, and JSON
+  synthesis request keeps deep thinking enabled with medium effort.
+- The live Ark Responses endpoint rejects the top-level
+  `reasoning_effort` field with HTTP 400. Its accepted Responses API shape is
+  `thinking.type=enabled` plus `reasoning.effort=medium`.
+- A focused pipeline regression captured 10 request payloads across all
+  inference and synthesis paths. None disabled thinking or used a non-medium
+  effort.
+- Live Ark responses echoed enabled thinking and medium effort for initial
+  search, supplemental search, and editorial risk.
+- Fresh end-to-end job `job_0e1ebd5f473d4427` produced report
+  `rpt_fed915f0c83d41ba` with `integrity.status=passed`, 6 observations,
+  3 unique webpages, 0 admitted tracks, and critical segments 07 and 09.
+  Every route segment remained `insufficient_evidence`.
+- Full backend regression passed: 81/81 tests.
+
+## Average Absolute Grade
+
+- Added `grade_abs_mean_percent`, calculated as the arithmetic mean of the
+  absolute centered-window 100 m grade samples used by the existing terrain
+  pipeline.
+- The phone report now displays `平均坡度`; it no longer binds or labels
+  `max_slope_percent`.
+- Editorial prompts omit `max_slope_percent`. Deterministic terrain
+  calibration now uses average grade, P95 grade, and continuous steep
+  distance.
+- `max_slope_percent` remains serialized only for compatibility with stored
+  reports and is not used for scoring or user-facing copy.
+- The reference route average is 10.3%; its segment means range from 5.6% to
+  14.7%. The integrity-gated historical example still identifies segments 07
+  and 09 as critical.
+- Live DeepSeek report `rpt_7cb40fdc88664dec` passed integrity checks with
+  route mean 5.6% and segment means 5.7% and 5.4%. Its displayed summaries
+  contain average grade and P95 only.
+- Full backend regression passed: 84/84 tests.

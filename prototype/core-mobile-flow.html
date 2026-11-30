@@ -2074,12 +2074,13 @@
                 <span class="model-label">使用模型</span>
                 <span class="model-value">
                   <i class="online-dot" aria-hidden="true"></i>
-                  <span class="model-name">deepseek-v4-pro</span>
+                  <span class="model-name">deepseek-v4.1-flash</span>
                   <span class="model-chevron" aria-hidden="true">⌄</span>
                 </span>
               </button>
               <div class="model-menu" id="model-menu" role="menu" aria-label="选择分析模型">
-                <button class="model-option selected" role="menuitemradio" aria-checked="true" data-model="deepseek-v4-pro">deepseek-v4-pro</button>
+                <button class="model-option selected" role="menuitemradio" aria-checked="true" data-model="deepseek-v4.1-flash">deepseek-v4.1-flash</button>
+                <button class="model-option" role="menuitemradio" aria-checked="false" data-model="deepseek-v4-pro">deepseek-v4-pro</button>
                 <button class="model-option" role="menuitemradio" aria-checked="false" data-model="doubao-seed-2.1-pro">doubao-seed-2.1-pro</button>
               </div>
             </div>
@@ -2318,8 +2319,8 @@
                       <path d="M2 14h12"/>
                     </svg>
                     <span class="segment-metric-copy">
-                      <span class="segment-metric-label">最大坡度</span>
-                      <strong class="segment-metric-value" id="segment-max-slope">43%</strong>
+                      <span class="segment-metric-label">平均坡度</span>
+                      <strong class="segment-metric-value" id="segment-mean-grade">12%</strong>
                     </span>
                   </div>
                   <div class="segment-metric">
@@ -2466,7 +2467,7 @@
       const segmentTitle = document.querySelector("#segment-title");
       const segmentLevel = document.querySelector("#segment-level");
       const segmentSummary = document.querySelector("#segment-summary");
-      const segmentMaxSlope = document.querySelector("#segment-max-slope");
+      const segmentMeanGrade = document.querySelector("#segment-mean-grade");
       const segmentGain = document.querySelector("#segment-gain");
       const segmentLoss = document.querySelector("#segment-loss");
       const mainCpLayer = document.querySelector("#main-cp-layer");
@@ -2498,7 +2499,7 @@
       const aiLogStatus = document.querySelector("#ai-log-status");
       const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       let current = "input";
-      let currentModel = "deepseek-v4-pro";
+      let currentModel = "deepseek-v4.1-flash";
       let activeRiskSegment = 3;
       let activeJobId = null;
       let activeReport = null;
@@ -2560,7 +2561,7 @@
           conclusion: "有重复通过记录",
           level: "重复通过",
           summary: "多条独立轨迹连续覆盖这一段。",
-          maxSlope: 24,
+          meanGrade: 8,
           gain: 780,
           loss: 260,
           color: "#6d967e"
@@ -2570,7 +2571,7 @@
           conclusion: "找到部分对应轨迹",
           level: "部分重合",
           summary: "已有轨迹文件与这一段形成部分几何重合。",
-          maxSlope: 31,
+          meanGrade: 10,
           gain: 620,
           loss: 310,
           color: "#c38a24"
@@ -2580,7 +2581,7 @@
           conclusion: "暂无逐段轨迹文件证据",
           level: "暂无轨迹文件",
           summary: "地形指标已计算，暂时没有可逐段比对的轨迹文件。",
-          maxSlope: 36,
+          meanGrade: 11,
           gain: 540,
           loss: 480,
           color: "#d46b43"
@@ -2590,7 +2591,7 @@
           conclusion: "暂无逐段轨迹文件证据",
           level: "暂无轨迹文件",
           summary: "地形指标已计算，暂时没有可逐段比对的轨迹文件。",
-          maxSlope: 43,
+          meanGrade: 12,
           gain: 180,
           loss: 620,
           color: "#bd3c2f"
@@ -2600,7 +2601,7 @@
           conclusion: "找到部分对应轨迹",
           level: "部分重合",
           summary: "已有轨迹文件与这一段形成部分几何重合。",
-          maxSlope: 34,
+          meanGrade: 10,
           gain: 560,
           loss: 730,
           color: "#c38a24"
@@ -2610,7 +2611,7 @@
           conclusion: "有重复通过记录",
           level: "重复通过",
           summary: "多条独立轨迹连续覆盖这一段。",
-          maxSlope: 18,
+          meanGrade: 6,
           gain: 160,
           loss: 460,
           color: "#6d967e"
@@ -3139,7 +3140,7 @@
             || priorityLabel[segment.priority]
             || "事实记录",
           summary: segment.summary,
-          maxSlope: segment.terrain.max_slope_percent,
+          meanGrade: segment.terrain.grade_abs_mean_percent,
           gain: segment.terrain.ascent_m,
           loss: segment.terrain.descent_m,
           color: priorityColor[
@@ -3178,9 +3179,9 @@
             : validation.method === "direct_http"
               ? "网页正文"
               : "搜索结果";
-          const status = clue.status === "verified_web_clue"
+          const status = ["verified", "verified_web_clue"].includes(clue.status)
             ? "已核验网页旁证"
-            : clue.status === "blocked_web_clue"
+            : ["blocked", "blocked_web_clue"].includes(clue.status)
               ? "页面受限"
               : "待核实搜索结果";
           const routeFileCount = clue.route_file_discovery?.count ?? 0;
@@ -3314,7 +3315,7 @@
         segmentTitle.textContent = data.conclusion;
         segmentLevel.textContent = data.level;
         segmentSummary.textContent = data.summary;
-        segmentMaxSlope.textContent = formatMetric(data.maxSlope, "%");
+        segmentMeanGrade.textContent = formatMetric(data.meanGrade, "%");
         segmentGain.textContent = formatMetric(data.gain, " m");
         segmentLoss.textContent = formatMetric(data.loss, " m");
         const proofList = segmentEvidence.querySelector(".segment-proof-list");

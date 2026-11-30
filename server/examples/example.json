@@ -21,6 +21,7 @@
     "started_at": null
   },
   "terrain_summary": {
+    "grade_abs_mean_percent": 10.3,
     "max_slope_percent": 68.2,
     "grade_abs_p50_percent": 7.0,
     "grade_abs_p75_percent": 13.7,
@@ -603,6 +604,7 @@
       "priority": "unknown",
       "summary": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度34.2%，连续30%坡度段长100m，地形难度中等；段长5km，累计爬升289m、下降87m，体能负荷低；综合为中等风险。",
       "terrain": {
+        "grade_abs_mean_percent": 7.1,
         "max_slope_percent": 34.2,
         "grade_abs_p50_percent": 5.0,
         "grade_abs_p75_percent": 9.0,
@@ -675,6 +677,7 @@
       "priority": "unknown",
       "summary": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度29.0%，无连续30%坡度段，地形难度低；段长5km，累计爬升164m、下降227m，体能负荷低；综合为中等风险。",
       "terrain": {
+        "grade_abs_mean_percent": 6.9,
         "max_slope_percent": 29.0,
         "grade_abs_p50_percent": 5.0,
         "grade_abs_p75_percent": 10.7,
@@ -747,6 +750,7 @@
       "priority": "unknown",
       "summary": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度20.3%，无连续25%坡度段，地形难度低；段长5km，累计爬升206m、下降112m，体能负荷低；综合为低风险。",
       "terrain": {
+        "grade_abs_mean_percent": 6.0,
         "max_slope_percent": 20.3,
         "grade_abs_p50_percent": 5.0,
         "grade_abs_p75_percent": 9.0,
@@ -819,6 +823,7 @@
       "priority": "unknown",
       "summary": "证据强度为core_route，无明确封路断路信息，路况不确定性为中等；段内最大坡度44.1%，连续15%坡度段长650m、30%坡度段长100m，地形难度高；段长5km，累计下降631m，累计升降差较大，体能负荷中等；综合为中等风险。",
       "terrain": {
+        "grade_abs_mean_percent": 12.7,
         "max_slope_percent": 44.1,
         "grade_abs_p50_percent": 11.0,
         "grade_abs_p75_percent": 16.0,
@@ -892,6 +897,7 @@
       "priority": "unknown",
       "summary": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度12.0%，无连续15%坡度段，地形难度低；段长5km，累计下降283m，体能负荷低；综合为低风险。",
       "terrain": {
+        "grade_abs_mean_percent": 5.6,
         "max_slope_percent": 12.0,
         "grade_abs_p50_percent": 5.9,
         "grade_abs_p75_percent": 8.0,
@@ -964,6 +970,7 @@
       "priority": "unknown",
       "summary": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度50.9%，连续15%坡度段长675m、30%坡度段长175m，地形难度高；段长5km，累计爬升422m，中程爬升负荷高；综合为高风险。",
       "terrain": {
+        "grade_abs_mean_percent": 10.5,
         "max_slope_percent": 50.9,
         "grade_abs_p50_percent": 6.0,
         "grade_abs_p75_percent": 16.0,
@@ -1037,6 +1044,7 @@
       "priority": "unknown",
       "summary": "证据强度为peripheral，对应中等路况不确定性；段内最大坡度68.2%，连续15%坡度段长375m、30%坡度段长275m，地形难度很高；段长5km，累计爬升592m，中后程爬升负荷高；综合为高风险。",
       "terrain": {
+        "grade_abs_mean_percent": 13.3,
         "max_slope_percent": 68.2,
         "grade_abs_p50_percent": 10.0,
         "grade_abs_p75_percent": 17.0,
@@ -1110,6 +1118,7 @@
       "priority": "unknown",
       "summary": "证据强度为weak，对应高路况不确定性；段内最大坡度58.0%，连续15%坡度段长575m、30%坡度段长550m，长距离陡坡地形难度很高；段长5km，累计下降525m，后程反复升降负荷高；证据不足叠加恶劣地形，综合为高风险。",
       "terrain": {
+        "grade_abs_mean_percent": 14.7,
         "max_slope_percent": 58.0,
         "grade_abs_p50_percent": 11.0,
         "grade_abs_p75_percent": 17.3,
@@ -1182,6 +1191,7 @@
       "priority": "unknown",
       "summary": "证据强度为weak，支持路线数仅1条，对应高路况不确定性；段内最大坡度56.0%，连续15%坡度段长750m、30%坡度段长450m，长距离陡坡地形难度很高；段长5km，累计爬升404m、下降339m，后程反复爬升负荷高；证据不足叠加恶劣地形，综合为高风险。",
       "terrain": {
+        "grade_abs_mean_percent": 14.6,
         "max_slope_percent": 56.0,
         "grade_abs_p50_percent": 9.2,
         "grade_abs_p75_percent": 24.4,
@@ -1252,6 +1262,7 @@
       "priority": "unknown",
       "summary": "证据强度为weak，支持路线数仅1条，对应高路况不确定性；段内最大坡度39.5%，连续15%坡度段长625m、30%坡度段长100m，地形难度高；段长2.8km，累计下降371m，终点段下降负荷高；证据不足叠加陡坡地形，综合为高风险。",
       "terrain": {
+        "grade_abs_mean_percent": 13.4,
         "max_slope_percent": 39.5,
         "grade_abs_p50_percent": 11.0,
         "grade_abs_p75_percent": 19.8,

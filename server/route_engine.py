@@ -29,6 +29,8 @@ ISOLATED_SPIKE_DISTANCE_M = 2000.0
 ISOLATED_SPIKE_RETURN_M = 250.0
 BREAK_DISTANCE_M = 2500.0
 WAYPOINT_PROJECTION_LIMIT_M = 750.0
+GEOMETRY_VERSION = "python-stdlib/4.0"
+TERRAIN_METHOD_VERSION = "absolute-window-mean/2.0"
 
 
 @dataclass
@@ -153,38 +155,49 @@ def _parse_gpx(root: ET.Element) -> Tuple[str, List[RoutePoint]]:
 
 def _parse_kml(root: ET.Element) -> Tuple[str, List[RoutePoint]]:
     points: List[RoutePoint] = []
-    for node in root.iter():
-        name = _local_name(node.tag)
-        if name == "coordinates" and node.text:
-            for token in re.split(r"\s+", node.text.strip()):
-                parts = token.split(",")
+    for geometry in root.iter():
+        kind = _local_name(geometry.tag)
+        if kind not in {"LineString", "Track"}:
+            continue
+        component = []
+        times = [
+            node.text.strip() for node in geometry
+            if _local_name(node.tag) == "when" and node.text
+        ]
+        coordinate_index = 0
+        for node in geometry:
+            tag = _local_name(node.tag)
+            if not node.text or tag not in {"coordinates", "coord"}:
+                continue
+            tokens = re.split(r"\s+", node.text.strip()) if tag == "coordinates" else [node.text.strip()]
+            for token in tokens:
+                parts = token.split(",") if tag == "coordinates" else token.split()
+                timestamp = times[coordinate_index] if coordinate_index < len(times) else None
+                coordinate_index += 1
                 if len(parts) < 2:
                     continue
                 point = _normalize_point(
-                    parts[1],
-                    parts[0],
-                    parts[2] if len(parts) > 2 else None,
+                    parts[1], parts[0], parts[2] if len(parts) > 2 else None,
+                    timestamp,
                 )
                 if point:
-                    points.append(point)
-        elif name == "coord" and node.text:
-            parts = re.split(r"\s+", node.text.strip())
-            if len(parts) >= 2:
-                point = _normalize_point(
-                    parts[1],
-                    parts[0],
-                    parts[2] if len(parts) > 2 else None,
-                )
-                if point:
-                    points.append(point)
-
+                    component.append(point)
+        if len(component) >= 2:
+            component[0].break_before = bool(points)
+            points.extend(component)
     route_name = next(
         (
-            child.text.strip()
-            for child in root.iter()
-            if _local_name(child.tag) == "name" and child.text and child.text.strip()
+            _child_text(node, "name")
+            for node in root.iter()
+            if _local_name(node.tag) == "Placemark"
+            and _child_text(node, "name")
+            and any(_local_name(child.tag) in {"LineString", "Track"} for child in node.iter())
         ),
-        "导入的 KML 路线",
+        next(
+            (_child_text(node, "name") for node in root.iter()
+             if _local_name(node.tag) == "Document" and _child_text(node, "name")),
+            "导入的 KML 路线",
+        ),
     )
     return route_name, points
 
@@ -421,9 +434,18 @@ def _interpolate_component_elevation(
 
 def _terrain_samples(points: Sequence[RoutePoint]) -> List[TerrainSample]:
     samples: List[TerrainSample] = []
-    for component_id, component in enumerate(_continuous_components(points)):
-        if any(point.elevation is None for point in component):
-            continue
+    valid_runs = []
+    run = []
+    for point in points:
+        if point.break_before or point.elevation is None:
+            if len(run) >= 2:
+                valid_runs.append(run)
+            run = []
+        if point.elevation is not None:
+            run.append(point)
+    if len(run) >= 2:
+        valid_runs.append(run)
+    for component_id, component in enumerate(valid_runs):
         start_m = component[0].cumulative_distance_m
         end_m = component[-1].cumulative_distance_m
         component_distances = [
@@ -583,6 +605,7 @@ def _terrain_metrics(
 ) -> Dict:
     start_m, end_m = start_km * 1000, end_km * 1000
     ascent = descent = 0.0
+    covered_m = 0.0
     selected_grades = [
         abs(sample.grade_percent)
         for sample in samples
@@ -605,6 +628,7 @@ def _terrain_metrics(
                 for key in current_spans:
                     current_spans[key] = 0.0
             continue
+        covered_m += overlap
         delta = (
             sample.elevation_m - previous.elevation_m
         ) * overlap / interval_length
@@ -625,6 +649,15 @@ def _terrain_metrics(
 
     has_elevation = bool(selected_grades)
     return {
+        "method": TERRAIN_METHOD_VERSION,
+        "elevation_coverage_ratio": round(
+            min(1.0, covered_m / max(0.001, end_m - start_m)), 6
+        ),
+        "grade_abs_mean_percent": (
+            round(sum(selected_grades) / len(selected_grades), 1)
+            if has_elevation
+            else None
+        ),
         "max_slope_percent": (
             round(max(selected_grades), 1) if has_elevation else None
         ),
@@ -927,7 +960,7 @@ def analyze_route(content: str, file_name: str) -> Tuple[Dict, List[Dict]]:
             "limitations": [],
         },
         "provenance": {
-            "geometry_engine_version": "python-stdlib/3.0",
+            "geometry_engine_version": GEOMETRY_VERSION,
             "elevation_method": "distance-resample-25m/1.0",
             "slope_method": "centered-window-100m/1.0",
             "evidence_policy_version": "route-existence/3.0",
