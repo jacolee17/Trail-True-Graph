@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import classnames from 'classnames'
-import type { EvidenceType, ProfilePoint, RiskTone, RouteSegment } from '@/types/route'
+import type { ProfilePoint, RiskTone, RouteSegment } from '@/types/route'
 import styles from './index.module.scss'
 
 interface ElevationProfileWorkbenchProps {
@@ -35,13 +35,6 @@ const TONE_BG_ACTIVE: Record<RiskTone, string> = {
   uncertain: 'rgba(214, 106, 67, 0.22)',
   critical: 'rgba(184, 66, 53, 0.24)',
   unknown: 'rgba(111, 98, 93, 0.18)'
-}
-
-const EVIDENCE_LABELS: Record<EvidenceType, string> = {
-  direct: '有人走通',
-  partial: '仅过局部',
-  indirect: '周边参考',
-  negative: '中断/无记录'
 }
 
 const TRACK_PAD_X = 20
@@ -614,14 +607,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             {selectedSegment.evidence.length > 0 ? (
               selectedSegment.evidence.map((item) => (
                 <View key={item.id} className={styles.evidenceRow}>
-                  <Text
+                  <View
                     className={classnames(
-                      styles.evidenceTag,
-                      item.type === 'negative' && styles.negativeTag
+                      styles.evidenceDot,
+                      styles[`dot_${item.type}`]
                     )}
-                  >
-                    {EVIDENCE_LABELS[item.type]}
-                  </Text>
+                  />
                   <View className={styles.evidenceBody}>
                     <Text className={styles.evidenceSummary}>{item.summary}</Text>
                     <Text className={styles.evidenceSource}>

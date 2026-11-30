@@ -113,34 +113,22 @@ const ReportPage: React.FC = () => {
             <Text className={styles.sheetListLabel}>公开来源与分段证据</Text>
             <ScrollView scrollY className={styles.sheetRecords}>
               {evidenceSummary.items.length > 0 ? (
-                evidenceSummary.items.map((item) => {
-                  const tagText =
-                    item.type === 'direct'
-                      ? '有人走通'
-                      : item.type === 'partial'
-                        ? '仅过局部'
-                        : item.type === 'indirect'
-                          ? '周边参考'
-                          : '中断/无记录'
-                  return (
-                    <View key={`${item.segmentLabel}-${item.id}`} className={styles.recordRow}>
-                      <Text
-                        className={classnames(
-                          styles.recordTag,
-                          item.type === 'negative' && styles.recordTagNeg
-                        )}
-                      >
-                        {tagText}
+                evidenceSummary.items.map((item) => (
+                  <View key={`${item.segmentLabel}-${item.id}`} className={styles.recordRow}>
+                    <View
+                      className={classnames(
+                        styles.recordDot,
+                        styles[`dot_${item.type}`]
+                      )}
+                    />
+                    <View className={styles.recordCopy}>
+                      <Text className={styles.recordTitle}>{item.summary}</Text>
+                      <Text className={styles.recordMeta}>
+                        {item.segmentLabel} · {item.source || '来源未提供'}
                       </Text>
-                      <View className={styles.recordCopy}>
-                        <Text className={styles.recordTitle}>{item.summary}</Text>
-                        <Text className={styles.recordMeta}>
-                          {item.segmentLabel} · {item.source || '来源未提供'}
-                        </Text>
-                      </View>
                     </View>
-                  )
-                })
+                  </View>
+                ))
               ) : (
                 <Text className={styles.sheetEmpty}>
                   暂无已核验公开轨迹记录，几何指标仍可正常查看。

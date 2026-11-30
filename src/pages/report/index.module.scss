@@ -205,21 +205,30 @@ $type-lg: 62rpx;
   border-bottom: 1rpx solid $color-border;
 }
 
-.recordTag {
-  flex: 0 0 144rpx;
+.recordDot {
+  width: 14rpx;
+  height: 14rpx;
+  flex: 0 0 14rpx;
+  margin-top: 12rpx;
   margin-right: 16rpx;
-  padding: 6rpx 0;
-  border-radius: $radius-round;
-  color: $color-primary-light;
-  background: rgba(71, 115, 99, 0.1);
-  text-align: center;
-  font-size: $type-sm;
-  white-space: nowrap;
+  border-radius: 50%;
+  background: $color-text-tertiary;
 }
 
-.recordTagNeg {
-  color: $color-error;
-  background: rgba(184, 66, 53, 0.08);
+.dot_direct {
+  background: $color-success;
+}
+
+.dot_partial {
+  background: $color-warning;
+}
+
+.dot_indirect {
+  background: $color-text-tertiary;
+}
+
+.dot_negative {
+  background: $color-error;
 }
 
 .recordCopy {
