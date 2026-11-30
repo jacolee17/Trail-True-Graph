@@ -47,6 +47,9 @@ DEFAULT_ARK_ENDPOINT = "https://ark.cn-beijing.volces.com/api/v3/responses"
 DEFAULT_ARK_DEEPSEEK_MODEL = "deepseek-v4-pro-ga-260813"
 DEFAULT_ARK_FLASH_MODEL = "deepseek-v4-1-flash-260910"
 DEFAULT_DOUBAO_MODEL = "doubao-seed-2-1-pro-260628"
+DEFAULT_AGY_MODEL = "agy-custom"
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
 MAX_EVIDENCE_ITEMS = 24
 MAX_WEB_TEXT_SOURCES = 8
 MAX_WEB_TEXT_SOURCE_CHARS = 2000
@@ -1778,6 +1781,293 @@ class DoubaoClient(DeepSeekClient):
         return {
             "thinking": {"type": "enabled"},
             "reasoning": {"effort": "medium"},
+        }
+
+
+def _strip_think_tags(text: str) -> str:
+    if "</think>" in text:
+        return text.rsplit("</think>", 1)[1].strip()
+    return text
+
+
+def _schema_instruction_from_payload(payload: Dict) -> str:
+    text_format = (payload.get("text") or {}).get("format") or {}
+    if text_format.get("type") != "json_schema" or "schema" not in text_format:
+        return ""
+    return (
+        "Return only one JSON object matching this schema, with no "
+        "markdown fences or commentary:\n"
+        + json.dumps(text_format["schema"], ensure_ascii=False)
+    )
+
+
+def _input_to_messages(raw_input, schema_instruction: str = "") -> List[Dict[str, str]]:
+    messages: List[Dict[str, str]] = []
+    if isinstance(raw_input, str):
+        content = raw_input
+        if schema_instruction:
+            content = content + "\n\n" + schema_instruction
+        messages.append({"role": "user", "content": content})
+        return messages
+    for item in raw_input or []:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        if role not in {"system", "user", "assistant"}:
+            role = "assistant" if item.get("type") == "message" else "user"
+        raw_content = item.get("content")
+        if isinstance(raw_content, str):
+            text = raw_content
+        elif isinstance(raw_content, list):
+            parts = [
+                part.get("text", "")
+                for part in raw_content
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+            ]
+            text = "\n".join(parts)
+        else:
+            continue
+        if text.strip():
+            messages.append({"role": role, "content": text})
+    if schema_instruction:
+        messages.append({"role": "user", "content": schema_instruction})
+    return messages or [{"role": "user", "content": schema_instruction or "{}"}]
+
+
+class AgyOpenAIClient(DeepSeekClient):
+    """OpenAI-compatible client for AGY or custom local/proxy gateways."""
+
+    def __init__(self) -> None:
+        model = os.environ.get("AGY_MODEL", DEFAULT_AGY_MODEL).strip() or DEFAULT_AGY_MODEL
+        agy_endpoint = os.environ.get("AGY_API_URL", "").strip()
+        super().__init__(
+            provider_name="agy",
+            api_key=os.environ.get("AGY_API_KEY", "").strip(),
+            endpoint=agy_endpoint,
+            model=model,
+            text_risk_model=model,
+            request_timeout=300,
+        )
+        self.endpoint = agy_endpoint
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.endpoint)
+
+    def _thinking_fields(self, low: bool = False) -> Dict:
+        return {}
+
+    def _request(
+        self,
+        payload: Dict,
+        timeout: Optional[int] = None,
+    ) -> Dict:
+        if not self.endpoint:
+            raise RuntimeError("AGY_API_URL 未配置，无法调用 AGY 网关")
+        effective_timeout = timeout or self.request_timeout
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "TrailTrueGraph/1.0",
+        }
+        if self.api_key:
+            headers["Authorization"] = "Bearer {}".format(self.api_key)
+
+        if self.endpoint.rstrip("/").endswith("/responses"):
+            body_payload = deepcopy(payload)
+            body_payload["model"] = self.model
+            body_payload.pop("thinking", None)
+            body_payload.pop("reasoning", None)
+            body_payload.pop("stream", None)
+            request = urllib.request.Request(
+                self.endpoint,
+                data=json.dumps(body_payload, ensure_ascii=False).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            return self._send_json_request(request, effective_timeout)
+
+        schema_instruction = _schema_instruction_from_payload(payload)
+        messages = _input_to_messages(payload.get("input"), schema_instruction)
+        chat_payload: Dict = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0.2,
+        }
+        if payload.get("max_output_tokens"):
+            chat_payload["max_tokens"] = int(payload["max_output_tokens"])
+        request = urllib.request.Request(
+            self.endpoint,
+            data=json.dumps(chat_payload, ensure_ascii=False).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        raw = self._send_json_request(request, effective_timeout)
+        choices = raw.get("choices") or []
+        if not choices or not isinstance(choices[0], dict):
+            raise RuntimeError("agy API 返回缺少 choices")
+        message = choices[0].get("message") or {}
+        content = message.get("content", "")
+        if isinstance(content, list):
+            content = "\n".join(
+                part.get("text", "")
+                for part in content
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+            )
+        text = _strip_think_tags(str(content or ""))
+        return {
+            "id": raw.get("id", ""),
+            "status": "completed",
+            "model": raw.get("model", self.model),
+            "output": [
+                {
+                    "type": "message",
+                    "content": [{"type": "output_text", "text": text}],
+                }
+            ],
+            "usage": raw.get("usage", {}),
+        }
+
+    def _send_json_request(
+        self,
+        request: urllib.request.Request,
+        timeout: int,
+    ) -> Dict:
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            body = error.read().decode("utf-8", errors="replace")[:1200]
+            raise RuntimeError(
+                "{} API 返回 HTTP {}: {}".format(
+                    self.provider_name, error.code, body
+                )
+            ) from error
+        except urllib.error.URLError as error:
+            raise RuntimeError(
+                "无法连接 {} API: {}".format(self.provider_name, error.reason)
+            ) from error
+        except TimeoutError as error:
+            raise RuntimeError(
+                "{} API 在 {} 秒后响应超时".format(self.provider_name, timeout)
+            ) from error
+
+
+class GeminiClient(DeepSeekClient):
+    """Google Gemini API client supporting Google Search grounding."""
+
+    def __init__(self) -> None:
+        model = (
+            os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip()
+            or DEFAULT_GEMINI_MODEL
+        )
+        endpoint = (
+            os.environ.get("GEMINI_API_URL", DEFAULT_GEMINI_ENDPOINT).strip().rstrip("/")
+            or DEFAULT_GEMINI_ENDPOINT
+        )
+        super().__init__(
+            provider_name="gemini",
+            api_key=os.environ.get("GEMINI_API_KEY", "").strip(),
+            endpoint=endpoint,
+            model=model,
+            text_risk_model=model,
+            request_timeout=300,
+        )
+
+    def _thinking_fields(self, low: bool = False) -> Dict:
+        return {}
+
+    def _request(
+        self,
+        payload: Dict,
+        timeout: Optional[int] = None,
+    ) -> Dict:
+        if not self.api_key:
+            raise RuntimeError("GEMINI_API_KEY 未配置，无法调用 Gemini API")
+        effective_timeout = timeout or self.request_timeout
+        schema_instruction = _schema_instruction_from_payload(payload)
+        messages = _input_to_messages(payload.get("input"), schema_instruction)
+        contents = [
+            {
+                "role": "model" if item["role"] == "assistant" else "user",
+                "parts": [{"text": item["content"]}],
+            }
+            for item in messages
+        ]
+        has_web_search = any(
+            isinstance(tool, dict) and tool.get("type") == "web_search"
+            for tool in (payload.get("tools") or [])
+        )
+        generation_config: Dict = {"temperature": 0.2}
+        if payload.get("max_output_tokens"):
+            generation_config["maxOutputTokens"] = int(payload["max_output_tokens"])
+        if schema_instruction and not has_web_search:
+            generation_config["responseMimeType"] = "application/json"
+
+        gemini_payload: Dict = {
+            "contents": contents,
+            "generationConfig": generation_config,
+        }
+        if has_web_search:
+            gemini_payload["tools"] = [{"google_search": {}}]
+
+        url = "{}/{}:generateContent".format(self.endpoint.rstrip("/"), self.model)
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(gemini_payload, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": self.api_key,
+                "User-Agent": "TrailTrueGraph/1.0",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=effective_timeout) as response:
+                raw = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            body = error.read().decode("utf-8", errors="replace")[:1200]
+            raise RuntimeError(
+                "gemini API 返回 HTTP {}: {}".format(error.code, body)
+            ) from error
+        except urllib.error.URLError as error:
+            raise RuntimeError(
+                "无法连接 gemini API: {}".format(error.reason)
+            ) from error
+        except TimeoutError as error:
+            raise RuntimeError(
+                "gemini API 在 {} 秒后响应超时".format(effective_timeout)
+            ) from error
+
+        candidates = raw.get("candidates") or []
+        if not candidates or not isinstance(candidates[0], dict):
+            raise RuntimeError("gemini API 返回缺少 candidates")
+        parts = (candidates[0].get("content") or {}).get("parts") or []
+        text = "\n".join(
+            part.get("text", "")
+            for part in parts
+            if isinstance(part, dict) and isinstance(part.get("text"), str)
+        )
+        annotations = []
+        grounding = candidates[0].get("groundingMetadata") or {}
+        for chunk in grounding.get("groundingChunks") or []:
+            web = chunk.get("web") if isinstance(chunk, dict) else None
+            if isinstance(web, dict) and web.get("uri"):
+                annotations.append(
+                    {
+                        "type": "url_citation",
+                        "url": web["uri"],
+                        "title": web.get("title", ""),
+                    }
+                )
+        content_item: Dict = {"type": "output_text", "text": _strip_think_tags(text)}
+        if annotations:
+            content_item["annotations"] = annotations
+        return {
+            "id": raw.get("responseId", ""),
+            "status": "completed",
+            "model": raw.get("modelVersion", self.model),
+            "output": [{"type": "message", "content": [content_item]}],
+            "usage": raw.get("usageMetadata", {}),
         }
 
 

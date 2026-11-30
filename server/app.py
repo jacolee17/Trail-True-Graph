@@ -18,10 +18,12 @@ from typing import Dict
 from urllib.parse import parse_qs, unquote, urlparse
 
 from deepseek_client import (
+    AgyOpenAIClient,
     ArkDeepSeekClient,
     ArkFlashClient,
     DeepSeekClient,
     DoubaoClient,
+    GeminiClient,
     extract_public_page,
     merge_ai_result,
     retrieve_route_file_content,
@@ -66,10 +68,12 @@ MAX_AI_LOG_STRING = 12000
 MAX_AI_LOG_PAYLOAD_BYTES = 120000
 DELIVERY_VERSION = "analysis-delivery/2.0"
 REDACTED_AI_FIELDS = {
+    "agy_api_key",
     "ark_api_key",
     "api_key",
     "authorization",
     "deepseek_api_key",
+    "gemini_api_key",
     "input",
     "instructions",
     "prompt",
@@ -87,6 +91,8 @@ DEEPSEEK = (
 )
 DOUBAO = DoubaoClient()
 FLASH = ArkFlashClient()
+AGY = AgyOpenAIClient()
+GEMINI = GeminiClient()
 TRACK_LIBRARY = TrackLibrary(TRACK_LIBRARY_ROOT)
 SEARCH_CACHE = EvidenceSearchCache(SEARCH_CACHE_ROOT)
 MODEL_PROVIDERS = {
@@ -95,7 +101,25 @@ MODEL_PROVIDERS = {
     "deepseek-v4-1-flash-260910": FLASH,
     "doubao-seed-2.1-pro": DOUBAO,
     "doubao-seed-2-1-pro-260628": DOUBAO,
+    "agy-custom": AGY,
+    "agy": AGY,
+    "gemini-2.5-flash": GEMINI,
+    "gemini-2.5-pro": GEMINI,
+    "gemini": GEMINI,
 }
+PUBLIC_MODEL_ALIASES = (
+    "deepseek-v4.1-flash",
+    "deepseek-v4-pro",
+    "doubao-seed-2.1-pro",
+    "agy-custom",
+    "gemini-2.5-flash",
+)
+DEFAULT_MODEL_ALIAS = (
+    os.environ.get("TRAIL_DEFAULT_MODEL", "deepseek-v4.1-flash").strip()
+    or "deepseek-v4.1-flash"
+)
+if DEFAULT_MODEL_ALIAS not in MODEL_PROVIDERS:
+    DEFAULT_MODEL_ALIAS = "deepseek-v4.1-flash"
 
 STAGES = {
     "queued": (1, 8, 5, "等待分析任务"),
@@ -996,7 +1020,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         file_name = str(payload.get("file_name") or "").strip()
         content = payload.get("content")
         requested_model = str(
-            payload.get("model") or "deepseek-v4-pro"
+            payload.get("model") or DEFAULT_MODEL_ALIAS
         ).strip()
         if (
             not file_name.lower().endswith((".gpx", ".kml"))
@@ -1109,7 +1133,8 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     "ai_mode": AI_MODE,
                     "ai_configured": AI_MODE == "mock"
                     or any(item.configured for item in MODEL_PROVIDERS.values()),
-                    "model": DEEPSEEK.model,
+                    "model": MODEL_PROVIDERS[DEFAULT_MODEL_ALIAS].model,
+                    "default_model": DEFAULT_MODEL_ALIAS,
                     "runtime": {
                         "path": str(RUNTIME_LOCATION.path),
                         "source": RUNTIME_LOCATION.source,
@@ -1117,13 +1142,11 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     },
                     "models": {
                         alias: {
-                            "provider": provider.provider_name,
-                            "configured": provider.configured,
-                            "model": provider.model,
+                            "provider": MODEL_PROVIDERS[alias].provider_name,
+                            "configured": MODEL_PROVIDERS[alias].configured,
+                            "model": MODEL_PROVIDERS[alias].model,
                         }
-                        for alias, provider in MODEL_PROVIDERS.items()
-                        if alias
-                        in {"deepseek-v4-pro", "deepseek-v4.1-flash", "doubao-seed-2.1-pro"}
+                        for alias in PUBLIC_MODEL_ALIASES
                     },
                 }
             )
@@ -1246,14 +1269,14 @@ def main() -> None:
     server = ThreadingHTTPServer((HOST, PORT), TrailRequestHandler)
     print("Trail True Graph running at http://{}:{}/".format(HOST, PORT))
     print(
-        "AI mode: {} | configured: {} | providers: {}".format(
+        "AI mode: {} | default: {} | configured: {} | providers: {}".format(
             AI_MODE,
+            DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
             or any(item.configured for item in MODEL_PROVIDERS.values()),
             ", ".join(
-                "{}={}".format(alias, provider.configured)
-                for alias, provider in MODEL_PROVIDERS.items()
-                if alias in {"deepseek-v4-pro", "deepseek-v4.1-flash", "doubao-seed-2.1-pro"}
+                "{}={}".format(alias, MODEL_PROVIDERS[alias].configured)
+                for alias in PUBLIC_MODEL_ALIASES
             ),
         )
     )

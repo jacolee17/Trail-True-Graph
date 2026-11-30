@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-11-29 — 新增 AGY 网关与 Google Gemini 测试模型选项
+
+### 新增功能
+- **AGY / OpenAI 兼容网关 Provider (`AgyOpenAIClient`)**：支持通过 `AGY_API_URL`、`AGY_API_KEY`、`AGY_MODEL` 对接本地或代理的 OpenAI 兼容端点（同时兼容 `/v1/chat/completions` 与 `/v1/responses`）。
+- **Google Gemini 官方 API Provider (`GeminiClient`)**：支持通过 `GEMINI_API_KEY`、`GEMINI_MODEL`、`GEMINI_API_URL` 调用 Gemini `generateContent` 接口，并在检索阶段自动启用 Google Search Grounding。
+- **前端与启动脚本可选**：保持 `deepseek-v4.1-flash` 为默认模型，在 [`prototype/core-mobile-flow.html`](../../prototype/core-mobile-flow.html) 模型菜单新增 `agy-custom (AGY 网关)` 与 `gemini-2.5-flash (Gemini)`；[`scripts/start-prototype.sh`](../../scripts/start-prototype.sh) 支持 `TRAIL_DEFAULT_MODEL` 覆盖默认模型。
+- **测试覆盖**：新增 [`tests/test_agy_gemini_clients.py`](../../tests/test_agy_gemini_clients.py) 覆盖请求转换、联网搜索 Grounding、鉴权头与路由注册。
+
+---
+
 ## 2026-11-29 — 仓库首推后的代码修复与文档整理
 
 ### Bug 修复

@@ -32,12 +32,19 @@ export ARK_API_KEY="your_ark_api_key"
 > Python 后端仅使用 Python 3 标准库，无需额外安装第三方依赖。
 
 ```bash
-# 真实 AI 模式（需配置 ARK_API_KEY）
+# 真实 AI 模式（默认 deepseek-v4.1-flash，需配置 ARK_API_KEY）
 sh scripts/start-prototype.sh
+
+# 使用 AGY / OpenAI 兼容网关测试（前端下拉可选 agy-custom，也可指定为启动默认模型）
+AGY_API_URL="http://127.0.0.1:8045/v1/chat/completions" AGY_MODEL="agy-custom" sh scripts/start-prototype.sh
+
+# 使用 Google Gemini 官方 API 测试（前端下拉可选 gemini-2.5-flash，支持联网搜索）
+GEMINI_API_KEY="your_gemini_api_key" sh scripts/start-prototype.sh
 
 # 离线 Mock 模式（无需 API Key，快速体验流程）
 TRAIL_AI_MODE=mock sh scripts/start-prototype.sh
 ```
+> 如需切换启动默认模型，可加 `TRAIL_DEFAULT_MODEL=agy-custom` 或 `TRAIL_DEFAULT_MODEL=gemini-2.5-flash`。
 启动后访问 `http://127.0.0.1:4180`。
 
 ### 3. 运行后端测试
