@@ -366,9 +366,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return () => clearTimeout(timer)
   }, [drawMainProfile, drawMinimap, measureContainers])
 
+  const currentScrollLeftRef = useRef(0)
+
   const handleScroll = useCallback(
     (event: any) => {
       const nextLeft = event?.detail?.scrollLeft ?? 0
+      currentScrollLeftRef.current = nextLeft
       updateWindowRatio(nextLeft, viewportWidth)
     },
     [updateWindowRatio, viewportWidth]
@@ -382,10 +385,19 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       const maxScroll = Math.max(0, trackWidth - viewportWidth)
       const targetCenter = ratio * trackWidth
       const nextScrollLeft = Math.max(0, Math.min(maxScroll, targetCenter - viewportWidth / 2))
+      currentScrollLeftRef.current = Math.round(nextScrollLeft)
       setScrollLeft(Math.round(nextScrollLeft))
       updateWindowRatio(nextScrollLeft, viewportWidth)
     },
     [trackWidth, updateWindowRatio, viewportWidth]
+  )
+
+  const handleSelectSegment = useCallback(
+    (seg: RouteSegment) => {
+      setScrollLeft(Math.round(currentScrollLeftRef.current))
+      onSelectSegment(seg)
+    },
+    [onSelectSegment]
   )
 
   const handleMinimapTouch = useCallback(
@@ -451,7 +463,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                   key={seg.id}
                   className={classnames(styles.hitZone, active && styles.hitZoneActive)}
                   style={{ left: `${segLeft}px`, width: `${segW}px` }}
-                  onClick={() => onSelectSegment(seg)}
+                  onClick={() => handleSelectSegment(seg)}
                 />
               )
             })}
