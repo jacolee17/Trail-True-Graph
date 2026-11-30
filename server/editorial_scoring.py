@@ -217,12 +217,6 @@ def calibrate_editorial_risk(report: Dict, editorial: Dict) -> Dict:
             "summary": "几何事实仍可查看，归段失败不代表没有旁证。",
             "limitations": list((report.get("place_node_mapping") or {}).get("limitations", [])),
         }
-    # #region debug-point C:calibration-input
-    try:
-        import json as _dj, urllib.request as _du; _dp = {"sessionId": "evidence-mapping-drift", "runId": __import__("os").environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"), "hypothesisId": "C", "location": "editorial_scoring.calibrate:input", "msg": "[DEBUG] Editorial levels and narratives before calibration", "data": {"segments": [{"segment_id": item.get("segment_id"), "risk_level": item.get("risk_level"), "overall_level": item.get("overall_level"), "conclusion": item.get("conclusion")} for item in editorial.get("segments", [])]}}; _du.urlopen(_du.Request("http://127.0.0.1:7778/event", data=_dj.dumps(_dp, ensure_ascii=False).encode(), headers={"Content-Type": "application/json"}), timeout=1).read()
-    except Exception:
-        pass
-    # #endregion
     if "model_output" not in editorial:
         editorial["model_output"] = deepcopy({
             key: editorial.get(key) for key in ("scores", "segments", "conclusion", "summary")
@@ -371,10 +365,4 @@ def calibrate_editorial_risk(report: Dict, editorial: Dict) -> Dict:
         editorial["conclusion"] = "高程数据不完整，综合风险待定"
         editorial["summary"] = "已知路况与有效高程区间仍可查看，缺测不代表低风险。"
     editorial["method"] = "editorial_inference_calibrated"
-    # #region debug-point C:calibration-output
-    try:
-        import json as _dj, urllib.request as _du; _dp = {"sessionId": "evidence-mapping-drift", "runId": __import__("os").environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"), "hypothesisId": "C", "location": "editorial_scoring.calibrate:output", "msg": "[DEBUG] Editorial levels and narratives after calibration", "data": {"segments": [{"segment_id": item.get("segment_id"), "risk_level": item.get("risk_level"), "overall_level": item.get("overall_level"), "conclusion": item.get("conclusion")} for item in editorial.get("segments", [])]}}; _du.urlopen(_du.Request("http://127.0.0.1:7778/event", data=_dj.dumps(_dp, ensure_ascii=False).encode(), headers={"Content-Type": "application/json"}), timeout=1).read()
-    except Exception:
-        pass
-    # #endregion
     return editorial

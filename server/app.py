@@ -15,7 +15,6 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict
-from urllib import request as urllib_request
 from urllib.parse import parse_qs, unquote, urlparse
 
 from deepseek_client import (
@@ -48,33 +47,6 @@ from search_cache import (
 )
 from similarity_engine import apply_library_matches, match_library
 from track_library import TrackLibrary
-
-# #region debug-point A-B-C:job-stages
-def _debug_event(hypothesis_id: str, message: str, data: Dict) -> None:
-    try:
-        payload = json.dumps(
-            {
-                "sessionId": "gpx-result-missing",
-                "runId": os.environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"),
-                "hypothesisId": hypothesis_id,
-                "location": "server/app.py",
-                "msg": "[DEBUG] " + message,
-                "data": data,
-            },
-            ensure_ascii=False,
-        ).encode("utf-8")
-        urllib_request.urlopen(
-            urllib_request.Request(
-                "http://127.0.0.1:7777/event",
-                data=payload,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            ),
-            timeout=0.5,
-        ).read()
-    except Exception:
-        pass
-# #endregion
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_LOCATION = resolve_runtime_root(ROOT)
@@ -484,21 +456,6 @@ def _process_job(job_id: str) -> None:
                 "normalization": report["normalization"],
             },
         )
-        # #region debug-point A-B:parse-result
-        _debug_event(
-            "A-B",
-            "Route parsed successfully",
-            {
-                "jobId": job_id,
-                "fileName": job["file_name"],
-                "fileChars": len(content),
-                "pointCount": report["route"]["point_count"],
-                "distanceKm": report["route"]["distance_km"],
-                "segmentCount": len(report["segments"]),
-                "hasElevation": report["route"]["has_elevation"],
-            },
-        )
-        # #endregion
         report_id = "rpt_" + uuid.uuid4().hex[:16]
         report["report_id"] = report_id
         report["job_id"] = job_id
@@ -616,18 +573,6 @@ def _process_job(job_id: str) -> None:
                     "raw_gpx_sent": False,
                 },
             )
-            # #region debug-point C:search-start
-            _debug_event(
-                "C",
-                "AI search started",
-                {
-                    "jobId": job_id,
-                    "model": ai_provider.model,
-                    "searchPackageCount": len(search_packages),
-                    "rawGpxSent": False,
-                },
-            )
-            # #endregion
             try:
                 cached_result = SEARCH_CACHE.load(
                     ai_provider.provider_name,
@@ -859,18 +804,6 @@ def _process_job(job_id: str) -> None:
                         "message": str(ai_error),
                     },
                 )
-                # #region debug-point C:graceful-degradation
-                _debug_event(
-                    "C",
-                    "AI failed; geometry report retained",
-                    {
-                        "jobId": job_id,
-                        "errorType": type(ai_error).__name__,
-                        "errorMessage": str(ai_error),
-                        "segmentCount": len(report["segments"]),
-                    },
-                )
-                # #endregion
         else:
             report["provenance"]["ai_status"] = "not_configured"
             report["overall"] = {
@@ -993,18 +926,6 @@ def _process_job(job_id: str) -> None:
             {"report_id": report_id, "warning": warning},
         )
     except Exception as error:
-        # #region debug-point A-B-C:job-failed
-        _debug_event(
-            "A-B-C",
-            "Analysis job failed",
-            {
-                "jobId": job_id,
-                "errorType": type(error).__name__,
-                "errorMessage": str(error),
-                "statusBeforeFailure": JOBS.get(job_id, {}).get("status"),
-            },
-        )
-        # #endregion
         traceback.print_exc()
         _set_job(
             job_id,

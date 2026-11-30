@@ -53,34 +53,6 @@ MAX_WEB_TEXT_SOURCE_CHARS = 2000
 EventCallback = Optional[Callable[[str, str, Dict], None]]
 
 
-# #region debug-point C:deepseek-response
-def _debug_event(hypothesis_id: str, message: str, data: Dict) -> None:
-    try:
-        payload = json.dumps(
-            {
-                "sessionId": "gpx-result-missing",
-                "runId": os.environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"),
-                "hypothesisId": hypothesis_id,
-                "location": "server/deepseek_client.py",
-                "msg": "[DEBUG] " + message,
-                "data": data,
-            },
-            ensure_ascii=False,
-        ).encode("utf-8")
-        urllib.request.urlopen(
-            urllib.request.Request(
-                "http://127.0.0.1:7777/event",
-                data=payload,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            ),
-            timeout=0.5,
-        ).read()
-    except Exception:
-        pass
-# #endregion
-
-
 def _json_schema(_segment_ids: Optional[List[str]] = None) -> Dict:
     candidate = {
         "type": "object",
@@ -810,18 +782,6 @@ def _extract_output_text(response: Dict) -> str:
 
 def _parse_json_text(text: str) -> Dict:
     cleaned = text.strip()
-    # #region debug-point C:parse-shape
-    _debug_event(
-        "C",
-        "DeepSeek output text received",
-        {
-            "textLength": len(text),
-            "cleanedLength": len(cleaned),
-            "prefix": cleaned[:300],
-            "suffix": cleaned[-300:],
-        },
-    )
-    # #endregion
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.I)
     cleaned = re.sub(r"\s*```$", "", cleaned)
     try:
@@ -932,27 +892,6 @@ class DeepSeekClient:
                     "response": search_response,
                 },
             )
-        # #region debug-point C:response-shape
-        _debug_event(
-            "C",
-            "DeepSeek response structure",
-            {
-                "actualModel": self.last_model,
-                "status": response.get("status"),
-                "topLevelKeys": sorted(response.keys()),
-                "outputTypes": [
-                    item.get("type")
-                    for item in response.get("output", [])
-                    if isinstance(item, dict)
-                ],
-                "outputCount": len(response.get("output", [])),
-                "hasOutputText": isinstance(response.get("output_text"), str),
-                "incompleteDetails": response.get("incomplete_details"),
-                "error": response.get("error"),
-                "usage": response.get("usage"),
-            },
-        )
-        # #endregion
         output_text = _extract_output_text(response)
         if not output_text.strip():
             synthesis_payload = {
@@ -973,16 +912,6 @@ class DeepSeekClient:
                 "text": payload["text"],
                 **self._thinking_fields(low=True),
             }
-            # #region debug-point C:synthesis-retry
-            _debug_event(
-                "C",
-                "Empty search output; starting synthesis retry",
-                {
-                    "actualModel": self.last_model,
-                    "searchOutputCount": len(response.get("output", [])),
-                },
-            )
-            # #endregion
             if event_callback:
                 event_callback(
                     "synthesis",

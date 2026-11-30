@@ -224,14 +224,19 @@ class RuntimePathTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             project_runtime = (root / "project" / ".runtime").resolve()
-            user_state = (
-                root
-                / "home"
-                / "Library"
-                / "Application Support"
-                / "Trail True Graph"
-                / "runtime"
-            ).resolve()
+            if sys.platform == "darwin":
+                user_state = (
+                    root
+                    / "home"
+                    / "Library"
+                    / "Application Support"
+                    / "Trail True Graph"
+                    / "runtime"
+                ).resolve()
+            else:
+                user_state = (
+                    root / "home" / ".local" / "state" / "trail-true-graph"
+                ).resolve()
 
             def writable(path):
                 return path != project_runtime

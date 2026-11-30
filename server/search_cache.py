@@ -50,12 +50,6 @@ def canonical_source_url(value: str) -> str:
 
 
 def merge_candidates(*candidate_groups: Iterable[Dict]) -> List[Dict]:
-    # #region debug-point D:candidate-identity-input
-    try:
-        import urllib.request as _du; _dp = {"sessionId": "evidence-mapping-drift", "runId": __import__("os").environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"), "hypothesisId": "D", "location": "search_cache.merge_candidates:input", "msg": "[DEBUG] Candidate groups before canonical merge", "data": {"groups": [[{"url": item.get("source_url"), "entity_id": item.get("entity_id"), "observations": item.get("_observation_count", 1)} for item in (group or []) if isinstance(item, dict)] for group in candidate_groups]}}; _du.urlopen(_du.Request("http://127.0.0.1:7778/event", data=json.dumps(_dp).encode(), headers={"Content-Type": "application/json"}), timeout=1).read()
-    except Exception:
-        pass
-    # #endregion
     merged: Dict[str, Dict] = {}
     order: List[str] = []
     for group in candidate_groups:
@@ -89,12 +83,6 @@ def merge_candidates(*candidate_groups: Iterable[Dict]) -> List[Dict]:
                 + observation_count
             )
     result = [merged[identity] for identity in order]
-    # #region debug-point D:candidate-identity-output
-    try:
-        import urllib.request as _du; _dp = {"sessionId": "evidence-mapping-drift", "runId": __import__("os").environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"), "hypothesisId": "D", "location": "search_cache.merge_candidates:output", "msg": "[DEBUG] Candidates after canonical merge", "data": {"candidates": [{"url": item.get("source_url"), "entity_id": item.get("entity_id"), "observations": item.get("_observation_count", 1)} for item in result]}}; _du.urlopen(_du.Request("http://127.0.0.1:7778/event", data=json.dumps(_dp).encode(), headers={"Content-Type": "application/json"}), timeout=1).read()
-    except Exception:
-        pass
-    # #endregion
     return result
 
 

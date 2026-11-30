@@ -30,32 +30,6 @@ def read_response_stream(stream, max_bytes=32 * 1024 * 1024):
         if not isinstance(event, dict):
             raise RuntimeError("Invalid Responses stream event")
         kind = event.get("type")
-        # #region debug-point A-B:terminal-metadata
-        if kind in {"response.incomplete", "response.completed", "response.failed", "error"}:
-            import os
-            from pathlib import Path
-            if os.environ.get("TRAIL_STREAM_DIAGNOSTICS"):
-                response_meta = event.get("response") or {}
-                if isinstance(response_meta, dict):
-                    error_meta = response_meta.get("error") or event.get("error") or {}
-                    metadata = {
-                        "type": kind, "event_keys": list(event),
-                        "response_keys": list(response_meta),
-                        "status": response_meta.get("status"),
-                        "incomplete_details": response_meta.get("incomplete_details"),
-                        "usage": response_meta.get("usage"),
-                        "max_output_tokens": response_meta.get("max_output_tokens"),
-                        "error_code": error_meta.get("code") if isinstance(error_meta, dict) else None,
-                        "output_types": [x.get("type") for x in response_meta.get("output", []) if isinstance(x, dict)],
-                    }
-                    path = Path(os.environ["TRAIL_STREAM_DIAGNOSTICS"])
-                    try:
-                        path.parent.mkdir(parents=True, exist_ok=True)
-                        with path.open("a", encoding="utf-8") as handle:
-                            handle.write(json.dumps(metadata, ensure_ascii=False) + "\n")
-                    except OSError:
-                        pass
-        # #endregion
         if kind == "response.incomplete":
             response = event.get("response") or {}
             if not isinstance(response, dict):

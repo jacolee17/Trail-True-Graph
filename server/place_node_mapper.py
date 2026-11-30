@@ -177,12 +177,6 @@ def normalize_place_node_mapping(
     provider: str,
     model: str,
 ) -> Dict:
-    # #region debug-point A-B:mapping-input
-    try:
-        import json as _dj, urllib.request as _du; _dp = {"sessionId": "evidence-mapping-drift", "runId": __import__("os").environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"), "hypothesisId": "A-B", "location": "place_node_mapper.normalize:input", "msg": "[DEBUG] Raw place mapping before deterministic normalization", "data": {"route_distance_km": (report.get("route") or {}).get("distance_km"), "nodes": model_result.get("nodes", []), "source_routes": [{"label": item.get("label"), "distance_km": item.get("distance_km"), "target_segment_ids": item.get("target_segment_ids"), "ordered_nodes": item.get("ordered_nodes")} for item in model_result.get("source_routes", [])]}}; _du.urlopen(_du.Request("http://127.0.0.1:7778/event", data=_dj.dumps(_dp, ensure_ascii=False).encode(), headers={"Content-Type": "application/json"}), timeout=1).read()
-    except Exception:
-        pass
-    # #endregion
     bounds = _segment_bounds(report)
     ordered_ids = list(bounds)
     route_distance_km = float(
@@ -483,10 +477,4 @@ def normalize_place_node_mapping(
         "conflicts": _unique(model_result.get("conflicts", []), 12),
         "limitations": _unique(model_result.get("limitations", []), 12),
     }
-    # #region debug-point A-B:mapping-output
-    try:
-        import json as _dj, urllib.request as _du; _dp = {"sessionId": "evidence-mapping-drift", "runId": __import__("os").environ.get("TRAIL_DEBUG_RUN_ID", "pre-fix"), "hypothesisId": "A-B", "location": "place_node_mapper.normalize:output", "msg": "[DEBUG] Normalized mapping and ledger spans", "data": {"nodes": [{"name": item.get("name"), "km_min": item.get("target_km_min"), "km_max": item.get("target_km_max"), "segments": item.get("target_segment_ids")} for item in result["nodes"]], "source_routes": [{"label": item.get("label"), "distance_km": item.get("distance_km"), "segments": item.get("target_segment_ids")} for item in result["source_routes"]], "ledger": [{"segment_id": item.get("segment_id"), "strength": item.get("evidence_strength"), "count": item.get("supporting_route_count")} for item in result["segment_ledger"]]}}; _du.urlopen(_du.Request("http://127.0.0.1:7778/event", data=_dj.dumps(_dp, ensure_ascii=False).encode(), headers={"Content-Type": "application/json"}), timeout=1).read()
-    except Exception:
-        pass
-    # #endregion
     return result
