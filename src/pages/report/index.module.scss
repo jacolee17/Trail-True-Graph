@@ -204,46 +204,9 @@ $font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   font-size: 40rpx;
 }
 
-.sheetStats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 20rpx 0;
-  border-top: 1rpx solid $color-border;
-  border-bottom: 1rpx solid $color-border;
-}
-
-.sheetStat {
-  padding: 0 16rpx;
-
-  &:first-child {
-    padding-left: 0;
-  }
-}
-
-.sheetStatBorder {
-  border-left: 1rpx solid $color-border;
-}
-
-.sheetStatNum,
-.sheetStatLabel {
-  display: block;
-}
-
-.sheetStatNum {
-  color: $color-text-primary;
-  font-size: 30rpx;
-  font-weight: $font-weight-bold;
-}
-
-.sheetStatLabel {
-  margin-top: 4rpx;
-  color: $color-text-tertiary;
-  font-size: 20rpx;
-}
-
 .sheetListLabel {
   display: block;
-  margin-top: 24rpx;
+  margin-top: 8rpx;
   margin-bottom: 12rpx;
   color: $color-text-tertiary;
   font-size: 20rpx;

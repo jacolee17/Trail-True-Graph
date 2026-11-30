@@ -5,18 +5,22 @@
 }
 
 .profileCard {
-  padding: $spacing-lg;
-  border: 1rpx solid $color-border;
-  border-radius: $radius-xl;
+  margin-left: -42rpx;
+  margin-right: -42rpx;
+  padding: $spacing-md 0 $spacing-md;
+  border-top: 1rpx solid $color-border;
+  border-bottom: 1rpx solid $color-border;
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
   background: $color-bg-card;
-  box-shadow: $shadow-card;
 }
 
 .profileHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: $spacing-sm;
+  padding: 0 42rpx $spacing-sm;
 }
 
 .profileTitle {
@@ -25,17 +29,13 @@
   font-weight: $font-weight-semibold;
 }
 
-.profileMeta {
-  margin-left: $spacing-sm;
-  color: $color-text-tertiary;
-  font-size: 20rpx;
-  @include text-ellipsis;
-}
-
 .viewport {
   width: 100%;
-  border: 1rpx solid $color-divider;
-  border-radius: $radius-lg;
+  border-top: 1rpx solid $color-divider;
+  border-bottom: 1rpx solid $color-divider;
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
   background: #fbfcfa;
   overflow: hidden;
 }
@@ -99,8 +99,11 @@
   position: relative;
   height: 48px;
   margin-top: $spacing-sm;
-  border: 1rpx solid $color-border;
-  border-radius: $radius-md;
+  border-top: 1rpx solid $color-border;
+  border-bottom: 1rpx solid $color-border;
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
   background: $color-bg-hover;
   overflow: visible;
 }
@@ -111,7 +114,6 @@
   right: 0;
   bottom: 0;
   left: 0;
-  border-radius: $radius-md;
   overflow: hidden;
 }
 

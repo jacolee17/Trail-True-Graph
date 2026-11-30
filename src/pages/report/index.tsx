@@ -23,12 +23,7 @@ const ReportPage: React.FC = () => {
         segmentLabel: seg.label
       }))
     )
-    const directCount = items.filter((item) => item.type === 'direct').length
-    const partialCount = items.filter(
-      (item) => item.type === 'partial' || item.type === 'indirect'
-    ).length
-    const negativeCount = items.filter((item) => item.type === 'negative').length
-    return { items, total: items.length, directCount, partialCount, negativeCount }
+    return { items, total: items.length }
   }, [report.fixedDistanceSegments])
 
   const entryLabel =
@@ -116,21 +111,6 @@ const ReportPage: React.FC = () => {
               >
                 ×
               </Text>
-            </View>
-
-            <View className={styles.sheetStats}>
-              <View className={styles.sheetStat}>
-                <Text className={styles.sheetStatNum}>{evidenceSummary.directCount} 条</Text>
-                <Text className={styles.sheetStatLabel}>直接通过</Text>
-              </View>
-              <View className={classnames(styles.sheetStat, styles.sheetStatBorder)}>
-                <Text className={styles.sheetStatNum}>{evidenceSummary.partialCount} 条</Text>
-                <Text className={styles.sheetStatLabel}>待核实线索</Text>
-              </View>
-              <View className={classnames(styles.sheetStat, styles.sheetStatBorder)}>
-                <Text className={styles.sheetStatNum}>{evidenceSummary.negativeCount} 条</Text>
-                <Text className={styles.sheetStatLabel}>风险/负证据</Text>
-              </View>
             </View>
 
             <Text className={styles.sheetListLabel}>公开来源与分段证据</Text>

@@ -449,11 +449,6 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       <View className={styles.profileCard}>
         <View className={styles.profileHead}>
           <Text className={styles.profileTitle}>路线海拔与风险剖面</Text>
-          <Text className={styles.profileMeta}>
-            {hasElevation
-              ? `${elevationBounds.min}–${elevationBounds.max} m · 横滑浏览`
-              : '无高程数据'}
-          </Text>
         </View>
 
         <View id={viewportId} className={styles.viewport}>
