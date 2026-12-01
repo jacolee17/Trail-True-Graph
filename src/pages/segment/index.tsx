@@ -126,7 +126,7 @@ const SegmentPage: React.FC = () => {
         <Text className={styles.adviceText}>{segment.advice}</Text>
       </View>
 
-      <Text className={styles.disclaimer}>现场情况变化时，以保守撤退和当地可靠信息为准。</Text>
+      <Text className={styles.disclaimer}>* 现场情况变化时，以保守撤退和当地可靠信息为准。</Text>
     </View>
   )
 }

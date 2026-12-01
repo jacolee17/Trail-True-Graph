@@ -46,7 +46,7 @@ const ReportPage: React.FC = () => {
       </View>
 
       <Text className={styles.disclaimer}>
-        本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+        * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
       </Text>
     </View>
   )
