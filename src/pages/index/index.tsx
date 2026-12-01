@@ -1,13 +1,58 @@
 import React, { useState } from 'react'
-import { Button, Text, View } from '@tarojs/components'
+import { ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { chooseAndParseRoute } from '@/services/routeImport'
 import { sampleReport } from '@/data/sampleReport'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
 
+const MODEL_OPTIONS = [
+  'deepseek-v4.1-flash',
+  'deepseek-v4-pro',
+  'doubao-seed-2.1-pro',
+  'agy-custom',
+  'gemini-2.5-flash'
+]
+
+interface HistoryRouteItem {
+  id: string
+  date: string
+  name: string
+  meta: string
+  result: string
+  tone: 'critical' | 'caution' | 'safe'
+}
+
+const HISTORY_ITEMS: HistoryRouteItem[] = [
+  {
+    id: 'example',
+    date: '示例路线',
+    name: '麻田岭—东甸子梁越野A队',
+    meta: '47.8 km · 爬升 2,337 m',
+    result: '网页文本推断已完成',
+    tone: 'critical'
+  },
+  {
+    id: 'east-ridge',
+    date: '08/09',
+    name: '东脊环线',
+    meta: '18.4 km · 爬升 1,120 m',
+    result: '部分路段待核验',
+    tone: 'caution'
+  },
+  {
+    id: 'north-slope',
+    date: '07/28',
+    name: '北坡营地线',
+    meta: '12.8 km · 爬升 760 m',
+    result: '有重复通过记录',
+    tone: 'safe'
+  }
+]
+
 const IndexPage: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false)
+  const [selectedModel, setSelectedModel] = useState(MODEL_OPTIONS[0])
   const setReport = useReportStore((state) => state.setReport)
 
   const handleImport = async () => {
@@ -16,9 +61,11 @@ const IndexPage: React.FC = () => {
     try {
       const imported = await chooseAndParseRoute()
       Taro.setStorageSync('pendingRoute', imported)
+      Taro.setStorageSync('selectedModel', selectedModel)
       console.info('[IndexPage] route ready for analysis', {
         fileName: imported.name,
-        pointCount: imported.route.points.length
+        pointCount: imported.route.points.length,
+        model: selectedModel
       })
       await Taro.navigateTo({ url: '/pages/analyzing/index' })
     } catch (error) {
@@ -30,9 +77,23 @@ const IndexPage: React.FC = () => {
     }
   }
 
-  const handleSample = async () => {
+  const handleSelectModel = async () => {
+    try {
+      const res = await Taro.showActionSheet({ itemList: MODEL_OPTIONS })
+      const picked = MODEL_OPTIONS[res.tapIndex]
+      if (picked) setSelectedModel(picked)
+    } catch {
+      // 用户取消选择
+    }
+  }
+
+  const handleOpenHistory = async () => {
     setReport(sampleReport)
     await Taro.navigateTo({ url: '/pages/report/index' })
+  }
+
+  const handleViewAllExamples = async () => {
+    await Taro.switchTab({ url: '/pages/examples/index' })
   }
 
   const handleLiveTrack = () => {
@@ -42,63 +103,87 @@ const IndexPage: React.FC = () => {
   return (
     <View className={styles.page}>
       <View className={styles.hero}>
-        <Text className={styles.title}>先确认有路，{'\n'}再判断有多难。</Text>
-        <Text className={styles.subtitle}>越野路线可信度与风险评估</Text>
+        <Text className={styles.title}>你的轨迹{'\n'}有没有人走过</Text>
+        <Text className={styles.subtitle}>
+          AI 交叉分析轨迹数据库和等高线，核对分段路况、坡度和轨迹证据
+        </Text>
       </View>
 
-      <View className={styles.importCard}>
-        <View className={styles.dropZone} onClick={handleImport}>
-          <View className={styles.dropHead}>
-            <Text className={styles.cardTitle}>导入轨迹文件</Text>
-            <View className={styles.formatPill}>
-              <Text className={styles.formatPillText}>GPX / KML</Text>
+      <View className={styles.sourceCard}>
+        <View className={styles.uploadZone} onClick={handleImport}>
+          <View className={styles.fileRow}>
+            <View className={styles.fileIcon}>
+              <Text className={styles.fileIconText}>GPX</Text>
+              <View className={styles.fileCorner} />
+              <View className={styles.fileUploadMark}>
+                <Text className={styles.fileUploadArrow}>↑</Text>
+              </View>
+            </View>
+
+            <View className={styles.fileCopy}>
+              <Text className={styles.fileTitle}>
+                {isImporting ? '正在读取轨迹...' : '上传路线，开始分析'}
+              </Text>
+              <Text className={styles.fileMeta}>支持 GPX / KML · 从微信聊天选取</Text>
             </View>
           </View>
-          <Text className={styles.cardDesc}>
-            从微信聊天记录选取文件，自动分段评估路况、坡度与爬升风险。
-          </Text>
         </View>
 
-        <Button className={styles.primaryButton} loading={isImporting} onClick={handleImport}>
-          {isImporting ? '正在读取轨迹' : '选择路线并开始评估'}
-        </Button>
-      </View>
-
-      <View className={styles.actionCard}>
-        <View className={styles.actionRow} onClick={handleSample}>
-          <View className={styles.actionCopy}>
-            <Text className={styles.actionTitle}>查看完整示例报告</Text>
-            <Text className={styles.actionDesc}>先看一条真实路线如何拆解分段风险</Text>
+        <View className={styles.modelControl} onClick={handleSelectModel}>
+          <Text className={styles.modelLabel}>使用模型</Text>
+          <View className={styles.modelValue}>
+            <View className={styles.onlineDot} />
+            <Text className={styles.modelName}>{selectedModel}</Text>
+            <Text className={styles.modelChevron}>⌄</Text>
           </View>
-          <Text className={styles.actionLink}>体验 ›</Text>
-        </View>
-
-        <View className={styles.actionRowMuted} onClick={handleLiveTrack}>
-          <View className={styles.actionCopy}>
-            <Text className={styles.actionTitleMuted}>手机实时轨迹</Text>
-          </View>
-          <Text className={styles.comingTag}>即将开放</Text>
         </View>
       </View>
 
-      <View className={styles.principle}>
-        <Text className={styles.principleLabel}>风险判断优先级</Text>
-        <View className={styles.priorityChain}>
-          <View className={styles.priorityItem}>
-            <View className={styles.dotCritical} />
-            <Text className={styles.priorityText}>无路且恶劣地形</Text>
-          </View>
-          <Text className={styles.priorityArrow}>›</Text>
-          <View className={styles.priorityItem}>
-            <View className={styles.dotHigh} />
-            <Text className={styles.priorityText}>无路</Text>
-          </View>
-          <Text className={styles.priorityArrow}>›</Text>
-          <View className={styles.priorityItem}>
-            <View className={styles.dotSafe} />
-            <Text className={styles.priorityText}>有路但很累</Text>
+      <View className={styles.liveTrackRow} onClick={handleLiveTrack}>
+        <View className={styles.liveIcon}>
+          <Text className={styles.liveIconText}>◎</Text>
+        </View>
+        <View className={styles.liveCopy}>
+          <Text className={styles.liveTitle}>手机实时轨迹</Text>
+          <Text className={styles.liveDesc}>边走边记录，实时评估路线可信度</Text>
+        </View>
+        <View className={styles.liveStatus}>
+          <Text className={styles.liveStatusText}>即将开放</Text>
+        </View>
+      </View>
+
+      <View className={styles.historySection}>
+        <View className={styles.historyHead}>
+          <Text className={styles.historyTitle}>历史查询</Text>
+          <View className={styles.historyActions}>
+            <Text className={styles.historyActionBtn} onClick={handleImport}>
+              导入轨迹
+            </Text>
+            <Text className={styles.historyActionBtn} onClick={handleViewAllExamples}>
+              查看全部
+            </Text>
           </View>
         </View>
+
+        <ScrollView scrollX className={styles.historyScroll} showScrollbar={false}>
+          <View className={styles.historyTrack}>
+            {HISTORY_ITEMS.map((item) => (
+              <View
+                key={item.id}
+                className={styles.historyCard}
+                onClick={handleOpenHistory}
+              >
+                <View className={`${styles.historyStripe} ${styles[item.tone]}`} />
+                <Text className={styles.historyDate}>{item.date}</Text>
+                <Text className={styles.historyName}>{item.name}</Text>
+                <Text className={styles.historyMeta}>{item.meta}</Text>
+                <View className={`${styles.historyResult} ${styles[`pill_${item.tone}`]}`}>
+                  <Text className={styles.historyResultText}>{item.result}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
       </View>
     </View>
   )
