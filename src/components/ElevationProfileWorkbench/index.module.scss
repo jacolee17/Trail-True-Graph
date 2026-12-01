@@ -133,13 +133,35 @@ $type-md: 38rpx;
 
 .minimapWindow {
   position: absolute;
-  top: -2px;
-  height: 52px;
+  top: -6px;
+  height: 60px;
   border: 2px solid $color-primary;
-  border-radius: 6px;
-  background: rgba(40, 72, 61, 0.12);
+  border-radius: 8px;
+  background: rgba(40, 72, 61, 0.1);
+  box-shadow: 0 3px 10px rgba(29, 41, 36, 0.18);
   pointer-events: none;
   z-index: 2;
+  box-sizing: border-box;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 16px;
+    border-radius: 999px;
+    background: rgba(40, 72, 61, 0.55);
+    transform: translateY(-50%);
+  }
+
+  &::before {
+    left: 4px;
+  }
+
+  &::after {
+    right: 4px;
+  }
 }
 
 // Bottom detail card using strictly 3 golden-ratio spacings ($space-sm / $space-md / $space-lg)

@@ -370,17 +370,20 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     const miniW = minimapRectRef.current.width || 320
     resolveCanvasContext(miniCanvasId, miniW, MINI_HEIGHT, (ctx, width, height) => {
       ctx.clearRect(0, 0, width, height)
-      const padX = 8
-      const padY = 7
-      const plotW = Math.max(1, width - padX * 2)
-      const plotH = Math.max(1, height - padY * 2)
+      const padTop = 7
+      const curveBottomPad = 2
+      const plotW = Math.max(1, width)
+      const plotH = Math.max(1, height - padTop - curveBottomPad)
       const xOf = (km: number) =>
-        padX + (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
+        (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
       const yOf = (elev: number) =>
         hasElevation
-          ? padY + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
+          ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
           : height * 0.55
 
+      const gradient = ctx.createLinearGradient(0, padTop, 0, height)
+      gradient.addColorStop(0, 'rgba(40, 72, 61, 0.16)')
+      gradient.addColorStop(1, 'rgba(40, 72, 61, 0.04)')
       ctx.beginPath()
       validPoints.forEach((pt, idx) => {
         const x = xOf(pt.distanceKm)
@@ -388,14 +391,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         if (idx === 0) ctx.moveTo(x, y)
         else ctx.lineTo(x, y)
       })
-      ctx.lineTo(xOf(validPoints[validPoints.length - 1].distanceKm), height - padY)
-      ctx.lineTo(xOf(validPoints[0].distanceKm), height - padY)
+      ctx.lineTo(width, height)
+      ctx.lineTo(0, height)
       ctx.closePath()
-      ctx.fillStyle = 'rgba(40, 72, 61, 0.09)'
+      ctx.fillStyle = gradient
       ctx.fill()
 
       ctx.lineWidth = 2.2
       ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
       for (let i = 1; i < validPoints.length; i += 1) {
         const prev = validPoints[i - 1]
         const curr = validPoints[i]
