@@ -146,7 +146,7 @@
 
 .evidenceRow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   padding: $spacing-md 0;
   border-bottom: 1rpx solid $color-divider;
 
@@ -156,20 +156,66 @@
 }
 
 .evidenceTag {
-  flex: 0 0 104rpx;
-  margin-right: $spacing-sm;
-  padding: 6rpx 0;
-  border-radius: $radius-round;
-  color: $color-primary-light;
-  background: rgba(71, 115, 99, 0.1);
-  text-align: center;
-  font-size: 18rpx;
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: $space-lg;
+  margin-right: $space-sm;
+  padding: 0 $space-sm;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
 }
 
-.negativeTag {
+.pill_direct {
+  background: rgba(77, 125, 102, 0.11);
+  color: $color-success;
+}
+
+.pill_partial {
+  background: rgba(181, 139, 60, 0.12);
+  color: #826227;
+}
+
+.pill_indirect {
+  background: $color-bg-hover;
+  color: $color-text-secondary;
+}
+
+.pill_negative {
+  background: rgba(166, 75, 66, 0.11);
   color: $color-error;
-  background: rgba(184, 66, 53, 0.08);
+}
+
+.evidenceDot {
+  width: 12rpx;
+  height: 12rpx;
+  flex: 0 0 12rpx;
+  margin-right: 10rpx;
+  border-radius: 50%;
+  background: $color-text-tertiary;
+}
+
+.dot_direct {
+  background: $color-success;
+}
+
+.dot_partial {
+  background: $color-warning;
+}
+
+.dot_indirect {
+  background: $color-risk-unknown;
+}
+
+.dot_negative {
+  background: $color-error;
+}
+
+.evidenceTagText {
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .evidenceBody {

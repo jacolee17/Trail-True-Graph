@@ -3,6 +3,7 @@ import { Canvas, ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import classnames from 'classnames'
 import type { ProfilePoint, RiskTone, RouteSegment } from '@/types/route'
+import { getEvidenceCategory } from '@/utils/riskEngine'
 import styles from './index.module.scss'
 
 interface ElevationProfileWorkbenchProps {
@@ -619,10 +620,20 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                 <View key={item.id} className={styles.evidenceRow}>
                   <View
                     className={classnames(
-                      styles.evidenceDot,
-                      styles[`dot_${item.type}`]
+                      styles.evidencePill,
+                      styles[`pill_${item.type}`]
                     )}
-                  />
+                  >
+                    <View
+                      className={classnames(
+                        styles.evidenceDot,
+                        styles[`dot_${item.type}`]
+                      )}
+                    />
+                    <Text className={styles.evidenceTagText}>
+                      {getEvidenceCategory(item)}
+                    </Text>
+                  </View>
                   <View className={styles.evidenceBody}>
                     <Text className={styles.evidenceSummary}>{item.summary}</Text>
                     {item.source && item.source !== '结构化示例' && (

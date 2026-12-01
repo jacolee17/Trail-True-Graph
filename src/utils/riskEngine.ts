@@ -133,9 +133,19 @@ export const createAxis = (
   status: DataStatus = 'sample'
 ): RiskAxis => ({ status, score, level, tone, reasons })
 
+export const getEvidenceCategory = (
+  item: Pick<EvidenceItem, 'category' | 'type' | 'summary'>
+): NonNullable<EvidenceItem['category']> => {
+  if (item.category) return item.category
+  if (item.type === 'indirect' || /路网|附近|周边|山脊/.test(item.summary)) return '路网'
+  if (item.type === 'partial' || /路况|山口|塌方|积雪|三年|两年|旧轨迹/.test(item.summary)) return '路况'
+  return '记录'
+}
+
 export const createEvidence = (
   id: string,
   type: EvidenceItem['type'],
   summary: string,
-  source: string
-): EvidenceItem => ({ id, type, summary, source, status: 'sample' })
+  source: string,
+  category?: EvidenceItem['category']
+): EvidenceItem => ({ id, type, category, summary, source, status: 'sample' })
