@@ -394,14 +394,14 @@ def _sanitize_fact(text: object, max_len: int = 32) -> str | None:
 
 ## 6. 与现有代码库的改造落地清单
 
-| 模块 / 文件 | 改动类型 | 具体职责 |
-| --- | --- | --- |
-| `server/geo_risk/llm_gate.py` | **新增** | 实现 `select_disputed_zones()` 门控器、路线几何指纹哈希与 L2 磁盘/KV 缓存读写。 |
-| `server/geo_risk/l1_extractor.py` | **新增** | 实现争议段公开文本预清洗（截断 ≤180 字滑窗）、单次 Flash JSON 抽取调用、`parse_and_validate_llm_output()` 5 步强校验与静默降级。 |
-| [`server/geo_risk/scorer.py`](../server/geo_risk/scorer.py) | **微调** | 增加硬红线保护断言：无 L3 实证时，L1 旁证不可把 `coupled_danger` 段压至绿色安全等级。 |
-| [`server/geo_risk/report_adapter.py`](../server/geo_risk/report_adapter.py) | **微调** | 将 `load_web_evidence()`（静态 JSON）升级为“静态目录优先（兼容测试）→ 几何指纹缓存 → 门控按需动态 L1 抽取”；在 [`_build_zone_evidence_items`](../server/geo_risk/report_adapter.py) 中落地 `[记录]`/`[路况]` 优先级融合。 |
-| [`server/app.py`](../server/app.py) | **微调** | 在 `open-geo-v7` 执行链路记录门控决策日志（`gate_skipped` / `cache_hit` / `llm_extracted` / `llm_fallback`），便于线上观测命中率与单次 Token 成本。 |
-| `tests/test_llm_gate_and_extractor.py` | **新增单测** | 覆盖：香山类路线 0 次调用断言；非法 JSON 容错；伪造 `zone_id` 拦截；缺 `source_ids` 强制降级 `none`；>3 年旧帖强制封顶 `weak`；禁用建议词过滤；超时静默退回纯脚本报告；`coupled_danger` 硬红线保护。 |
+| 模块 / 文件 | 改动类型 | 状态 | 具体职责 |
+| --- | --- | --- | --- |
+| [`server/geo_risk/llm_gate.py`](../server/geo_risk/llm_gate.py) | **新增** | **已落地** | 实现 `select_disputed_zones()` 门控器、路线几何指纹哈希与 L2 磁盘缓存读写（TTL 30 天）。 |
+| [`server/geo_risk/l1_extractor.py`](../server/geo_risk/l1_extractor.py) | **新增** | **已落地** | 实现争议段公开文本预清洗（截断 ≤180 字滑窗）、单次 `deepseek-v4-1-flash-260910` 抽取调用（`thinking: disabled` + `web_search(max_keyword=2, limit=3)`）、`parse_and_validate_llm_output()` 5 步强校验、防外推地标锚定校验与静默降级。 |
+| [`server/geo_risk/scorer.py`](../server/geo_risk/scorer.py) | **微调** | **已落地** | 增加硬红线保护断言：无 L3 实证时，L1 旁证不可清除 `coupled_danger` 或将红段压至绿色安全等级；透传 `web_record_facts` / `web_condition_facts`。 |
+| [`server/geo_risk/report_adapter.py`](../server/geo_risk/report_adapter.py) | **微调** | **已落地** | 支持 `l1_mode`（`auto` / `dynamic` / `static` / `none`）实现“静态目录优先 → 门控 → L2 几何指纹缓存 → 按需单次 Flash L1 抽取”；在 [`_build_zone_evidence_items`](../server/geo_risk/report_adapter.py) 中落地 `[记录]`/`[路况]` 优先级融合。 |
+| [`server/app.py`](../server/app.py) | **微调** | 待按需接入 | 在 `open-geo-v7` HTTP 路由透传门控决策事件（`gate_skipped` / `cache_hit` / `llm_extracted` / `llm_fallback`）与观测指标。 |
+| [`tests/test_llm_gate_and_extractor.py`](../tests/test_llm_gate_and_extractor.py) | **新增单测** | **已落地 (14/14 通过)** | 覆盖：香山类路线 0 次调用断言；非法 JSON 容错；伪造 `zone_id` 拦截；缺 `source_ids` 强制降级 `none`；>3 年旧帖强制封顶 `weak`；禁用建议词过滤；超时静默退回纯脚本报告；`coupled_danger` 硬红线保护；邻近经典线防外推地标锚定校验。 |
 
 ---
 
@@ -413,11 +413,43 @@ def _sanitize_fact(text: object, max_len: int = 32) -> str | None:
 | --- | --- | --- | --- | --- |
 | **成熟常见线（门控直接跳过）** | ~50% | `0 / 0` | **¥0.0000** | `0 ms` |
 | **热门争议线（命中几何指纹缓存）** | ~25% | `0 / 0` | **¥0.0000** | `< 5 ms` |
-| **首次上传的野线 / 争议线（触发 1 次 Flash）** | ~25% | `~1,000 / ~250` | **~¥0.0012–¥0.0018**（约 0.15 分钱） | `1.5 – 3.5 s` |
-| **加权均值（每 10,000 次轨迹评估）** | 100% | 均摊 `~250 in / ~63 out` | **约 ¥3 – ¥4.5 / 万次** | 均摊 `< 0.9 s` |
+| **首次上传的野线 / 争议线（外部轻检索 + 无工具 Flash）** | ~25% | `~1,000 / ~250` | **~¥0.0012–¥0.0018**（约 0.15 分钱） | `1.5 – 3.5 s` |
+| **首次上传的野线 / 争议线（Ark 内置 `web_search` 单次直连）** | ~25% | `~4,800–6,200 / ~500–550` | **~¥0.004–¥0.008**（零外部检索依赖） | `5 – 7 s` |
+| **加权均值（每 10,000 次轨迹评估）** | 100% | 均摊 `~250–1,400 in / ~63–130 out` | **约 ¥3 – ¥15 / 万次** | 均摊 `< 1.5 s` |
 
 对比旧版每条轨迹 3–4 轮长上下文调用（约 ¥0.08–¥0.20/次，即 ¥800–¥2,000/万次）：
 
-- **模型推理总成本下降约 99%**（核心来自：门控跳过 50% + 几何缓存拦 25% + 上下文压缩 10× + 单次 Flash 替代多轮大模型）；
+- **模型推理总成本下降约 98%–99%**（核心来自：门控跳过 50% + 几何缓存拦 25% + 上下文压缩 + 单次非思考 Flash 替代多轮大模型）；
 - **核心风险指标与分段 100% 确定性**，无幻觉漂移；
 - **信息质量不劣化**：成熟线有 OSM + DEM + L3 真人实证闭环；国内 OSM 稀疏或高危争议线由单次高精度 L1 抽取补齐“近年是否有人走通”的关键盲区，同时严格受限于“有无路 + 能否走通”的清晰产品表达。
+
+---
+
+## 8. DeepSeek V4.1 Flash 实测验证与最新调优策略（2026-12-01）
+
+在火山方舟 Ark（模型 `deepseek-v4-1-flash-260910`，端点 `/api/v3/responses`）上完成了 3 条真实轨迹的端到端实测，确认最新生产策略如下：
+
+### 8.1 实测锁定的最新推理与检索参数
+
+- **关闭深度思考**：显式传入 `"thinking": {"type": "disabled"}`，实测 `reasoning_tokens = 0`，避免 Flash 在结构化抽取阶段消耗上万推理 Token；
+- **零发散采样**：`"temperature": 0.0`；
+- **内置联网检索配额收紧**：当未接入外部搜索服务、直接使用 Ark 内置 `web_search` 时，配置 `{"type": "web_search", "max_keyword": 2, "limit": 3}`（较默认 `max_keyword=3` 无上限方案，**Input Token 降低 67%–78%，延迟提速 1.6×–2.5×**）；
+- **双层防“邻近经典线外推”护栏**：
+  1. **Prompt 规则**：明确禁止将“邻近经典短线/常规主线”的走通记录外推到偏离主线的争议段（如总里程明显短于争议段里程，或未提及该段 `anchors` 具体村落/营地/垭口，绝不允许给 `strong`）；
+  2. **本地确定性校验**：在 `parse_and_validate_llm_output()` 中强制检查——若 `corroboration == "strong"`，引用来源的 `title + snippet` 必须命中该争议段至少一个具体地标词，否则本地直接封顶降级为 `medium`。
+
+### 8.2 三条真实轨迹实测结果（`static` 金标 vs `dynamic` 最新策略）
+
+所有轨迹均通过 `report-integrity/2.0` 校验（`passed`，0 违规），且二次运行均命中 L2 几何指纹缓存（`cache_hit`，0 次模型调用）：
+
+| 轨迹 | 模式 | 门控决策 / 调用 | Input / Output / Reason Token | 耗时（地信缓存态） | 整体风险等级 & 分数 | 耦合红段 | 关键 L1 抽取效果 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **北京香山 SN 线** (`16.1 km`) | `static` 金标 | `static_hit` / `0` | `0 / 0 / 0` | `0.79s` | 中低风险 (`3.49 🟡`) | `0` | 全程 OSM 100% + L3 近 3 年 2 条 |
+| | **`dynamic` 最新** | **`gate_skipped` / `0`** | **`0 / 0 / 0`** | **`0.72s`** | **中低风险 (`3.49 🟡`)** | **`0`** | 全部 4 段零差异，0 成本 |
+| **伊犁徒步长线** (`55.8 km`) | `static` 金标 | `static_hit` / `0` | `0 / 0 / 0` | `3.12s` | 中低风险 (`4.77 🟡`) | `0` | 人工标注伊赛牧道管控 |
+| | `dynamic` 优化前 | `llm_extracted` / `1` | `14,474 / 908 / 0` | `12.11s` | 中低风险 (`4.99 🟡`) | `0` | 命中 2026 博乐市禁行公告 |
+| | **`dynamic` 最新** | **`llm_extracted` / `1`** | **`4,815 / 507 / 0`** | **`7.47s`** | **中低风险 (`4.96 🟡`)** | **`0`** | 精准命中 2026-03 伊宁市山区禁行公告（归入 `zone-1` 巴彦岱镇），无胡编通行记录 |
+| **麻田岭—东甸子梁 B 队** (`38.9 km`) | `static` 金标 | `static_hit` / `0` | `0 / 0 / 0` | `0.54s` | 极高风险 (`8.0 🔴`) | `2` | 25km 后外围支线缺实证 |
+| | `dynamic` 优化前 | `llm_extracted` / `1` | `28,095 / 1,338 / 0` | `14.33s` | 极高风险 (`8.0 🔴`) | `2` | `zone-3` 被 19km 经典线外推为 `strong` |
+| | **`dynamic` 最新** | **`llm_extracted` / `1`** | **`6,231 / 555 / 0`** | **`5.69s`** | **极高风险 (`8.0 🔴`)** | **`2`** | `zone-3`/`zone-4` 均准确判 `weak` 并明确指出主线未覆盖偏离段，红段硬红线稳固 |
+
