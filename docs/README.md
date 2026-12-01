@@ -15,6 +15,7 @@
 | [`first-ai-prototype.md`](./first-ai-prototype.md) | 初版 AI 原型说明 |
 | [`flash-v41-verification.md`](./flash-v41-verification.md) | DeepSeek V4.1 Flash 验证报告 |
 | [`method-integrity-verification.md`](./method-integrity-verification.md) | 方法完整性校验报告 |
+| [`report-detail-script-vs-llm-architecture.md`](./report-detail-script-vs-llm-architecture.md) | 报告详情页「固定脚本 + 按需轻量模型」低成本混合架构方案 |
 
 ## 新增材料命名建议
 
