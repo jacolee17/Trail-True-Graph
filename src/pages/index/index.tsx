@@ -44,11 +44,9 @@ const HISTORY_ITEMS: HistoryRouteItem[] = [
 
 const IndexPage: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false)
-  const [uploadMenuOpen, setUploadMenuOpen] = useState(false)
   const setReport = useReportStore((state) => state.setReport)
 
   const handleImport = async (source: 'wechat' | 'file') => {
-    setUploadMenuOpen(false)
     if (isImporting) return
     setIsImporting(true)
     try {
@@ -70,13 +68,11 @@ const IndexPage: React.FC = () => {
   }
 
   const handleOpenHistory = async () => {
-    setUploadMenuOpen(false)
     setReport(sampleReport)
     await Taro.navigateTo({ url: '/pages/report/index' })
   }
 
   const handleViewAllExamples = async () => {
-    setUploadMenuOpen(false)
     await Taro.switchTab({ url: '/pages/examples/index' })
   }
 
@@ -90,53 +86,38 @@ const IndexPage: React.FC = () => {
       </View>
 
       <View className={styles.sourceCard}>
-        <View
-          className={styles.uploadZone}
-          onClick={() => setUploadMenuOpen((prev) => !prev)}
-        >
-          <View className={styles.fileRow}>
-            <View className={styles.fileIcon}>
-              <Text className={styles.fileIconText}>GPX</Text>
-              <View className={styles.fileCorner} />
-              <View className={styles.fileUploadMark}>
-                <Text className={styles.fileUploadArrow}>↑</Text>
-              </View>
-            </View>
-
-            <View className={styles.fileCopy}>
-              <Text className={styles.fileTitle}>
-                {isImporting ? '正在读取轨迹...' : '上传路线，开始分析'}
-              </Text>
-              <Text className={styles.fileMeta}>支持 GPX / KML</Text>
-            </View>
+        <View className={styles.uploadHead}>
+          <Text className={styles.uploadTitle}>
+            {isImporting ? '正在读取轨迹...' : '上传路线开始分析'}
+          </Text>
+          <View className={styles.formatPill}>
+            <Text className={styles.formatPillText}>GPX / KML</Text>
           </View>
         </View>
 
-        {uploadMenuOpen && (
-          <View className={styles.uploadSubmenu}>
-            <View
-              className={styles.submenuItem}
-              onClick={() => handleImport('wechat')}
-            >
-              <View className={styles.submenuCopy}>
-                <Text className={styles.submenuTitle}>从微信上传</Text>
-                <Text className={styles.submenuDesc}>从微信聊天记录选取 GPX / KML</Text>
-              </View>
-              <Text className={styles.submenuArrow}>›</Text>
+        <View className={styles.uploadActions}>
+          <View
+            className={styles.uploadBtnPrimary}
+            onClick={() => handleImport('wechat')}
+          >
+            <View className={styles.uploadBtnCopy}>
+              <Text className={styles.uploadBtnTitlePrimary}>从微信上传</Text>
+              <Text className={styles.uploadBtnDescPrimary}>从微信聊天记录选取轨迹文件</Text>
             </View>
-
-            <View
-              className={`${styles.submenuItem} ${styles.submenuItemLast}`}
-              onClick={() => handleImport('file')}
-            >
-              <View className={styles.submenuCopy}>
-                <Text className={styles.submenuTitle}>从文件上传</Text>
-                <Text className={styles.submenuDesc}>从手机本地文件选取 GPX / KML</Text>
-              </View>
-              <Text className={styles.submenuArrow}>›</Text>
-            </View>
+            <Text className={styles.uploadBtnArrowPrimary}>›</Text>
           </View>
-        )}
+
+          <View
+            className={styles.uploadBtnSecondary}
+            onClick={() => handleImport('file')}
+          >
+            <View className={styles.uploadBtnCopy}>
+              <Text className={styles.uploadBtnTitleSecondary}>从文件上传</Text>
+              <Text className={styles.uploadBtnDescSecondary}>从手机本地文件选取轨迹文件</Text>
+            </View>
+            <Text className={styles.uploadBtnArrowSecondary}>›</Text>
+          </View>
+        </View>
       </View>
 
       <View className={styles.historySection}>

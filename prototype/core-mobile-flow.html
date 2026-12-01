@@ -613,7 +613,7 @@
       position: relative;
       display: block;
       margin-top: var(--space-3);
-      padding: var(--space-2);
+      padding: var(--space-3);
       overflow: visible;
       border: 1px solid var(--line);
       border-radius: 16px;
@@ -623,93 +623,111 @@
       text-align: left;
     }
 
-    .upload-zone {
-      width: 100%;
-      min-height: 112px;
-      display: block;
-      padding: var(--space-3) var(--space-2);
-      border: 1.5px dashed var(--line);
-      border-radius: 12px;
+    .upload-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-1);
+    }
+
+    .upload-title {
       color: var(--ink);
-      background: var(--paper);
-      text-align: left;
-      cursor: pointer;
-      transition: border-color .18s ease, background .18s ease, transform .18s ease;
+      font-size: var(--font-title);
+      font-weight: 700;
+      line-height: 1.3;
     }
 
-    .upload-zone:hover {
-      border-color: var(--forest);
-      background: #ffffff;
+    .format-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 21px;
+      padding: 0 var(--space-1);
+      border-radius: 6px;
+      background: var(--paper-deep);
+      color: var(--ink-2);
+      font-size: var(--font-body);
+      font-weight: 500;
+      line-height: 1;
+      flex-shrink: 0;
     }
 
-    .upload-zone:active {
-      transform: scale(.99);
-    }
-
-    .upload-submenu {
-      display: none;
+    .upload-actions {
       margin-top: var(--space-2);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: #ffffff;
-      overflow: hidden;
+      display: grid;
+      gap: var(--space-1);
     }
 
-    .upload-submenu.open {
-      display: block;
-    }
-
-    .upload-submenu-item {
+    .upload-action-btn {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: var(--space-2);
-      border: 0;
-      border-top: 1px solid var(--divider);
-      background: transparent;
-      color: var(--ink);
+      border-radius: 12px;
       text-align: left;
       cursor: pointer;
-      transition: background .15s ease;
+      transition: opacity .15s ease, transform .15s ease, border-color .15s ease;
     }
 
-    .upload-submenu-item:first-child {
-      border-top: 0;
+    .upload-action-btn:active {
+      opacity: .88;
+      transform: scale(.99);
     }
 
-    .upload-submenu-item:hover {
-      background: var(--paper-deep);
+    .upload-action-btn.primary {
+      border: 0;
+      background: var(--forest);
+      color: #ffffff;
     }
 
-    .upload-submenu-copy {
+    .upload-action-btn.secondary {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .upload-action-btn.secondary:hover {
+      border-color: var(--forest-2);
+    }
+
+    .upload-action-copy {
       min-width: 0;
       flex: 1;
       margin-right: var(--space-2);
     }
 
-    .upload-submenu-title,
-    .upload-submenu-desc {
+    .upload-action-title,
+    .upload-action-desc {
       display: block;
       font-size: var(--font-body);
       line-height: 1.4;
     }
 
-    .upload-submenu-title {
-      color: var(--ink);
+    .upload-action-title {
       font-weight: 600;
     }
 
-    .upload-submenu-desc {
+    .upload-action-desc {
       margin-top: var(--space-1);
+    }
+
+    .upload-action-btn.primary .upload-action-desc {
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .upload-action-btn.secondary .upload-action-desc {
       color: var(--muted);
     }
 
-    .upload-submenu-arrow {
-      color: var(--forest);
-      font-size: var(--font-body);
+    .upload-action-arrow {
+      font-size: var(--font-title);
       font-weight: 600;
+      line-height: 1;
       flex-shrink: 0;
+    }
+
+    .upload-action-btn.secondary .upload-action-arrow {
+      color: var(--forest);
     }
 
     .model-control {
@@ -2153,32 +2171,24 @@
           </div>
 
           <div class="source-card">
-            <button class="upload-zone" id="choose-file" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="上传 GPX 或 KML 路线文件，开始分析">
-              <div class="file-row">
-                <div class="file-icon" aria-hidden="true">
-                  GPX
-                  <span class="file-upload-mark">↑</span>
-                </div>
-                <div class="file-copy">
-                  <strong>上传路线，开始分析</strong>
-                  <span>支持 GPX / KML</span>
-                </div>
-              </div>
-            </button>
-            <div class="upload-submenu" id="upload-submenu" role="menu" aria-label="选择上传方式">
-              <button class="upload-submenu-item" id="upload-from-wechat" type="button" role="menuitem">
-                <span class="upload-submenu-copy">
-                  <span class="upload-submenu-title">从微信上传</span>
-                  <span class="upload-submenu-desc">从微信聊天记录选取 GPX / KML</span>
+            <div class="upload-head">
+              <strong class="upload-title">上传路线开始分析</strong>
+              <span class="format-pill">GPX / KML</span>
+            </div>
+            <div class="upload-actions">
+              <button class="upload-action-btn primary" id="upload-from-wechat" type="button">
+                <span class="upload-action-copy">
+                  <span class="upload-action-title">从微信上传</span>
+                  <span class="upload-action-desc">从微信聊天记录选取轨迹文件</span>
                 </span>
-                <span class="upload-submenu-arrow" aria-hidden="true">›</span>
+                <span class="upload-action-arrow" aria-hidden="true">›</span>
               </button>
-              <button class="upload-submenu-item" id="upload-from-file" type="button" role="menuitem">
-                <span class="upload-submenu-copy">
-                  <span class="upload-submenu-title">从文件上传</span>
-                  <span class="upload-submenu-desc">从手机本地文件选取 GPX / KML</span>
+              <button class="upload-action-btn secondary" id="upload-from-file" type="button">
+                <span class="upload-action-copy">
+                  <span class="upload-action-title">从文件上传</span>
+                  <span class="upload-action-desc">从手机本地文件选取轨迹文件</span>
                 </span>
-                <span class="upload-submenu-arrow" aria-hidden="true">›</span>
+                <span class="upload-action-arrow" aria-hidden="true">›</span>
               </button>
             </div>
             <div class="model-control" hidden>
@@ -4080,29 +4090,11 @@
         }
       });
 
-      const chooseFileBtn = document.querySelector("#choose-file");
-      const uploadSubmenu = document.querySelector("#upload-submenu");
-      const closeUploadSubmenu = () => {
-        uploadSubmenu.classList.remove("open");
-        chooseFileBtn.setAttribute("aria-expanded", "false");
-      };
-
-      chooseFileBtn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const nextOpen = !uploadSubmenu.classList.contains("open");
-        uploadSubmenu.classList.toggle("open", nextOpen);
-        chooseFileBtn.setAttribute("aria-expanded", String(nextOpen));
-      });
-
-      document.querySelector("#upload-from-wechat").addEventListener("click", (event) => {
-        event.stopPropagation();
-        closeUploadSubmenu();
+      document.querySelector("#upload-from-wechat").addEventListener("click", () => {
         fileInput.click();
       });
 
-      document.querySelector("#upload-from-file").addEventListener("click", (event) => {
-        event.stopPropagation();
-        closeUploadSubmenu();
+      document.querySelector("#upload-from-file").addEventListener("click", () => {
         fileInput.click();
       });
 
@@ -4120,13 +4112,6 @@
       });
 
       document.addEventListener("click", (event) => {
-        if (
-          uploadSubmenu.classList.contains("open") &&
-          !uploadSubmenu.contains(event.target) &&
-          !chooseFileBtn.contains(event.target)
-        ) {
-          closeUploadSubmenu();
-        }
         const target = event.target.closest("[data-go]");
         if (!target) return;
         showScreen(target.dataset.go);
@@ -4139,10 +4124,6 @@
             closeTrackEvidence();
             return;
           }
-        }
-
-        if (event.key === "Escape" && uploadSubmenu.classList.contains("open")) {
-          closeUploadSubmenu();
         }
 
         if (event.key === "Escape" && modelMenu.classList.contains("open")) {

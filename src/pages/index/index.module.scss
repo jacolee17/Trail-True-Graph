@@ -31,157 +31,123 @@
 }
 
 .sourceCard {
-  padding: $space-md;
+  padding: $space-lg;
   border: 1rpx solid $color-border;
   border-radius: $radius-xl;
   background: $color-bg-card;
   box-shadow: $shadow-card;
 }
 
-.uploadZone {
-  padding: $space-lg $space-md;
-  border: 2rpx dashed $color-border;
-  border-radius: $radius-lg;
-  background: $color-bg-page;
-  transition: opacity $transition-fast;
-
-  &:active {
-    opacity: 0.86;
-  }
-}
-
-.fileRow {
+.uploadHead {
   display: flex;
   align-items: center;
+  justify-content: space-between;
 }
 
-.fileIcon {
-  position: relative;
-  width: 96rpx;
-  height: 112rpx;
-  margin-right: $space-md;
-  border: 3rpx solid $color-primary;
-  border-radius: $radius-sm;
-  background: $color-bg-card;
-  flex-shrink: 0;
-  @include flex-center;
-}
-
-.fileIconText {
-  color: $color-primary;
-  font-size: $type-sm;
-  font-weight: $font-weight-bold;
-  line-height: 1;
-}
-
-.fileCorner {
-  position: absolute;
-  top: -3rpx;
-  right: -3rpx;
-  width: 22rpx;
-  height: 22rpx;
-  border-left: 3rpx solid $color-primary;
-  border-bottom: 3rpx solid $color-primary;
-  background: $color-bg-page;
-}
-
-.fileUploadMark {
-  position: absolute;
-  right: -16rpx;
-  bottom: -16rpx;
-  width: 42rpx;
-  height: 42rpx;
-  border: 4rpx solid $color-bg-page;
-  border-radius: 50%;
-  background: $color-primary;
-  @include flex-center;
-}
-
-.fileUploadArrow {
-  color: $color-text-white;
-  font-size: $type-sm;
-  font-weight: $font-weight-bold;
-  line-height: 1;
-}
-
-.fileCopy {
-  flex: 1;
-  min-width: 0;
-}
-
-.fileTitle,
-.fileMeta {
-  display: block;
-}
-
-.fileTitle {
+.uploadTitle {
   color: $color-text-primary;
   font-size: $type-md;
-  font-weight: $font-weight-semibold;
+  font-weight: $font-weight-bold;
   line-height: 1.3;
 }
 
-.fileMeta {
-  margin-top: $space-sm;
-  color: $color-text-tertiary;
+.formatPill {
+  display: inline-flex;
+  align-items: center;
+  height: $space-lg;
+  margin-left: $space-sm;
+  padding: 0 $space-sm;
+  border-radius: $radius-md;
+  background: $color-bg-hover;
+  flex-shrink: 0;
+}
+
+.formatPillText {
+  display: block;
+  color: $color-text-secondary;
   font-size: $type-sm;
-  line-height: 1.4;
+  font-weight: $font-weight-medium;
+  line-height: 1;
 }
 
-.uploadSubmenu {
+.uploadActions {
   margin-top: $space-md;
-  border: 1rpx solid $color-border;
-  border-radius: $radius-lg;
-  background: $color-bg-card;
-  overflow: hidden;
 }
 
-.submenuItem {
+.uploadBtnPrimary,
+.uploadBtnSecondary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: $space-md;
-  border-bottom: 1rpx solid $color-divider;
+  border-radius: $radius-lg;
+  transition: opacity $transition-fast, transform $transition-fast;
 
   &:active {
-    background: $color-bg-hover;
+    opacity: 0.88;
+    transform: scale(0.99);
   }
 }
 
-.submenuItemLast {
-  border-bottom: 0;
+.uploadBtnPrimary {
+  background: $color-primary;
 }
 
-.submenuCopy {
+.uploadBtnSecondary {
+  margin-top: $space-sm;
+  border: 1rpx solid $color-border;
+  background: $color-bg-page;
+}
+
+.uploadBtnCopy {
   flex: 1;
   min-width: 0;
   margin-right: $space-md;
 }
 
-.submenuTitle,
-.submenuDesc {
+.uploadBtnTitlePrimary,
+.uploadBtnDescPrimary,
+.uploadBtnTitleSecondary,
+.uploadBtnDescSecondary {
   display: block;
-}
-
-.submenuTitle {
-  color: $color-text-primary;
   font-size: $type-sm;
-  font-weight: $font-weight-semibold;
   line-height: 1.4;
 }
 
-.submenuDesc {
+.uploadBtnTitlePrimary {
+  color: $color-text-white;
+  font-weight: $font-weight-semibold;
+}
+
+.uploadBtnDescPrimary {
+  margin-top: $space-sm;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.uploadBtnArrowPrimary {
+  flex-shrink: 0;
+  color: $color-text-white;
+  font-size: $type-md;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
+}
+
+.uploadBtnTitleSecondary {
+  color: $color-text-primary;
+  font-weight: $font-weight-semibold;
+}
+
+.uploadBtnDescSecondary {
   margin-top: $space-sm;
   color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1.4;
 }
 
-.submenuArrow {
+.uploadBtnArrowSecondary {
   flex-shrink: 0;
   color: $color-primary;
-  font-size: $type-sm;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
+  line-height: 1;
 }
 
 .historySection {
