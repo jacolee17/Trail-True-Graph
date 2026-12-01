@@ -604,12 +604,16 @@
       pointer-events: none;
     }
 
+    [hidden] {
+      display: none !important;
+    }
+
     .source-card {
       width: 100%;
       position: relative;
       display: block;
       margin-top: var(--space-3);
-      padding: var(--space-2) var(--space-2) var(--space-1);
+      padding: var(--space-2);
       overflow: visible;
       border: 1px solid var(--line);
       border-radius: 16px;
@@ -640,6 +644,72 @@
 
     .upload-zone:active {
       transform: scale(.99);
+    }
+
+    .upload-submenu {
+      display: none;
+      margin-top: var(--space-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .upload-submenu.open {
+      display: block;
+    }
+
+    .upload-submenu-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-2);
+      border: 0;
+      border-top: 1px solid var(--divider);
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      transition: background .15s ease;
+    }
+
+    .upload-submenu-item:first-child {
+      border-top: 0;
+    }
+
+    .upload-submenu-item:hover {
+      background: var(--paper-deep);
+    }
+
+    .upload-submenu-copy {
+      min-width: 0;
+      flex: 1;
+      margin-right: var(--space-2);
+    }
+
+    .upload-submenu-title,
+    .upload-submenu-desc {
+      display: block;
+      font-size: var(--font-body);
+      line-height: 1.4;
+    }
+
+    .upload-submenu-title {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .upload-submenu-desc {
+      margin-top: var(--space-1);
+      color: var(--muted);
+    }
+
+    .upload-submenu-arrow {
+      color: var(--forest);
+      font-size: var(--font-body);
+      font-weight: 600;
+      flex-shrink: 0;
     }
 
     .model-control {
@@ -882,7 +952,7 @@
     .history-card {
       width: 204px;
       min-width: 204px;
-      padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+      padding: var(--space-2);
       position: relative;
       overflow: hidden;
       border: 1px solid var(--line);
@@ -899,17 +969,6 @@
       transform: translateY(-1px);
       border-color: var(--forest-2);
     }
-
-    .history-card::before {
-      content: "";
-      width: 4px;
-      position: absolute;
-      inset: 0 auto 0 0;
-      background: var(--danger);
-    }
-
-    .history-card.caution::before { background: var(--amber); }
-    .history-card.safe::before { background: var(--safe); }
 
     .history-date {
       display: block;
@@ -2094,7 +2153,7 @@
           </div>
 
           <div class="source-card">
-            <button class="upload-zone" id="choose-file" type="button" aria-label="上传 GPX 或 KML 路线文件，开始分析">
+            <button class="upload-zone" id="choose-file" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="上传 GPX 或 KML 路线文件，开始分析">
               <div class="file-row">
                 <div class="file-icon" aria-hidden="true">
                   GPX
@@ -2106,7 +2165,23 @@
                 </div>
               </div>
             </button>
-            <div class="model-control">
+            <div class="upload-submenu" id="upload-submenu" role="menu" aria-label="选择上传方式">
+              <button class="upload-submenu-item" id="upload-from-wechat" type="button" role="menuitem">
+                <span class="upload-submenu-copy">
+                  <span class="upload-submenu-title">从微信上传</span>
+                  <span class="upload-submenu-desc">从微信聊天记录选取 GPX / KML</span>
+                </span>
+                <span class="upload-submenu-arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="upload-submenu-item" id="upload-from-file" type="button" role="menuitem">
+                <span class="upload-submenu-copy">
+                  <span class="upload-submenu-title">从文件上传</span>
+                  <span class="upload-submenu-desc">从手机本地文件选取 GPX / KML</span>
+                </span>
+                <span class="upload-submenu-arrow" aria-hidden="true">›</span>
+              </button>
+            </div>
+            <div class="model-control" hidden>
               <button
                 class="model-selector"
                 id="model-selector"
@@ -2132,7 +2207,7 @@
           <input id="route-file" type="file" accept=".gpx,.kml" hidden>
           <input id="library-file" type="file" accept=".gpx,.kml" multiple hidden>
 
-          <button class="live-track-row" id="live-track">
+          <button class="live-track-row" id="live-track" hidden>
             <span class="live-icon">◎</span>
             <span class="live-copy">
               <b>手机实时轨迹</b>
@@ -2145,28 +2220,28 @@
             <div class="history-head">
               <h3>历史查询</h3>
               <div class="history-actions">
-                <button class="history-all" id="library-import">导入轨迹</button>
+                <button class="history-all" id="library-import" hidden>导入轨迹</button>
                 <button class="history-all" id="history-all">查看全部</button>
               </div>
             </div>
             <div class="history-scroll" role="group" aria-label="历史路线，可横向滑动浏览" tabindex="0">
               <button class="history-card" data-history-report="example">
-                <span class="history-date">示例路线</span>
+                <span class="history-date">08/16</span>
                 <strong class="history-name">麻田岭—东甸子梁越野A队</strong>
                 <span class="history-meta">47.8 km · 爬升 2,337 m</span>
-                <span class="history-result">网页文本推断已完成</span>
+                <span class="history-result">高风险</span>
               </button>
               <button class="history-card caution" data-history-report>
                 <span class="history-date">08/09</span>
                 <strong class="history-name">东脊环线</strong>
                 <span class="history-meta">18.4 km · 爬升 1,120 m</span>
-                <span class="history-result">部分路段待核验</span>
+                <span class="history-result">中风险</span>
               </button>
               <button class="history-card safe" data-history-report>
                 <span class="history-date">07/28</span>
                 <strong class="history-name">北坡营地线</strong>
                 <span class="history-meta">12.8 km · 爬升 760 m</span>
-                <span class="history-result">有重复通过记录</span>
+                <span class="history-result">低风险</span>
               </button>
             </div>
           </section>
@@ -4005,7 +4080,31 @@
         }
       });
 
-      document.querySelector("#choose-file").addEventListener("click", () => fileInput.click());
+      const chooseFileBtn = document.querySelector("#choose-file");
+      const uploadSubmenu = document.querySelector("#upload-submenu");
+      const closeUploadSubmenu = () => {
+        uploadSubmenu.classList.remove("open");
+        chooseFileBtn.setAttribute("aria-expanded", "false");
+      };
+
+      chooseFileBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const nextOpen = !uploadSubmenu.classList.contains("open");
+        uploadSubmenu.classList.toggle("open", nextOpen);
+        chooseFileBtn.setAttribute("aria-expanded", String(nextOpen));
+      });
+
+      document.querySelector("#upload-from-wechat").addEventListener("click", (event) => {
+        event.stopPropagation();
+        closeUploadSubmenu();
+        fileInput.click();
+      });
+
+      document.querySelector("#upload-from-file").addEventListener("click", (event) => {
+        event.stopPropagation();
+        closeUploadSubmenu();
+        fileInput.click();
+      });
 
       fileInput.addEventListener("change", async () => {
         const file = fileInput.files?.[0];
@@ -4021,6 +4120,13 @@
       });
 
       document.addEventListener("click", (event) => {
+        if (
+          uploadSubmenu.classList.contains("open") &&
+          !uploadSubmenu.contains(event.target) &&
+          !chooseFileBtn.contains(event.target)
+        ) {
+          closeUploadSubmenu();
+        }
         const target = event.target.closest("[data-go]");
         if (!target) return;
         showScreen(target.dataset.go);
@@ -4033,6 +4139,10 @@
             closeTrackEvidence();
             return;
           }
+        }
+
+        if (event.key === "Escape" && uploadSubmenu.classList.contains("open")) {
+          closeUploadSubmenu();
         }
 
         if (event.key === "Escape" && modelMenu.classList.contains("open")) {

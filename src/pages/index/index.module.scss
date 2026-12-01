@@ -1,6 +1,6 @@
 @use '@/styles/variables.scss' as *;
 
-// 以原型版（v2）信息架构为基础，严格统一到全局黄金分割字号（$type-sm / $type-md / $type-lg）、
+// 严格遵循全局黄金分割字号（$type-sm / $type-md / $type-lg）、
 // 三级间距（$space-sm / $space-md / $space-lg）与低饱和山林哑光色系
 .page {
   min-height: 100vh;
@@ -31,7 +31,7 @@
 }
 
 .sourceCard {
-  padding: $space-md $space-md $space-sm;
+  padding: $space-md;
   border: 1rpx solid $color-border;
   border-radius: $radius-xl;
   background: $color-bg-card;
@@ -128,124 +128,60 @@
   line-height: 1.4;
 }
 
-.modelControl {
+.uploadSubmenu {
+  margin-top: $space-md;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-card;
+  overflow: hidden;
+}
+
+.submenuItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: $space-sm;
-  padding: $space-sm $space-sm 0;
-  border-top: 1rpx solid $color-divider;
-  min-height: 72rpx;
-
-  &:active {
-    opacity: 0.75;
-  }
-}
-
-.modelLabel {
-  color: $color-text-tertiary;
-  font-size: $type-sm;
-}
-
-.modelValue {
-  display: flex;
-  align-items: center;
-}
-
-.onlineDot {
-  width: 14rpx;
-  height: 14rpx;
-  margin-right: $space-sm;
-  border-radius: 50%;
-  background: $color-success;
-  flex-shrink: 0;
-}
-
-.modelName {
-  color: $color-primary;
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-}
-
-.modelChevron {
-  margin-left: $space-sm;
-  color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1;
-}
-
-.liveTrackRow {
-  display: flex;
-  align-items: center;
-  margin-top: $space-md;
   padding: $space-md;
-  border: 1rpx solid $color-border;
-  border-radius: $radius-xl;
-  background: $color-bg-card;
-  box-shadow: $shadow-card;
+  border-bottom: 1rpx solid $color-divider;
 
   &:active {
-    opacity: 0.8;
+    background: $color-bg-hover;
   }
 }
 
-.liveIcon {
-  width: 72rpx;
-  height: 72rpx;
-  margin-right: $space-md;
-  border-radius: $radius-md;
-  background: $color-bg-hover;
-  flex-shrink: 0;
-  @include flex-center;
+.submenuItemLast {
+  border-bottom: 0;
 }
 
-.liveIconText {
-  color: $color-text-tertiary;
-  font-size: $type-md;
-  font-weight: $font-weight-semibold;
-  line-height: 1;
-}
-
-.liveCopy {
+.submenuCopy {
   flex: 1;
   min-width: 0;
   margin-right: $space-md;
 }
 
-.liveTitle,
-.liveDesc {
+.submenuTitle,
+.submenuDesc {
   display: block;
 }
 
-.liveTitle {
-  color: $color-text-secondary;
+.submenuTitle {
+  color: $color-text-primary;
   font-size: $type-sm;
   font-weight: $font-weight-semibold;
   line-height: 1.4;
 }
 
-.liveDesc {
+.submenuDesc {
   margin-top: $space-sm;
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.4;
 }
 
-.liveStatus {
-  display: inline-flex;
-  align-items: center;
-  height: $space-lg;
-  padding: 0 $space-sm;
-  border-radius: $radius-md;
-  background: $color-bg-hover;
+.submenuArrow {
   flex-shrink: 0;
-}
-
-.liveStatusText {
-  color: $color-text-tertiary;
+  color: $color-primary;
   font-size: $type-sm;
-  line-height: 1;
-  white-space: nowrap;
+  font-weight: $font-weight-semibold;
 }
 
 .historySection {
@@ -272,7 +208,6 @@
 }
 
 .historyActionBtn {
-  margin-left: $space-md;
   color: $color-primary;
   font-size: $type-sm;
   font-weight: $font-weight-semibold;
@@ -292,10 +227,9 @@
 }
 
 .historyCard {
-  position: relative;
   width: 408rpx;
   margin-right: $space-md;
-  padding: $space-md $space-md $space-md $space-lg;
+  padding: $space-md;
   border: 1rpx solid $color-border;
   border-radius: $radius-xl;
   background: $color-bg-card;
@@ -311,26 +245,6 @@
   &:active {
     opacity: 0.85;
   }
-}
-
-.historyStripe {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 8rpx;
-}
-
-.critical {
-  background: $color-error;
-}
-
-.caution {
-  background: $color-warning;
-}
-
-.safe {
-  background: $color-success;
 }
 
 .historyDate,
