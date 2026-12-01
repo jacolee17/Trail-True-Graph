@@ -16,6 +16,13 @@ from .geo_layers import (
     load_web_evidence,
 )
 from .gpx_parser import parse_and_analyze_gpx, parse_and_analyze_route_content
+from .l1_extractor import extract_l1_evidence_with_flash
+from .llm_gate import (
+    compute_route_fingerprint,
+    load_l2_cache,
+    save_l2_cache,
+    select_disputed_zones,
+)
 from .scorer import evaluate_track, render_report_md
 
 OPEN_GEO_ENGINE_VERSION = "open-geo-v7/candidate-recent3y-discount-v7"
@@ -157,12 +164,14 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
     prefix = f"zone-{z['zone_id']}"
 
-    # 1. 记录 (historical real human GPS traces)
+    # 1. 记录 (historical real human GPS traces, with validated L1 fallback when L3=0)
     rec_cnt = z.get("max_recent_3y_distinct", 0)
     rec_cov = int(round(z.get("recent_3y_coverage_pct", 0.0)))
     dist_cnt = z.get("max_trace_distinct", 0)
     cov_pct = int(round(z.get("trace_coverage_pct", 0.0)))
     latest_y = z.get("trace_latest_year")
+    l1_rec_facts = z.get("web_record_facts") or []
+    l1_strengths = set(z.get("web_strengths") or [])
     if z.get("max_trace_discount", 0.0) > 0:
         yr_str = f"，最新 {latest_y} 年" if latest_y else ""
         rec_type = "direct"
@@ -174,6 +183,9 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
     elif z.get("has_anon_cloud") and cov_pct > 0:
         rec_type = "partial"
         rec_summary = f"有匿名轨迹点云覆盖 {cov_pct}%，缺年份无法确认近期走通"
+    elif l1_rec_facts:
+        rec_type = "partial" if (l1_strengths & {"strong", "medium"}) else "indirect"
+        rec_summary = l1_rec_facts[0]
     else:
         rec_type = "indirect"
         rec_summary = "暂无公开真人通行轨迹"
@@ -185,12 +197,13 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
         "summary": rec_summary,
     })
 
-    # 2. 路况 (forward steep walls / cliffs / terrain passability)
+    # 2. 路况 (forward steep walls / cliffs / terrain passability + L1 supplement when no cliff)
     cliffs = sorted(z.get("cliff_events", []), key=lambda x: -x["forward_50m_grade_pct"])
     osm_cliffs = z.get("osm_cliffs", [])
     cliff_names = "、".join(dict.fromkeys(c["name"] for c in osm_cliffs[:2]))
     is_hard_cliff = any(ev.get("severity") == "断崖/绝壁风险" for ev in cliffs)
     max_grade = z.get("max_fwd_grade") or 0.0
+    l1_cond_facts = z.get("web_condition_facts") or []
 
     if cliffs and (is_hard_cliff or z.get("coupled_danger")):
         top = cliffs[0]
@@ -207,6 +220,9 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
     elif cliff_names:
         cond_type = "partial"
         cond_summary = f"前方无大落差断坎，局部邻近{cliff_names}"
+    elif l1_cond_facts:
+        cond_type = "partial" if max_grade >= 35.0 else "direct"
+        cond_summary = l1_cond_facts[0]
     elif max_grade >= 35.0:
         cond_type = "direct"
         cond_summary = "局部坡度较陡，但前方无急坎或断崖"
@@ -915,8 +931,17 @@ def run_open_geo_pipeline(
     web_evidence_dir: Optional[str] = None,
     cfg: EngineConfig = CANDIDATE_CONFIG,
     event_callback: Optional[Callable[[str, str, Dict[str, Any]], None]] = None,
+    l1_mode: str = "auto",
+    bypass_l2_cache: bool = False,
 ) -> Dict[str, Any]:
-    """Run the complete zero-scraping open-geo multi-layer analysis pipeline."""
+    """Run the complete open-geo v7 multi-layer analysis pipeline with gated L1 Flash extraction.
+
+    l1_mode:
+      - "auto": static JSON (if present) -> L2 fingerprint cache -> Gatekeeper + single Flash call
+      - "dynamic": skip static JSON; always run Gatekeeper -> L2 cache -> single Flash call
+      - "static": static JSON only (never calls LLM)
+      - "none": pure script (0 L1 web evidence, 0 LLM calls)
+    """
     def emit(kind: str, title: str, data: Dict[str, Any]) -> None:
         if event_callback:
             event_callback(kind, title, data)
@@ -983,18 +1008,82 @@ def run_open_geo_pipeline(
         "anchor_count": len(nom.get("anchors", [])),
     })
 
-    web_ev = (
-        load_web_evidence(resolved_web_dir, track["file_name"])
-        if cfg.enable_web_evidence
-        else {"valid": False}
-    )
-    emit("web_evidence", "L1 公开路况旁证加载", {
+    web_ev: Dict[str, Any] = {"valid": False}
+    llm_gate_meta: Dict[str, Any] = {
+        "decision": "disabled",
+        "llm_calls": 0,
+        "disputed_zone_count": 0,
+        "disputed_zones": [],
+    }
+    cand_res: Optional[Dict[str, Any]] = None
+
+    if cfg.enable_web_evidence and l1_mode != "none":
+        if l1_mode in ("auto", "static"):
+            static_ev = load_web_evidence(resolved_web_dir, track["file_name"])
+            if static_ev.get("valid"):
+                web_ev = static_ev
+                llm_gate_meta = {
+                    "decision": "static_hit",
+                    "llm_calls": 0,
+                    "disputed_zone_count": 0,
+                    "disputed_zones": [],
+                }
+
+        if not web_ev.get("valid") and l1_mode in ("auto", "dynamic"):
+            init_res = evaluate_track(track, dem, osm, nom, {"valid": False}, cfg, osm_traces=osm_traces)
+            disputed = select_disputed_zones(init_res)
+            fingerprint = compute_route_fingerprint(track)
+            if not disputed:
+                llm_gate_meta = {
+                    "decision": "gate_skipped",
+                    "fingerprint": fingerprint,
+                    "llm_calls": 0,
+                    "disputed_zone_count": 0,
+                    "disputed_zones": [],
+                }
+                cand_res = init_res
+            else:
+                cached = None if bypass_l2_cache else load_l2_cache(resolved_cache, fingerprint)
+                if cached and cached.get("valid"):
+                    web_ev = cached
+                    llm_gate_meta = {
+                        "decision": "cache_hit",
+                        "fingerprint": fingerprint,
+                        "llm_calls": 0,
+                        "disputed_zone_count": len(disputed),
+                        "disputed_zones": [dz["zone_id"] for dz in disputed],
+                    }
+                else:
+                    extracted = extract_l1_evidence_with_flash(track, nom, osm, disputed)
+                    if extracted.get("valid"):
+                        web_ev = extracted
+                        save_l2_cache(resolved_cache, fingerprint, web_ev)
+                        llm_gate_meta = {
+                            **(extracted.get("llm_meta") or {}),
+                            "decision": "llm_extracted",
+                            "fingerprint": fingerprint,
+                            "llm_calls": 1,
+                        }
+                    else:
+                        llm_gate_meta = {
+                            **(extracted.get("llm_meta") or {}),
+                            "decision": "llm_fallback",
+                            "fingerprint": fingerprint,
+                            "llm_calls": 1 if (extracted.get("reason") != "missing_ark_api_key") else 0,
+                            "reason": extracted.get("reason"),
+                        }
+                        cand_res = init_res
+
+    emit("llm_gate", "门控决策与 L1 公开路况旁证", {
+        **llm_gate_meta,
         "valid": web_ev.get("valid", False),
         "identified_name": web_ev.get("track_identified_name"),
         "item_count": len(web_ev.get("items", [])),
     })
 
-    cand_res = evaluate_track(track, dem, osm, nom, web_ev, cfg, osm_traces=osm_traces)
+    if cand_res is None:
+        cand_res = evaluate_track(track, dem, osm, nom, web_ev, cfg, osm_traces=osm_traces)
+
     emit("scoring", "三层正交解耦评分完成 (candidate-recent3y-discount-v7)", {
         "scores": cand_res["scores"],
         "risk_zone_count": len(cand_res["risk_zone_cards"]),
@@ -1005,6 +1094,7 @@ def run_open_geo_pipeline(
         "track": track,
         "baseline": baseline_res,
         "candidate": cand_res,
+        "llm_gate": llm_gate_meta,
         "validity": {
             "dem_valid": dem.get("valid", False),
             "osm_valid": osm.get("valid", False),

@@ -323,13 +323,18 @@ def _score_segment_trail(
         elif trace_seg.get("has_anonymous_point_cloud"):
             trace_tag = f"L3-匿名GPS点云({int(trace_seg['trace_coverage_pct'])}%,无年份不降分)"
 
+    score_before_web = _clamp(base)
     web_tag = "无网页旁证"
     web_note_text = None
+    web_record_fact = None
+    web_condition_fact = None
     seasonal_warning_text = None
     if web_seg_note:
         strength = web_seg_note.get("corroboration", "none")
         latest_yr = web_seg_note.get("latest_year")
         web_note_text = web_seg_note.get("note")
+        web_record_fact = web_seg_note.get("record_fact")
+        web_condition_fact = web_seg_note.get("condition_fact")
         if strength == "strong":
             base -= 1.2
             web_tag = f"L1强旁证({latest_yr or '近期'})"
@@ -362,11 +367,14 @@ def _score_segment_trail(
     ev_parts = [p for p in [trace_tag, ev_core, web_tag] if p]
     return {
         "score": score,
+        "score_before_web": score_before_web,
         "badge": risk_badge(score),
         "evidence_level": " + ".join(ev_parts),
         "verdict": verdict,
         "reasons": reasons,
         "web_note": web_note_text,
+        "web_record_fact": web_record_fact,
+        "web_condition_fact": web_condition_fact,
         "web_strength": (web_seg_note or {}).get("corroboration", "none"),
         "seasonal_warning": seasonal_warning_text,
         "trace_brief": trace_brief,
@@ -397,6 +405,17 @@ def _synthesize_route_hazard(
     high_trail = t_score >= cfg.couple_trail_threshold
     high_terrain = g_score >= cfg.couple_terrain_threshold or terrain["has_forward_cliff"]
     coupled = t_score >= cfg.couple_trail_threshold and g_score >= cfg.couple_terrain_threshold
+
+    # Hard redline (Section 5.3): L1 web evidence alone cannot clear coupled_danger without L3 GPS proof
+    t_before_web = trail.get("score_before_web", t_score)
+    if (
+        not coupled
+        and t_before_web is not None
+        and t_before_web >= cfg.couple_trail_threshold
+        and g_score >= cfg.couple_terrain_threshold
+        and not trace_disc.get("qualified")
+    ):
+        coupled = True
 
     if (
         coupled
@@ -694,6 +713,12 @@ def evaluate_track(
                 and s["trail"]["web_note"] not in z["web_notes"]
             ):
                 z["web_notes"].append(s["trail"]["web_note"])
+            if s["trail"].get("web_record_fact") and s["trail"]["web_record_fact"] not in z["web_record_facts"]:
+                z["web_record_facts"].append(s["trail"]["web_record_fact"])
+            if s["trail"].get("web_condition_fact") and s["trail"]["web_condition_fact"] not in z["web_condition_facts"]:
+                z["web_condition_facts"].append(s["trail"]["web_condition_fact"])
+            if s["trail"].get("web_strength") and s["trail"]["web_strength"] not in z["web_strengths"]:
+                z["web_strengths"].append(s["trail"]["web_strength"])
         else:
             b_km = (s["osm"] or {}).get("bailout_drivable_max_km")
             tr_s = s.get("osm_trace") or {}
@@ -731,6 +756,9 @@ def evaluate_track(
                 "web_notes": [s["trail"]["web_note"]]
                 if (s["trail"].get("web_note") and s["trail"].get("web_strength") != "negative")
                 else [],
+                "web_record_facts": [s["trail"]["web_record_fact"]] if s["trail"].get("web_record_fact") else [],
+                "web_condition_facts": [s["trail"]["web_condition_fact"]] if s["trail"].get("web_condition_fact") else [],
+                "web_strengths": [s["trail"]["web_strength"]] if s["trail"].get("web_strength") else [],
                 "segment_indices": [s["seg_idx"]],
             })
 
