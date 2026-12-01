@@ -33,6 +33,7 @@
 .canvasWrap {
   position: relative;
   height: 156px;
+  box-sizing: content-box;
   background: #fbfcfa;
   border-bottom: 1rpx solid $color-border;
 }
@@ -44,7 +45,7 @@
 .hitZone {
   position: absolute;
   top: 0;
-  bottom: 0;
+  height: 156px;
   z-index: 2;
   border: 2px solid transparent;
   border-radius: 4px;
