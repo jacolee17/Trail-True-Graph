@@ -1,86 +1,153 @@
 import React, { useState } from 'react'
-import { Button, Text, View } from '@tarojs/components'
+import { ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { chooseAndParseRoute } from '@/services/routeImport'
 import { sampleReport } from '@/data/sampleReport'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
 
+interface HistoryRouteItem {
+  id: string
+  date: string
+  name: string
+  meta: string
+  result: string
+  tone: 'critical' | 'caution' | 'safe'
+}
+
+const HISTORY_ITEMS: HistoryRouteItem[] = [
+  {
+    id: 'matianling',
+    date: '08/16',
+    name: '麻田岭—东甸子梁越野A队',
+    meta: '47.8 km · 爬升 2,337 m',
+    result: '高风险',
+    tone: 'critical'
+  },
+  {
+    id: 'east-ridge',
+    date: '08/09',
+    name: '东脊环线',
+    meta: '18.4 km · 爬升 1,120 m',
+    result: '中风险',
+    tone: 'caution'
+  },
+  {
+    id: 'north-slope',
+    date: '07/28',
+    name: '北坡营地线',
+    meta: '12.8 km · 爬升 760 m',
+    result: '低风险',
+    tone: 'safe'
+  }
+]
+
 const IndexPage: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false)
   const setReport = useReportStore((state) => state.setReport)
 
-  const handleImport = async () => {
+  const handleImport = async (source: 'wechat' | 'file') => {
     if (isImporting) return
     setIsImporting(true)
     try {
       const imported = await chooseAndParseRoute()
       Taro.setStorageSync('pendingRoute', imported)
       console.info('[IndexPage] route ready for analysis', {
+        source,
         fileName: imported.name,
         pointCount: imported.route.points.length
       })
       await Taro.navigateTo({ url: '/pages/analyzing/index' })
     } catch (error) {
       const message = error instanceof Error ? error.message : '路线导入失败'
-      console.error('[IndexPage] import failed', { error })
+      console.error('[IndexPage] import failed', { source, error })
       Taro.showModal({ title: '无法导入路线', content: message, showCancel: false })
     } finally {
       setIsImporting(false)
     }
   }
 
-  const handleSample = async () => {
+  const handleOpenHistory = async () => {
     setReport(sampleReport)
     await Taro.navigateTo({ url: '/pages/report/index' })
   }
 
-  const handleLiveTrack = () => {
-    Taro.showToast({ title: '手机实时轨迹即将开放', icon: 'none' })
+  const handleViewAllExamples = async () => {
+    await Taro.switchTab({ url: '/pages/examples/index' })
   }
 
   return (
     <View className={styles.page}>
       <View className={styles.hero}>
-        <Text className={styles.eyebrow}>TRAIL INTELLIGENCE</Text>
-        <Text className={styles.title}>先确认有路，{'\n'}再判断有多难。</Text>
-        <Text className={styles.subtitle}>越野路线可信度与风险评估</Text>
+        <Text className={styles.title}>你的轨迹{'\n'}有没有人走过</Text>
+        <Text className={styles.subtitle}>
+          AI 交叉分析轨迹数据库和等高线，核对分段路况、坡度和轨迹证据
+        </Text>
       </View>
 
-      <View className={styles.importCard}>
-        <View className={styles.fileMark}>
-          <Text className={styles.fileMarkText}>GPX</Text>
-        </View>
-        <Text className={styles.cardTitle}>导入路线文件</Text>
-        <Text className={styles.cardDesc}>支持 GPX / KML，真实计算距离、升降、坡度与每 5 km 分段。</Text>
-        <Button className={styles.primaryButton} loading={isImporting} onClick={handleImport}>
-          {isImporting ? '正在读取' : '选择路线并开始评估'}
-        </Button>
-      </View>
-
-      <View className={styles.secondaryGrid}>
-        <View className={styles.secondaryCard} onClick={handleLiveTrack}>
-          <View className={styles.secondaryTop}>
-            <Text className={styles.secondaryIcon}>◎</Text>
-            <Text className={styles.comingTag}>即将开放</Text>
+      <View className={styles.sourceCard}>
+        <View className={styles.uploadHead}>
+          <Text className={styles.uploadTitle}>
+            {isImporting ? '正在读取轨迹...' : '上传路线开始分析'}
+          </Text>
+          <View className={styles.formatPill}>
+            <Text className={styles.formatPillText}>GPX / KML</Text>
           </View>
-          <Text className={styles.secondaryTitle}>手机实时轨迹</Text>
-          <Text className={styles.secondaryDesc}>保留入口，本版不申请定位权限</Text>
         </View>
 
-        <View className={styles.secondaryCard} onClick={handleSample}>
-          <View className={styles.secondaryTop}>
-            <Text className={styles.secondaryIcon}>⌁</Text>
-            <Text className={styles.sampleTag}>示例数据</Text>
+        <View className={styles.uploadActions}>
+          <View
+            className={styles.uploadBtnPrimary}
+            onClick={() => handleImport('wechat')}
+          >
+            <View className={styles.uploadBtnCopy}>
+              <Text className={styles.uploadBtnTitlePrimary}>从微信上传</Text>
+              <Text className={styles.uploadBtnDescPrimary}>从微信聊天记录选取轨迹文件</Text>
+            </View>
+            <Text className={styles.uploadBtnArrowPrimary}>›</Text>
           </View>
-          <Text className={styles.secondaryTitle}>查看完整报告</Text>
-          <Text className={styles.secondaryDesc}>先理解产品如何判断风险</Text>
+
+          <View
+            className={styles.uploadBtnSecondary}
+            onClick={() => handleImport('file')}
+          >
+            <View className={styles.uploadBtnCopy}>
+              <Text className={styles.uploadBtnTitleSecondary}>从文件上传</Text>
+              <Text className={styles.uploadBtnDescSecondary}>从手机本地文件选取轨迹文件</Text>
+            </View>
+            <Text className={styles.uploadBtnArrowSecondary}>›</Text>
+          </View>
         </View>
       </View>
 
-      <View className={styles.principle}>
-        <Text className={styles.principleLabel}>核心原则</Text>
-        <Text className={styles.principleText}>无路且恶劣地形 ＞ 无路 ＞ 有路但很累</Text>
+      <View className={styles.historySection}>
+        <View className={styles.historyHead}>
+          <Text className={styles.historyTitle}>历史查询</Text>
+          <View className={styles.historyActions}>
+            <Text className={styles.historyActionBtn} onClick={handleViewAllExamples}>
+              查看全部
+            </Text>
+          </View>
+        </View>
+
+        <ScrollView scrollX className={styles.historyScroll} showScrollbar={false}>
+          <View className={styles.historyTrack}>
+            {HISTORY_ITEMS.map((item) => (
+              <View
+                key={item.id}
+                className={styles.historyCard}
+                onClick={handleOpenHistory}
+              >
+                <Text className={styles.historyDate}>{item.date}</Text>
+                <Text className={styles.historyName}>{item.name}</Text>
+                <Text className={styles.historyMeta}>{item.meta}</Text>
+                <View className={`${styles.historyResult} ${styles[`pill_${item.tone}`]}`}>
+                  <Text className={styles.historyResultText}>{item.result}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
       </View>
     </View>
   )

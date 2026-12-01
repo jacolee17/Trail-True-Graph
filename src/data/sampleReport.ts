@@ -49,8 +49,8 @@ const segment = (
       : '按计划通过，并持续确认现场路迹与天气变化。'
 })
 
-const commonDirect = createEvidence('direct-2024', 'direct', '2024 年 2 条完整重合轨迹', '结构化示例')
-const commonPartial = createEvidence('partial-node', 'partial', '关键山口有到达记录', '结构化示例')
+const commonDirect = createEvidence('direct-2024', 'direct', '2024 年 2 条完整重合轨迹', '结构化示例', '记录')
+const commonPartial = createEvidence('partial-node', 'partial', '关键山口有到达记录', '结构化示例', '路况')
 
 export const sampleSegments: RouteSegment[] = [
   segment('sample-0-5', 0, 5, '成熟', 1, 2.1, 3.2, 3.6, '有连续通过证据，地形与体能压力可控。', [
@@ -62,16 +62,16 @@ export const sampleSegments: RouteSegment[] = [
   ]),
   segment('sample-10-15', 10, 15, '状态不确定', 3, 6.2, 5.8, 5.6, '轨迹年份偏旧，需要补充近期证据。', [
     commonPartial,
-    createEvidence('negative-old', 'negative', '最近两年没有完整通过记录', '结构化示例')
+    createEvidence('negative-old', 'negative', '最近两年没有完整通过记录', '结构化示例', '记录')
   ]),
   segment('sample-15-20', 15, 20, '路线不确定', 4, 8.1, 6.9, 6.4, '路线连续性不足，迷路风险高。', [
-    createEvidence('negative-break', 'negative', '18.4 km 附近出现轨迹断点', '结构化示例'),
+    createEvidence('negative-break', 'negative', '18.4 km 附近出现轨迹断点', '结构化示例', '记录'),
     commonPartial
   ]),
   segment('sample-20-25', 20, 25, '重点未知', 5, 9.2, 9.1, 7.1, '无路证据与恶劣地形叠加，是全程最高优先级风险。', [
-    createEvidence('negative-stop', 'negative', '轨迹在 21.2 km 集中终止', '结构化示例'),
-    createEvidence('negative-years', 'negative', '最近三年无连续通过', '结构化示例'),
-    createEvidence('indirect-nearby', 'indirect', '附近山脊存在其他路线，但不验证目标连接段', '结构化示例')
+    createEvidence('negative-stop', 'negative', '轨迹在 21.2 km 集中终止', '结构化示例', '记录'),
+    createEvidence('negative-years', 'negative', '最近三年无连续通过', '结构化示例', '路况'),
+    createEvidence('indirect-nearby', 'indirect', '附近山脊存在其他路线，但不验证目标连接段', '结构化示例', '路网')
   ]),
   segment('sample-25-30', 25, 30, '基本可通', 2, 4.2, 6.1, 7.6, '路迹重新出现，但后程下降和疲劳压力偏高。', [
     commonDirect

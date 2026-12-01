@@ -18,9 +18,6 @@ const ReportPage: React.FC = () => {
   if (report.ascentM !== undefined) {
     metaParts.push(`累计爬升 ${report.ascentM.toLocaleString()} m`)
   }
-  if (report.eleMaxM !== undefined) {
-    metaParts.push(`最高海拔 ${Math.round(report.eleMaxM).toLocaleString()} m`)
-  }
 
   return (
     <View className={styles.page}>
@@ -38,17 +35,6 @@ const ReportPage: React.FC = () => {
         <Text className={styles.conclusionText}>{report.conclusion || report.overallLevel}</Text>
       </View>
 
-      {report.hardAlerts && report.hardAlerts.length > 0 && (
-        <View className={styles.hardAlertsCard}>
-          <Text className={styles.hardAlertsTitle}>独立预警 · 不计入地形/通险分</Text>
-          {report.hardAlerts.map((alert, index) => (
-            <Text key={index} className={styles.hardAlertItem}>
-              {alert}
-            </Text>
-          ))}
-        </View>
-      )}
-
       <View className={styles.workbenchSection}>
         <ElevationProfileWorkbench
           distanceKm={report.distanceKm}
@@ -60,9 +46,14 @@ const ReportPage: React.FC = () => {
         />
       </View>
 
-      <Text className={styles.disclaimer}>
-        本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
-      </Text>
+      <View className={styles.footerNotes}>
+        <Text className={styles.dataSourceNote}>
+          * 路网来自 OpenStreetMap，地形高程结合原轨迹与 Copernicus DEM 核验，历史通行记录来自 OpenStreetMap 公开轨迹库。
+        </Text>
+        <Text className={styles.disclaimer}>
+          * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+        </Text>
+      </View>
     </View>
   )
 }

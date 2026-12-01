@@ -2,15 +2,8 @@ import React from 'react'
 import { Text, View } from '@tarojs/components'
 import classnames from 'classnames'
 import { useReportStore } from '@/store/reportStore'
-import type { EvidenceType } from '@/types/route'
+import { getEvidenceCategory } from '@/utils/riskEngine'
 import styles from './index.module.scss'
-
-const evidenceLabels: Record<EvidenceType, string> = {
-  direct: '有人走通',
-  partial: '仅过局部',
-  indirect: '周边参考',
-  negative: '中断/无记录'
-}
 
 const SegmentPage: React.FC = () => {
   const segment = useReportStore((state) => state.getSelectedSegment())
@@ -110,14 +103,10 @@ const SegmentPage: React.FC = () => {
         {segment.evidence.length > 0 ? (
           segment.evidence.map((item) => (
             <View key={item.id} className={styles.evidenceRow}>
-              <Text
-                className={classnames(
-                  styles.evidenceTag,
-                  item.type === 'negative' && styles.negativeTag
-                )}
-              >
-                {evidenceLabels[item.type]}
-              </Text>
+              <View className={classnames(styles.evidenceTag, styles[`pill_${item.type}`])}>
+                <View className={classnames(styles.evidenceDot, styles[`dot_${item.type}`])} />
+                <Text className={styles.evidenceTagText}>{getEvidenceCategory(item)}</Text>
+              </View>
               <View className={styles.evidenceBody}>
                 <Text className={styles.evidenceSummary}>{item.summary}</Text>
                 <Text className={styles.evidenceSource}>{item.source ?? '来源未提供'}</Text>
@@ -137,7 +126,7 @@ const SegmentPage: React.FC = () => {
         <Text className={styles.adviceText}>{segment.advice}</Text>
       </View>
 
-      <Text className={styles.disclaimer}>现场情况变化时，以保守撤退和当地可靠信息为准。</Text>
+      <Text className={styles.disclaimer}>* 现场情况变化时，以保守撤退和当地可靠信息为准。</Text>
     </View>
   )
 }

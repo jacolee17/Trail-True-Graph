@@ -1,10 +1,5 @@
 @use '@/styles/variables.scss' as *;
 
-// 黄金分割三级字号体系（24rpx / 38rpx / 62rpx）
-$type-sm: 24rpx;
-$type-md: 38rpx;
-$type-lg: 62rpx;
-
 .page {
   min-height: 100vh;
   padding: $space-md $space-lg calc($space-lg + env(safe-area-inset-bottom));
@@ -76,39 +71,24 @@ $type-lg: 62rpx;
   font-weight: $font-weight-medium;
 }
 
-.hardAlertsCard {
-  margin-bottom: $space-lg;
-  padding: $space-md;
-  border-left: 6rpx solid $color-error;
-  border-radius: $radius-md;
-  background: rgba(166, 75, 66, 0.07);
-}
-
-.hardAlertsTitle {
-  display: block;
-  color: $color-error;
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-  line-height: 1.4;
-}
-
-.hardAlertItem {
-  display: block;
-  margin-top: $space-sm;
-  color: $color-text-primary;
-  font-size: $type-sm;
-  line-height: $line-height-normal;
-}
-
 .workbenchSection {
   margin-top: $space-lg;
 }
 
+.footerNotes {
+  padding: $space-lg $radius-xl 0;
+  text-align: left;
+}
+
+.dataSourceNote,
 .disclaimer {
   display: block;
-  padding: $space-lg 0 0;
   color: $color-text-tertiary;
   font-size: $type-sm;
-  line-height: 1.5;
+  line-height: 1.35;
   text-align: left;
+}
+
+.disclaimer {
+  margin-top: $space-md;
 }

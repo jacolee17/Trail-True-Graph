@@ -27,15 +27,9 @@ export default defineAppConfig({
       },
       {
         pagePath: 'pages/examples/index',
-        text: '示例',
+        text: '实时地图',
         iconPath: 'assets/tabbar/examples.png',
         selectedIconPath: 'assets/tabbar/examples-selected.png'
-      },
-      {
-        pagePath: 'pages/guide/index',
-        text: '须知',
-        iconPath: 'assets/tabbar/guide.png',
-        selectedIconPath: 'assets/tabbar/guide-selected.png'
       }
     ]
   }

@@ -3,6 +3,7 @@ import { Canvas, ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import classnames from 'classnames'
 import type { ProfilePoint, RiskTone, RouteSegment } from '@/types/route'
+import { getEvidenceCategory } from '@/utils/riskEngine'
 import styles from './index.module.scss'
 
 interface ElevationProfileWorkbenchProps {
@@ -156,17 +157,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   selectedSegmentId,
   onSelectSegment
 }) => {
-  const [viewMode, setViewMode] = useState<'zone' | 'km5'>('zone')
-  const hasDualViews = Boolean(viewAZones && viewAZones.length > 0 && segments.length > 0)
   const riskZones = useMemo(() => {
-    if (viewMode === 'km5' && segments.length > 0) {
-      return segments
-    }
     if (viewAZones && viewAZones.length > 0) {
       return viewAZones
     }
     return mergeSegmentsByRisk(segments)
-  }, [segments, viewAZones, viewMode])
+  }, [segments, viewAZones])
 
   const totalKm = useMemo(() => {
     const segMax = riskZones.reduce((max, seg) => Math.max(max, seg.endKm), 0)
@@ -218,16 +214,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   const selectedSegment = useMemo(() => {
     const direct = riskZones.find((seg) => seg.id === selectedSegmentId)
     if (direct) return direct
-    const otherPool = viewMode === 'km5' ? (viewAZones || []) : segments
-    const matchedOther = otherPool.find((seg) => seg.id === selectedSegmentId)
-    if (matchedOther) {
+    const matchedRaw = segments.find((seg) => seg.id === selectedSegmentId)
+    if (matchedRaw) {
       const overlapping = riskZones.find(
-        (zone) => zone.endKm > matchedOther.startKm && zone.startKm < matchedOther.endKm
+        (zone) => zone.endKm > matchedRaw.startKm && zone.startKm < matchedRaw.endKm
       )
       if (overlapping) return overlapping
     }
     return riskZones[0]
-  }, [riskZones, segments, selectedSegmentId, viewAZones, viewMode])
+  }, [riskZones, segments, selectedSegmentId])
 
   const segmentToneAtKm = useCallback(
     (km: number): RiskTone => {
@@ -385,17 +380,20 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     const miniW = minimapRectRef.current.width || 320
     resolveCanvasContext(miniCanvasId, miniW, MINI_HEIGHT, (ctx, width, height) => {
       ctx.clearRect(0, 0, width, height)
-      const padX = 8
-      const padY = 7
-      const plotW = Math.max(1, width - padX * 2)
-      const plotH = Math.max(1, height - padY * 2)
+      const padTop = 7
+      const curveBottomPad = 2
+      const plotW = Math.max(1, width)
+      const plotH = Math.max(1, height - padTop - curveBottomPad)
       const xOf = (km: number) =>
-        padX + (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
+        (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
       const yOf = (elev: number) =>
         hasElevation
-          ? padY + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
+          ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
           : height * 0.55
 
+      const gradient = ctx.createLinearGradient(0, padTop, 0, height)
+      gradient.addColorStop(0, 'rgba(40, 72, 61, 0.16)')
+      gradient.addColorStop(1, 'rgba(40, 72, 61, 0.04)')
       ctx.beginPath()
       validPoints.forEach((pt, idx) => {
         const x = xOf(pt.distanceKm)
@@ -403,14 +401,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         if (idx === 0) ctx.moveTo(x, y)
         else ctx.lineTo(x, y)
       })
-      ctx.lineTo(xOf(validPoints[validPoints.length - 1].distanceKm), height - padY)
-      ctx.lineTo(xOf(validPoints[0].distanceKm), height - padY)
+      ctx.lineTo(width, height)
+      ctx.lineTo(0, height)
       ctx.closePath()
-      ctx.fillStyle = 'rgba(40, 72, 61, 0.09)'
+      ctx.fillStyle = gradient
       ctx.fill()
 
       ctx.lineWidth = 2.2
       ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
       for (let i = 1; i < validPoints.length; i += 1) {
         const prev = validPoints[i - 1]
         const curr = validPoints[i]
@@ -501,17 +500,13 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
   const metricLine = selectedSegment
     ? [
-        selectedSegment.forward50mMaxPct !== undefined
-          ? `前进50m最大坡 ${selectedSegment.forward50mMaxPct}%`
-          : `最大坡度 ${selectedSegment.maxSlopePercent === undefined ? '未知' : `${selectedSegment.maxSlopePercent}%`}`,
+        `最大坡度 ${
+          selectedSegment.maxSlopePercent === undefined
+            ? '未知'
+            : `${selectedSegment.maxSlopePercent}%`
+        }`,
         `爬升 ${selectedSegment.ascentM === undefined ? '未知' : `${selectedSegment.ascentM} m`}`,
-        `下降 ${selectedSegment.descentM === undefined ? '未知' : `${selectedSegment.descentM} m`}`,
-        ...(selectedSegment.osmMatchPct !== undefined && selectedSegment.osmMatchPct !== null
-          ? [`OSM ${Math.round(selectedSegment.osmMatchPct)}%`]
-          : []),
-        ...(selectedSegment.bailoutKm !== undefined && selectedSegment.bailoutKm !== null
-          ? [`最近公路 ${selectedSegment.bailoutKm} km`]
-          : [])
+        `下降 ${selectedSegment.descentM === undefined ? '未知' : `${selectedSegment.descentM} m`}`
       ].join(' · ')
     : ''
 
@@ -618,57 +613,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             }}
           />
         </View>
-
-        {hasDualViews && (
-          <View className={styles.viewSwitchRow}>
-            <View className={styles.viewSwitchTabs}>
-              <Text
-                className={classnames(
-                  styles.viewSwitchTab,
-                  viewMode === 'zone' && styles.viewSwitchTabActive
-                )}
-                onClick={() => setViewMode('zone')}
-              >
-                视图A · 按通险切段
-              </Text>
-              <Text
-                className={classnames(
-                  styles.viewSwitchTab,
-                  viewMode === 'km5' && styles.viewSwitchTabActive
-                )}
-                onClick={() => setViewMode('km5')}
-              >
-                视图B · 每5km
-              </Text>
-            </View>
-            <Text className={styles.viewSwitchMeta}>共 {riskZones.length} 段</Text>
-          </View>
-        )}
       </View>
 
       {selectedSegment && (
         <View className={styles.detailCard}>
-          <Text className={styles.detailRange}>
-            {selectedSegment.anchorTitle
-              ? `${selectedSegment.label} · ${selectedSegment.anchorTitle}`
-              : selectedSegment.label}
-          </Text>
+          <Text className={styles.detailRange}>{selectedSegment.label}</Text>
           <View className={styles.detailBadgeWrap}>
             <Text className={classnames(styles.detailBadge, styles[selectedSegment.road.tone])}>
               {selectedSegment.road.level}
-              {selectedSegment.hazardScore !== undefined ? ` ${selectedSegment.hazardScore}` : ''}
             </Text>
-            {selectedSegment.relativePhysical && (
-              <Text
-                className={classnames(
-                  styles.physTag,
-                  styles[`phys_${selectedSegment.relativePhysical.color}`]
-                )}
-              >
-                {selectedSegment.relativePhysical.emoji} {selectedSegment.relativePhysical.tier}{' '}
-                {selectedSegment.relativePhysical.ratio}×
-              </Text>
-            )}
           </View>
 
           <Text className={styles.detailConclusion}>{selectedSegment.conclusion}</Text>
@@ -680,10 +633,20 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                 <View key={item.id} className={styles.evidenceRow}>
                   <View
                     className={classnames(
-                      styles.evidenceDot,
-                      styles[`dot_${item.type}`]
+                      styles.evidencePill,
+                      styles[`pill_${item.type}`]
                     )}
-                  />
+                  >
+                    <View
+                      className={classnames(
+                        styles.evidenceDot,
+                        styles[`dot_${item.type}`]
+                      )}
+                    />
+                    <Text className={styles.evidenceTagText}>
+                      {getEvidenceCategory(item)}
+                    </Text>
+                  </View>
                   <View className={styles.evidenceBody}>
                     <Text className={styles.evidenceSummary}>{item.summary}</Text>
                     {item.source && item.source !== '结构化示例' && (

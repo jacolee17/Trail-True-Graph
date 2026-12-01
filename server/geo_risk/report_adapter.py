@@ -71,117 +71,177 @@ def _badge_to_presentation_priority(badge: str) -> str:
     }.get(badge, "unknown")
 
 
+def _fmt_km(val: float) -> str:
+    return f"{round(float(val), 1):g}"
+
+
+def _fmt_range(start_km: float, end_km: float) -> str:
+    return f"{_fmt_km(start_km)}–{_fmt_km(end_km)} km"
+
+
 def _overall_display_label(badge: str, coupled_count: int) -> str:
     if badge == "🔴🔴" or coupled_count >= 2:
-        return "极高通险"
+        return "极高风险"
     if badge == "🔴":
-        return "高通险"
+        return "高风险"
     if badge == "🟠":
-        return "中通险 · 谨慎"
+        return "中等风险"
     if badge == "🟡":
-        return "低中通险 · 进阶"
+        return "中低风险"
     if badge == "🟢":
-        return "低通险 · 顺行"
-    return "通险待核验"
+        return "低风险"
+    return "风险待核验"
+
+
+def _zone_display_label(badge: str, coupled: bool = False) -> str:
+    if coupled or badge == "🔴🔴":
+        return "极高风险"
+    if badge == "🔴":
+        return "高风险"
+    if badge == "🟠":
+        return "谨慎通行"
+    if badge == "🟡":
+        return "局部较陡"
+    if badge == "🟢":
+        return "安全可通"
+    return "状态待核验"
+
+
+def _clean_hard_alert(raw: str) -> str:
+    text = raw.strip()
+    for prefix in ("🚨 ", "❄️ ", "⚠️ "):
+        if text.startswith(prefix):
+            text = text[len(prefix):]
+    # Strip internal scoring disclaimers so hikers only read the actionable warning
+    text = (
+        text.replace("封山/管控 Warning（", "封山与管控提醒（")
+        .replace("，仅作提醒，不计入地形分", "")
+        .replace("季节路况差异 Warning（不计入地形分）：", "季节提醒：")
+        .replace("深山孤立 Warning：", "下撤提醒：")
+    )
+    return text
+
+
+def _zone_plain_conclusion(z: Dict[str, Any]) -> str:
+    """Strictly answer (1) whether a path exists and (2) whether it is passable."""
+    min_osm = z.get("min_osm_match") or 0.0
+    has_recent = z.get("max_trace_discount", 0.0) > 0
+    has_cliffs = bool(z.get("cliff_events"))
+    has_osm_cliffs = bool(z.get("osm_cliffs"))
+
+    if z.get("coupled_danger"):
+        return "缺少明确路径且前方存在断崖级陡坡，无法确认能否走通。"
+    if z["badge"] in ("🔴🔴", "🔴"):
+        return "路径不连续且前方坡度很陡，能否直接通过不确定。"
+    if z["badge"] == "🟠":
+        if min_osm < 0.50:
+            return "局部路径不明确，前方无断崖阻断，能否顺畅走通需现场确认。"
+        if has_cliffs:
+            return "有明确路径，但前方局部极陡，能否顺利通过需谨慎判断。"
+        return "局部路径偏弱或坡度较陡，能否顺畅走通待确认。"
+    if z["badge"] == "🟡":
+        if has_recent:
+            return "有明确路径且近 3 年有人走通，局部较陡但可通过。"
+        if has_osm_cliffs:
+            return "有明确路径，局部临近崖壁，整体基本可通。"
+        if has_cliffs:
+            return "有明确路径，局部坡度很陡但无断崖阻断，整体基本可通。"
+        return "有明确路径且无断崖阻断，局部较陡但基本可通。"
+    if has_recent:
+        return "有明确成熟路径，近 3 年有人走通，可顺畅通过。"
+    return "有明确路径且无断崖阻断，可正常走通。"
 
 
 def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Return strictly 3 concise one-line evidence summaries tagged with 记录 / 路况 / 路网."""
     items: List[Dict[str, Any]] = []
     prefix = f"zone-{z['zone_id']}"
 
-    # 1. L3 Real Human Historical GPS Traces
+    # 1. 记录 (historical real human GPS traces)
+    rec_cnt = z.get("max_recent_3y_distinct", 0)
+    rec_cov = int(round(z.get("recent_3y_coverage_pct", 0.0)))
+    dist_cnt = z.get("max_trace_distinct", 0)
+    cov_pct = int(round(z.get("trace_coverage_pct", 0.0)))
+    latest_y = z.get("trace_latest_year")
     if z.get("max_trace_discount", 0.0) > 0:
-        items.append({
-            "id": f"{prefix}-l3",
-            "type": "direct",
-            "status": "available",
-            "summary": f"真人历史 GPS（L3）：{z['trace_summary_text']}",
-            "source": "OSM Public GPS Traces API v0.6",
-        })
-    elif z.get("trace_coverage_pct", 0.0) > 0:
-        items.append({
-            "id": f"{prefix}-l3",
-            "type": "partial",
-            "status": "available",
-            "summary": f"真人历史 GPS（L3）：{z['trace_summary_text']}",
-            "source": "OSM Public GPS Traces API v0.6",
-        })
+        yr_str = f"，最新 {latest_y} 年" if latest_y else ""
+        rec_type = "direct"
+        rec_summary = f"近 3 年有 {rec_cnt} 条真人轨迹走通（覆盖 {rec_cov}%{yr_str}）"
+    elif dist_cnt > 0 and cov_pct > 0:
+        yr_str = f"，最新 {latest_y} 年" if latest_y else ""
+        rec_type = "partial"
+        rec_summary = f"有 {dist_cnt} 条历史轨迹（覆盖 {cov_pct}%{yr_str}），近 3 年连续记录不足"
+    elif z.get("has_anon_cloud") and cov_pct > 0:
+        rec_type = "partial"
+        rec_summary = f"有匿名轨迹点云覆盖 {cov_pct}%，缺年份无法确认近期走通"
     else:
-        items.append({
-            "id": f"{prefix}-l3",
-            "type": "indirect",
-            "status": "available",
-            "summary": f"真人历史 GPS（L3）：{z['trace_summary_text']}",
-            "source": "OSM Public GPS Traces API v0.6",
-        })
-
-    # 2. Forward 50m cliffs / OSM cliffs
-    cliff_parts: List[str] = []
-    for ev in sorted(z.get("cliff_events", []), key=lambda x: -x["forward_50m_grade_pct"])[:3]:
-        cliff_parts.append(
-            f"{ev['km']}km {ev['direction']} {ev['forward_50m_grade_pct']}%（50m高差 {ev['vert_change_50m_m']:+.1f}m，{ev['severity']}）"
-        )
-    if z.get("osm_cliffs"):
-        osm_c = "、".join(
-            f"{c['name']}({c['km']}km,距{c['dist_m']}m)" for c in z["osm_cliffs"][:3]
-        )
-        cliff_parts.append(f"OSM临近崖壁：{osm_c}")
-    if cliff_parts:
-        is_hard_cliff = any(
-            ev.get("severity") == "断崖/绝壁风险" for ev in z.get("cliff_events", [])
-        )
-        items.append({
-            "id": f"{prefix}-cliff",
-            "type": "negative" if (is_hard_cliff or z.get("coupled_danger")) else "partial",
-            "status": "available",
-            "summary": f"前进方向陡坎/崖壁：{'；'.join(cliff_parts)}",
-            "source": "GPX 50m前向扫描 + OSM 崖壁节点",
-        })
-    else:
-        items.append({
-            "id": f"{prefix}-cliff",
-            "type": "direct",
-            "status": "available",
-            "summary": "前进方向断崖扫描：未检测到 ≥45% 前方急坎/断崖点",
-            "source": "GPX 50m前向扫描",
-        })
-
-    # 3. OSM spatial road coverage + bailout + waypoints
-    osm_pct = int(round((z.get("min_osm_match") or 0.0) * 100))
-    bail = z.get("max_bailout_km")
-    bail_str = f"最远距可通车公路 {bail} km" if bail is not None else "检索框内无OSM可通车公路"
-    wpt_str = (
-        f"；原轨迹含 {len(z['waypoints'])} 个路标（{', '.join(z['waypoints'][:6])}）"
-        if z.get("waypoints")
-        else ""
-    )
+        rec_type = "indirect"
+        rec_summary = "暂无公开真人通行轨迹"
     items.append({
-        "id": f"{prefix}-osm",
-        "type": "direct" if osm_pct >= 75 else ("partial" if osm_pct >= 40 else "negative"),
+        "id": f"{prefix}-record",
+        "type": rec_type,
+        "category": "记录",
         "status": "available",
-        "summary": f"OSM 路网最低贴合 {osm_pct}% · {bail_str}{wpt_str}",
-        "source": "OpenStreetMap Overpass 空间路网",
+        "summary": rec_summary,
     })
 
-    # 4. L1 Web corroboration notes (excluding seasonal/closure warnings)
-    for idx, note in enumerate(z.get("web_notes", [])):
-        items.append({
-            "id": f"{prefix}-web-{idx}",
-            "type": "indirect",
-            "status": "available",
-            "summary": f"L1 公开旁证：{note}",
-            "source": "L1 公开路况旁证",
-        })
+    # 2. 路况 (forward steep walls / cliffs / terrain passability)
+    cliffs = sorted(z.get("cliff_events", []), key=lambda x: -x["forward_50m_grade_pct"])
+    osm_cliffs = z.get("osm_cliffs", [])
+    cliff_names = "、".join(dict.fromkeys(c["name"] for c in osm_cliffs[:2]))
+    is_hard_cliff = any(ev.get("severity") == "断崖/绝壁风险" for ev in cliffs)
+    max_grade = z.get("max_fwd_grade") or 0.0
 
-    # 5. Independent Seasonal / Closure Warnings (strictly 0.0 score impact)
-    for idx, sw in enumerate(z.get("seasonal_warnings", [])):
-        items.append({
-            "id": f"{prefix}-warn-{idx}",
-            "type": "negative",
-            "status": "available",
-            "summary": f"封山/季节 Warning（独立提醒，不计入地形/通险分）：{sw}",
-            "source": "独立管控与季节提醒层",
-        })
+    if cliffs and (is_hard_cliff or z.get("coupled_danger")):
+        top = cliffs[0]
+        dir_text = "急降" if top["vert_change_50m_m"] < 0 else "急升"
+        cnt_note = f"，共 {len(cliffs)} 处极陡坎" if len(cliffs) > 1 else ""
+        cond_type = "negative"
+        cond_summary = f"{_fmt_km(top['km'])} km 处前方{dir_text} {top['forward_50m_grade_pct']}%（断崖级陡坡）{cnt_note}"
+    elif cliffs:
+        top = cliffs[0]
+        dir_text = "急降" if top["vert_change_50m_m"] < 0 else "急升"
+        near_note = f"，邻近{cliff_names}" if cliff_names else "，无断崖阻断"
+        cond_type = "partial"
+        cond_summary = f"{_fmt_km(top['km'])} km 处局部{dir_text} {top['forward_50m_grade_pct']}%{near_note}"
+    elif cliff_names:
+        cond_type = "partial"
+        cond_summary = f"前方无大落差断坎，局部邻近{cliff_names}"
+    elif max_grade >= 35.0:
+        cond_type = "direct"
+        cond_summary = "局部坡度较陡，但前方无急坎或断崖"
+    else:
+        cond_type = "direct"
+        cond_summary = "坡度平缓，前方无急坎或断崖"
+    items.append({
+        "id": f"{prefix}-condition",
+        "type": cond_type,
+        "category": "路况",
+        "status": "available",
+        "summary": cond_summary,
+    })
+
+    # 3. 路网 (open map trail/road match)
+    osm_pct = int(round((z.get("min_osm_match") or 0.0) * 100))
+    if osm_pct >= 80:
+        net_type = "direct"
+        net_summary = f"公开地图路径清晰，贴合度 {osm_pct}%"
+    elif osm_pct >= 50:
+        net_type = "direct" if osm_pct >= 75 else "partial"
+        net_summary = f"大部分有公开路径，贴合度 {osm_pct}%"
+    elif osm_pct >= 30:
+        net_type = "partial" if osm_pct >= 40 else "negative"
+        net_summary = f"公开路径不连续，贴合度仅 {osm_pct}%"
+    else:
+        net_type = "negative"
+        net_summary = f"基本脱离公开路网，贴合度仅 {osm_pct}%"
+    items.append({
+        "id": f"{prefix}-network",
+        "type": net_type,
+        "category": "路网",
+        "status": "available",
+        "summary": net_summary,
+    })
 
     return items
 
@@ -199,6 +259,7 @@ def _build_km5_evidence_items(c: Dict[str, Any]) -> List[Dict[str, Any]]:
     items.append({
         "id": f"{prefix}-l3",
         "type": l3_type,
+        "category": "记录",
         "status": "available",
         "summary": f"真人历史 GPS（L3）：{c.get('trace_brief', '未查询')}",
         "source": "OSM Public GPS Traces API v0.6",
@@ -216,6 +277,7 @@ def _build_km5_evidence_items(c: Dict[str, Any]) -> List[Dict[str, Any]]:
         items.append({
             "id": f"{prefix}-cliff",
             "type": "negative" if c.get("coupled_danger") else "partial",
+            "category": "路况",
             "status": "available",
             "summary": f"前进方向陡坎/崖壁：{'；'.join(cliff_parts)}",
             "source": "GPX 50m前向扫描 + OSM",
@@ -227,6 +289,7 @@ def _build_km5_evidence_items(c: Dict[str, Any]) -> List[Dict[str, Any]]:
     items.append({
         "id": f"{prefix}-osm",
         "type": "direct" if (osm_pct or 0) >= 75 else ("partial" if (osm_pct or 0) >= 40 else "negative"),
+        "category": "路网",
         "status": "available",
         "summary": f"OSM 路网贴合 {osm_pct if osm_pct is not None else '未知'}% · {bail_str} · {c['evidence_level']}",
         "source": "OpenStreetMap Overpass",
@@ -236,6 +299,7 @@ def _build_km5_evidence_items(c: Dict[str, Any]) -> List[Dict[str, Any]]:
         items.append({
             "id": f"{prefix}-web",
             "type": "indirect",
+            "category": "路况",
             "status": "available",
             "summary": f"L1 公开旁证：{c['web_note']}",
             "source": "L1 公开路况旁证",
@@ -245,6 +309,7 @@ def _build_km5_evidence_items(c: Dict[str, Any]) -> List[Dict[str, Any]]:
         items.append({
             "id": f"{prefix}-warn",
             "type": "negative",
+            "category": "路况",
             "status": "available",
             "summary": f"封山/季节 Warning（不计入地形分）：{c['seasonal_warning']}",
             "source": "独立管控与季节提醒层",
@@ -290,10 +355,13 @@ def build_miniapp_report(
     for z in eval_res["risk_zone_cards"]:
         tone = _badge_to_tone(z["badge"])
         rp = z["relative_physical"]
+        range_label = _fmt_range(z["start_km"], z["end_km"])
+        zone_level = _zone_display_label(z["badge"], bool(z["coupled_danger"]))
+        zone_conclusion = _zone_plain_conclusion(z)
         view_a_zones.append({
             "id": f"zone-{z['zone_id']}",
             "zoneKey": z["badge"],
-            "label": f"{z['start_km']:.1f}–{z['end_km']:.1f} km",
+            "label": range_label,
             "anchorTitle": z["anchor_title"],
             "startKm": z["start_km"],
             "endKm": z["end_km"],
@@ -313,7 +381,7 @@ def build_miniapp_report(
             "road": {
                 "status": "available",
                 "score": z["max_hazard"],
-                "level": z["risk_level"],
+                "level": zone_level,
                 "tone": tone,
                 "reasons": list(z["quadrants"]),
             },
@@ -322,7 +390,7 @@ def build_miniapp_report(
                 "score": z["max_hazard"],
                 "level": "前进陡崖" if z["cliff_events"] else "坡度可控",
                 "tone": "critical" if z["coupled_danger"] else tone,
-                "reasons": [f"前进50m最大坡 {z['max_fwd_grade']}%"],
+                "reasons": [f"最大坡度 {z['max_fwd_grade']}%"],
             },
             "fitness": {
                 "status": "available",
@@ -344,8 +412,8 @@ def build_miniapp_report(
             },
             "evidence": _build_zone_evidence_items(z),
             "priority": _badge_to_priority(z["badge"]),
-            "conclusion": z["headline"],
-            "advice": z["action"],
+            "conclusion": zone_conclusion,
+            "advice": zone_conclusion,
         })
 
     # Convert View B 5km slices into fixedDistanceSegments
@@ -356,7 +424,7 @@ def build_miniapp_report(
         km5_segments.append({
             "id": f"km5-{c['card_id']}",
             "zoneKey": c["badge"],
-            "label": c["label"],
+            "label": _fmt_range(c["start_km"], c["end_km"]),
             "anchorTitle": c["anchor_title"],
             "startKm": c["start_km"],
             "endKm": c["end_km"],
@@ -376,7 +444,7 @@ def build_miniapp_report(
             "road": {
                 "status": "available",
                 "score": c["route_hazard_score"],
-                "level": c["risk_level"],
+                "level": _zone_display_label(c["badge"], bool(c["coupled_danger"])),
                 "tone": tone,
                 "reasons": [c["quadrant"], c["evidence_level"]],
             },
@@ -385,7 +453,7 @@ def build_miniapp_report(
                 "score": c["sub_terrain_score"],
                 "level": "前进陡崖" if c["forward_cliff_events"] else "坡度可控",
                 "tone": _badge_to_tone(c["badge"]),
-                "reasons": [f"前进50m最大坡 {c['forward_50m_max_pct']}%"],
+                "reasons": [f"最大坡度 {c['forward_50m_max_pct']}%"],
             },
             "fitness": {
                 "status": "available",
@@ -414,26 +482,37 @@ def build_miniapp_report(
     top_zone = max(view_a_zones, key=lambda item: (item["priority"], item["hazardScore"])) if view_a_zones else None
     osm_overall_pct = int(round((osm_sm.get("overall_osm_match_ratio") or 0.0) * 100))
     l3_recent = tr_sm.get("matched_recent_3y_traces", 0)
-    l3_cov = tr_sm.get("overall_recent_3y_coverage_pct", 0.0)
+    max_bail = osm_sm.get("max_bailout_drivable_km")
+
+    # Strictly answer only: (1) whether a path exists, and (2) whether it is passable
     if sc["coupled_danger_segments"] > 0 and top_zone:
-        overall_conclusion = (
-            f"{top_zone['label']}（{top_zone['anchorTitle']}）出现「无路+前方陡崖」耦合极危"
-            f"（通险 {sc['primary_hazard_risk']}/10；OSM整体贴合 {osm_overall_pct}%）；"
-            f"体能参考 {sc['physical_reference_score']}/10（独立于通险）。"
-        )
-    elif top_zone:
-        l3_hint = (
-            f"近3年有 {l3_recent} 条真人轨迹重合 {l3_cov:.0f}% 触发降险，"
-            if l3_recent >= 2
-            else ""
-        )
-        overall_conclusion = (
-            f"主通险 {sc['primary_hazard_risk']}/10（路况 {sc['trail_risk']} × 前进地形 {sc['terrain_risk']}，"
-            f"{l3_hint}OSM路网贴合 {osm_overall_pct}%），最高关注 {top_zone['label']}（{top_zone['anchorTitle']}）；"
-            f"体能参考 {sc['physical_reference_score']}/10（单列不混入通险）。"
-        )
+        has_clear_prefix = any(z["priority"] <= 2 for z in view_a_zones)
+        if has_clear_prefix:
+            overall_conclusion = f"前段有明确路径，但 {top_zone['label']} 缺少明确路径且前方极陡，难以直接走通。"
+        else:
+            overall_conclusion = f"{top_zone['label']} 缺少明确路径且前方极陡，无法确认能否走通。"
+    elif overall_badge in ("🔴🔴", "🔴") and top_zone:
+        overall_conclusion = f"{top_zone['label']} 路径不明确且前方陡峭，能否走通不确定。"
+    elif overall_badge == "🟠" and top_zone:
+        focus = [z["label"] for z in view_a_zones if z["priority"] >= 3][:3]
+        focus_text = "、".join(focus) if focus else top_zone["label"]
+        overall_conclusion = f"主体有路，但 {focus_text} 路径偏弱或局部很陡，能否顺畅走通待确认。"
+    elif overall_badge == "🟡" and top_zone:
+        if l3_recent >= 2:
+            caution_ranges = [z["label"] for z in view_a_zones if z["priority"] >= 2][:3]
+            range_text = "、".join(caution_ranges) if caution_ranges else top_zone["label"]
+            overall_conclusion = f"全程有明确路径且近 3 年有人走通，{range_text} 局部较陡但可通过。"
+        else:
+            focus_ranges = [z["label"] for z in view_a_zones if z["priority"] >= 3][:3]
+            if focus_ranges:
+                range_text = "、".join(focus_ranges)
+                overall_conclusion = f"主体有明确路径、无断崖阻断，{range_text} 局部路迹偏弱或较陡，整体基本可通。"
+            else:
+                overall_conclusion = f"全程有明确路径、无断崖阻断，{top_zone['label']} 局部较陡但基本可通。"
+    elif l3_recent >= 2:
+        overall_conclusion = "全程有明确成熟路径且近 3 年有人走通，可顺畅通过。"
     else:
-        overall_conclusion = f"主通险 {sc['primary_hazard_risk']}/10，体能参考 {sc['physical_reference_score']}/10。"
+        overall_conclusion = "全程有明确路径、无断崖阻断，可正常走通。"
 
     return {
         "id": report_id or f"geo-{os.path.splitext(track['file_name'])[0]}",
@@ -442,7 +521,7 @@ def build_miniapp_report(
         "fileName": track["file_name"],
         "identifiedName": identified_name,
         "dataStatus": "available",
-        "dataNotice": "基于 GPX 前向断崖扫描 + Copernicus DEM + OSM 矢量路网 + OSM 真人历史 GPS 点云 + 坐标锚定。",
+        "dataNotice": "基于 GPX 坡度扫描、高程地形、公开路网与历史轨迹综合生成。",
         "distanceKm": sm["total_km"],
         "ascentM": sm["gain_smooth_m"],
         "descentM": sm["loss_smooth_m"],
@@ -451,21 +530,21 @@ def build_miniapp_report(
         "road": {
             "status": "available",
             "score": sc["trail_risk"],
-            "level": _overall_display_label(sc["primary_hazard_badge"], sc["coupled_danger_segments"]),
+            "level": overall_level,
             "tone": overall_tone,
             "reasons": [
-                f"OSM 路网整体贴合 {osm_overall_pct}%",
-                f"最远距可通车公路 {osm_sm.get('max_bailout_drivable_km', '>3')} km",
+                f"公开路网整体贴合 {osm_overall_pct}%",
+                f"最远距可通车公路 {max_bail if max_bail is not None else '>3'} km",
             ],
         },
         "terrain": {
             "status": "available",
             "score": sc["terrain_risk"],
-            "level": f"前进50m最大坡 {sm['forward_50m_max_pct']}%",
+            "level": f"最大坡度 {sm['forward_50m_max_pct']}%",
             "tone": _badge_to_tone(eval_res["scores"]["primary_hazard_badge"]),
             "reasons": [
                 f"急坎/断崖 {sc['forward_cliff_events']} 处",
-                f"DEM ±60m 最大侧坡 {dem_sm.get('dem_cross_max_pct', '—')}%",
+                f"周边最大侧坡 {dem_sm.get('dem_cross_max_pct', '—')}%",
             ],
         },
         "fitness": {
@@ -473,7 +552,7 @@ def build_miniapp_report(
             "score": sc["physical_reference_score"],
             "level": f"体能参考 {sc['physical_reference_score']}/10",
             "tone": _badge_to_tone(sc["physical_reference_badge"]),
-            "reasons": ["独立于主通险，各区段以相对全程倍率标出"],
+            "reasons": ["体力消耗单独评估"],
         },
         "physicalReferenceScore": sc["physical_reference_score"],
         "physicalReferenceBadge": sc["physical_reference_badge"],
@@ -482,7 +561,7 @@ def build_miniapp_report(
         "overallLevel": overall_level,
         "overallTone": overall_tone,
         "conclusion": overall_conclusion,
-        "hardAlerts": list(eval_res.get("hard_alerts", [])),
+        "hardAlerts": [_clean_hard_alert(a) for a in eval_res.get("hard_alerts", [])],
         "provenanceFlags": list(eval_res.get("provenance_flags", [])),
         "viewAZones": view_a_zones,
         "fixedDistanceSegments": km5_segments,
