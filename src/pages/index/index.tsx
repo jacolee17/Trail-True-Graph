@@ -81,7 +81,7 @@ const IndexPage: React.FC = () => {
       <View className={styles.hero}>
         <Text className={styles.title}>你的轨迹{'\n'}有没有坑</Text>
         <Text className={styles.subtitle}>
-          AI 交叉分析轨迹数据库和等高线，核对分段路况、坡度和轨迹证据
+          上山前先帮你查一遍：哪里真有路、哪里容易走断、哪段最陡最费腿。
         </Text>
       </View>
 
