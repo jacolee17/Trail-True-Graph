@@ -79,7 +79,7 @@ const IndexPage: React.FC = () => {
   return (
     <View className={styles.page}>
       <View className={styles.hero}>
-        <Text className={styles.title}>你的轨迹{'\n'}有没有人走过</Text>
+        <Text className={styles.title}>你的轨迹{'\n'}有没有坑</Text>
         <Text className={styles.subtitle}>
           AI 交叉分析轨迹数据库和等高线，核对分段路况、坡度和轨迹证据
         </Text>
