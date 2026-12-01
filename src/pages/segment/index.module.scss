@@ -248,9 +248,9 @@
 
 .disclaimer {
   display: block;
-  padding: $spacing-lg $spacing-md 0;
+  padding: $spacing-lg 0 0;
   color: $color-text-tertiary;
   font-size: 20rpx;
   line-height: $line-height-normal;
-  text-align: center;
+  text-align: left;
 }
