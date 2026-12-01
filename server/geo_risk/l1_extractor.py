@@ -61,7 +61,7 @@ SYSTEM_PROMPT_EXTRACT = """你是户外路线通行证据结构化抽取器。�
   ]
 }"""
 
-SYSTEM_PROMPT_SEARCH_AND_EXTRACT = """你是户外路线通行证据联网核实与结构化抽取器。请仅针对输入 JSON 中 `disputed_zones` 列出的争议段，优先将各争议段 `anchors` 中的具体地标/村落/营地名与“两步路”“轨迹”“穿越”等实测关键词组合进行精准联网搜索（最多 2 次检索，严禁使用 `site:2bulu.com` 等站内限定符），严格输出一个 JSON 对象，不输出任何 Markdown 围栏或额外解释。
+SYSTEM_PROMPT_SEARCH_AND_EXTRACT = """你是户外路线通行证据联网核实与结构化抽取器。请仅针对输入 JSON 中 `disputed_zones` 列出的争议段，优先将各争议段 `anchors` 中的具体地标/村落/营地名与“两步路”“六只脚”“轨迹”“穿越”等实测关键词组合进行精准联网搜索（最多 2 次检索，严禁使用 `site:2bulu.com`、`site:foooooot.com` 等站内限定符），严格输出一个 JSON 对象，不输出任何 Markdown 围栏或额外解释。
 
 硬性规则：
 1. 只能基于本次联网搜索实际查到的公开网页内容做事实抽取，严禁凭记忆脑补年份、通行记录或路况；若检索不到明确对应某 `zone_id` 地标/区域的证据，该段必须返回 `corroboration: "none"`、`record_fact: null`、`condition_fact: null`、`source_ids: []`。
