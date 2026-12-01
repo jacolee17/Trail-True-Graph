@@ -33,6 +33,7 @@
 .canvasWrap {
   position: relative;
   height: 156px;
+  box-sizing: content-box;
   background: #fbfcfa;
   border-bottom: 1rpx solid $color-border;
 }
@@ -44,33 +45,32 @@
 .hitZone {
   position: absolute;
   top: 0;
-  bottom: 0;
+  height: 156px;
   z-index: 2;
   border: 2px solid transparent;
   border-radius: 4px;
   box-sizing: border-box;
 }
 
-.endpointDot {
+.endpointFlag {
   position: absolute;
-  width: 10px;
-  height: 10px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: #ffffff;
-  border: 2px solid $color-primary;
-  box-shadow: 0 2px 6px rgba(29, 41, 36, 0.32);
+  background: $color-bg-card;
+  border: 1.5px solid $color-border;
+  box-shadow: 0 2px 6px rgba(29, 41, 36, 0.18);
   transform: translate(-50%, -50%);
   z-index: 4;
   pointer-events: none;
   box-sizing: border-box;
+  @include flex-center;
 }
 
-.endpointStart {
-  border-color: $color-primary;
-}
-
-.endpointFinish {
-  border-color: $color-error;
+.endpointFlagText {
+  display: block;
+  font-size: $type-sm;
+  line-height: 1;
 }
 
 .axis {

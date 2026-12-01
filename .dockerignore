@@ -1,0 +1,11 @@
+.git
+.env
+.runtime
+node_modules
+dist
+tests
+docs
+track-risk-mvp
+*.key
+__pycache__
+*.pyc

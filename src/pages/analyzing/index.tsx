@@ -1,9 +1,17 @@
 import React, { useEffect, useState } from 'react'
 import { Text, View } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useRouter } from '@tarojs/taro'
 import type { ImportedRouteFile } from '@/services/routeImport'
-import { clearPendingRawRouteContent, getPendingRawRouteContent } from '@/services/routeImport'
-import { analyzeRouteWithOpenGeo, isOpenGeoBackendAvailable } from '@/services/openGeoApi'
+import {
+  clearPendingImportedRoute,
+  getPendingImportedRoute,
+  getPendingRawRouteContent
+} from '@/services/routeImport'
+import {
+  analyzeRouteWithOpenGeo,
+  isOpenGeoBackendAvailable,
+  pollOpenGeoJob
+} from '@/services/openGeoApi'
 import { analyzeRoute } from '@/utils/routeAnalyzer'
 import { buildImportedReport } from '@/utils/riskEngine'
 import { useReportStore } from '@/store/reportStore'
@@ -23,6 +31,7 @@ const wait = (duration: number): Promise<void> =>
   })
 
 const AnalyzingPage: React.FC = () => {
+  const router = useRouter()
   const [activeStep, setActiveStep] = useState(0)
   const [fileSummary, setFileSummary] = useState('正在读取路线')
   const [errorMessage, setErrorMessage] = useState('')
@@ -33,7 +42,31 @@ const AnalyzingPage: React.FC = () => {
 
     const run = async () => {
       try {
-        const imported = Taro.getStorageSync<ImportedRouteFile>('pendingRoute')
+        const externalJobId = router.params?.jobId ? decodeURIComponent(router.params.jobId) : ''
+        const externalFileName = router.params?.fileName
+          ? decodeURIComponent(router.params.fileName)
+          : '已上传轨迹'
+
+        if (externalJobId) {
+          setFileSummary(`${externalFileName} · 云端 Open-Geo v7 分析中`)
+          const report = await pollOpenGeoJob(externalJobId, (percent) => {
+            if (isCancelled) return
+            const idx = percent < 25 ? 0 : percent < 45 ? 1 : percent < 65 ? 2 : percent < 85 ? 3 : 4
+            setActiveStep(idx)
+          })
+          if (isCancelled) return
+          setActiveStep(4)
+          setReport(report)
+          clearPendingImportedRoute()
+          await wait(320)
+          if (!isCancelled) {
+            await Taro.redirectTo({ url: '/pages/report/index' })
+          }
+          return
+        }
+
+        const imported =
+          getPendingImportedRoute() || Taro.getStorageSync<ImportedRouteFile>('pendingRoute')
         if (!imported?.route?.points?.length) throw new Error('没有待分析的路线，请返回重新选择')
         setFileSummary(`${imported.name} · ${imported.route.points.length} 个轨迹点`)
 
@@ -53,7 +86,7 @@ const AnalyzingPage: React.FC = () => {
             setActiveStep(4)
             setReport(report)
             Taro.removeStorageSync('pendingRoute')
-            clearPendingRawRouteContent()
+            clearPendingImportedRoute()
             await wait(320)
             if (!isCancelled) {
               await Taro.redirectTo({ url: '/pages/report/index' })
@@ -81,7 +114,7 @@ const AnalyzingPage: React.FC = () => {
         const report = buildImportedReport(imported.route, analysis)
         setReport(report)
         Taro.removeStorageSync('pendingRoute')
-        clearPendingRawRouteContent()
+        clearPendingImportedRoute()
         await wait(520)
         if (!isCancelled) {
           await Taro.redirectTo({ url: '/pages/report/index' })
@@ -97,7 +130,7 @@ const AnalyzingPage: React.FC = () => {
     return () => {
       isCancelled = true
     }
-  }, [setReport])
+  }, [router.params?.fileName, router.params?.jobId, setReport])
 
   const goBack = () => {
     Taro.navigateBack()

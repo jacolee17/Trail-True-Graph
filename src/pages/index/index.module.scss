@@ -4,7 +4,10 @@
 // 三级间距（$space-sm / $space-md / $space-lg）与低饱和山林哑光色系
 .page {
   min-height: 100vh;
-  padding: $space-md $space-lg $space-lg;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: $space-lg;
   background: $color-bg-page;
   box-sizing: border-box;
 }

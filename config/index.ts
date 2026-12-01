@@ -6,7 +6,7 @@ import vitePluginImp from 'vite-plugin-imp';
 // https://taro-docs.jd.com/docs/next/config#defineconfig-辅助函数
 export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
   const baseConfig: UserConfigExport<'webpack5'> = {
-    projectName: 'taro_template',
+    projectName: 'trail-true-graph',
     date: '2025-12-10',
     designWidth: 750,
     deviceRatio: {
@@ -18,7 +18,12 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
     sourceRoot: 'src',
     outputRoot: process.env.TARO_OUTPUT_DIR || 'dist',
     plugins: ['@tarojs/plugin-html'],
-    defineConstants: {},
+    defineConstants: {
+      'process.env.TARO_APP_API_BASE': JSON.stringify(process.env.TARO_APP_API_BASE || ''),
+      'process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD': JSON.stringify(
+        process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD || 'true'
+      ),
+    },
     copy: {
       patterns: [],
       options: {},

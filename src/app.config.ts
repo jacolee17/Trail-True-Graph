@@ -5,7 +5,8 @@ export default defineAppConfig({
     'pages/guide/index',
     'pages/analyzing/index',
     'pages/report/index',
-    'pages/segment/index'
+    'pages/segment/index',
+    'pages/file-upload/index'
   ],
   window: {
     backgroundTextStyle: 'dark',

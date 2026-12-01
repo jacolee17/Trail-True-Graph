@@ -6,7 +6,11 @@ const wait = (ms: number): Promise<void> =>
     setTimeout(resolve, ms)
   })
 
-const resolveApiBase = (): string => {
+const REQUEST_TIMEOUT_MS = 30000
+const MAX_POLL_ATTEMPTS = 150
+const POLL_INTERVAL_MS = 1200
+
+export const getOpenGeoApiBase = (): string => {
   const configured =
     typeof process !== 'undefined' && process.env?.TARO_APP_API_BASE
       ? String(process.env.TARO_APP_API_BASE).trim()
@@ -18,14 +22,64 @@ const resolveApiBase = (): string => {
   return ''
 }
 
-export const isOpenGeoBackendAvailable = (): boolean => Boolean(resolveApiBase())
+export const isOpenGeoBackendAvailable = (): boolean => Boolean(getOpenGeoApiBase())
+
+export const isWebViewUploadEnabled = (): boolean => {
+  if (!isOpenGeoBackendAvailable()) return false
+  const flag =
+    typeof process !== 'undefined' && process.env?.TARO_APP_ENABLE_WEBVIEW_UPLOAD
+      ? String(process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD).trim().toLowerCase()
+      : 'true'
+  return flag !== 'false' && flag !== '0'
+}
+
+export const pollOpenGeoJob = async (
+  jobId: string,
+  onProgress?: (percent: number, message: string) => void
+): Promise<RiskReport> => {
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl) {
+    throw new Error('未配置 Open-Geo 后端地址')
+  }
+
+  for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      await wait(POLL_INTERVAL_MS)
+    }
+    const pollRes = await Taro.request({
+      url: `${baseUrl}/api/jobs/${encodeURIComponent(jobId)}`,
+      method: 'GET',
+      timeout: REQUEST_TIMEOUT_MS
+    })
+    const job = pollRes.data || {}
+    if (job.progress?.percent && onProgress) {
+      onProgress(job.progress.percent, job.progress.message || '正在分析')
+    }
+    if (job.status === 'failed') {
+      throw new Error(job.error?.message || 'Open-Geo v7 路线分析失败')
+    }
+    if (job.status === 'succeeded' && job.report_id) {
+      const reportRes = await Taro.request({
+        url: `${baseUrl}/api/reports/${encodeURIComponent(job.report_id)}?format=miniapp`,
+        method: 'GET',
+        timeout: REQUEST_TIMEOUT_MS
+      })
+      if (reportRes.statusCode >= 200 && reportRes.statusCode < 300 && reportRes.data?.routeName) {
+        return reportRes.data as RiskReport
+      }
+      throw new Error('读取结构化体检报告失败')
+    }
+  }
+
+  throw new Error('Open-Geo v7 路线分析超时，请稍后重试')
+}
 
 export const analyzeRouteWithOpenGeo = async (
   fileName: string,
   content: string,
   onProgress?: (percent: number, message: string) => void
 ): Promise<RiskReport> => {
-  const baseUrl = resolveApiBase()
+  const baseUrl = getOpenGeoApiBase()
   if (!baseUrl) {
     throw new Error('未配置 Open-Geo 后端地址')
   }
@@ -34,6 +88,7 @@ export const analyzeRouteWithOpenGeo = async (
     url: `${baseUrl}/api/analyze`,
     method: 'POST',
     header: { 'Content-Type': 'application/json' },
+    timeout: REQUEST_TIMEOUT_MS,
     data: {
       file_name: fileName,
       content,
@@ -50,30 +105,5 @@ export const analyzeRouteWithOpenGeo = async (
     throw new Error('后端未返回有效的分析任务 ID')
   }
 
-  for (let attempt = 0; attempt < 90; attempt += 1) {
-    await wait(800)
-    const pollRes = await Taro.request({
-      url: `${baseUrl}/api/jobs/${encodeURIComponent(jobId)}`,
-      method: 'GET'
-    })
-    const job = pollRes.data || {}
-    if (job.progress?.percent && onProgress) {
-      onProgress(job.progress.percent, job.progress.message || '正在分析')
-    }
-    if (job.status === 'failed') {
-      throw new Error(job.error?.message || 'Open-Geo v7 路线分析失败')
-    }
-    if (job.status === 'succeeded' && job.report_id) {
-      const reportRes = await Taro.request({
-        url: `${baseUrl}/api/reports/${encodeURIComponent(job.report_id)}?format=miniapp`,
-        method: 'GET'
-      })
-      if (reportRes.statusCode >= 200 && reportRes.statusCode < 300 && reportRes.data?.routeName) {
-        return reportRes.data as RiskReport
-      }
-      throw new Error('读取结构化体检报告失败')
-    }
-  }
-
-  throw new Error('Open-Geo v7 路线分析超时')
+  return pollOpenGeoJob(jobId, onProgress)
 }

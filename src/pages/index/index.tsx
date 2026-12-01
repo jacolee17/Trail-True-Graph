@@ -1,7 +1,12 @@
 import React, { useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { chooseAndParseRoute } from '@/services/routeImport'
+import {
+  canPickLocalOsFileNatively,
+  chooseAndParseRoute,
+  setPendingImportedRoute
+} from '@/services/routeImport'
+import { isWebViewUploadEnabled } from '@/services/openGeoApi'
 import { sampleReport } from '@/data/sampleReport'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
@@ -48,10 +53,26 @@ const IndexPage: React.FC = () => {
 
   const handleImport = async (source: 'wechat' | 'file') => {
     if (isImporting) return
+
+    if (source === 'file' && !canPickLocalOsFileNatively()) {
+      if (isWebViewUploadEnabled()) {
+        await Taro.navigateTo({ url: '/pages/file-upload/index' })
+        return
+      }
+      const res = await Taro.showModal({
+        title: '暂未配置系统文件上传服务',
+        content:
+          '微信小程序需通过已配置的 HTTPS 业务域名桥接拉起手机系统文件选择器。当前可先将轨迹发送到微信「文件传输助手」，再从微信聊天记录选取。',
+        confirmText: '从微信选取',
+        cancelText: '取消'
+      })
+      if (!res.confirm) return
+    }
+
     setIsImporting(true)
     try {
-      const imported = await chooseAndParseRoute()
-      Taro.setStorageSync('pendingRoute', imported)
+      const imported = await chooseAndParseRoute(source)
+      setPendingImportedRoute(imported)
       console.info('[IndexPage] route ready for analysis', {
         source,
         fileName: imported.name,
@@ -61,7 +82,9 @@ const IndexPage: React.FC = () => {
     } catch (error) {
       const message = error instanceof Error ? error.message : '路线导入失败'
       console.error('[IndexPage] import failed', { source, error })
-      Taro.showModal({ title: '无法导入路线', content: message, showCancel: false })
+      if (!/cancel/i.test(message)) {
+        Taro.showModal({ title: '无法导入路线', content: message, showCancel: false })
+      }
     } finally {
       setIsImporting(false)
     }
@@ -79,9 +102,9 @@ const IndexPage: React.FC = () => {
   return (
     <View className={styles.page}>
       <View className={styles.hero}>
-        <Text className={styles.title}>你的轨迹{'\n'}有没有人走过</Text>
+        <Text className={styles.title}>你的轨迹{'\n'}有没有坑</Text>
         <Text className={styles.subtitle}>
-          AI 交叉分析轨迹数据库和等高线，核对分段路况、坡度和轨迹证据
+          上山前先帮你查一遍：哪里真有路、哪里容易走断、哪段最费腿。
         </Text>
       </View>
 

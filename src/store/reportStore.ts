@@ -30,8 +30,11 @@ export const useReportStore = create<ReportState>((set, get) => ({
   getSelectedSegment: () => {
     const { report, selectedSegmentId } = get()
     return (
+      report.viewAZones?.find((segment) => segment.id === selectedSegmentId) ??
+      report.riskSegments.find((segment) => segment.id === selectedSegmentId) ??
       report.fixedDistanceSegments.find((segment) => segment.id === selectedSegmentId) ??
       report.riskSegments[0] ??
+      report.viewAZones?.[0] ??
       sampleReport.riskSegments[0]
     )
   }

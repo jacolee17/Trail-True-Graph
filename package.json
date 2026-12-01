@@ -10,7 +10,8 @@
     "framework": "React"
   },
   "scripts": {
-    "build:weapp": "taro build --type weapp",
+    "build:weapp": "taro build --type weapp && node scripts/prepare-weapp-config.mjs",
+    "upload:weapp": "node scripts/upload-weapp.mjs",
     "build:swan": "taro build --type swan",
     "build:alipay": "taro build --type alipay",
     "build:tt": "taro build --type tt",
@@ -67,7 +68,8 @@
     "@tarojs/cli": "4.1.9",
     "@types/webpack-env": "^1.13.6",
     "@types/react": "^18.0.0",
-    "webpack": "5.78.0",
+    "ajv": "^8.17.1",
+    "webpack": "5.91.0",
     "@tarojs/taro-loader": "4.1.9",
     "@tarojs/webpack5-runner": "4.1.9",
     "babel-preset-taro": "4.1.9",

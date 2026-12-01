@@ -1067,6 +1067,87 @@ def _process_job(job_id: str) -> None:
         )
 
 
+def _build_miniapp_upload_html() -> str:
+    return """<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>从手机文件上传</title>
+  <script src="https://res.wx.qq.com/open/js/jweixin-1.6.0.js"></script>
+  <style>
+    :root { --bg: #f3f5f1; --card: #ffffff; --primary: #28483d; --ink: #1d2924; --muted: #6d7872; --border: #dde3dd; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 20px 36px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 22px 18px; }
+    .title { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+    .desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
+    .btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; border-radius: 12px; border: 0; background: var(--primary); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn:disabled { opacity: 0.6; }
+    .status { margin-top: 14px; font-size: 13px; color: var(--muted); min-height: 18px; line-height: 1.5; }
+    .status.err { color: #a64b42; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 class="title">选取手机本地轨迹文件</h1>
+    <p class="desc">支持 GPX / KML 格式（最大 32 MB）。选择后将直接提交至 Open-Geo v7 引擎分析并返回小程序报告页。</p>
+    <input id="fileInput" type="file" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,*/*">
+    <button id="pickBtn" class="btn" type="button">选择手机文件</button>
+    <div id="status" class="status"></div>
+  </div>
+  <script>
+    const input = document.getElementById('fileInput');
+    const btn = document.getElementById('pickBtn');
+    const statusEl = document.getElementById('status');
+
+    function setStatus(msg, isErr) {
+      statusEl.textContent = msg || '';
+      statusEl.className = isErr ? 'status err' : 'status';
+    }
+
+    btn.addEventListener('click', () => input.click());
+
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const lower = (file.name || '').toLowerCase();
+      if (!lower.endsWith('.gpx') && !lower.endsWith('.kml')) {
+        setStatus('请选择 .gpx 或 .kml 轨迹文件', true);
+        return;
+      }
+      btn.disabled = true;
+      setStatus('正在读取 ' + file.name + ' ...', false);
+      try {
+        const content = await file.text();
+        setStatus('正在提交至 Open-Geo v7 分析引擎...', false);
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ file_name: file.name, content: content, model: 'open-geo-v7' })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.job_id) {
+          throw new Error((data.error && data.error.message) || '提交分析任务失败');
+        }
+        setStatus('已提交，正在返回小程序...', false);
+        const targetUrl = '/pages/analyzing/index?jobId=' + encodeURIComponent(data.job_id) + '&fileName=' + encodeURIComponent(file.name);
+        if (window.wx && wx.miniProgram && typeof wx.miniProgram.redirectTo === 'function') {
+          wx.miniProgram.redirectTo({ url: targetUrl });
+        } else {
+          setStatus('任务已创建（jobId: ' + data.job_id + '），请在微信小程序内打开此页自动跳转。', false);
+        }
+      } catch (err) {
+        setStatus((err && err.message) || '上传失败，请重试', true);
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>"""
+
+
 class TrailRequestHandler(BaseHTTPRequestHandler):
     server_version = "TrailTrueGraph/1.0"
 
@@ -1092,11 +1173,22 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
         self.wfile.write(body)
 
     def _error(self, status, code: str, message: str) -> None:
         self._json({"error": {"code": code, "message": message}}, status)
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
@@ -1225,6 +1317,15 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
+        if path == "/miniapp-upload":
+            body = _build_miniapp_upload_html().encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/api/health":
             self._json(
                 {

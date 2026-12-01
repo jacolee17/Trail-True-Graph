@@ -280,29 +280,25 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
       const baseLineY = height
 
-      // 1. Risk-zone tint bands + dashed boundary guides (flush to left, right, and bottom edges)
+      // 1. Risk-zone tint bands + dashed boundary guides (integer-snapped, flush to edges)
       riskZones.forEach((seg, idx) => {
-        const x1 = xOf(seg.startKm)
-        const x2 = xOf(seg.endKm)
+        const x1 = Math.round(xOf(seg.startKm))
+        const x2 = Math.round(xOf(seg.endKm))
         const fillLeft = idx === 0 ? 0 : x1
         const fillRight = idx === riskZones.length - 1 ? width : x2
         const active = seg.id === selectedSegment?.id
+        const prevActive = idx > 0 && riskZones[idx - 1].id === selectedSegment?.id
         ctx.fillStyle = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone]
         ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), baseLineY)
 
-        if (active) {
-          ctx.fillStyle = TONE_COLOR[seg.road.tone]
-          ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), 3)
-        }
-
-        if (seg.startKm > 0) {
+        if (seg.startKm > 0 && !active && !prevActive) {
           ctx.save()
           ctx.strokeStyle = 'rgba(29, 41, 36, 0.14)'
           ctx.lineWidth = 1
           ctx.setLineDash([3, 3])
           ctx.beginPath()
-          ctx.moveTo(x1, 4)
-          ctx.lineTo(x1, baseLineY)
+          ctx.moveTo(x1 + 0.5, 0)
+          ctx.lineTo(x1 + 0.5, baseLineY)
           ctx.stroke()
           ctx.restore()
         }
@@ -542,8 +538,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                   style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
                 />
                 {riskZones.map((seg, idx) => {
-                  const rawLeft = TRACK_PAD_X + (seg.startKm / totalKm) * plotW
-                  const rawRight = TRACK_PAD_X + (seg.endKm / totalKm) * plotW
+                  const rawLeft = Math.round(TRACK_PAD_X + (seg.startKm / totalKm) * plotW)
+                  const rawRight = Math.round(TRACK_PAD_X + (seg.endKm / totalKm) * plotW)
                   const segLeft = idx === 0 ? 0 : rawLeft
                   const segRight = idx === riskZones.length - 1 ? trackWidth : rawRight
                   const segW = Math.max(16, segRight - segLeft)
@@ -564,13 +560,17 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                 })}
               </View>
               <View
-                className={classnames(styles.endpointDot, styles.endpointStart)}
+                className={styles.endpointFlag}
                 style={{ left: `${TRACK_PAD_X}px`, top: `${startDotY}px` }}
-              />
+              >
+                <Text className={styles.endpointFlagText}>🚩</Text>
+              </View>
               <View
-                className={classnames(styles.endpointDot, styles.endpointFinish)}
+                className={styles.endpointFlag}
                 style={{ left: `${trackWidth - TRACK_PAD_X}px`, top: `${finishDotY}px` }}
-              />
+              >
+                <Text className={styles.endpointFlagText}>🏁</Text>
+              </View>
               <View className={styles.axis}>
                 {boundaryTicks.map((tick, index) => (
                   <Text

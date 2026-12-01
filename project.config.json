@@ -1,8 +1,7 @@
 {
   "miniprogramRoot": "dist/",
-  "cloudfunctionRoot": "cloudfunctions/",
-  "projectname": "taro_template",
-  "description": "taro_template",
+  "projectname": "trail-true-graph",
+  "description": "Trail True Graph 户外轨迹通险评估",
   "appid": "touristappid",
   "setting": {
     "urlCheck": true,
