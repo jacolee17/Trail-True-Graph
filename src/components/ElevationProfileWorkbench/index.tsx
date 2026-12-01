@@ -547,13 +547,17 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                 })}
               </View>
               <View
-                className={classnames(styles.endpointDot, styles.endpointStart)}
+                className={styles.endpointFlag}
                 style={{ left: `${TRACK_PAD_X}px`, top: `${startDotY}px` }}
-              />
+              >
+                <Text className={styles.endpointFlagText}>🚩</Text>
+              </View>
               <View
-                className={classnames(styles.endpointDot, styles.endpointFinish)}
+                className={styles.endpointFlag}
                 style={{ left: `${trackWidth - TRACK_PAD_X}px`, top: `${finishDotY}px` }}
-              />
+              >
+                <Text className={styles.endpointFlagText}>🏁</Text>
+              </View>
               <View className={styles.axis}>
                 {boundaryTicks.map((tick, index) => (
                   <Text
