@@ -42,45 +42,63 @@ const IndexPage: React.FC = () => {
   return (
     <View className={styles.page}>
       <View className={styles.hero}>
-        <Text className={styles.eyebrow}>TRAIL INTELLIGENCE</Text>
         <Text className={styles.title}>先确认有路，{'\n'}再判断有多难。</Text>
         <Text className={styles.subtitle}>越野路线可信度与风险评估</Text>
       </View>
 
       <View className={styles.importCard}>
-        <View className={styles.fileMark}>
-          <Text className={styles.fileMarkText}>GPX</Text>
+        <View className={styles.dropZone} onClick={handleImport}>
+          <View className={styles.dropHead}>
+            <Text className={styles.cardTitle}>导入轨迹文件</Text>
+            <View className={styles.formatPill}>
+              <Text className={styles.formatPillText}>GPX / KML</Text>
+            </View>
+          </View>
+          <Text className={styles.cardDesc}>
+            从微信聊天记录选取文件，自动分段评估路况、坡度与爬升风险。
+          </Text>
         </View>
-        <Text className={styles.cardTitle}>导入路线文件</Text>
-        <Text className={styles.cardDesc}>支持 GPX / KML，真实计算距离、升降、坡度与每 5 km 分段。</Text>
+
         <Button className={styles.primaryButton} loading={isImporting} onClick={handleImport}>
-          {isImporting ? '正在读取' : '选择路线并开始评估'}
+          {isImporting ? '正在读取轨迹' : '选择路线并开始评估'}
         </Button>
       </View>
 
-      <View className={styles.secondaryGrid}>
-        <View className={styles.secondaryCard} onClick={handleLiveTrack}>
-          <View className={styles.secondaryTop}>
-            <Text className={styles.secondaryIcon}>◎</Text>
-            <Text className={styles.comingTag}>即将开放</Text>
+      <View className={styles.actionCard}>
+        <View className={styles.actionRow} onClick={handleSample}>
+          <View className={styles.actionCopy}>
+            <Text className={styles.actionTitle}>查看完整示例报告</Text>
+            <Text className={styles.actionDesc}>先看一条真实路线如何拆解分段风险</Text>
           </View>
-          <Text className={styles.secondaryTitle}>手机实时轨迹</Text>
-          <Text className={styles.secondaryDesc}>保留入口，本版不申请定位权限</Text>
+          <Text className={styles.actionLink}>体验 ›</Text>
         </View>
 
-        <View className={styles.secondaryCard} onClick={handleSample}>
-          <View className={styles.secondaryTop}>
-            <Text className={styles.secondaryIcon}>⌁</Text>
-            <Text className={styles.sampleTag}>示例数据</Text>
+        <View className={styles.actionRowMuted} onClick={handleLiveTrack}>
+          <View className={styles.actionCopy}>
+            <Text className={styles.actionTitleMuted}>手机实时轨迹</Text>
           </View>
-          <Text className={styles.secondaryTitle}>查看完整报告</Text>
-          <Text className={styles.secondaryDesc}>先理解产品如何判断风险</Text>
+          <Text className={styles.comingTag}>即将开放</Text>
         </View>
       </View>
 
       <View className={styles.principle}>
-        <Text className={styles.principleLabel}>核心原则</Text>
-        <Text className={styles.principleText}>无路且恶劣地形 ＞ 无路 ＞ 有路但很累</Text>
+        <Text className={styles.principleLabel}>风险判断优先级</Text>
+        <View className={styles.priorityChain}>
+          <View className={styles.priorityItem}>
+            <View className={styles.dotCritical} />
+            <Text className={styles.priorityText}>无路且恶劣地形</Text>
+          </View>
+          <Text className={styles.priorityArrow}>›</Text>
+          <View className={styles.priorityItem}>
+            <View className={styles.dotHigh} />
+            <Text className={styles.priorityText}>无路</Text>
+          </View>
+          <Text className={styles.priorityArrow}>›</Text>
+          <View className={styles.priorityItem}>
+            <View className={styles.dotSafe} />
+            <Text className={styles.priorityText}>有路但很累</Text>
+          </View>
+        </View>
       </View>
     </View>
   )

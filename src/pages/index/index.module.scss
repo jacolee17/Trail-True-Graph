@@ -1,191 +1,259 @@
 @use '@/styles/variables.scss' as *;
 
+// 严格遵循全局黄金分割字号（$type-sm / $type-md / $type-lg）、
+// 三级间距（$space-sm / $space-md / $space-lg）与低饱和山林哑光色系
 .page {
   min-height: 100vh;
-  padding: $spacing-lg $page-padding 160rpx;
-  background: linear-gradient(180deg, #e9efea 0%, $color-bg-page 520rpx);
+  padding: $space-md $space-lg $space-lg;
+  background: $color-bg-page;
+  box-sizing: border-box;
 }
 
 .hero {
-  padding: $spacing-lg 0 $spacing-xl;
-}
-
-.eyebrow {
-  display: block;
-  color: $color-primary-light;
-  font-size: 20rpx;
-  font-weight: $font-weight-bold;
-  letter-spacing: 4rpx;
+  margin-bottom: $space-lg;
 }
 
 .title {
   display: block;
-  margin-top: $spacing-md;
   color: $color-text-primary;
-  font-size: 52rpx;
+  font-size: $type-lg;
   line-height: 1.24;
-  font-weight: $font-weight-semibold;
+  font-weight: $font-weight-bold;
   white-space: pre-line;
 }
 
 .subtitle {
   display: block;
-  margin-top: $spacing-md;
-  color: $color-text-secondary;
-  font-size: $font-size-md;
+  margin-top: $space-sm;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
 }
 
 .importCard {
-  padding: $spacing-xl $spacing-lg;
-  border: 1rpx solid rgba(40, 72, 61, 0.08);
-  border-radius: 24rpx;
+  padding: $space-lg;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xl;
   background: $color-bg-card;
-  box-shadow: 0 16rpx 48rpx rgba(29, 41, 36, 0.08);
+  box-shadow: $shadow-card;
 }
 
-.fileMark {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 24rpx;
-  background: $color-primary;
-  @include flex-center;
+.dropZone {
+  padding: $space-md;
+  border: 2rpx dashed $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-page;
+  transition: opacity $transition-fast;
+
+  &:active {
+    opacity: 0.86;
+  }
 }
 
-.fileMarkText {
-  color: $color-text-white;
-  font-size: 20rpx;
-  font-weight: $font-weight-bold;
-  letter-spacing: 1rpx;
+.dropHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .cardTitle {
-  display: block;
-  margin-top: $spacing-lg;
   color: $color-text-primary;
-  font-size: $font-size-xl;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
+  line-height: 1.26;
+}
+
+.formatPill {
+  display: inline-flex;
+  align-items: center;
+  height: $space-lg;
+  margin-left: $space-sm;
+  padding: 0 $space-sm;
+  border-radius: $radius-md;
+  background: rgba(40, 72, 61, 0.09);
+  flex-shrink: 0;
+}
+
+.formatPillText {
+  display: block;
+  color: $color-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
 }
 
 .cardDesc {
   display: block;
-  margin-top: $spacing-sm;
+  margin-top: $space-sm;
   color: $color-text-secondary;
-  font-size: $font-size-sm;
-  line-height: $line-height-loose;
+  font-size: $type-sm;
+  line-height: 1.6;
 }
 
 .primaryButton {
   @include button-reset;
   width: 100%;
   height: $button-height-lg;
-  min-width: 280rpx;
-  margin-top: $spacing-xl;
+  margin-top: $space-md;
   border: 0;
-  border-radius: $radius-button;
+  border-radius: $radius-lg;
   background: $color-primary;
   color: $color-text-white;
-  font-size: $font-size-md;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
-  transition: all $transition-base;
+  transition: opacity $transition-fast, transform $transition-fast;
 
   &:active {
     opacity: 0.9;
-    transform: scale(0.98);
+    transform: scale(0.99);
   }
 }
 
-.secondaryGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-gap: $spacing-md;
-  margin-top: $spacing-md;
-}
-
-.secondaryCard {
-  min-width: 0;
-  padding: $spacing-md;
+.actionCard {
+  margin-top: $space-md;
+  padding: 0 $space-lg;
   border: 1rpx solid $color-border;
-  border-radius: $radius-lg;
-  background: rgba(255, 255, 255, 0.82);
-  transition: all $transition-fast;
-
-  &:active {
-    opacity: 0.86;
-    transform: scale(0.98);
-  }
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
 }
 
-.secondaryTop {
+.actionRow,
+.actionRowMuted {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: $space-md 0;
 }
 
-.secondaryIcon {
-  color: $color-primary;
-  font-size: $font-size-xl;
+.actionRow {
+  border-bottom: 1rpx solid $color-divider;
+  transition: opacity $transition-fast;
+
+  &:active {
+    opacity: 0.72;
+  }
+}
+
+.actionRowMuted {
+  transition: opacity $transition-fast;
+
+  &:active {
+    opacity: 0.72;
+  }
+}
+
+.actionCopy {
+  flex: 1;
+  min-width: 0;
+  margin-right: $space-md;
+}
+
+.actionTitle,
+.actionTitleMuted,
+.actionDesc {
+  display: block;
+}
+
+.actionTitle {
+  color: $color-text-primary;
+  font-size: $type-sm;
   font-weight: $font-weight-semibold;
+  line-height: 1.4;
 }
 
-.comingTag,
-.sampleTag {
-  margin-left: $spacing-xs;
-  padding: 6rpx 12rpx;
-  border-radius: $radius-round;
-  font-size: 18rpx;
+.actionTitleMuted {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.4;
+}
+
+.actionDesc {
+  margin-top: $space-sm;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
+}
+
+.actionLink {
+  flex-shrink: 0;
+  color: $color-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
   white-space: nowrap;
 }
 
 .comingTag {
-  color: $color-text-tertiary;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: $space-lg;
+  padding: 0 $space-sm;
+  border-radius: $radius-md;
   background: $color-bg-hover;
-}
-
-.sampleTag {
-  color: #82530d;
-  background: $color-bg-warm;
-}
-
-.secondaryTitle {
-  display: block;
-  margin-top: $spacing-md;
-  color: $color-text-primary;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-semibold;
-  @include text-ellipsis;
-}
-
-.secondaryDesc {
-  display: block;
-  margin-top: $spacing-xs;
   color: $color-text-tertiary;
-  font-size: 20rpx;
-  line-height: $line-height-normal;
-  @include text-ellipsis-multi(2);
+  font-size: $type-sm;
+  line-height: 1;
+  white-space: nowrap;
 }
 
+// 底部原则区：左侧与上方卡片圆角底部切点（$radius-xl）对齐，与报告页免责声明保持一致
 .principle {
-  margin-top: $spacing-lg;
-  padding: $spacing-md;
-  border-left: 6rpx solid $color-primary;
-  border-radius: 0 $radius-md $radius-md 0;
-  background: rgba(40, 72, 61, 0.06);
-}
-
-.principleLabel,
-.principleText {
-  display: block;
+  padding: $space-lg $radius-xl 0;
 }
 
 .principleLabel {
-  color: $color-primary-light;
-  font-size: 20rpx;
-  font-weight: $font-weight-semibold;
+  display: block;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
 }
 
-.principleText {
-  margin-top: $spacing-xs;
-  color: $color-text-primary;
-  font-size: $font-size-sm;
+.priorityChain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: $space-sm;
+}
+
+.priorityItem {
+  display: inline-flex;
+  align-items: center;
+}
+
+.dotCritical,
+.dotHigh,
+.dotSafe {
+  width: 14rpx;
+  height: 14rpx;
+  margin-right: $space-sm;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dotCritical {
+  background: $color-error;
+}
+
+.dotHigh {
+  background: $color-risk-high;
+}
+
+.dotSafe {
+  background: $color-success;
+}
+
+.priorityText {
+  color: $color-text-secondary;
+  font-size: $type-sm;
   font-weight: $font-weight-medium;
+  line-height: 1.5;
+}
+
+.priorityArrow {
+  margin: 0 $space-sm;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
 }

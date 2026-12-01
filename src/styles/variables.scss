@@ -45,7 +45,12 @@ $shadow-card-hover: 0 4rpx 20rpx rgba(0, 0, 0, 0.12); // 卡片悬浮
 $shadow-float: 0 4rpx 16rpx rgba(0, 0, 0, 0.1); // 浮层阴影（如筛选栏、底部操作栏）
 $shadow-popup: 0 8rpx 32rpx rgba(0, 0, 0, 0.15); // 弹窗阴影
 
-// 字体大小
+// 黄金分割三级字号体系（1 : 1.618 : 2.618 -> 24rpx / 38rpx / 62rpx，对应 12px / 19px / 31px）
+$type-sm: 24rpx;
+$type-md: 38rpx;
+$type-lg: 62rpx;
+
+// 字体大小（兼容旧页面）
 $font-size-xs: 22rpx;
 $font-size-sm: 24rpx;
 $font-size-md: 28rpx;

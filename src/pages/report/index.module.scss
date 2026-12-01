@@ -1,10 +1,5 @@
 @use '@/styles/variables.scss' as *;
 
-// 黄金分割三级字号体系（24rpx / 38rpx / 62rpx）
-$type-sm: 24rpx;
-$type-md: 38rpx;
-$type-lg: 62rpx;
-
 .page {
   min-height: 100vh;
   padding: $space-md $space-lg calc($space-lg + env(safe-area-inset-bottom));
