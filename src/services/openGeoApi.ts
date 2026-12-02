@@ -10,12 +10,15 @@ const REQUEST_TIMEOUT_MS = 30000
 const MAX_POLL_ATTEMPTS = 150
 const POLL_INTERVAL_MS = 1200
 
+// 注意：必须直接写 bare `process.env.TARO_APP_*`，禁止加 `typeof process` 或可选链 `?.`，
+// 否则 Webpack DefinePlugin 只替换局部后会在微信小程序（运行时无 process 全局对象）恒返回空字符串。
+const CONFIGURED_API_BASE = (process.env.TARO_APP_API_BASE || '').trim()
+const CONFIGURED_WEBVIEW_UPLOAD = (process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD || 'true')
+  .trim()
+  .toLowerCase()
+
 export const getOpenGeoApiBase = (): string => {
-  const configured =
-    typeof process !== 'undefined' && process.env?.TARO_APP_API_BASE
-      ? String(process.env.TARO_APP_API_BASE).trim()
-      : ''
-  if (configured) return configured.replace(/\/$/, '')
+  if (CONFIGURED_API_BASE) return CONFIGURED_API_BASE.replace(/\/$/, '')
   if (process.env.TARO_ENV === 'h5' && typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin
   }
@@ -26,11 +29,7 @@ export const isOpenGeoBackendAvailable = (): boolean => Boolean(getOpenGeoApiBas
 
 export const isWebViewUploadEnabled = (): boolean => {
   if (!isOpenGeoBackendAvailable()) return false
-  const flag =
-    typeof process !== 'undefined' && process.env?.TARO_APP_ENABLE_WEBVIEW_UPLOAD
-      ? String(process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD).trim().toLowerCase()
-      : 'true'
-  return flag !== 'false' && flag !== '0'
+  return CONFIGURED_WEBVIEW_UPLOAD !== 'false' && CONFIGURED_WEBVIEW_UPLOAD !== '0'
 }
 
 export const pollOpenGeoJob = async (
