@@ -263,16 +263,13 @@ def _point_to_seg_dist_sq(px: float, py: float, x1: float, y1: float, x2: float,
 def _query_overpass(query: str) -> Tuple[Optional[Dict[str, Any]], str]:
     data = urllib.parse.urlencode({"data": query}).encode("utf-8")
     errors = []
-    for round_idx in range(2):
-        for mirror in OVERPASS_MIRRORS:
-            try:
-                req = urllib.request.Request(mirror, data=data, headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=35) as r:
-                    return json.loads(r.read().decode("utf-8")), mirror
-            except Exception as e:
-                errors.append(f"{mirror}: {e}")
-        if round_idx == 0:
-            time.sleep(3.0)
+    for mirror in OVERPASS_MIRRORS:
+        try:
+            req = urllib.request.Request(mirror, data=data, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return json.loads(r.read().decode("utf-8")), mirror
+        except Exception as e:
+            errors.append(f"{mirror}: {e}")
     return None, "; ".join(errors)
 
 
@@ -292,7 +289,7 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
     if raw_osm is None:
         bbox_str = f"{s_lat:.5f},{w_lon:.5f},{n_lat:.5f},{e_lon:.5f}"
         query = (
-            f"[out:json][timeout:25];("
+            f"[out:json][timeout:15];("
             f'way["highway"]({bbox_str});'
             f'way["waterway"~"river|stream|canal"]({bbox_str});'
             f'node["natural"~"peak|saddle|cliff|pass"]({bbox_str});'
@@ -555,11 +552,11 @@ def _fetch_osm_trace_tile(
         for attempt in range(2):
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=20) as r:
+                with urllib.request.urlopen(req, timeout=12) as r:
                     raw = r.read()
                 break
             except Exception:
-                time.sleep(0.7 * (attempt + 1))
+                time.sleep(0.5 * (attempt + 1))
         if not raw:
             break
         try:
@@ -654,15 +651,23 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
     if cached_raw is None:
         all_traces: List[Dict[str, Any]] = []
         tile_idx = 0
+        t_budget_start = time.monotonic()
+        timed_out = False
         for la0, la1 in lat_edges:
+            if timed_out:
+                break
             for lo0, lo1 in lon_edges:
+                if time.monotonic() - t_budget_start > 40.0:
+                    timed_out = True
+                    break
                 t_list = _fetch_osm_trace_tile(la0, lo0, la1, lo1, cfg.osm_trace_max_pages_per_tile)
                 for tr in t_list:
                     tr["id"] = f"tile{tile_idx}_{tr['id']}"
                     all_traces.append(tr)
                 tile_idx += 1
         cached_raw = {"tile_count": tile_idx, "traces": all_traces}
-        _cache_write(cache_dir, cache_key, cached_raw)
+        if not timed_out or all_traces:
+            _cache_write(cache_dir, cache_key, cached_raw)
 
     traces = cached_raw.get("traces", [])
     lat0 = (bb["min_lat"] + bb["max_lat"]) / 2.0

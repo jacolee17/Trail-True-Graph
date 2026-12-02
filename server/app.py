@@ -7,6 +7,7 @@ import mimetypes
 import os
 import re
 import threading
+import time
 import traceback
 import uuid
 from copy import deepcopy
@@ -461,17 +462,44 @@ def _process_open_geo_job(job_id: str, job: Dict, content: str) -> None:
         {"file_name": job["file_name"], "size_chars": len(content), "model": OPEN_GEO.model},
     )
 
+    t_start = time.monotonic()
+    t_prev = [t_start]
+
     def on_geo_event(kind: str, title: str, data: Dict) -> None:
+        now_t = time.monotonic()
+        delta = now_t - t_prev[0]
+        t_prev[0] = now_t
         stage_map = {
-            "geometry": "geometry_analyzing",
-            "dem": "evidence_searching",
-            "osm": "evidence_searching",
-            "osm_traces": "evidence_validating",
-            "nominatim": "evidence_validating",
-            "scoring": "report_building",
+            "geometry": ("geometry_analyzing", 28, "Copernicus DEM ±60m 地形核验"),
+            "dem": ("evidence_searching", 48, "OSM 空间路网与下撤公路匹配"),
+            "osm": ("evidence_validating", 68, "OSM 真人历史 GPS (L3) 近3年验证"),
+            "osm_traces": ("evidence_validating", 78, "Nominatim 坐标逆地理编码"),
+            "nominatim": ("evidence_validating", 84, "门控决策与 L1 路况核验"),
+            "llm_gate": ("report_building", 90, "三层正交解耦评分"),
+            "scoring": ("report_building", 95, "生成体检报告"),
         }
         if kind in stage_map:
-            _set_job(job_id, stage_map[kind])
+            status_key, pct, msg = stage_map[kind]
+            _set_job(job_id, status_key)
+            with JOBS_LOCK:
+                JOBS[job_id]["progress"]["percent"] = pct
+                JOBS[job_id]["progress"]["message"] = msg
+        valid_flag = data.get("valid")
+        extra = ""
+        if valid_flag is not None:
+            extra += f" valid={valid_flag}"
+        if data.get("mirror_used"):
+            extra += f" mirror={data['mirror_used']}"
+        if data.get("decision"):
+            extra += f" decision={data['decision']}"
+        if data.get("reason") and not valid_flag:
+            extra += f" reason={str(data['reason'])[:140]}"
+        print(
+            "[{}] [open-geo] {} | {}{} (+{:.1f}s)".format(
+                datetime.now().strftime("%H:%M:%S"), job_id, kind, extra, delta
+            ),
+            flush=True,
+        )
         _append_ai_log(job_id, kind, title, data)
 
     pipeline = run_open_geo_pipeline(
