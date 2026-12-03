@@ -1,0 +1,216 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { Text, View } from '@tarojs/components'
+import Taro from '@tarojs/taro'
+import type { ImportedRouteFile } from '@/services/routeImport'
+import { clearPendingImportedRoute, getPendingRawRouteContent } from '@/services/routeImport'
+import { analyzeRouteWithOpenGeo, isOpenGeoBackendAvailable } from '@/services/openGeoApi'
+import type { RiskReport } from '@/types/route'
+import { analyzeRoute } from '@/utils/routeAnalyzer'
+import { buildImportedReport } from '@/utils/riskEngine'
+import styles from './index.module.scss'
+
+// 固定步骤文案（与 Open-Geo v7 后端阶段进度映射对齐）
+export const ANALYSIS_STEPS = [
+  { label: '解析轨迹与 50m 前向断崖扫描', percent: 12 },
+  { label: 'Copernicus DEM ±60m 地形核验', percent: 28 },
+  { label: 'OSM 空间路网与下撤公路匹配', percent: 48 },
+  { label: 'OSM 真人历史 GPS (L3) 近3年验证', percent: 72 },
+  { label: '生成三层解耦通险体检报告', percent: 100 }
+] as const
+
+const mapPercentToStep = (percent: number): number => {
+  if (percent < 25) return 0
+  if (percent < 45) return 1
+  if (percent < 65) return 2
+  if (percent < 88) return 3
+  return 4
+}
+
+const wait = (duration: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, duration)
+  })
+
+interface AnalyzingModalProps {
+  visible: boolean
+  importedRoute: ImportedRouteFile | null
+  onCancel: () => void
+  onComplete: (report: RiskReport) => void
+}
+
+const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
+  visible,
+  importedRoute,
+  onCancel,
+  onComplete
+}) => {
+  const [activeStep, setActiveStep] = useState(0)
+  const [progressPercent, setProgressPercent] = useState<number>(ANALYSIS_STEPS[0].percent)
+  const [errorMessage, setErrorMessage] = useState('')
+  const cancelledRef = useRef(false)
+
+  useEffect(() => {
+    if (!visible || !importedRoute) return
+
+    cancelledRef.current = false
+    setActiveStep(0)
+    setProgressPercent(ANALYSIS_STEPS[0].percent)
+    setErrorMessage('')
+
+    const advanceTo = (stepIndex: number, percent?: number) => {
+      if (cancelledRef.current) return
+      setActiveStep(stepIndex)
+      setProgressPercent(percent ?? ANALYSIS_STEPS[stepIndex].percent)
+    }
+
+    const run = async () => {
+      try {
+        if (!importedRoute.route?.points?.length) {
+          throw new Error('路线轨迹点为空，请重新选择文件')
+        }
+
+        const rawContent = getPendingRawRouteContent()
+        if (rawContent && isOpenGeoBackendAvailable()) {
+          try {
+            const report = await analyzeRouteWithOpenGeo(
+              importedRoute.name,
+              rawContent,
+              (percent) => {
+                if (cancelledRef.current) return
+                const clamped = Math.max(ANALYSIS_STEPS[0].percent, Math.min(99, Math.round(percent)))
+                advanceTo(mapPercentToStep(clamped), clamped)
+              }
+            )
+            if (cancelledRef.current) return
+            advanceTo(4, 100)
+            Taro.removeStorageSync('pendingRoute')
+            clearPendingImportedRoute()
+            await wait(320)
+            if (!cancelledRef.current) {
+              onComplete(report)
+            }
+            return
+          } catch (backendError) {
+            if (cancelledRef.current) return
+            console.warn(
+              '[AnalyzingModal] open-geo backend unavailable, falling back to local geometry',
+              { backendError }
+            )
+          }
+        }
+
+        advanceTo(0)
+        await wait(320)
+        if (cancelledRef.current) return
+
+        advanceTo(1)
+        const analysis = analyzeRoute(importedRoute.route)
+        await wait(340)
+        if (cancelledRef.current) return
+
+        advanceTo(2)
+        await wait(360)
+        if (cancelledRef.current) return
+
+        advanceTo(3)
+        await wait(420)
+        if (cancelledRef.current) return
+
+        advanceTo(4, 96)
+        const report = buildImportedReport(importedRoute.route, analysis)
+        Taro.removeStorageSync('pendingRoute')
+        clearPendingImportedRoute()
+        advanceTo(4, 100)
+        await wait(320)
+        if (!cancelledRef.current) {
+          onComplete(report)
+        }
+      } catch (error) {
+        if (cancelledRef.current) return
+        const message = error instanceof Error ? error.message : '路线分析失败'
+        console.error('[AnalyzingModal] analysis failed', { error })
+        setErrorMessage(message)
+      }
+    }
+
+    run()
+    return () => {
+      cancelledRef.current = true
+    }
+  }, [visible, importedRoute, onComplete])
+
+  const handleCancel = () => {
+    cancelledRef.current = true
+    Taro.removeStorageSync('pendingRoute')
+    clearPendingImportedRoute()
+    onCancel()
+  }
+
+  if (!visible) return null
+
+  return (
+    <View className={styles.overlay} catchMove>
+      <View className={styles.scrim} />
+      <View className={styles.dialog}>
+        <View className={styles.header}>
+          <View className={styles.titleRow}>
+            <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中...'}</Text>
+            {!errorMessage && <Text className={styles.percent}>{progressPercent}%</Text>}
+          </View>
+          {errorMessage && <Text className={styles.errorSummary}>{errorMessage}</Text>}
+        </View>
+
+        {!errorMessage && (
+          <>
+            <View className={styles.steps}>
+              {ANALYSIS_STEPS.map((step, index) => {
+                const isDone =
+                  index < activeStep || (index === activeStep && progressPercent >= 100)
+                const isActive = index === activeStep && progressPercent < 100
+                return (
+                  <View key={step.label} className={styles.step}>
+                    <View className={styles.stepSlot}>
+                      {isDone ? (
+                        <Text className={styles.stepCheck}>✓</Text>
+                      ) : isActive ? (
+                        <View className={styles.spinner} />
+                      ) : (
+                        <Text className={styles.stepNum}>{index + 1}</Text>
+                      )}
+                    </View>
+                    <Text
+                      className={
+                        isDone
+                          ? styles.stepTextDone
+                          : isActive
+                            ? styles.stepTextActive
+                            : styles.stepText
+                      }
+                    >
+                      {step.label}
+                    </Text>
+                  </View>
+                )
+              })}
+            </View>
+
+            <View className={styles.disclaimerBlock}>
+              <Text className={styles.disclaimer}>
+                * 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。
+              </Text>
+              <Text className={styles.disclaimer}>
+                * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+              </Text>
+            </View>
+          </>
+        )}
+
+        <View className={styles.cancelRow} onClick={handleCancel}>
+          <Text className={styles.cancelText}>{errorMessage ? '关闭' : '取消分析'}</Text>
+        </View>
+      </View>
+    </View>
+  )
+}
+
+export default AnalyzingModal

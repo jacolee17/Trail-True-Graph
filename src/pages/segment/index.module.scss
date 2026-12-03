@@ -146,7 +146,7 @@
 
 .evidenceRow {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   padding: $spacing-md 0;
   border-bottom: 1rpx solid $color-divider;
 
@@ -230,8 +230,8 @@
 
 .evidenceSummary {
   color: $color-text-primary;
-  font-size: $font-size-sm;
-  line-height: $line-height-normal;
+  font-size: $type-sm;
+  line-height: $space-lg;
 }
 
 .evidenceSource {

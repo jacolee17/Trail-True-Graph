@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Text, View } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
+import { ANALYSIS_STEPS } from '@/components/AnalyzingModal'
 import type { ImportedRouteFile } from '@/services/routeImport'
 import {
   clearPendingImportedRoute,
@@ -17,13 +18,13 @@ import { buildImportedReport } from '@/utils/riskEngine'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
 
-const steps = [
-  '解析轨迹与 50m 前向断崖扫描',
-  'Copernicus DEM ±60m 地形核验',
-  'OSM 空间路网与下撤公路匹配',
-  'OSM 真人历史 GPS (L3) 近3年验证',
-  '生成三层解耦通险体检报告'
-]
+const mapPercentToStep = (percent: number): number => {
+  if (percent < 25) return 0
+  if (percent < 45) return 1
+  if (percent < 65) return 2
+  if (percent < 88) return 3
+  return 4
+}
 
 const wait = (duration: number): Promise<void> =>
   new Promise((resolve) => {
@@ -33,29 +34,31 @@ const wait = (duration: number): Promise<void> =>
 const AnalyzingPage: React.FC = () => {
   const router = useRouter()
   const [activeStep, setActiveStep] = useState(0)
-  const [fileSummary, setFileSummary] = useState('正在读取路线')
+  const [progressPercent, setProgressPercent] = useState<number>(ANALYSIS_STEPS[0].percent)
   const [errorMessage, setErrorMessage] = useState('')
   const setReport = useReportStore((state) => state.setReport)
 
   useEffect(() => {
     let isCancelled = false
 
+    const advanceTo = (stepIndex: number, percent?: number) => {
+      if (isCancelled) return
+      setActiveStep(stepIndex)
+      setProgressPercent(percent ?? ANALYSIS_STEPS[stepIndex].percent)
+    }
+
     const run = async () => {
       try {
         const externalJobId = router.params?.jobId ? decodeURIComponent(router.params.jobId) : ''
-        const externalFileName = router.params?.fileName
-          ? decodeURIComponent(router.params.fileName)
-          : '已上传轨迹'
 
         if (externalJobId) {
-          setFileSummary(`${externalFileName} · 云端 Open-Geo v7 分析中`)
           const report = await pollOpenGeoJob(externalJobId, (percent) => {
             if (isCancelled) return
-            const idx = percent < 25 ? 0 : percent < 45 ? 1 : percent < 65 ? 2 : percent < 85 ? 3 : 4
-            setActiveStep(idx)
+            const clamped = Math.max(ANALYSIS_STEPS[0].percent, Math.min(99, Math.round(percent)))
+            advanceTo(mapPercentToStep(clamped), clamped)
           })
           if (isCancelled) return
-          setActiveStep(4)
+          advanceTo(4, 100)
           setReport(report)
           clearPendingImportedRoute()
           await wait(320)
@@ -68,7 +71,6 @@ const AnalyzingPage: React.FC = () => {
         const imported =
           getPendingImportedRoute() || Taro.getStorageSync<ImportedRouteFile>('pendingRoute')
         if (!imported?.route?.points?.length) throw new Error('没有待分析的路线，请返回重新选择')
-        setFileSummary(`${imported.name} · ${imported.route.points.length} 个轨迹点`)
 
         const rawContent = getPendingRawRouteContent()
         if (rawContent && isOpenGeoBackendAvailable()) {
@@ -78,12 +80,15 @@ const AnalyzingPage: React.FC = () => {
               rawContent,
               (percent) => {
                 if (isCancelled) return
-                const idx = percent < 25 ? 0 : percent < 45 ? 1 : percent < 65 ? 2 : percent < 85 ? 3 : 4
-                setActiveStep(idx)
+                const clamped = Math.max(
+                  ANALYSIS_STEPS[0].percent,
+                  Math.min(99, Math.round(percent))
+                )
+                advanceTo(mapPercentToStep(clamped), clamped)
               }
             )
             if (isCancelled) return
-            setActiveStep(4)
+            advanceTo(4, 100)
             setReport(report)
             Taro.removeStorageSync('pendingRoute')
             clearPendingImportedRoute()
@@ -93,29 +98,37 @@ const AnalyzingPage: React.FC = () => {
             }
             return
           } catch (backendError) {
-            console.warn('[AnalyzingPage] open-geo backend unavailable, falling back to local geometry', {
-              backendError
-            })
+            console.warn(
+              '[AnalyzingPage] open-geo backend unavailable, falling back to local geometry',
+              { backendError }
+            )
           }
         }
 
-        for (let index = 0; index < 3; index += 1) {
-          if (isCancelled) return
-          setActiveStep(index)
-          await wait(360)
-        }
+        advanceTo(0)
+        await wait(320)
+        if (isCancelled) return
 
+        advanceTo(1)
         const analysis = analyzeRoute(imported.route)
-        setActiveStep(3)
+        await wait(340)
+        if (isCancelled) return
+
+        advanceTo(2)
+        await wait(360)
+        if (isCancelled) return
+
+        advanceTo(3)
         await wait(420)
         if (isCancelled) return
 
-        setActiveStep(4)
+        advanceTo(4, 96)
         const report = buildImportedReport(imported.route, analysis)
         setReport(report)
         Taro.removeStorageSync('pendingRoute')
         clearPendingImportedRoute()
-        await wait(520)
+        advanceTo(4, 100)
+        await wait(380)
         if (!isCancelled) {
           await Taro.redirectTo({ url: '/pages/report/index' })
         }
@@ -130,45 +143,68 @@ const AnalyzingPage: React.FC = () => {
     return () => {
       isCancelled = true
     }
-  }, [router.params?.fileName, router.params?.jobId, setReport])
+  }, [router.params?.jobId, setReport])
 
   const goBack = () => {
+    clearPendingImportedRoute()
     Taro.navigateBack()
   }
 
   return (
     <View className={styles.page}>
       <View className={styles.header}>
-        <Text className={styles.eyebrow}>ROUTE ANALYSIS</Text>
-        <Text className={styles.title}>{errorMessage ? '分析未完成' : '正在建立路线风险画像'}</Text>
-        <Text className={styles.summary}>{errorMessage || fileSummary}</Text>
+        <View className={styles.titleRow}>
+          <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中...'}</Text>
+          {!errorMessage && <Text className={styles.percent}>{progressPercent}%</Text>}
+        </View>
+        {errorMessage && <Text className={styles.errorSummary}>{errorMessage}</Text>}
       </View>
 
       {!errorMessage && (
         <>
-          <View className={styles.progress}>
-            <View className={styles.progressFill} style={{ width: `${(activeStep + 1) * 20}%` }} />
-          </View>
           <View className={styles.steps}>
-            {steps.map((step, index) => {
-              const isDone = index < activeStep
-              const isActive = index === activeStep
+            {ANALYSIS_STEPS.map((step, index) => {
+              const isDone =
+                index < activeStep || (index === activeStep && progressPercent >= 100)
+              const isActive = index === activeStep && progressPercent < 100
               return (
-                <View key={step} className={styles.step}>
-                  <View className={isDone || isActive ? styles.stepDotActive : styles.stepDot}>
-                    <Text className={styles.stepDotText}>{isDone ? '✓' : index + 1}</Text>
+                <View key={step.label} className={styles.step}>
+                  <View className={styles.stepSlot}>
+                    {isDone ? (
+                      <Text className={styles.stepCheck}>✓</Text>
+                    ) : isActive ? (
+                      <View className={styles.spinner} />
+                    ) : (
+                      <Text className={styles.stepNum}>{index + 1}</Text>
+                    )}
                   </View>
-                  <Text className={isDone || isActive ? styles.stepTextActive : styles.stepText}>
-                    {step}
+                  <Text
+                    className={
+                      isDone
+                        ? styles.stepTextDone
+                        : isActive
+                          ? styles.stepTextActive
+                          : styles.stepText
+                    }
+                  >
+                    {step.label}
                   </Text>
-                  {isActive && <Text className={styles.stepState}>处理中</Text>}
                 </View>
               )
             })}
           </View>
-          <View className={styles.notice}>
-            <Text className={styles.noticeTitle}>不猜测，不补全</Text>
-            <Text className={styles.noticeText}>数据不足时会明确标记“未知”，不会生成虚假轨迹证据。</Text>
+
+          <View className={styles.disclaimerBlock}>
+            <Text className={styles.disclaimer}>
+              * 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。
+            </Text>
+            <Text className={styles.disclaimer}>
+              * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+            </Text>
+          </View>
+
+          <View className={styles.cancelRow} onClick={goBack}>
+            <Text className={styles.cancelText}>取消分析</Text>
           </View>
         </>
       )}

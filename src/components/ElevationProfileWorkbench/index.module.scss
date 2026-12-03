@@ -5,8 +5,8 @@
 }
 
 .profileCard {
-  margin-left: -$space-lg;
-  margin-right: -$space-lg;
+  margin-left: -$space-md;
+  margin-right: -$space-md;
   padding: 0;
   background: transparent;
 }
@@ -106,7 +106,7 @@
 .minimap {
   position: relative;
   height: 48PX;
-  margin: $space-md $space-lg 0;
+  margin: $space-md $space-md 0;
   border: 1rpx solid $color-border;
   border-radius: $radius-md;
   background: $color-bg-hover;
@@ -244,7 +244,7 @@
 
 .evidenceRow {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   padding: $space-sm 0;
   border-bottom: 1rpx solid $color-divider;
 
@@ -330,7 +330,7 @@
 .evidenceSummary {
   color: $color-text-primary;
   font-size: $type-sm;
-  line-height: $line-height-normal;
+  line-height: $space-lg;
 }
 
 .evidenceSource {

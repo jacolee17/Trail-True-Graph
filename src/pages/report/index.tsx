@@ -10,9 +10,11 @@ const ReportPage: React.FC = () => {
   const selectedSegmentId = useReportStore((state) => state.selectedSegmentId)
   const selectSegment = useReportStore((state) => state.selectSegment)
 
-  const topRisk = report.riskSegments[0]
   const activeSegmentId =
-    selectedSegmentId || topRisk?.id || report.viewAZones?.[0]?.id || report.fixedDistanceSegments[0]?.id
+    selectedSegmentId ||
+    report.viewAZones?.[0]?.id ||
+    report.fixedDistanceSegments[0]?.id ||
+    report.riskSegments[0]?.id
 
   const metaParts = [`${report.distanceKm} km`]
   if (report.ascentM !== undefined) {

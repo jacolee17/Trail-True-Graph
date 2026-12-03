@@ -1,0 +1,216 @@
+@use '@/styles/variables.scss' as *;
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialogPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $space-lg;
+  box-sizing: border-box;
+}
+
+.scrim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(29, 41, 36, 0.42);
+  animation: fadeIn 0.22s ease forwards;
+}
+
+.dialog {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: $space-lg;
+  border: 1rpx solid $color-border;
+  border-radius: 40rpx;
+  background: $color-bg-card;
+  box-shadow: 0 32rpx 88rpx rgba(29, 41, 36, 0.24);
+  box-sizing: border-box;
+  animation: dialogPop 0.26s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.header {
+  margin-bottom: $space-lg;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+}
+
+.title {
+  color: $color-text-primary;
+  font-size: $type-md;
+  line-height: 1.3;
+  font-weight: $font-weight-semibold;
+}
+
+.percent {
+  margin-left: $space-sm;
+  color: $color-primary;
+  font-size: $type-md;
+  line-height: 1.3;
+  font-weight: $font-weight-semibold;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.errorSummary {
+  display: block;
+  margin-top: $space-sm;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  line-height: 1.5;
+}
+
+.steps {
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  padding: $space-md 0;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.stepSlot {
+  width: $space-lg;
+  height: $space-lg;
+  flex: 0 0 $space-lg;
+  margin-right: $space-md;
+  @include flex-center;
+}
+
+.stepCheck {
+  color: $color-success;
+  font-size: $type-sm;
+  font-weight: $font-weight-bold;
+  line-height: 1;
+}
+
+.stepNum {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1;
+}
+
+.stepText,
+.stepTextDone,
+.stepTextActive {
+  min-width: 0;
+  flex: 1;
+  font-size: $type-sm;
+  line-height: 1.5;
+  @include text-ellipsis;
+}
+
+.stepText {
+  color: $color-text-tertiary;
+}
+
+.stepTextDone {
+  color: $color-success;
+  font-weight: $font-weight-medium;
+}
+
+.stepTextActive {
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+// 使用大写 PX 跳过 Taro postcss-pxtransform 转 rpx，保持整数物理像素避免旋转亚像素抖动（兼容 WebView 与 Skyline）
+.spinner {
+  width: 16PX;
+  height: 16PX;
+  flex: 0 0 16PX;
+  border: 2PX solid rgba(40, 72, 61, 0.16);
+  border-top-color: $color-primary;
+  border-radius: 50%;
+  box-sizing: border-box;
+  transform-origin: center center;
+  will-change: transform;
+  animation: spin 0.85s linear infinite;
+}
+
+.disclaimerBlock {
+  padding-top: $space-md;
+}
+
+.disclaimer {
+  display: block;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
+  text-align: left;
+
+  & + .disclaimer {
+    margin-top: $space-sm;
+  }
+}
+
+.cancelRow {
+  margin-top: $space-lg;
+  padding-top: $space-sm;
+  text-align: center;
+  transition: opacity $transition-fast;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.cancelText {
+  display: inline-block;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.5;
+}
