@@ -7,13 +7,14 @@ import { buildImportedReport } from '@/utils/riskEngine'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
 
-const steps = [
-  '解析路线与海拔',
-  '计算坡度与累计升降',
-  '按每 5 km 切段',
-  '匹配路线证据',
-  '生成风险结论'
-]
+// 固定步骤文案（与后端阶段进度映射对齐）
+const ANALYSIS_STEPS = [
+  { label: '解析路线与海拔', percent: 16 },
+  { label: '计算坡度与累计升降', percent: 32 },
+  { label: '按通行风险切段', percent: 56 },
+  { label: '匹配路线证据', percent: 82 },
+  { label: '生成风险结论', percent: 100 }
+] as const
 
 const wait = (duration: number): Promise<void> =>
   new Promise((resolve) => {
@@ -22,35 +23,47 @@ const wait = (duration: number): Promise<void> =>
 
 const AnalyzingPage: React.FC = () => {
   const [activeStep, setActiveStep] = useState(0)
-  const [fileSummary, setFileSummary] = useState('正在读取路线')
+  const [progressPercent, setProgressPercent] = useState<number>(ANALYSIS_STEPS[0].percent)
   const [errorMessage, setErrorMessage] = useState('')
   const setReport = useReportStore((state) => state.setReport)
 
   useEffect(() => {
     let isCancelled = false
 
+    const advanceTo = (stepIndex: number, percent?: number) => {
+      if (isCancelled) return
+      setActiveStep(stepIndex)
+      setProgressPercent(percent ?? ANALYSIS_STEPS[stepIndex].percent)
+    }
+
     const run = async () => {
       try {
         const imported = Taro.getStorageSync<ImportedRouteFile>('pendingRoute')
         if (!imported?.route?.points?.length) throw new Error('没有待分析的路线，请返回重新选择')
-        setFileSummary(`${imported.name} · ${imported.route.points.length} 个轨迹点`)
 
-        for (let index = 0; index < 3; index += 1) {
-          if (isCancelled) return
-          setActiveStep(index)
-          await wait(360)
-        }
+        advanceTo(0)
+        await wait(320)
+        if (isCancelled) return
 
+        advanceTo(1)
         const analysis = analyzeRoute(imported.route)
-        setActiveStep(3)
+        await wait(340)
+        if (isCancelled) return
+
+        advanceTo(2)
+        await wait(360)
+        if (isCancelled) return
+
+        advanceTo(3)
         await wait(420)
         if (isCancelled) return
 
-        setActiveStep(4)
+        advanceTo(4, 96)
         const report = buildImportedReport(imported.route, analysis)
         setReport(report)
         Taro.removeStorageSync('pendingRoute')
-        await wait(520)
+        advanceTo(4, 100)
+        await wait(380)
         if (!isCancelled) {
           await Taro.redirectTo({ url: '/pages/report/index' })
         }
@@ -74,36 +87,40 @@ const AnalyzingPage: React.FC = () => {
   return (
     <View className={styles.page}>
       <View className={styles.header}>
-        <Text className={styles.eyebrow}>ROUTE ANALYSIS</Text>
-        <Text className={styles.title}>{errorMessage ? '分析未完成' : '正在建立路线风险画像'}</Text>
-        <Text className={styles.summary}>{errorMessage || fileSummary}</Text>
+        <View className={styles.titleRow}>
+          <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中'}</Text>
+          {!errorMessage && <Text className={styles.percent}>{progressPercent}%</Text>}
+        </View>
+        {errorMessage && <Text className={styles.errorSummary}>{errorMessage}</Text>}
       </View>
 
       {!errorMessage && (
         <>
-          <View className={styles.progress}>
-            <View className={styles.progressFill} style={{ width: `${(activeStep + 1) * 20}%` }} />
-          </View>
           <View className={styles.steps}>
-            {steps.map((step, index) => {
-              const isDone = index < activeStep
-              const isActive = index === activeStep
+            {ANALYSIS_STEPS.map((step, index) => {
+              const isDone = index < activeStep || (index === activeStep && progressPercent >= 100)
+              const isActive = index === activeStep && progressPercent < 100
               return (
-                <View key={step} className={styles.step}>
+                <View key={step.label} className={styles.step}>
                   <View className={isDone || isActive ? styles.stepDotActive : styles.stepDot}>
                     <Text className={styles.stepDotText}>{isDone ? '✓' : index + 1}</Text>
                   </View>
                   <Text className={isDone || isActive ? styles.stepTextActive : styles.stepText}>
-                    {step}
+                    {step.label}
                   </Text>
-                  {isActive && <Text className={styles.stepState}>处理中</Text>}
+                  {isActive && <View className={styles.spinner} />}
                 </View>
               )
             })}
           </View>
-          <View className={styles.notice}>
-            <Text className={styles.noticeTitle}>不猜测，不补全</Text>
-            <Text className={styles.noticeText}>数据不足时会明确标记“未知”，不会生成虚假轨迹证据。</Text>
+
+          <View className={styles.disclaimerBlock}>
+            <Text className={styles.disclaimer}>
+              * 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。
+            </Text>
+            <Text className={styles.disclaimer}>
+              * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+            </Text>
           </View>
         </>
       )}
