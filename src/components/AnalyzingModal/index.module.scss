@@ -129,7 +129,7 @@
 }
 
 .stepCheck {
-  color: $color-primary;
+  color: $color-success;
   font-size: $type-sm;
   font-weight: $font-weight-bold;
   line-height: 1;
@@ -143,6 +143,7 @@
 }
 
 .stepText,
+.stepTextDone,
 .stepTextActive {
   min-width: 0;
   flex: 1;
@@ -153,6 +154,11 @@
 
 .stepText {
   color: $color-text-tertiary;
+}
+
+.stepTextDone {
+  color: $color-success;
+  font-weight: $font-weight-medium;
 }
 
 .stepTextActive {

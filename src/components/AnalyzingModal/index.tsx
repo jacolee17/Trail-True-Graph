@@ -135,7 +135,15 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
                         <Text className={styles.stepNum}>{index + 1}</Text>
                       )}
                     </View>
-                    <Text className={isDone || isActive ? styles.stepTextActive : styles.stepText}>
+                    <Text
+                      className={
+                        isDone
+                          ? styles.stepTextDone
+                          : isActive
+                            ? styles.stepTextActive
+                            : styles.stepText
+                      }
+                    >
                       {step.label}
                     </Text>
                   </View>
