@@ -67,7 +67,7 @@
 }
 
 .header {
-  margin-bottom: $space-md;
+  margin-bottom: $space-lg;
 }
 
 .titleRow {
@@ -102,7 +102,6 @@
 }
 
 .steps {
-  border-top: 1rpx solid $color-divider;
   border-bottom: 1rpx solid $color-divider;
 }
 
@@ -111,6 +110,10 @@
   align-items: center;
   padding: $space-md 0;
   border-bottom: 1rpx solid $color-divider;
+
+  &:first-child {
+    padding-top: 0;
+  }
 
   &:last-child {
     border-bottom: 0;
