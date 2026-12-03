@@ -11,11 +11,11 @@ import styles from './index.module.scss'
 
 // 固定步骤文案（与 Open-Geo v7 后端阶段进度映射对齐）
 export const ANALYSIS_STEPS = [
-  { label: '解析轨迹与 50m 前向断崖扫描', percent: 12 },
-  { label: 'Copernicus DEM ±60m 地形核验', percent: 28 },
-  { label: 'OSM 空间路网与下撤公路匹配', percent: 48 },
-  { label: 'OSM 真人历史 GPS (L3) 近3年验证', percent: 72 },
-  { label: '生成三层解耦通险体检报告', percent: 100 }
+  { label: '解析轨迹与断崖扫描', percent: 12 },
+  { label: 'Copernicus DEM 地形核验', percent: 28 },
+  { label: 'OSM 路网匹配', percent: 48 },
+  { label: 'OSM 真人历史近 3 年验证', percent: 72 },
+  { label: '生成通险报告', percent: 100 }
 ] as const
 
 const mapPercentToStep = (percent: number): number => {
@@ -200,6 +200,9 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
               </Text>
               <Text className={styles.disclaimer}>
                 * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+              </Text>
+              <Text className={styles.disclaimer}>
+                * 分析时长与网络环境有关，请等待
               </Text>
             </View>
           </>

@@ -201,6 +201,9 @@ const AnalyzingPage: React.FC = () => {
             <Text className={styles.disclaimer}>
               * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
             </Text>
+            <Text className={styles.disclaimer}>
+              * 分析时长与网络环境有关，请等待
+            </Text>
           </View>
 
           <View className={styles.cancelRow} onClick={goBack}>
