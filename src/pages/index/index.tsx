@@ -79,7 +79,7 @@ const IndexPage: React.FC = () => {
   return (
     <View className={styles.page}>
       <View className={styles.hero}>
-        <Text className={styles.title}>你的轨迹{'\n'}有没有坑</Text>
+        <Text className={styles.title}>你的轨迹{'\n'}到底有没有坑</Text>
         <Text className={styles.subtitle}>
           上山前先帮你查一遍：哪里真有路、哪里容易走断、哪段最费腿。
         </Text>
