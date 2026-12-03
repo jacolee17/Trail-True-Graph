@@ -108,11 +108,7 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
   return (
     <View className={styles.overlay} catchMove>
       <View className={styles.scrim} />
-      <View className={styles.sheet}>
-        <View className={styles.handleWrap}>
-          <View className={styles.handle} />
-        </View>
-
+      <View className={styles.dialog}>
         <View className={styles.header}>
           <View className={styles.titleRow}>
             <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中...'}</Text>

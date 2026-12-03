@@ -9,12 +9,14 @@
   }
 }
 
-@keyframes slideUp {
+@keyframes dialogPop {
   from {
-    transform: translateY(100%);
+    opacity: 0;
+    transform: scale(0.94);
   }
   to {
-    transform: translateY(0);
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -35,8 +37,10 @@
   left: 0;
   z-index: 100;
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: center;
+  padding: $space-lg;
+  box-sizing: border-box;
 }
 
 .scrim {
@@ -46,31 +50,20 @@
   bottom: 0;
   left: 0;
   background: rgba(29, 41, 36, 0.42);
-  animation: fadeIn 0.26s ease forwards;
+  animation: fadeIn 0.22s ease forwards;
 }
 
-.sheet {
+.dialog {
   position: relative;
   z-index: 2;
-  padding: $space-sm $space-lg calc($space-lg + env(safe-area-inset-bottom));
-  border-radius: 40rpx 40rpx 0 0;
-  background: $color-bg-page;
-  box-shadow: 0 -24rpx 68rpx rgba(29, 41, 36, 0.2);
+  width: 100%;
+  padding: $space-lg;
+  border: 1rpx solid $color-border;
+  border-radius: 40rpx;
+  background: $color-bg-card;
+  box-shadow: 0 32rpx 88rpx rgba(29, 41, 36, 0.24);
   box-sizing: border-box;
-  animation: slideUp 0.34s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-}
-
-.handleWrap {
-  display: flex;
-  justify-content: center;
-  padding: $space-sm 0 $space-md;
-}
-
-.handle {
-  width: 72rpx;
-  height: 8rpx;
-  border-radius: $radius-round;
-  background: $color-border;
+  animation: dialogPop 0.26s cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
 .header {
@@ -109,11 +102,8 @@
 }
 
 .steps {
-  padding: $space-sm $space-lg;
-  border: 1rpx solid $color-border;
-  border-radius: $radius-xl;
-  background: $color-bg-card;
-  box-shadow: $shadow-card;
+  border-top: 1rpx solid $color-divider;
+  border-bottom: 1rpx solid $color-divider;
 }
 
 .step {
@@ -187,7 +177,7 @@
 }
 
 .disclaimerBlock {
-  padding: $space-md $radius-xl 0;
+  padding-top: $space-md;
 }
 
 .disclaimer {
@@ -205,11 +195,11 @@
 .cancelBtn {
   @include button-reset;
   width: 100%;
-  height: $button-height-lg;
+  height: $button-height-md;
   margin-top: $space-lg;
   border: 1rpx solid $color-border;
   border-radius: $radius-lg;
-  background: $color-bg-card;
+  background: $color-bg-page;
   color: $color-text-secondary;
   font-size: $type-sm;
   font-weight: $font-weight-semibold;

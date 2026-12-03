@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import classnames from 'classnames'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import { chooseAndParseRoute, type ImportedRouteFile } from '@/services/routeImport'
 import type { RiskReport } from '@/types/route'
@@ -115,7 +114,7 @@ const IndexPage: React.FC = () => {
 
   return (
     <View className={styles.pageWrap}>
-      <View className={classnames(styles.page, isModalOpen && styles.pageBehindModal)}>
+      <View className={styles.page}>
         <View className={styles.hero}>
           <Text className={styles.title}>你的轨迹{'\n'}到底有没有坑</Text>
           <Text className={styles.subtitle}>
