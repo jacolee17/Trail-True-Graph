@@ -117,33 +117,26 @@
   }
 }
 
-.stepDot,
-.stepDotActive {
+.stepSlot {
   width: $space-lg;
   height: $space-lg;
   flex: 0 0 $space-lg;
   margin-right: $space-md;
-  border-radius: $radius-round;
   @include flex-center;
 }
 
-.stepDot {
-  background: $color-bg-hover;
-}
-
-.stepDotActive {
-  background: $color-primary;
-}
-
-.stepDotText {
-  color: $color-text-white;
+.stepCheck {
+  color: $color-primary;
   font-size: $type-sm;
-  font-weight: $font-weight-semibold;
+  font-weight: $font-weight-bold;
   line-height: 1;
 }
 
-.stepDot .stepDotText {
+.stepNum {
   color: $color-text-tertiary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1;
 }
 
 .stepText,
@@ -164,15 +157,17 @@
   font-weight: $font-weight-medium;
 }
 
+// 使用大写 PX 跳过 Taro postcss-pxtransform 转 rpx，保持整数物理像素避免旋转亚像素抖动（兼容 WebView 与 Skyline）
 .spinner {
-  width: 32rpx;
-  height: 32rpx;
-  flex: 0 0 32rpx;
-  margin-left: $space-md;
-  border: 4rpx solid rgba(40, 72, 61, 0.16);
+  width: 16PX;
+  height: 16PX;
+  flex: 0 0 16PX;
+  border: 2PX solid rgba(40, 72, 61, 0.16);
   border-top-color: $color-primary;
   border-radius: 50%;
   box-sizing: border-box;
+  transform-origin: center center;
+  will-change: transform;
   animation: spin 0.85s linear infinite;
 }
 
@@ -192,21 +187,21 @@
   }
 }
 
-.cancelBtn {
-  @include button-reset;
-  width: 100%;
-  height: $button-height-md;
+.cancelRow {
   margin-top: $space-lg;
-  border: 1rpx solid $color-border;
-  border-radius: $radius-lg;
-  background: $color-bg-page;
-  color: $color-text-secondary;
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-  transition: opacity $transition-fast, background $transition-fast;
+  padding-top: $space-sm;
+  text-align: center;
+  transition: opacity $transition-fast;
 
   &:active {
-    background: $color-bg-hover;
-    opacity: 0.9;
+    opacity: 0.6;
   }
+}
+
+.cancelText {
+  display: inline-block;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.5;
 }

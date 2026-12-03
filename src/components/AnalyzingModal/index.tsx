@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Button, Text, View } from '@tarojs/components'
+import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import type { ImportedRouteFile } from '@/services/routeImport'
 import type { RiskReport } from '@/types/route'
@@ -126,13 +126,18 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
                 const isActive = index === activeStep && progressPercent < 100
                 return (
                   <View key={step.label} className={styles.step}>
-                    <View className={isDone || isActive ? styles.stepDotActive : styles.stepDot}>
-                      <Text className={styles.stepDotText}>{isDone ? '✓' : index + 1}</Text>
+                    <View className={styles.stepSlot}>
+                      {isDone ? (
+                        <Text className={styles.stepCheck}>✓</Text>
+                      ) : isActive ? (
+                        <View className={styles.spinner} />
+                      ) : (
+                        <Text className={styles.stepNum}>{index + 1}</Text>
+                      )}
                     </View>
                     <Text className={isDone || isActive ? styles.stepTextActive : styles.stepText}>
                       {step.label}
                     </Text>
-                    {isActive && <View className={styles.spinner} />}
                   </View>
                 )
               })}
@@ -149,9 +154,9 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
           </>
         )}
 
-        <Button className={styles.cancelBtn} onClick={handleCancel}>
-          {errorMessage ? '关闭' : '取消分析'}
-        </Button>
+        <View className={styles.cancelRow} onClick={handleCancel}>
+          <Text className={styles.cancelText}>{errorMessage ? '关闭' : '取消分析'}</Text>
+        </View>
       </View>
     </View>
   )

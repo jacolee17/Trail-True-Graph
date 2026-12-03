@@ -102,13 +102,18 @@ const AnalyzingPage: React.FC = () => {
               const isActive = index === activeStep && progressPercent < 100
               return (
                 <View key={step.label} className={styles.step}>
-                  <View className={isDone || isActive ? styles.stepDotActive : styles.stepDot}>
-                    <Text className={styles.stepDotText}>{isDone ? '✓' : index + 1}</Text>
+                  <View className={styles.stepSlot}>
+                    {isDone ? (
+                      <Text className={styles.stepCheck}>✓</Text>
+                    ) : isActive ? (
+                      <View className={styles.spinner} />
+                    ) : (
+                      <Text className={styles.stepNum}>{index + 1}</Text>
+                    )}
                   </View>
                   <Text className={isDone || isActive ? styles.stepTextActive : styles.stepText}>
                     {step.label}
                   </Text>
-                  {isActive && <View className={styles.spinner} />}
                 </View>
               )
             })}
@@ -121,6 +126,10 @@ const AnalyzingPage: React.FC = () => {
             <Text className={styles.disclaimer}>
               * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
             </Text>
+          </View>
+
+          <View className={styles.cancelRow} onClick={goBack}>
+            <Text className={styles.cancelText}>取消分析</Text>
           </View>
         </>
       )}

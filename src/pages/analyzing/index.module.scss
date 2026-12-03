@@ -63,33 +63,26 @@
   }
 }
 
-.stepDot,
-.stepDotActive {
+.stepSlot {
   width: $space-lg;
   height: $space-lg;
   flex: 0 0 $space-lg;
   margin-right: $space-md;
-  border-radius: $radius-round;
   @include flex-center;
 }
 
-.stepDot {
-  background: $color-bg-hover;
-}
-
-.stepDotActive {
-  background: $color-primary;
-}
-
-.stepDotText {
-  color: $color-text-white;
+.stepCheck {
+  color: $color-primary;
   font-size: $type-sm;
-  font-weight: $font-weight-semibold;
+  font-weight: $font-weight-bold;
   line-height: 1;
 }
 
-.stepDot .stepDotText {
+.stepNum {
   color: $color-text-tertiary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1;
 }
 
 .stepText,
@@ -119,15 +112,17 @@
   }
 }
 
+// 使用大写 PX 跳过 Taro postcss-pxtransform 转 rpx，保持整数像素避免旋转亚像素抖动
 .spinner {
-  width: 32rpx;
-  height: 32rpx;
-  flex: 0 0 32rpx;
-  margin-left: $space-md;
-  border: 4rpx solid rgba(40, 72, 61, 0.16);
+  width: 16PX;
+  height: 16PX;
+  flex: 0 0 16PX;
+  border: 2PX solid rgba(40, 72, 61, 0.16);
   border-top-color: $color-primary;
   border-radius: 50%;
   box-sizing: border-box;
+  transform-origin: center center;
+  will-change: transform;
   animation: spin 0.85s linear infinite;
 }
 
@@ -146,6 +141,24 @@
   & + .disclaimer {
     margin-top: $space-sm;
   }
+}
+
+.cancelRow {
+  margin-top: $space-lg;
+  padding-top: $space-sm;
+  text-align: center;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.cancelText {
+  display: inline-block;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.5;
 }
 
 .errorCard {
