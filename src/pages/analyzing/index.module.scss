@@ -16,22 +16,22 @@
 .titleRow {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 
 .title {
   color: $color-text-primary;
-  font-size: $type-lg;
-  line-height: 1.24;
-  font-weight: $font-weight-bold;
+  font-size: $type-md;
+  line-height: 1.3;
+  font-weight: $font-weight-semibold;
 }
 
 .percent {
-  margin-left: $space-md;
+  margin-left: $space-sm;
   color: $color-primary;
-  font-size: $type-lg;
-  line-height: 1.24;
-  font-weight: $font-weight-bold;
+  font-size: $type-md;
+  line-height: 1.3;
+  font-weight: $font-weight-semibold;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }

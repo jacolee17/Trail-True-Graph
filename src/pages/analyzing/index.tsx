@@ -88,7 +88,7 @@ const AnalyzingPage: React.FC = () => {
     <View className={styles.page}>
       <View className={styles.header}>
         <View className={styles.titleRow}>
-          <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中'}</Text>
+          <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中...'}</Text>
           {!errorMessage && <Text className={styles.percent}>{progressPercent}%</Text>}
         </View>
         {errorMessage && <Text className={styles.errorSummary}>{errorMessage}</Text>}
