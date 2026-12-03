@@ -12,7 +12,7 @@ interface ReportState {
 
 export const useReportStore = create<ReportState>((set, get) => ({
   report: sampleReport,
-  selectedSegmentId: sampleReport.riskSegments[0].id,
+  selectedSegmentId: sampleReport.fixedDistanceSegments[0]?.id ?? '',
   setReport: (report) => {
     console.info('[ReportStore] report updated', {
       reportId: report.id,
@@ -20,7 +20,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
     })
     set({
       report,
-      selectedSegmentId: report.riskSegments[0]?.id ?? report.fixedDistanceSegments[0]?.id ?? ''
+      selectedSegmentId: report.fixedDistanceSegments[0]?.id ?? report.riskSegments[0]?.id ?? ''
     })
   },
   selectSegment: (selectedSegmentId) => {
@@ -31,8 +31,8 @@ export const useReportStore = create<ReportState>((set, get) => ({
     const { report, selectedSegmentId } = get()
     return (
       report.fixedDistanceSegments.find((segment) => segment.id === selectedSegmentId) ??
-      report.riskSegments[0] ??
-      sampleReport.riskSegments[0]
+      report.fixedDistanceSegments[0] ??
+      sampleReport.fixedDistanceSegments[0]
     )
   }
 }))

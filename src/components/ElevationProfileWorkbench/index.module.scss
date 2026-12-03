@@ -5,8 +5,8 @@
 }
 
 .profileCard {
-  margin-left: -$space-lg;
-  margin-right: -$space-lg;
+  margin-left: -$space-md;
+  margin-right: -$space-md;
   padding: 0;
   background: transparent;
 }
@@ -104,7 +104,7 @@
 .minimap {
   position: relative;
   height: 48px;
-  margin: $space-md $space-lg 0;
+  margin: $space-md $space-md 0;
   border: 1rpx solid $color-border;
   border-radius: $radius-md;
   background: $color-bg-hover;
