@@ -1,0 +1,164 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { Button, Text, View } from '@tarojs/components'
+import Taro from '@tarojs/taro'
+import type { ImportedRouteFile } from '@/services/routeImport'
+import type { RiskReport } from '@/types/route'
+import { analyzeRoute } from '@/utils/routeAnalyzer'
+import { buildImportedReport } from '@/utils/riskEngine'
+import styles from './index.module.scss'
+
+// 固定步骤文案（与后端阶段进度映射对齐）
+export const ANALYSIS_STEPS = [
+  { label: '解析路线与海拔', percent: 16 },
+  { label: '计算坡度与累计升降', percent: 32 },
+  { label: '按通行风险切段', percent: 56 },
+  { label: '匹配路线证据', percent: 82 },
+  { label: '生成风险结论', percent: 100 }
+] as const
+
+const wait = (duration: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, duration)
+  })
+
+interface AnalyzingModalProps {
+  visible: boolean
+  importedRoute: ImportedRouteFile | null
+  onCancel: () => void
+  onComplete: (report: RiskReport) => void
+}
+
+const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
+  visible,
+  importedRoute,
+  onCancel,
+  onComplete
+}) => {
+  const [activeStep, setActiveStep] = useState(0)
+  const [progressPercent, setProgressPercent] = useState<number>(ANALYSIS_STEPS[0].percent)
+  const [errorMessage, setErrorMessage] = useState('')
+  const cancelledRef = useRef(false)
+
+  useEffect(() => {
+    if (!visible || !importedRoute) return
+
+    cancelledRef.current = false
+    setActiveStep(0)
+    setProgressPercent(ANALYSIS_STEPS[0].percent)
+    setErrorMessage('')
+
+    const advanceTo = (stepIndex: number, percent?: number) => {
+      if (cancelledRef.current) return
+      setActiveStep(stepIndex)
+      setProgressPercent(percent ?? ANALYSIS_STEPS[stepIndex].percent)
+    }
+
+    const run = async () => {
+      try {
+        if (!importedRoute.route?.points?.length) {
+          throw new Error('路线轨迹点为空，请重新选择文件')
+        }
+
+        advanceTo(0)
+        await wait(320)
+        if (cancelledRef.current) return
+
+        advanceTo(1)
+        const analysis = analyzeRoute(importedRoute.route)
+        await wait(340)
+        if (cancelledRef.current) return
+
+        advanceTo(2)
+        await wait(360)
+        if (cancelledRef.current) return
+
+        advanceTo(3)
+        await wait(420)
+        if (cancelledRef.current) return
+
+        advanceTo(4, 96)
+        const report = buildImportedReport(importedRoute.route, analysis)
+        advanceTo(4, 100)
+        await wait(320)
+        if (!cancelledRef.current) {
+          onComplete(report)
+        }
+      } catch (error) {
+        if (cancelledRef.current) return
+        const message = error instanceof Error ? error.message : '路线分析失败'
+        console.error('[AnalyzingModal] analysis failed', { error })
+        setErrorMessage(message)
+      }
+    }
+
+    run()
+    return () => {
+      cancelledRef.current = true
+    }
+  }, [visible, importedRoute, onComplete])
+
+  const handleCancel = () => {
+    cancelledRef.current = true
+    Taro.removeStorageSync('pendingRoute')
+    onCancel()
+  }
+
+  if (!visible) return null
+
+  return (
+    <View className={styles.overlay} catchMove>
+      <View className={styles.scrim} />
+      <View className={styles.sheet}>
+        <View className={styles.handleWrap}>
+          <View className={styles.handle} />
+        </View>
+
+        <View className={styles.header}>
+          <View className={styles.titleRow}>
+            <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中...'}</Text>
+            {!errorMessage && <Text className={styles.percent}>{progressPercent}%</Text>}
+          </View>
+          {errorMessage && <Text className={styles.errorSummary}>{errorMessage}</Text>}
+        </View>
+
+        {!errorMessage && (
+          <>
+            <View className={styles.steps}>
+              {ANALYSIS_STEPS.map((step, index) => {
+                const isDone =
+                  index < activeStep || (index === activeStep && progressPercent >= 100)
+                const isActive = index === activeStep && progressPercent < 100
+                return (
+                  <View key={step.label} className={styles.step}>
+                    <View className={isDone || isActive ? styles.stepDotActive : styles.stepDot}>
+                      <Text className={styles.stepDotText}>{isDone ? '✓' : index + 1}</Text>
+                    </View>
+                    <Text className={isDone || isActive ? styles.stepTextActive : styles.stepText}>
+                      {step.label}
+                    </Text>
+                    {isActive && <View className={styles.spinner} />}
+                  </View>
+                )
+              })}
+            </View>
+
+            <View className={styles.disclaimerBlock}>
+              <Text className={styles.disclaimer}>
+                * 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。
+              </Text>
+              <Text className={styles.disclaimer}>
+                * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+              </Text>
+            </View>
+          </>
+        )}
+
+        <Button className={styles.cancelBtn} onClick={handleCancel}>
+          {errorMessage ? '关闭' : '取消分析'}
+        </Button>
+      </View>
+    </View>
+  )
+}
+
+export default AnalyzingModal

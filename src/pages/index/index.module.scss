@@ -2,6 +2,12 @@
 
 // 严格遵循全局黄金分割字号（$type-sm / $type-md / $type-lg）、
 // 三级间距（$space-sm / $space-md / $space-lg）与低饱和山林哑光色系
+.pageWrap {
+  min-height: 100vh;
+  background: $color-bg-page;
+  overflow: hidden;
+}
+
 .page {
   min-height: 100vh;
   display: flex;
@@ -10,6 +16,12 @@
   padding: $space-lg;
   background: $color-bg-page;
   box-sizing: border-box;
+  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+  transform-origin: center top;
+}
+
+.pageBehindModal {
+  transform: scale(0.96);
 }
 
 .hero {

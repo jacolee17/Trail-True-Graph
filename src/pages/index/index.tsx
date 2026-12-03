@@ -1,7 +1,10 @@
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { chooseAndParseRoute } from '@/services/routeImport'
+import classnames from 'classnames'
+import AnalyzingModal from '@/components/AnalyzingModal'
+import { chooseAndParseRoute, type ImportedRouteFile } from '@/services/routeImport'
+import type { RiskReport } from '@/types/route'
 import { sampleReport } from '@/data/sampleReport'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
@@ -44,20 +47,41 @@ const HISTORY_ITEMS: HistoryRouteItem[] = [
 
 const IndexPage: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false)
+  const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
   const setReport = useReportStore((state) => state.setReport)
 
+  const isModalOpen = analyzingRoute !== null
+
+  useEffect(() => {
+    try {
+      if (isModalOpen) {
+        Taro.hideTabBar({ animation: true })
+      } else {
+        Taro.showTabBar({ animation: true })
+      }
+    } catch {
+      // H5 或非 TabBar 环境忽略
+    }
+    return () => {
+      try {
+        Taro.showTabBar({ animation: false })
+      } catch {
+        // ignore
+      }
+    }
+  }, [isModalOpen])
+
   const handleImport = async (source: 'wechat' | 'file') => {
-    if (isImporting) return
+    if (isImporting || isModalOpen) return
     setIsImporting(true)
     try {
       const imported = await chooseAndParseRoute()
-      Taro.setStorageSync('pendingRoute', imported)
-      console.info('[IndexPage] route ready for analysis', {
+      console.info('[IndexPage] route ready for modal analysis', {
         source,
         fileName: imported.name,
         pointCount: imported.route.points.length
       })
-      await Taro.navigateTo({ url: '/pages/analyzing/index' })
+      setAnalyzingRoute(imported)
     } catch (error) {
       const message = error instanceof Error ? error.message : '路线导入失败'
       console.error('[IndexPage] import failed', { source, error })
@@ -66,6 +90,19 @@ const IndexPage: React.FC = () => {
       setIsImporting(false)
     }
   }
+
+  const handleCancelAnalysis = useCallback(() => {
+    setAnalyzingRoute(null)
+  }, [])
+
+  const handleCompleteAnalysis = useCallback(
+    async (report: RiskReport) => {
+      setReport(report)
+      setAnalyzingRoute(null)
+      await Taro.navigateTo({ url: '/pages/report/index' })
+    },
+    [setReport]
+  )
 
   const handleOpenHistory = async () => {
     setReport(sampleReport)
@@ -77,78 +114,87 @@ const IndexPage: React.FC = () => {
   }
 
   return (
-    <View className={styles.page}>
-      <View className={styles.hero}>
-        <Text className={styles.title}>你的轨迹{'\n'}到底有没有坑</Text>
-        <Text className={styles.subtitle}>
-          上山前先帮你查一遍：哪里真有路、哪里容易走断、哪段最费腿。
-        </Text>
-      </View>
-
-      <View className={styles.sourceCard}>
-        <View className={styles.uploadHead}>
-          <Text className={styles.uploadTitle}>
-            {isImporting ? '正在读取轨迹...' : '上传路线开始分析'}
+    <View className={styles.pageWrap}>
+      <View className={classnames(styles.page, isModalOpen && styles.pageBehindModal)}>
+        <View className={styles.hero}>
+          <Text className={styles.title}>你的轨迹{'\n'}到底有没有坑</Text>
+          <Text className={styles.subtitle}>
+            上山前先帮你查一遍：哪里真有路、哪里容易走断、哪段最费腿。
           </Text>
-          <View className={styles.formatPill}>
-            <Text className={styles.formatPillText}>GPX / KML</Text>
-          </View>
         </View>
 
-        <View className={styles.uploadActions}>
-          <View
-            className={styles.uploadBtnPrimary}
-            onClick={() => handleImport('wechat')}
-          >
-            <View className={styles.uploadBtnCopy}>
-              <Text className={styles.uploadBtnTitlePrimary}>从微信上传</Text>
-              <Text className={styles.uploadBtnDescPrimary}>从微信聊天记录选取轨迹文件</Text>
-            </View>
-            <Text className={styles.uploadBtnArrowPrimary}>›</Text>
-          </View>
-
-          <View
-            className={styles.uploadBtnSecondary}
-            onClick={() => handleImport('file')}
-          >
-            <View className={styles.uploadBtnCopy}>
-              <Text className={styles.uploadBtnTitleSecondary}>从文件上传</Text>
-              <Text className={styles.uploadBtnDescSecondary}>从手机本地文件选取轨迹文件</Text>
-            </View>
-            <Text className={styles.uploadBtnArrowSecondary}>›</Text>
-          </View>
-        </View>
-      </View>
-
-      <View className={styles.historySection}>
-        <View className={styles.historyHead}>
-          <Text className={styles.historyTitle}>历史查询</Text>
-          <View className={styles.historyActions}>
-            <Text className={styles.historyActionBtn} onClick={handleViewAllExamples}>
-              查看全部
+        <View className={styles.sourceCard}>
+          <View className={styles.uploadHead}>
+            <Text className={styles.uploadTitle}>
+              {isImporting ? '正在读取轨迹...' : '上传路线开始分析'}
             </Text>
+            <View className={styles.formatPill}>
+              <Text className={styles.formatPillText}>GPX / KML</Text>
+            </View>
+          </View>
+
+          <View className={styles.uploadActions}>
+            <View
+              className={styles.uploadBtnPrimary}
+              onClick={() => handleImport('wechat')}
+            >
+              <View className={styles.uploadBtnCopy}>
+                <Text className={styles.uploadBtnTitlePrimary}>从微信上传</Text>
+                <Text className={styles.uploadBtnDescPrimary}>从微信聊天记录选取轨迹文件</Text>
+              </View>
+              <Text className={styles.uploadBtnArrowPrimary}>›</Text>
+            </View>
+
+            <View
+              className={styles.uploadBtnSecondary}
+              onClick={() => handleImport('file')}
+            >
+              <View className={styles.uploadBtnCopy}>
+                <Text className={styles.uploadBtnTitleSecondary}>从文件上传</Text>
+                <Text className={styles.uploadBtnDescSecondary}>从手机本地文件选取轨迹文件</Text>
+              </View>
+              <Text className={styles.uploadBtnArrowSecondary}>›</Text>
+            </View>
           </View>
         </View>
 
-        <ScrollView scrollX className={styles.historyScroll} showScrollbar={false}>
-          <View className={styles.historyTrack}>
-            {HISTORY_ITEMS.map((item) => (
-              <View
-                key={item.id}
-                className={styles.historyCard}
-                onClick={handleOpenHistory}
-              >
-                <Text className={styles.historyDate}>{item.date}</Text>
-                <Text className={styles.historyName}>{item.name}</Text>
-                <Text className={styles.historyMeta}>{item.meta}</Text>
-                <View className={`${styles.historyResult} ${styles[`pill_${item.tone}`]}`}>
-                  <Text className={styles.historyResultText}>{item.result}</Text>
-                </View>
-              </View>
-            ))}
+        <View className={styles.historySection}>
+          <View className={styles.historyHead}>
+            <Text className={styles.historyTitle}>历史查询</Text>
+            <View className={styles.historyActions}>
+              <Text className={styles.historyActionBtn} onClick={handleViewAllExamples}>
+                查看全部
+              </Text>
+            </View>
           </View>
-        </ScrollView>
+
+          <ScrollView scrollX className={styles.historyScroll} showScrollbar={false}>
+            <View className={styles.historyTrack}>
+              {HISTORY_ITEMS.map((item) => (
+                <View
+                  key={item.id}
+                  className={styles.historyCard}
+                  onClick={handleOpenHistory}
+                >
+                  <Text className={styles.historyDate}>{item.date}</Text>
+                  <Text className={styles.historyName}>{item.name}</Text>
+                  <Text className={styles.historyMeta}>{item.meta}</Text>
+                  <View className={`${styles.historyResult} ${styles[`pill_${item.tone}`]}`}>
+                    <Text className={styles.historyResultText}>{item.result}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        </View>
       </View>
+
+      <AnalyzingModal
+        visible={isModalOpen}
+        importedRoute={analyzingRoute}
+        onCancel={handleCancelAnalysis}
+        onComplete={handleCompleteAnalysis}
+      />
     </View>
   )
 }
