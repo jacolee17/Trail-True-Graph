@@ -1160,9 +1160,9 @@ def _build_miniapp_upload_html() -> str:
           throw new Error((data.error && data.error.message) || '提交分析任务失败');
         }
         setStatus('已提交，正在返回小程序...', false);
-        const targetUrl = '/pages/analyzing/index?jobId=' + encodeURIComponent(data.job_id) + '&fileName=' + encodeURIComponent(file.name);
-        if (window.wx && wx.miniProgram && typeof wx.miniProgram.redirectTo === 'function') {
-          wx.miniProgram.redirectTo({ url: targetUrl });
+        const targetUrl = '/pages/index/index?jobId=' + encodeURIComponent(data.job_id) + '&fileName=' + encodeURIComponent(file.name);
+        if (window.wx && wx.miniProgram && typeof wx.miniProgram.reLaunch === 'function') {
+          wx.miniProgram.reLaunch({ url: targetUrl });
         } else {
           setStatus('任务已创建（jobId: ' + data.job_id + '），请在微信小程序内打开此页自动跳转。', false);
         }

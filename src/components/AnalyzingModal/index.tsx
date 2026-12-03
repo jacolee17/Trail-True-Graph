@@ -3,7 +3,11 @@ import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import type { ImportedRouteFile } from '@/services/routeImport'
 import { clearPendingImportedRoute, getPendingRawRouteContent } from '@/services/routeImport'
-import { analyzeRouteWithOpenGeo, isOpenGeoBackendAvailable } from '@/services/openGeoApi'
+import {
+  analyzeRouteWithOpenGeo,
+  isOpenGeoBackendAvailable,
+  pollOpenGeoJob
+} from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
 import { analyzeRoute } from '@/utils/routeAnalyzer'
 import { buildImportedReport } from '@/utils/riskEngine'
@@ -17,6 +21,9 @@ export const ANALYSIS_STEPS = [
   { label: 'OSM 真人历史近 3 年验证', percent: 72 },
   { label: '生成通险报告', percent: 100 }
 ] as const
+
+const FIXED_ERROR_TITLE = '分析未完成'
+const FIXED_ERROR_MESSAGE = '轨迹文件无法解析，请重新选择。'
 
 const mapPercentToStep = (percent: number): number => {
   if (percent < 25) return 0
@@ -34,6 +41,8 @@ const wait = (duration: number): Promise<void> =>
 interface AnalyzingModalProps {
   visible: boolean
   importedRoute: ImportedRouteFile | null
+  externalJobId?: string | null
+  initialError?: boolean
   onCancel: () => void
   onComplete: (report: RiskReport) => void
 }
@@ -41,21 +50,30 @@ interface AnalyzingModalProps {
 const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
   visible,
   importedRoute,
+  externalJobId,
+  initialError = false,
   onCancel,
   onComplete
 }) => {
   const [activeStep, setActiveStep] = useState(0)
   const [progressPercent, setProgressPercent] = useState<number>(ANALYSIS_STEPS[0].percent)
-  const [errorMessage, setErrorMessage] = useState('')
+  const [hasError, setHasError] = useState(false)
   const cancelledRef = useRef(false)
 
   useEffect(() => {
-    if (!visible || !importedRoute) return
+    if (!visible) return
+
+    if (initialError) {
+      setHasError(true)
+      return
+    }
+
+    if (!importedRoute && !externalJobId) return
 
     cancelledRef.current = false
     setActiveStep(0)
     setProgressPercent(ANALYSIS_STEPS[0].percent)
-    setErrorMessage('')
+    setHasError(false)
 
     const advanceTo = (stepIndex: number, percent?: number) => {
       if (cancelledRef.current) return
@@ -65,8 +83,24 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
 
     const run = async () => {
       try {
-        if (!importedRoute.route?.points?.length) {
-          throw new Error('路线轨迹点为空，请重新选择文件')
+        if (externalJobId) {
+          const report = await pollOpenGeoJob(externalJobId, (percent) => {
+            if (cancelledRef.current) return
+            const clamped = Math.max(ANALYSIS_STEPS[0].percent, Math.min(99, Math.round(percent)))
+            advanceTo(mapPercentToStep(clamped), clamped)
+          })
+          if (cancelledRef.current) return
+          advanceTo(4, 100)
+          clearPendingImportedRoute()
+          await wait(320)
+          if (!cancelledRef.current) {
+            onComplete(report)
+          }
+          return
+        }
+
+        if (!importedRoute?.route?.points?.length) {
+          throw new Error('路线轨迹点为空')
         }
 
         const rawContent = getPendingRawRouteContent()
@@ -77,7 +111,10 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
               rawContent,
               (percent) => {
                 if (cancelledRef.current) return
-                const clamped = Math.max(ANALYSIS_STEPS[0].percent, Math.min(99, Math.round(percent)))
+                const clamped = Math.max(
+                  ANALYSIS_STEPS[0].percent,
+                  Math.min(99, Math.round(percent))
+                )
                 advanceTo(mapPercentToStep(clamped), clamped)
               }
             )
@@ -127,9 +164,8 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
         }
       } catch (error) {
         if (cancelledRef.current) return
-        const message = error instanceof Error ? error.message : '路线分析失败'
         console.error('[AnalyzingModal] analysis failed', { error })
-        setErrorMessage(message)
+        setHasError(true)
       }
     }
 
@@ -137,7 +173,7 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
     return () => {
       cancelledRef.current = true
     }
-  }, [visible, importedRoute, onComplete])
+  }, [visible, importedRoute, externalJobId, initialError, onComplete])
 
   const handleCancel = () => {
     cancelledRef.current = true
@@ -154,13 +190,13 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
       <View className={styles.dialog}>
         <View className={styles.header}>
           <View className={styles.titleRow}>
-            <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中...'}</Text>
-            {!errorMessage && <Text className={styles.percent}>{progressPercent}%</Text>}
+            <Text className={styles.title}>{hasError ? FIXED_ERROR_TITLE : '分析路线中...'}</Text>
+            {!hasError && <Text className={styles.percent}>{progressPercent}%</Text>}
           </View>
-          {errorMessage && <Text className={styles.errorSummary}>{errorMessage}</Text>}
+          {hasError && <Text className={styles.errorSummary}>{FIXED_ERROR_MESSAGE}</Text>}
         </View>
 
-        {!errorMessage && (
+        {!hasError && (
           <>
             <View className={styles.steps}>
               {ANALYSIS_STEPS.map((step, index) => {
@@ -209,7 +245,7 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
         )}
 
         <View className={styles.cancelRow} onClick={handleCancel}>
-          <Text className={styles.cancelText}>{errorMessage ? '关闭' : '取消分析'}</Text>
+          <Text className={styles.cancelText}>{hasError ? '关闭' : '取消分析'}</Text>
         </View>
       </View>
     </View>

@@ -3,7 +3,6 @@ export default defineAppConfig({
     'pages/index/index',
     'pages/examples/index',
     'pages/guide/index',
-    'pages/analyzing/index',
     'pages/report/index',
     'pages/segment/index',
     'pages/file-upload/index'

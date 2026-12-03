@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useRouter } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import {
   canPickLocalOsFileNatively,
@@ -51,11 +51,22 @@ const HISTORY_ITEMS: HistoryRouteItem[] = [
 ]
 
 const IndexPage: React.FC = () => {
+  const router = useRouter()
   const [isImporting, setIsImporting] = useState(false)
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
+  const [externalJobId, setExternalJobId] = useState<string | null>(null)
+  const [importErrorOpen, setImportErrorOpen] = useState(false)
   const setReport = useReportStore((state) => state.setReport)
 
-  const isModalOpen = analyzingRoute !== null
+  const isModalOpen = analyzingRoute !== null || externalJobId !== null || importErrorOpen
+
+  useEffect(() => {
+    const incomingJobId = router.params?.jobId ? decodeURIComponent(router.params.jobId) : ''
+    if (incomingJobId) {
+      setExternalJobId(incomingJobId)
+      setImportErrorOpen(false)
+    }
+  }, [router.params?.jobId])
 
   useEffect(() => {
     try {
@@ -103,12 +114,16 @@ const IndexPage: React.FC = () => {
         fileName: imported.name,
         pointCount: imported.route.points.length
       })
+      setImportErrorOpen(false)
+      setExternalJobId(null)
       setAnalyzingRoute(imported)
     } catch (error) {
       const message = error instanceof Error ? error.message : '路线导入失败'
       console.error('[IndexPage] import failed', { source, error })
-      if (!/cancel/i.test(message)) {
-        Taro.showModal({ title: '无法导入路线', content: message, showCancel: false })
+      if (!/cancel|未选择/i.test(message)) {
+        setAnalyzingRoute(null)
+        setExternalJobId(null)
+        setImportErrorOpen(true)
       }
     } finally {
       setIsImporting(false)
@@ -117,12 +132,16 @@ const IndexPage: React.FC = () => {
 
   const handleCancelAnalysis = useCallback(() => {
     setAnalyzingRoute(null)
+    setExternalJobId(null)
+    setImportErrorOpen(false)
   }, [])
 
   const handleCompleteAnalysis = useCallback(
     async (report: RiskReport) => {
       setReport(report)
       setAnalyzingRoute(null)
+      setExternalJobId(null)
+      setImportErrorOpen(false)
       await Taro.navigateTo({ url: '/pages/report/index' })
     },
     [setReport]
@@ -216,6 +235,8 @@ const IndexPage: React.FC = () => {
       <AnalyzingModal
         visible={isModalOpen}
         importedRoute={analyzingRoute}
+        externalJobId={externalJobId}
+        initialError={importErrorOpen}
         onCancel={handleCancelAnalysis}
         onComplete={handleCompleteAnalysis}
       />
