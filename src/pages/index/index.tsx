@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
-import Taro, { useRouter } from '@tarojs/taro'
+import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import {
   canPickLocalOsFileNatively,
@@ -13,6 +13,31 @@ import type { RiskReport } from '@/types/route'
 import { sampleReport } from '@/data/sampleReport'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
+
+const isIndexTabActive = (): boolean => {
+  try {
+    const pages = Taro.getCurrentPages?.() || []
+    const top = pages[pages.length - 1]
+    const route = String(top?.route || '').replace(/^\//, '')
+    return !route || route === 'pages/index/index'
+  } catch {
+    return true
+  }
+}
+
+const syncTabBarVisibility = (visible: boolean, animation: boolean): void => {
+  if (!isIndexTabActive()) return
+  try {
+    const call = visible
+      ? Taro.showTabBar({ animation, fail: () => {} })
+      : Taro.hideTabBar({ animation, fail: () => {} })
+    if (call && typeof (call as Promise<unknown>).catch === 'function') {
+      ;(call as Promise<unknown>).catch(() => {})
+    }
+  } catch {
+    // H5 或非 TabBar 环境忽略
+  }
+}
 
 interface HistoryRouteItem {
   id: string
@@ -69,23 +94,15 @@ const IndexPage: React.FC = () => {
   }, [router.params?.jobId])
 
   useEffect(() => {
-    try {
-      if (isModalOpen) {
-        Taro.hideTabBar({ animation: true })
-      } else {
-        Taro.showTabBar({ animation: true })
-      }
-    } catch {
-      // H5 或非 TabBar 环境忽略
-    }
+    syncTabBarVisibility(!isModalOpen, true)
     return () => {
-      try {
-        Taro.showTabBar({ animation: false })
-      } catch {
-        // ignore
-      }
+      syncTabBarVisibility(true, false)
     }
   }, [isModalOpen])
+
+  useDidShow(() => {
+    syncTabBarVisibility(!isModalOpen, false)
+  })
 
   const handleImport = async (source: 'wechat' | 'file') => {
     if (isImporting || isModalOpen) return
