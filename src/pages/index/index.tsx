@@ -205,8 +205,7 @@ const IndexPage: React.FC = () => {
               onClick={() => handleImport('wechat')}
             >
               <View className={styles.uploadBtnCopy}>
-                <Text className={styles.uploadBtnTitlePrimary}>从微信上传</Text>
-                <Text className={styles.uploadBtnDescPrimary}>从微信聊天记录选取轨迹文件</Text>
+                <Text className={styles.uploadBtnTitlePrimary}>从微信聊天记录上传</Text>
               </View>
               <Text className={styles.uploadBtnArrowPrimary}>›</Text>
             </View>
@@ -216,8 +215,7 @@ const IndexPage: React.FC = () => {
               onClick={() => handleImport('file')}
             >
               <View className={styles.uploadBtnCopy}>
-                <Text className={styles.uploadBtnTitleSecondary}>从文件上传</Text>
-                <Text className={styles.uploadBtnDescSecondary}>从手机本地文件选取轨迹文件</Text>
+                <Text className={styles.uploadBtnTitleSecondary}>从手机上传</Text>
               </View>
               <Text className={styles.uploadBtnArrowSecondary}>›</Text>
             </View>
