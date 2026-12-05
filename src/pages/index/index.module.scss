@@ -18,7 +18,7 @@
 }
 
 .hero {
-  margin-bottom: $space-md;
+  margin-bottom: calc(#{$space-lg} + #{$space-md});
 }
 
 .title {
