@@ -15,7 +15,11 @@ from .geo_layers import (
     enrich_with_osm_traces,
     load_web_evidence,
 )
-from .gpx_parser import parse_and_analyze_gpx, parse_and_analyze_route_content
+from .gpx_parser import (
+    parse_and_analyze_compact_route,
+    parse_and_analyze_gpx,
+    parse_and_analyze_route_content,
+)
 from .l1_extractor import extract_l1_evidence_with_flash
 from .llm_gate import (
     compute_route_fingerprint,
@@ -927,6 +931,7 @@ def run_open_geo_pipeline(
     content: Optional[str] = None,
     file_name: str = "route.gpx",
     file_path: Optional[str] = None,
+    compact_route: Optional[Dict[str, Any]] = None,
     cache_dir: Optional[str] = None,
     web_evidence_dir: Optional[str] = None,
     cfg: EngineConfig = CANDIDATE_CONFIG,
@@ -946,12 +951,14 @@ def run_open_geo_pipeline(
         if event_callback:
             event_callback(kind, title, data)
 
-    if file_path:
+    if compact_route is not None:
+        track = parse_and_analyze_compact_route(compact_route, cfg)
+    elif file_path:
         track = parse_and_analyze_gpx(file_path, cfg)
     elif content is not None:
         track = parse_and_analyze_route_content(content, file_name, cfg)
     else:
-        raise ValueError("Either content or file_path must be provided")
+        raise ValueError("Either compact_route, content, or file_path must be provided")
 
     emit("geometry", "GPX 溯源体检与 50m 前向断崖扫描完成", {
         "file_name": track["file_name"],

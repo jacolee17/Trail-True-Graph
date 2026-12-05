@@ -1,5 +1,6 @@
 import Taro from '@tarojs/taro'
-import type { RiskReport } from '@/types/route'
+import type { CompactRoutePayload, RiskReport } from '@/types/route'
+import { prepareGzipJsonUpload } from '@/utils/gzipUpload'
 
 const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -73,9 +74,61 @@ export const pollOpenGeoJob = async (
   throw new Error('Open-Geo v7 路线分析超时，请稍后重试')
 }
 
-export const analyzeRouteWithOpenGeo = async (
-  fileName: string,
-  content: string,
+const postAnalyzePayload = async (baseUrl: string, body: Record<string, unknown>) => {
+  const prepared = prepareGzipJsonUpload(body)
+  if (prepared.compressed) {
+    try {
+      console.info('[OpenGeoApi] uploading gzipped payload', {
+        rawBytes: prepared.rawByteLength,
+        wireBytes: prepared.wireByteLength
+      })
+      const gzRes = await Taro.request({
+        url: `${baseUrl}/api/analyze`,
+        method: 'POST',
+        timeout: REQUEST_TIMEOUT_MS,
+        header: {
+          'Content-Type': 'application/json',
+          'Content-Encoding': 'gzip'
+        },
+        data: prepared.data
+      })
+      const errCode = String(gzRes.data?.error?.code || '')
+      const shouldFallbackPlain =
+        gzRes.statusCode === 415 ||
+        gzRes.statusCode === 501 ||
+        (gzRes.statusCode === 400 && (errCode === 'INVALID_GZIP' || errCode === 'INVALID_JSON'))
+      if (!shouldFallbackPlain) {
+        return gzRes
+      }
+      console.warn('[OpenGeoApi] gzip upload rejected by gateway/server, retrying plain JSON', {
+        statusCode: gzRes.statusCode,
+        errCode
+      })
+    } catch (gzError) {
+      const errMsg =
+        typeof gzError === 'object' && gzError !== null && 'errMsg' in gzError
+          ? String((gzError as { errMsg?: string }).errMsg || '')
+          : gzError instanceof Error
+            ? gzError.message
+            : ''
+      if (errMsg.toLowerCase().includes('timeout')) {
+        throw gzError
+      }
+      console.warn('[OpenGeoApi] gzip upload transport failed, retrying plain JSON', { gzError })
+    }
+  }
+
+  return Taro.request({
+    url: `${baseUrl}/api/analyze`,
+    method: 'POST',
+    header: { 'Content-Type': 'application/json' },
+    timeout: REQUEST_TIMEOUT_MS,
+    data: body
+  })
+}
+
+const submitAndPollOpenGeo = async (
+  body: Record<string, unknown>,
   onProgress?: (percent: number, message: string) => void
 ): Promise<RiskReport> => {
   const baseUrl = getOpenGeoApiBase()
@@ -83,17 +136,7 @@ export const analyzeRouteWithOpenGeo = async (
     throw new Error('未配置 Open-Geo 后端地址')
   }
 
-  const startRes = await Taro.request({
-    url: `${baseUrl}/api/analyze`,
-    method: 'POST',
-    header: { 'Content-Type': 'application/json' },
-    timeout: REQUEST_TIMEOUT_MS,
-    data: {
-      file_name: fileName,
-      content,
-      model: 'open-geo-v7'
-    }
-  })
+  const startRes = await postAnalyzePayload(baseUrl, body)
 
   if (startRes.statusCode < 200 || startRes.statusCode >= 300) {
     throw new Error(startRes.data?.error?.message || '提交 Open-Geo v7 分析任务失败')
@@ -106,3 +149,30 @@ export const analyzeRouteWithOpenGeo = async (
 
   return pollOpenGeoJob(jobId, onProgress)
 }
+
+export const analyzeCompactRouteWithOpenGeo = async (
+  compactRoute: CompactRoutePayload,
+  onProgress?: (percent: number, message: string) => void
+): Promise<RiskReport> =>
+  submitAndPollOpenGeo(
+    {
+      file_name: compactRoute.file_name,
+      compact_route: compactRoute,
+      model: 'open-geo-v7'
+    },
+    onProgress
+  )
+
+export const analyzeRouteWithOpenGeo = async (
+  fileName: string,
+  content: string,
+  onProgress?: (percent: number, message: string) => void
+): Promise<RiskReport> =>
+  submitAndPollOpenGeo(
+    {
+      file_name: fileName,
+      content,
+      model: 'open-geo-v7'
+    },
+    onProgress
+  )

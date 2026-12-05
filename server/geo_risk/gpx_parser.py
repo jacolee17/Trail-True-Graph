@@ -337,6 +337,8 @@ def _analyze_parsed_route(
     wpts: List[Dict[str, Any]],
     raw_pts: List[Dict[str, Any]],
     cfg: EngineConfig,
+    precomputed_time_audit: Optional[Dict[str, Any]] = None,
+    raw_point_count_override: Optional[int] = None,
 ) -> Dict[str, Any]:
     if len(raw_pts) < 2:
         raise ValueError(f"Route has fewer than 2 trackpoints: {file_name}")
@@ -450,6 +452,36 @@ def _analyze_parsed_route(
             speeds_kmh.sort()
             time_audit["speed_p95_kmh"] = round(_quantile(speeds_kmh, 0.95), 2)
         time_audit["high_speed_segments_gt25kmh"] = high_speed_cnt
+    elif isinstance(precomputed_time_audit, dict):
+        # Reuse validated client-side streaming provenance summary when per-point tags were stripped
+        pre_has_ts = bool(precomputed_time_audit.get("has_trackpoint_timestamps"))
+        time_audit["has_trackpoint_timestamps"] = pre_has_ts
+        ts_ratio = precomputed_time_audit.get("timestamp_ratio")
+        if isinstance(ts_ratio, (int, float)) and 0.0 <= float(ts_ratio) <= 1.0:
+            time_audit["timestamp_ratio"] = round(float(ts_ratio), 4)
+        for str_key in ("metadata_time", "start_time_utc", "end_time_utc"):
+            val = precomputed_time_audit.get(str_key)
+            if isinstance(val, str) and val.strip():
+                time_audit[str_key] = val.strip()[:64]
+        for num_key in ("elapsed_hours", "moving_hours", "speed_p95_kmh"):
+            val = precomputed_time_audit.get(num_key)
+            if isinstance(val, (int, float)) and math.isfinite(float(val)) and float(val) >= 0:
+                time_audit[num_key] = round(float(val), 2)
+        days_val = precomputed_time_audit.get("days_spanned")
+        if isinstance(days_val, int) and 1 <= days_val <= 365:
+            time_audit["days_spanned"] = days_val
+        hs_val = precomputed_time_audit.get("high_speed_segments_gt25kmh")
+        if isinstance(hs_val, int) and hs_val >= 0:
+            time_audit["high_speed_segments_gt25kmh"] = hs_val
+        if precomputed_time_audit.get("has_hr"):
+            time_audit["has_hr"] = True
+            for hr_key in ("hr_avg", "hr_max"):
+                hv = precomputed_time_audit.get(hr_key)
+                if isinstance(hv, (int, float)) and 20.0 <= float(hv) <= 260.0:
+                    time_audit[hr_key] = round(float(hv), 1)
+        time_audit["source_classification"] = (
+            "real_recorded_activity" if pre_has_ts else "planned_or_stripped_route"
+        )
 
     # Equal-distance resampling at resample_step_m (25m)
     step = cfg.resample_step_m
@@ -652,7 +684,7 @@ def _analyze_parsed_route(
         "creator": creator,
         "provenance": {
             **time_audit,
-            "raw_point_count": len(raw_pts),
+            "raw_point_count": raw_point_count_override if (raw_point_count_override and raw_point_count_override >= len(raw_pts)) else len(raw_pts),
             "cleaned_point_count": len(pts),
             "valid_ele_ratio": round(valid_ele_count / len(pts), 4),
             "median_point_spacing_m": round(median_step, 2),
@@ -706,6 +738,131 @@ def _analyze_parsed_route(
             "abs_grades": abs_grades,
         },
     }
+
+
+MAX_COMPACT_ROUTE_POINTS = 200_000
+
+
+def _validate_compact_route(compact_route: Dict[str, Any]) -> Tuple[str, str, str, Optional[str], str, List[Dict[str, Any]], List[Dict[str, Any]], Optional[Dict[str, Any]], Optional[int]]:
+    if not isinstance(compact_route, dict):
+        raise ValueError("compact_route 必须为 JSON 对象")
+    schema = str(compact_route.get("schema") or "")
+    if schema != "compact-route/1.0":
+        raise ValueError("不支持的 compact_route 协议版本")
+    raw_pts_in = compact_route.get("pts")
+    if not isinstance(raw_pts_in, list) or len(raw_pts_in) < 2:
+        raise ValueError("compact_route 有效轨迹点少于 2 个")
+    if len(raw_pts_in) > MAX_COMPACT_ROUTE_POINTS:
+        raise ValueError(f"compact_route 轨迹点超过上限 ({MAX_COMPACT_ROUTE_POINTS})")
+
+    raw_pts: List[Dict[str, Any]] = []
+    for item in raw_pts_in:
+        if not isinstance(item, (list, tuple)) or len(item) < 2:
+            continue
+        try:
+            lat = float(item[0])
+            lon = float(item[1])
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(lat) and math.isfinite(lon) and -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+            continue
+        ele: Optional[float] = None
+        if len(item) >= 3 and item[2] is not None:
+            try:
+                ev = float(item[2])
+                if math.isfinite(ev):
+                    ele = ev
+            except (TypeError, ValueError):
+                pass
+        raw_pts.append({"lat": lat, "lon": lon, "ele": ele, "time": None, "hr": None})
+
+    if len(raw_pts) < 2:
+        raise ValueError("compact_route 有效轨迹点少于 2 个")
+
+    wpts: List[Dict[str, Any]] = []
+    for w in compact_route.get("wpts") or []:
+        if not isinstance(w, (list, tuple)) or len(w) < 2:
+            continue
+        try:
+            wlat = float(w[0])
+            wlon = float(w[1])
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(wlat) and math.isfinite(wlon) and -90.0 <= wlat <= 90.0 and -180.0 <= wlon <= 180.0):
+            continue
+        wele: Optional[float] = None
+        if len(w) >= 3 and w[2] is not None:
+            try:
+                wev = float(w[2])
+                if math.isfinite(wev):
+                    wele = wev
+            except (TypeError, ValueError):
+                pass
+        wname = str(w[3]).strip()[:120] if len(w) >= 4 and w[3] is not None else ""
+        wpts.append({"lat": wlat, "lon": wlon, "ele": wele, "name": wname})
+
+    file_name = os.path.basename(str(compact_route.get("file_name") or "route.gpx").strip()) or "route.gpx"
+    track_name = str(compact_route.get("track_name") or os.path.splitext(file_name)[0]).strip()[:160]
+    track_type = "kml" if str(compact_route.get("track_type") or "").lower() == "kml" else "gpx"
+    creator = str(compact_route.get("creator") or "").strip()[:120]
+    meta_time_raw = compact_route.get("metadata_time")
+    metadata_time = str(meta_time_raw).strip()[:64] if isinstance(meta_time_raw, str) and meta_time_raw.strip() else None
+    prov = compact_route.get("provenance") if isinstance(compact_route.get("provenance"), dict) else None
+    raw_override = None
+    if prov and isinstance(prov.get("raw_point_count"), int) and prov["raw_point_count"] >= len(raw_pts):
+        raw_override = prov["raw_point_count"]
+    return file_name, creator, track_name, metadata_time, track_type, wpts, raw_pts, prov, raw_override
+
+
+def parse_and_analyze_compact_route(
+    compact_route: Dict[str, Any], cfg: EngineConfig
+) -> Dict[str, Any]:
+    """Analyze a client-cleaned lossless compact_route/1.0 payload directly without XML overhead."""
+    file_name, creator, track_name, metadata_time, track_type, wpts, raw_pts, prov, raw_override = (
+        _validate_compact_route(compact_route)
+    )
+    return _analyze_parsed_route(
+        file_path="",
+        file_name=file_name,
+        creator=creator,
+        metadata_time=metadata_time,
+        track_name=track_name,
+        track_type=track_type,
+        wpts=wpts,
+        raw_pts=raw_pts,
+        cfg=cfg,
+        precomputed_time_audit=prov,
+        raw_point_count_override=raw_override,
+    )
+
+
+def compact_route_to_gpx(compact_route: Dict[str, Any]) -> str:
+    """Serialize a validated compact_route/1.0 payload back into lossless minimal GPX XML."""
+    file_name, creator, track_name, metadata_time, _track_type, wpts, raw_pts, _prov, _raw_override = (
+        _validate_compact_route(compact_route)
+    )
+
+    def _xml_esc(val: str) -> str:
+        return (
+            val.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace('"', "&quot;")
+        )
+
+    parts = [f'<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="{_xml_esc(creator)}">']
+    if metadata_time:
+        parts.append(f"<metadata><time>{_xml_esc(metadata_time)}</time></metadata>")
+    for w in wpts:
+        ele_s = f"<ele>{w['ele']!r}</ele>" if w.get("ele") is not None else ""
+        nm_s = f"<name>{_xml_esc(w['name'])}</name>" if w.get("name") else ""
+        parts.append(f'<wpt lat="{w["lat"]!r}" lon="{w["lon"]!r}">{ele_s}{nm_s}</wpt>')
+    parts.append(f"<trk><name>{_xml_esc(track_name or file_name)}</name><trkseg>")
+    for pt in raw_pts:
+        ele_s = f"<ele>{pt['ele']!r}</ele>" if pt.get("ele") is not None else ""
+        parts.append(f'<trkpt lat="{pt["lat"]!r}" lon="{pt["lon"]!r}">{ele_s}</trkpt>')
+    parts.append("</trkseg></trk></gpx>")
+    return "".join(parts)
 
 
 def parse_and_analyze_route_content(

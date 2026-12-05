@@ -16,6 +16,7 @@
 | [`flash-v41-verification.md`](./flash-v41-verification.md) | DeepSeek V4.1 Flash 验证报告 |
 | [`method-integrity-verification.md`](./method-integrity-verification.md) | 方法完整性校验报告 |
 | [`report-detail-script-vs-llm-architecture.md`](./report-detail-script-vs-llm-architecture.md) | 报告详情页「固定脚本 + 按需轻量模型」低成本混合架构方案 |
+| [`miniapp-large-track-upload-and-cleaning.md`](./miniapp-large-track-upload-and-cleaning.md) | 小程序超大轨迹上传上限调查与零精度损失端侧流式清洗方案 |
 
 ## 新增材料命名建议
 

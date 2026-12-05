@@ -2,8 +2,13 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import type { ImportedRouteFile } from '@/services/routeImport'
-import { clearPendingImportedRoute, getPendingRawRouteContent } from '@/services/routeImport'
 import {
+  clearPendingImportedRoute,
+  getPendingCompactRoute,
+  getPendingRawRouteContent
+} from '@/services/routeImport'
+import {
+  analyzeCompactRouteWithOpenGeo,
   analyzeRouteWithOpenGeo,
   isOpenGeoBackendAvailable,
   pollOpenGeoJob
@@ -103,21 +108,21 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
           throw new Error('路线轨迹点为空')
         }
 
+        const compactRoute = importedRoute.compactRoute || getPendingCompactRoute()
         const rawContent = getPendingRawRouteContent()
-        if (rawContent && isOpenGeoBackendAvailable()) {
+        if ((compactRoute || rawContent) && isOpenGeoBackendAvailable()) {
           try {
-            const report = await analyzeRouteWithOpenGeo(
-              importedRoute.name,
-              rawContent,
-              (percent) => {
-                if (cancelledRef.current) return
-                const clamped = Math.max(
-                  ANALYSIS_STEPS[0].percent,
-                  Math.min(99, Math.round(percent))
-                )
-                advanceTo(mapPercentToStep(clamped), clamped)
-              }
-            )
+            const onBackendProgress = (percent: number) => {
+              if (cancelledRef.current) return
+              const clamped = Math.max(
+                ANALYSIS_STEPS[0].percent,
+                Math.min(99, Math.round(percent))
+              )
+              advanceTo(mapPercentToStep(clamped), clamped)
+            }
+            const report = compactRoute
+              ? await analyzeCompactRouteWithOpenGeo(compactRoute, onBackendProgress)
+              : await analyzeRouteWithOpenGeo(importedRoute.name, rawContent, onBackendProgress)
             if (cancelledRef.current) return
             advanceTo(4, 100)
             Taro.removeStorageSync('pendingRoute')

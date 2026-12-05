@@ -135,6 +135,39 @@ export interface RiskReport {
   generatedAt: number
 }
 
+export interface CompactRouteProvenance {
+  raw_point_count: number
+  cleaned_point_count: number
+  duplicate_points_removed: number
+  has_trackpoint_timestamps: boolean
+  timestamp_ratio: number
+  metadata_time?: string | null
+  start_time_utc?: string | null
+  end_time_utc?: string | null
+  elapsed_hours?: number | null
+  moving_hours?: number | null
+  days_spanned?: number | null
+  speed_p95_kmh?: number | null
+  high_speed_segments_gt25kmh: number
+  has_hr: boolean
+  hr_avg?: number | null
+  hr_max?: number | null
+  source_classification: 'real_recorded_activity' | 'planned_or_stripped_route'
+}
+
+export interface CompactRoutePayload {
+  schema: 'compact-route/1.0'
+  file_name: string
+  track_name: string
+  track_type: 'gpx' | 'kml'
+  creator: string
+  metadata_time?: string | null
+  original_size_bytes?: number
+  provenance: CompactRouteProvenance
+  wpts: Array<[number, number, number | null, string]>
+  pts: Array<[number, number, number | null]>
+}
+
 export interface ParsedRoute {
   name: string
   points: RoutePoint[]

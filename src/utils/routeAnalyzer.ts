@@ -82,9 +82,22 @@ export const analyzeRoute = (route: ParsedRoute): RouteAnalysis => {
 
   const totalKm = cumulativeDistanceM / 1000
   const segmentCount = Math.max(1, Math.ceil(totalKm / 5))
-  const fixedDistanceSegments = Array.from({ length: segmentCount }, (_, index) =>
-    analyzeSegment(points, index * 5, Math.min((index + 1) * 5, totalKm))
-  )
+  const fixedDistanceSegments: SegmentMetrics[] = []
+  let cursor = 0
+  for (let index = 0; index < segmentCount; index += 1) {
+    const startKm = index * 5
+    const endKm = Math.min((index + 1) * 5, totalKm)
+    const startM = startKm * 1000
+    const endM = endKm * 1000
+    while (cursor < points.length && points[cursor].cumulativeDistanceM < startM) {
+      cursor += 1
+    }
+    let endCursor = cursor
+    while (endCursor < points.length && points[endCursor].cumulativeDistanceM <= endM) {
+      endCursor += 1
+    }
+    fixedDistanceSegments.push(analyzeSegmentSlice(points, cursor, endCursor, startKm, endKm))
+  }
 
   const result: RouteAnalysis = {
     points,
@@ -103,12 +116,13 @@ export const analyzeRoute = (route: ParsedRoute): RouteAnalysis => {
   return result
 }
 
-const analyzeSegment = (points: RoutePoint[], startKm: number, endKm: number): SegmentMetrics => {
-  const startM = startKm * 1000
-  const endM = endKm * 1000
-  const segmentPoints = points.filter(
-    (point) => point.cumulativeDistanceM >= startM && point.cumulativeDistanceM <= endM
-  )
+const analyzeSegmentSlice = (
+  points: RoutePoint[],
+  startIdx: number,
+  endIdx: number,
+  startKm: number,
+  endKm: number
+): SegmentMetrics => {
   let ascentM = 0
   let descentM = 0
   let maxSlopePercent = 0
@@ -118,12 +132,12 @@ const analyzeSegment = (points: RoutePoint[], startKm: number, endKm: number): S
   let continuousDescentM = 0
   let hasElevation = false
 
-  segmentPoints.forEach((point, index) => {
-    if (index === 0) return
-    const previous = segmentPoints[index - 1]
+  for (let i = startIdx + 1; i < endIdx; i += 1) {
+    const previous = points[i - 1]
+    const point = points[i]
     const distanceM = point.cumulativeDistanceM - previous.cumulativeDistanceM
     const delta = filteredElevationDelta(previous, point)
-    if (delta === undefined) return
+    if (delta === undefined) continue
     hasElevation = true
     if (delta > 0) {
       ascentM += delta
@@ -139,7 +153,7 @@ const analyzeSegment = (points: RoutePoint[], startKm: number, endKm: number): S
     if (distanceM >= MIN_SLOPE_DISTANCE_M) {
       maxSlopePercent = Math.max(maxSlopePercent, Math.abs((delta / distanceM) * 100))
     }
-  })
+  }
 
   return {
     startKm,

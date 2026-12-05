@@ -112,6 +112,142 @@
       line-height: 1;
       white-space: nowrap;
     }
+    .mp-tabbar {
+      height: 54px;
+      background: #ffffff;
+      border-top: 1px solid #dfe5e1;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+    }
+    .mp-tabbar.hidden-bar { display: none; }
+    .mp-tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 500;
+      color: #7f8b85;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    .mp-tab-item.active {
+      color: #28483d;
+      font-weight: 600;
+    }
+    .mp-scroll.has-tabbar {
+      height: 666px;
+    }
+    .upload-page {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 21px;
+      background: #f3f5f1;
+      box-sizing: border-box;
+    }
+    .hero-block {
+      position: relative;
+      margin-bottom: 21px;
+    }
+    .hero-mark {
+      width: 82px;
+      height: 82px;
+      position: absolute;
+      top: -8px;
+      right: -4px;
+      opacity: 0.08;
+      transform: rotate(-6deg);
+      pointer-events: none;
+    }
+    .history-card {
+      width: 204px;
+      margin-right: 13px;
+      padding: 13px;
+      border: 1px solid #dfe5e1;
+      border-radius: 16px;
+      background: #ffffff;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
+      flex-shrink: 0;
+      box-sizing: border-box;
+      text-align: left;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .history-card:last-child { margin-right: 0; }
+    .history-card:active { opacity: 0.85; }
+    .endpoint-flag {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1.5px solid #dfe5e1;
+      box-shadow: 0 2px 6px rgba(29, 41, 36, 0.18);
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      pointer-events: none;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes modalDialogPop {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes modalSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 21px;
+      box-sizing: border-box;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(29, 41, 36, 0.42);
+      animation: modalFadeIn 0.22s ease forwards;
+    }
+    .modal-dialog {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      padding: 21px;
+      border: 1px solid #dfe5e1;
+      border-radius: 20px;
+      background: #ffffff;
+      box-shadow: 0 16px 44px rgba(29, 41, 36, 0.24);
+      box-sizing: border-box;
+      animation: modalDialogPop 0.26s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    }
+    .modal-spinner {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 16px;
+      border: 2px solid rgba(40, 72, 61, 0.16);
+      border-top-color: #28483d;
+      border-radius: 50%;
+      box-sizing: border-box;
+      animation: modalSpin 0.85s linear infinite;
+    }
 
     .sheet-layer {
       position: absolute;
@@ -137,15 +273,16 @@
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
   <div class="max-w-6xl mx-auto px-4 py-5 flex flex-col lg:flex-row items-start justify-center gap-6">
-    <!-- Left panel: Track Switcher (Test Harness Outside Phone Shell) -->
+    <!-- Left panel: Track & Screen Switcher (Test Harness Outside Phone Shell) -->
     <div class="w-full lg:w-80 shrink-0 space-y-3 text-xs">
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
         <div>
-          <div class="font-semibold text-sm text-[var(--foreground)]">实测轨迹切换</div>
+          <div class="font-semibold text-sm text-[var(--foreground)]">页面与实测轨迹切换</div>
           <div class="text-[var(--muted-foreground)] mt-1 leading-relaxed">
-            基于 Open-Geo v7 开源地信引擎实测生成，严格按既有黄金分割 UI/UX 渲染。
+            基于 Open-Geo v7 开源地信引擎实测生成，严格按最新黄金分割 UI/UX（首页 + 分析弹窗 + 报告页）渲染。
           </div>
         </div>
+        <div id="screen-switcher" class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--secondary)]"></div>
         <div id="track-selector" class="space-y-2"></div>
       </div>
 
@@ -156,14 +293,33 @@
     <div class="w-full flex justify-center">
       <div class="mp-shell">
         <div class="mp-nav">
-          <span class="t-md text-[#1d2924] w-12 leading-none">‹</span>
-          <span class="t-sm font-semibold text-[#1d2924]">Trail Intelligence</span>
+          <button id="nav-back-btn" type="button" class="t-md text-[#1d2924] w-12 text-left leading-none bg-transparent border-0 p-0 cursor-pointer" title="返回首页">‹</button>
+          <span id="nav-title" class="t-sm font-semibold text-[#1d2924]">Trail Intelligence</span>
           <button id="open-sheet-btn" type="button" class="mp-capsule" title="查看轨迹溯源与公开参考">
             <span>•••</span><span class="opacity-30">|</span><span>◎</span>
           </button>
         </div>
 
         <div id="mp-body" class="mp-scroll no-scrollbar"></div>
+
+        <div id="mp-tabbar" class="mp-tabbar">
+          <button type="button" data-tab="eval" class="mp-tab-item active bg-transparent border-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
+              <path d="M3 18 9 7l5 7 3-4 4 8H3Z"/>
+            </svg>
+            <span>评估</span>
+          </button>
+          <button type="button" data-tab="map" class="mp-tab-item bg-transparent border-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 2px;">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+              <line x1="9" y1="3" x2="9" y2="18"/>
+              <line x1="15" y1="6" x2="15" y2="21"/>
+            </svg>
+            <span>实时地图</span>
+          </button>
+        </div>
+
+        <div id="analyzing-modal" class="modal-overlay"></div>
 
         <div id="sheet-layer" class="sheet-layer">
           <div id="sheet-scrim" class="absolute inset-0 bg-[#1d2924]/25"></div>
@@ -190,14 +346,32 @@
     const TONE_BG_ACTIVE = { safe: 'rgba(77,125,102,0.17)', caution: 'rgba(181,139,60,0.19)', uncertain: 'rgba(188,108,77,0.20)', critical: 'rgba(166,75,66,0.22)', unknown: 'rgba(109,114,110,0.16)' };
     const DOT_COLOR = { direct: '#4d7d66', partial: '#b58b3c', indirect: '#6d726e', negative: '#a64b42' };
 
+    const ANALYSIS_STEPS = [
+      { label: '解析路线与海拔', percent: 16 },
+      { label: '计算坡度与累计升降', percent: 32 },
+      { label: '按通行风险切段', percent: 56 },
+      { label: '匹配路线证据', percent: 82 },
+      { label: '生成风险结论', percent: 100 }
+    ];
+
     const state = {
+      screen: 'home',
+      modalOpen: false,
+      modalStep: 0,
+      modalPercent: 16,
       trackIndex: 0,
       selectedId: null,
       savedScrollLeft: null
     };
+    const HISTORY_DATES = ['06/10', '05/24', '05/12'];
     let cleanupDragListeners = null;
+    let modalTimers = [];
 
     const mpBody = document.getElementById('mp-body');
+    const mpTabbar = document.getElementById('mp-tabbar');
+    const navBackBtn = document.getElementById('nav-back-btn');
+    const screenSwitcherEl = document.getElementById('screen-switcher');
+    const analyzingModalEl = document.getElementById('analyzing-modal');
     const sheetLayer = document.getElementById('sheet-layer');
     const sheetPanel = document.getElementById('sheet-panel');
     const sheetRecords = document.getElementById('sheet-records');
@@ -218,8 +392,7 @@
 
     function pickDefaultSegmentId() {
       const segs = activeSegments();
-      const sorted = [...segs].sort((a, b) => (b.priority - a.priority) || ((b.hazardScore || 0) - (a.hazardScore || 0)));
-      return sorted[0]?.id || segs[0]?.id;
+      return segs[0]?.id || null;
     }
 
     function escapeHtml(str) {
@@ -234,10 +407,160 @@
       return '记录';
     }
 
+    function clearModalTimers() {
+      modalTimers.forEach(id => clearTimeout(id));
+      modalTimers = [];
+    }
+
+    function renderAnalyzingModal() {
+      if (!state.modalOpen) {
+        analyzingModalEl.classList.remove('open');
+        analyzingModalEl.innerHTML = '';
+        return;
+      }
+      analyzingModalEl.classList.add('open');
+      const stepsHtml = ANALYSIS_STEPS.map((step, idx) => {
+        const isDone = idx < state.modalStep || (idx === state.modalStep && state.modalPercent >= 100);
+        const isActive = idx === state.modalStep && state.modalPercent < 100;
+        const slotHtml = isDone
+          ? '<span class="t-sm font-bold text-[#4d7d66] leading-none">✓</span>'
+          : isActive
+            ? '<span class="modal-spinner"></span>'
+            : `<span class="t-sm font-medium text-[#7f8b85] leading-none">${idx + 1}</span>`;
+        const textColor = isDone
+          ? 'color:#4d7d66;font-weight:500;'
+          : isActive
+            ? 'color:#1d2924;font-weight:500;'
+            : 'color:#7f8b85;';
+        const borderCls = idx < ANALYSIS_STEPS.length - 1 ? 'border-b border-[#edf1ee]' : '';
+        const padTop = idx === 0 ? '0' : '13px';
+        return `
+          <div class="flex items-center ${borderCls}" style="padding: ${padTop} 0 13px;">
+            <div class="shrink-0 flex items-center justify-center" style="width: 21px; height: 21px; margin-right: 13px;">
+              ${slotHtml}
+            </div>
+            <div class="min-w-0 flex-1 t-sm truncate" style="line-height: 1.5; ${textColor}">${step.label}</div>
+          </div>
+        `;
+      }).join('');
+
+      analyzingModalEl.innerHTML = `
+        <div class="modal-scrim"></div>
+        <div class="modal-dialog">
+          <div style="margin-bottom: 21px;">
+            <div class="flex items-baseline justify-start">
+              <span class="t-md font-semibold text-[#1d2924]" style="line-height: 1.3;">分析路线中...</span>
+              <span class="t-md font-semibold text-[#28483d] shrink-0" style="margin-left: 8px; line-height: 1.3; font-variant-numeric: tabular-nums;">${state.modalPercent}%</span>
+            </div>
+          </div>
+          <div class="border-b border-[#edf1ee]">
+            ${stepsHtml}
+          </div>
+          <div style="padding-top: 13px;">
+            <div class="t-sm text-[#7f8b85] text-left" style="line-height: 1.5;">* 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。</div>
+            <div class="t-sm text-[#7f8b85] text-left" style="margin-top: 8px; line-height: 1.5;">* 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。</div>
+          </div>
+          <div style="margin-top: 21px; padding-top: 8px; text-align: center;">
+            <button id="modal-cancel-btn" type="button" class="t-sm font-medium text-[#52615a] bg-transparent border-0 p-0 cursor-pointer active:opacity-60" style="line-height: 1.5;">取消分析</button>
+          </div>
+        </div>
+      `;
+      const cancelBtn = document.getElementById('modal-cancel-btn');
+      if (cancelBtn) cancelBtn.addEventListener('click', cancelAnalyzingModal);
+    }
+
+    function cancelAnalyzingModal() {
+      clearModalTimers();
+      state.modalOpen = false;
+      renderAnalyzingModal();
+      renderSidebar();
+    }
+
+    function startAnalyzingModal(targetIdx, autoFinish = true) {
+      clearModalTimers();
+      state.screen = 'home';
+      state.trackIndex = targetIdx;
+      state.modalOpen = true;
+      state.modalStep = 0;
+      state.modalPercent = ANALYSIS_STEPS[0].percent;
+      render(false);
+      renderAnalyzingModal();
+      renderSidebar();
+
+      if (!autoFinish) {
+        // Freeze smoothly at mid-progress (step 2 active, steps 0-1 completed in green) so reviewer can inspect modal states
+        state.modalStep = 2;
+        state.modalPercent = 56;
+        renderAnalyzingModal();
+        return;
+      }
+
+      const schedule = [
+        { delay: 420, step: 1, pct: 32 },
+        { delay: 860, step: 2, pct: 56 },
+        { delay: 1340, step: 3, pct: 82 },
+        { delay: 1840, step: 4, pct: 96 },
+        { delay: 2240, step: 4, pct: 100 }
+      ];
+      schedule.forEach(item => {
+        modalTimers.push(setTimeout(() => {
+          if (!state.modalOpen) return;
+          state.modalStep = item.step;
+          state.modalPercent = item.pct;
+          renderAnalyzingModal();
+        }, item.delay));
+      });
+      modalTimers.push(setTimeout(() => {
+        if (!state.modalOpen) return;
+        state.modalOpen = false;
+        renderAnalyzingModal();
+        openTrackReport(targetIdx);
+      }, 2680));
+    }
+
+    function openTrackReport(idx) {
+      clearModalTimers();
+      state.modalOpen = false;
+      renderAnalyzingModal();
+      state.trackIndex = idx;
+      state.selectedId = pickDefaultSegmentId();
+      state.savedScrollLeft = null;
+      state.screen = 'report';
+      render(false);
+    }
+
     function renderSidebar() {
+      const activeTab = state.modalOpen ? 'modal' : state.screen;
+      screenSwitcherEl.innerHTML = [
+        { id: 'home', label: '首页' },
+        { id: 'modal', label: '分析弹窗' },
+        { id: 'report', label: '报告页' }
+      ].map(tab => {
+        const active = activeTab === tab.id;
+        const cls = active
+          ? 'bg-[#28483d] text-white font-semibold shadow-sm'
+          : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        return `<button type="button" data-screen="${tab.id}" class="py-1.5 px-1.5 rounded-md text-center transition cursor-pointer ${cls}">${tab.label}</button>`;
+      }).join('');
+
+      screenSwitcherEl.querySelectorAll('[data-screen]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.screen;
+          if (target === 'modal') {
+            startAnalyzingModal(state.trackIndex, false);
+          } else {
+            clearModalTimers();
+            state.modalOpen = false;
+            renderAnalyzingModal();
+            state.screen = target;
+            render(false);
+          }
+        });
+      });
+
       trackSelectorEl.innerHTML = BUNDLE.tracks.map((item, idx) => {
         const rep = item.miniapp_report;
-        const active = idx === state.trackIndex;
+        const active = idx === state.trackIndex && state.screen === 'report';
         const borderCls = active ? 'border-[#28483d] bg-[var(--accent)]/40 ring-1 ring-[#28483d]' : 'border-[var(--border)] hover:bg-[var(--accent)]/20';
         return `
           <button type="button" data-track-idx="${idx}" class="w-full text-left rounded-lg border p-2.5 transition cursor-pointer ${borderCls}">
@@ -257,12 +580,7 @@
       }).join('');
 
       trackSelectorEl.querySelectorAll('[data-track-idx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.trackIndex = Number(btn.dataset.trackIdx);
-          state.selectedId = pickDefaultSegmentId();
-          state.savedScrollLeft = null;
-          render(false);
-        });
+        btn.addEventListener('click', () => openTrackReport(Number(btn.dataset.trackIdx)));
       });
 
       const item = currentBundleItem();
@@ -332,16 +650,121 @@
       sheetPanel.classList.remove('expanded');
     }
 
+    navBackBtn.addEventListener('click', () => {
+      if (state.screen !== 'home') {
+        state.screen = 'home';
+        render(false);
+      }
+    });
     document.getElementById('open-sheet-btn').addEventListener('click', openSheet);
     document.getElementById('sheet-scrim').addEventListener('click', closeSheet);
     document.getElementById('sheet-close').addEventListener('click', closeSheet);
     document.getElementById('sheet-handle').addEventListener('click', () => sheetPanel.classList.toggle('expanded'));
+
+    function renderUploadHome() {
+      navBackBtn.style.visibility = 'hidden';
+      navBackBtn.style.pointerEvents = 'none';
+      mpTabbar.classList.remove('hidden-bar');
+      mpBody.classList.add('has-tabbar');
+
+      const cardsHtml = BUNDLE.tracks.map((item, idx) => {
+        const rep = item.miniapp_report;
+        const dateStr = HISTORY_DATES[idx] || '06/01';
+        return `
+          <button type="button" data-history-idx="${idx}" class="history-card">
+            <div class="t-sm text-[#7f8b85]" style="line-height: 1.4;">${dateStr}</div>
+            <div class="t-sm font-semibold text-[#1d2924] truncate" style="margin-top: 8px; line-height: 1.4;">${escapeHtml(rep.routeName)}</div>
+            <div class="t-sm text-[#7f8b85]" style="margin-top: 8px; line-height: 1.4;">${rep.distanceKm} km · 爬升 ${rep.ascentM.toLocaleString()} m</div>
+            <div style="margin-top: 13px;">
+              <span class="inline-flex items-center t-sm font-semibold badge-${rep.overallTone}" style="height: 21px; padding: 0 8px; border-radius: 6px; line-height: 1;">
+                ${escapeHtml(rep.overallLevel)}
+              </span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      mpBody.innerHTML = `
+        <div class="upload-page">
+          <div class="hero-block">
+            <svg class="hero-mark" viewBox="0 0 100 100" aria-hidden="true">
+              <path d="M7 82 31 34l16 26 16-39 30 61" fill="none" stroke="#28483d" stroke-width="4"/>
+              <path d="M16 82h67" fill="none" stroke="#28483d" stroke-width="3"/>
+            </svg>
+            <div class="t-lg font-bold text-[#1d2924]" style="line-height: 1.24;">你的轨迹<br>到底有没有坑</div>
+            <div class="t-sm text-[#7f8b85]" style="margin-top: 8px; line-height: 1.6;">
+              上山前先帮你查一遍：哪里真有路、哪里容易走断、哪段最费腿。
+            </div>
+          </div>
+
+          <div class="bg-white border border-[#dfe5e1] rounded-2xl shadow-sm" style="padding: 21px;">
+            <div class="flex items-center justify-between">
+              <div class="t-md font-bold text-[#1d2924]" style="line-height: 1.3;">上传路线开始分析</div>
+              <span class="inline-flex items-center t-sm font-medium text-[#52615a] bg-[#edf1ed] shrink-0" style="height: 21px; margin-left: 8px; padding: 0 8px; border-radius: 6px; line-height: 1;">GPX / KML</span>
+            </div>
+
+            <div style="margin-top: 13px;">
+              <button type="button" data-upload-demo="wechat" class="w-full flex items-center justify-between text-left border-0 cursor-pointer transition active:opacity-90" style="padding: 13px; border-radius: 12px; background: #28483d;">
+                <div class="min-w-0 flex-1" style="margin-right: 13px;">
+                  <div class="t-sm font-semibold text-white" style="line-height: 1.4;">从微信上传</div>
+                  <div class="t-sm" style="margin-top: 8px; line-height: 1.4; color: rgba(255,255,255,0.78);">从微信聊天记录选取轨迹文件</div>
+                </div>
+                <span class="t-md font-semibold text-white shrink-0 leading-none">›</span>
+              </button>
+
+              <button type="button" data-upload-demo="file" class="w-full flex items-center justify-between text-left cursor-pointer transition active:opacity-90" style="margin-top: 8px; padding: 13px; border-radius: 12px; border: 1px solid #dfe5e1; background: #f3f5f1;">
+                <div class="min-w-0 flex-1" style="margin-right: 13px;">
+                  <div class="t-sm font-semibold text-[#1d2924]" style="line-height: 1.4;">从文件上传</div>
+                  <div class="t-sm text-[#7f8b85]" style="margin-top: 8px; line-height: 1.4;">从手机本地文件选取轨迹文件</div>
+                </div>
+                <span class="t-md font-semibold text-[#28483d] shrink-0 leading-none">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div style="margin-top: 21px;">
+            <div class="flex items-center justify-between" style="margin-bottom: 13px;">
+              <div class="t-md font-semibold text-[#1d2924]" style="line-height: 1.3;">历史查询</div>
+              <button type="button" id="home-view-all-btn" class="t-sm font-semibold text-[#28483d] bg-transparent border-0 p-0 cursor-pointer" style="line-height: 1.4;">查看全部</button>
+            </div>
+
+            <div class="overflow-x-auto no-scrollbar" style="width: calc(100% + 21px); margin-right: -21px;">
+              <div class="inline-flex" style="padding-right: 21px; padding-bottom: 8px;">
+                ${cardsHtml}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      mpBody.querySelectorAll('[data-history-idx]').forEach(btn => {
+        btn.addEventListener('click', () => openTrackReport(Number(btn.dataset.historyIdx)));
+      });
+      mpBody.querySelectorAll('[data-upload-demo]').forEach(btn => {
+        btn.addEventListener('click', () => startAnalyzingModal(state.trackIndex, true));
+      });
+      const viewAllBtn = document.getElementById('home-view-all-btn');
+      if (viewAllBtn) {
+        viewAllBtn.addEventListener('click', () => openTrackReport(state.trackIndex));
+      }
+      renderSidebar();
+      mpBody.scrollTop = 0;
+    }
 
     function render(preserveScroll = false) {
       if (cleanupDragListeners) {
         cleanupDragListeners();
         cleanupDragListeners = null;
       }
+      if (state.screen === 'home') {
+        renderUploadHome();
+        return;
+      }
+      navBackBtn.style.visibility = 'visible';
+      navBackBtn.style.pointerEvents = 'auto';
+      mpTabbar.classList.add('hidden-bar');
+      mpBody.classList.remove('has-tabbar');
+
       const prevTop = preserveScroll ? mpBody.scrollTop : 0;
       const report = currentReport();
       const segments = activeSegments();
@@ -367,21 +790,21 @@
             <div class="t-sm font-medium text-[#1d2924] leading-relaxed" style="margin-top: 8px;">${escapeHtml(report.conclusion)}</div>
           </div>
 
-          <!-- Full-width Scrollable Profile (split by risk zones) + Minimap -->
-          <div style="margin-left: -21px; margin-right: -21px;">
+          <!-- Scrollable Profile with 8px page margin (split by risk zones) + Minimap -->
+          <div style="margin-left: -13px; margin-right: -13px;">
             <div id="epw-viewport" class="w-full border-t border-[#dfe5e1] bg-transparent overflow-x-auto no-scrollbar cursor-grab select-none">
               <div class="relative" style="width: ${TRACK_W}px;">
-                <div class="relative bg-[#fbfcfa] border-b border-[#dfe5e1]" style="width: ${TRACK_W}px; height: 156px;">
+                <div class="relative bg-[#fbfcfa] border-b border-[#dfe5e1]" style="width: ${TRACK_W}px; height: 156px; box-sizing: content-box;">
                   <canvas id="epw-main" style="width: ${TRACK_W}px; height: 156px; display: block;"></canvas>
                   <div id="epw-hits"></div>
                 </div>
-                <span id="epw-start-dot" class="absolute w-[10px] h-[10px] rounded-full bg-white border-2 border-[#28483d] pointer-events-none z-10" style="left: 20px; top: 146px; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(29, 41, 36, 0.32);"></span>
-                <span id="epw-finish-dot" class="absolute w-[10px] h-[10px] rounded-full bg-white border-2 border-[#a64b42] pointer-events-none z-10" style="left: ${TRACK_W - 20}px; top: 112px; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(29, 41, 36, 0.32);"></span>
+                <span id="epw-start-dot" class="endpoint-flag" style="left: 20px; top: 146px;">🚩</span>
+                <span id="epw-finish-dot" class="endpoint-flag" style="left: ${TRACK_W - 20}px; top: 112px;">🏁</span>
                 <div id="epw-axis" class="relative h-[30px] bg-transparent"></div>
               </div>
             </div>
 
-            <div id="epw-minimap" class="relative h-[48px] border border-[#dfe5e1] rounded-lg bg-[#edf1ed] cursor-pointer select-none" style="margin: 13px 21px 0;">
+            <div id="epw-minimap" class="relative h-[48px] border border-[#dfe5e1] rounded-lg bg-[#edf1ed] cursor-pointer select-none" style="margin: 13px 13px 0;">
               <div class="absolute inset-0 rounded-lg overflow-hidden">
                 <canvas id="epw-mini" style="width: 100%; height: 48px; display: block;"></canvas>
               </div>
@@ -402,13 +825,13 @@
 
             <div class="border-t border-[#edf1ee]" style="margin-top: 13px; padding-top: 8px;">
               ${sel.evidence.map((ev, idx) => `
-                <div class="flex items-center ${idx < sel.evidence.length - 1 ? 'border-b border-[#edf1ee]' : ''}" style="padding: 8px 0 ${idx < sel.evidence.length - 1 ? '8px' : '0'};">
+                <div class="flex items-start ${idx < sel.evidence.length - 1 ? 'border-b border-[#edf1ee]' : ''}" style="padding: 8px 0 ${idx < sel.evidence.length - 1 ? '8px' : '0'};">
                   <span class="evidence-pill pill-${ev.type || 'indirect'}">
                     <span class="evidence-dot" style="background:${DOT_COLOR[ev.type] || '#6d726e'};"></span>
                     <span class="evidence-tag-text">${escapeHtml(getEvidenceCategory(ev))}</span>
                   </span>
                   <div class="min-w-0 flex-1">
-                    <div class="t-sm text-[#1d2924] leading-relaxed">${escapeHtml(ev.summary)}</div>
+                    <div class="t-sm text-[#1d2924]" style="line-height: 21px;">${escapeHtml(ev.summary)}</div>
                   </div>
                 </div>
               `).join('')}
@@ -450,19 +873,16 @@
       const baseY = MAIN_H;
 
       segments.forEach((seg, idx) => {
-        const x1 = xOf(seg.startKm), x2 = xOf(seg.endKm);
+        const x1 = Math.round(xOf(seg.startKm)), x2 = Math.round(xOf(seg.endKm));
         const fillLeft = idx === 0 ? 0 : x1;
         const fillRight = idx === segments.length - 1 ? TRACK_W : x2;
         const active = seg.id === state.selectedId;
+        const prevActive = idx > 0 && segments[idx - 1].id === state.selectedId;
         ctx.fillStyle = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone];
         ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), baseY);
-        if (active) {
-          ctx.fillStyle = TONE_COLOR[seg.road.tone];
-          ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), 3);
-        }
-        if (seg.startKm > 0) {
-          ctx.save(); ctx.strokeStyle = 'rgba(29,41,36,0.14)'; ctx.setLineDash([3, 3]);
-          ctx.beginPath(); ctx.moveTo(x1, 4); ctx.lineTo(x1, baseY); ctx.stroke(); ctx.restore();
+        if (seg.startKm > 0 && !active && !prevActive) {
+          ctx.save(); ctx.strokeStyle = 'rgba(29,41,36,0.14)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x1 + 0.5, 0); ctx.lineTo(x1 + 0.5, baseY); ctx.stroke(); ctx.restore();
         }
       });
 
@@ -504,13 +924,13 @@
 
       const hitsEl = document.getElementById('epw-hits');
       hitsEl.innerHTML = segments.map((seg, idx) => {
-        const rawL = xOf(seg.startKm), rawR = xOf(seg.endKm);
+        const rawL = Math.round(xOf(seg.startKm)), rawR = Math.round(xOf(seg.endKm));
         const l = idx === 0 ? 0 : rawL;
         const r = idx === segments.length - 1 ? TRACK_W : rawR;
         const w = Math.max(16, r - l);
         const active = seg.id === state.selectedId;
         const c = TONE_COLOR[seg.road.tone];
-        return `<div data-hit="${seg.id}" class="absolute top-0 bottom-0 cursor-pointer rounded" style="left:${l}px;width:${w}px;border:2px solid ${active ? c : 'transparent'};"></div>`;
+        return `<div data-hit="${seg.id}" class="absolute top-0 cursor-pointer rounded box-border" style="left:${l}px;width:${w}px;height:156px;border:2px solid ${active ? c : 'transparent'};"></div>`;
       }).join('');
       hitsEl.querySelectorAll('[data-hit]').forEach(el => {
         el.addEventListener('click', () => {

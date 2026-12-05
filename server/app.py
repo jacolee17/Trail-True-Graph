@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import gzip
+import io
 import json
 import mimetypes
 import os
@@ -15,7 +17,7 @@ from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Dict
+from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
 from deepseek_client import (
@@ -52,7 +54,9 @@ from similarity_engine import apply_library_matches, match_library
 from track_library import TrackLibrary
 from geo_risk import (
     CANDIDATE_CONFIG as OPEN_GEO_CONFIG,
+    MAX_COMPACT_ROUTE_POINTS,
     build_backend_report as build_open_geo_backend_report,
+    compact_route_to_gpx,
     run_open_geo_pipeline,
 )
 
@@ -452,14 +456,24 @@ def _match_private_library(search_packages: list) -> Dict:
     return match_library(search_packages, records, TRACK_LIBRARY.load_points)
 
 
-def _process_open_geo_job(job_id: str, job: Dict, content: str) -> None:
+def _process_open_geo_job(
+    job_id: str,
+    job: Dict,
+    content: Optional[str] = None,
+    compact_route: Optional[Dict[str, Any]] = None,
+) -> None:
     report_id = "rpt_" + uuid.uuid4().hex[:16]
     _set_job(job_id, "parsing")
     _append_ai_log(
         job_id,
         "stage",
         "解析路线文件（Open-Geo v7 零爬虫引擎）",
-        {"file_name": job["file_name"], "size_chars": len(content), "model": OPEN_GEO.model},
+        {
+            "file_name": job["file_name"],
+            "input_format": "compact_route" if compact_route is not None else "xml",
+            "size_chars": len(content) if content is not None else len(compact_route.get("pts", [])),
+            "model": OPEN_GEO.model,
+        },
     )
 
     t_start = time.monotonic()
@@ -505,6 +519,7 @@ def _process_open_geo_job(job_id: str, job: Dict, content: str) -> None:
     pipeline = run_open_geo_pipeline(
         content=content,
         file_name=job["file_name"],
+        compact_route=compact_route,
         cache_dir=str(GEO_CACHE_ROOT),
         web_evidence_dir=str(WEB_EVIDENCE_ROOT),
         cfg=OPEN_GEO_CONFIG,
@@ -560,11 +575,19 @@ def _process_job(job_id: str) -> None:
         requested_model = job.get("model", "deepseek-v4-pro")
         ai_provider = MODEL_PROVIDERS.get(requested_model, DEEPSEEK)
         upload_path = Path(job["upload_path"])
-        content = upload_path.read_text(encoding="utf-8")
+        raw_text = upload_path.read_text(encoding="utf-8")
 
-        if ai_provider is OPEN_GEO:
-            _process_open_geo_job(job_id, job, content)
-            return
+        if job.get("input_format") == "compact_route":
+            compact_route = json.loads(raw_text)
+            if ai_provider is OPEN_GEO:
+                _process_open_geo_job(job_id, job, compact_route=compact_route)
+                return
+            content = compact_route_to_gpx(compact_route)
+        else:
+            content = raw_text
+            if ai_provider is OPEN_GEO:
+                _process_open_geo_job(job_id, job, content=content)
+                return
 
         _set_job(job_id, "parsing")
         _append_ai_log(
@@ -1150,11 +1173,30 @@ def _build_miniapp_upload_html() -> str:
       try {
         const content = await file.text();
         setStatus('正在提交至 Open-Geo v7 分析引擎...', false);
-        const res = await fetch('/api/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ file_name: file.name, content: content, model: 'open-geo-v7' })
-        });
+        const payloadStr = JSON.stringify({ file_name: file.name, content: content, model: 'open-geo-v7' });
+        let res = null;
+        if (typeof CompressionStream === 'function' && payloadStr.length >= 32768) {
+          try {
+            const gzBlob = await new Response(
+              new Blob([payloadStr]).stream().pipeThrough(new CompressionStream('gzip'))
+            ).blob();
+            res = await fetch('/api/analyze', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+              body: gzBlob
+            });
+            if (res.status === 415 || res.status === 501) res = null;
+          } catch (_) {
+            res = null;
+          }
+        }
+        if (!res) {
+          res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payloadStr
+          });
+        }
         const data = await res.json();
         if (!res.ok || !data.job_id) {
           throw new Error((data.error && data.error.message) || '提交分析任务失败');
@@ -1203,7 +1245,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Content-Encoding")
         self.end_headers()
         self.wfile.write(body)
 
@@ -1214,7 +1256,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         self.send_response(HTTPStatus.NO_CONTENT)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Content-Encoding")
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
@@ -1223,7 +1265,10 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         if parsed.path not in {"/api/analyze", "/api/library/tracks"}:
             self._error(HTTPStatus.NOT_FOUND, "NOT_FOUND", "接口不存在")
             return
-        content_length = int(self.headers.get("Content-Length", "0"))
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            content_length = 0
         if content_length <= 0 or content_length > MAX_BODY_BYTES:
             self._error(
                 HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
@@ -1231,19 +1276,46 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 "请求为空或超过 32 MB",
             )
             return
+        raw_body = self.rfile.read(content_length)
+        content_encoding = (self.headers.get("Content-Encoding") or "").strip().lower()
+        if content_encoding in {"gzip", "x-gzip"}:
+            try:
+                with gzip.GzipFile(fileobj=io.BytesIO(raw_body), mode="rb") as gz:
+                    decompressed = gz.read(MAX_BODY_BYTES + 1)
+                if len(decompressed) > MAX_BODY_BYTES:
+                    self._error(
+                        HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                        "INVALID_SIZE",
+                        "解压后请求超过 32 MB",
+                    )
+                    return
+                raw_body = decompressed
+            except OSError:
+                self._error(HTTPStatus.BAD_REQUEST, "INVALID_GZIP", "Gzip 请求体无法解压")
+                return
+        elif content_encoding and content_encoding != "identity":
+            self._error(
+                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+                "UNSUPPORTED_ENCODING",
+                "不支持的请求压缩格式",
+            )
+            return
         try:
-            payload = json.loads(self.rfile.read(content_length).decode("utf-8"))
+            payload = json.loads(raw_body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             self._error(HTTPStatus.BAD_REQUEST, "INVALID_JSON", "请求 JSON 无法解析")
             return
         file_name = str(payload.get("file_name") or "").strip()
         content = payload.get("content")
+        compact_route = payload.get("compact_route")
         requested_model = str(
             payload.get("model") or DEFAULT_MODEL_ALIAS
         ).strip()
+        has_raw_content = isinstance(content, str)
+        has_compact_route = isinstance(compact_route, dict)
         if (
             not file_name.lower().endswith((".gpx", ".kml"))
-            or not isinstance(content, str)
+            or (not has_raw_content and not has_compact_route)
         ):
             self._error(
                 HTTPStatus.BAD_REQUEST,
@@ -1251,6 +1323,20 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 "请选择 GPX 或 KML 路线文件",
             )
             return
+        if has_compact_route:
+            pts_field = compact_route.get("pts")
+            if (
+                str(compact_route.get("schema") or "") != "compact-route/1.0"
+                or not isinstance(pts_field, list)
+                or len(pts_field) < 2
+                or len(pts_field) > MAX_COMPACT_ROUTE_POINTS
+            ):
+                self._error(
+                    HTTPStatus.BAD_REQUEST,
+                    "INVALID_COMPACT_ROUTE",
+                    "清洗后的轨迹数据格式无效或点数超限",
+                )
+                return
         if (
             parsed.path == "/api/analyze"
             and requested_model not in MODEL_PROVIDERS
@@ -1264,8 +1350,9 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/library/tracks":
             try:
+                lib_content = content if has_raw_content else compact_route_to_gpx(compact_route)
                 record = TRACK_LIBRARY.import_track(
-                    content,
+                    lib_content,
                     Path(file_name).name,
                     activity_date=payload.get("activity_date"),
                     source_url=payload.get("source_url"),
@@ -1282,10 +1369,19 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             return
 
         job_id = "job_" + uuid.uuid4().hex[:16]
-        upload_path = UPLOADS / (job_id + Path(file_name).suffix.lower())
+        use_compact = has_compact_route and not has_raw_content
+        upload_path = UPLOADS / (
+            job_id + (".compact.json" if use_compact else Path(file_name).suffix.lower())
+        )
         try:
             upload_path.parent.mkdir(parents=True, exist_ok=True)
-            upload_path.write_text(content, encoding="utf-8")
+            if use_compact:
+                upload_path.write_text(
+                    json.dumps(compact_route, ensure_ascii=False, separators=(",", ":")),
+                    encoding="utf-8",
+                )
+            else:
+                upload_path.write_text(content, encoding="utf-8")
         except OSError:
             self._error(
                 HTTPStatus.INTERNAL_SERVER_ERROR,
@@ -1297,6 +1393,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             "job_id": job_id,
             "file_name": Path(file_name).name,
             "upload_path": str(upload_path),
+            "input_format": "compact_route" if use_compact else "xml",
             "model": requested_model,
             "status": "queued",
             "progress": {},

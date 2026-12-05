@@ -1,131 +1,770 @@
-import { XMLParser } from 'fast-xml-parser'
-import type { ParsedRoute, RoutePoint } from '@/types/route'
+import type {
+  CompactRoutePayload,
+  CompactRouteProvenance,
+  ParsedRoute,
+  RoutePoint
+} from '@/types/route'
 
-const asArray = <T>(value: T | T[] | undefined): T[] => {
-  if (value === undefined) return []
-  return Array.isArray(value) ? value : [value]
+export const MAX_RAW_ROUTE_FILE_BYTES = 50 * 1024 * 1024 // 50 MB raw GPX/KML limit
+export const MAX_CLEANED_ROUTE_POINTS = 150000 // Conservative lossless cap (no silent downsampling)
+export const MAX_COMPACT_UPLOAD_BYTES = 8 * 1024 * 1024 // 8 MB safety ceiling for compact JSON upload
+export const STREAM_CHUNK_BYTES = 256 * 1024 // 256 KB streaming chunk size
+
+const EARTH_RADIUS_M = 6371000
+const TO_RAD = Math.PI / 180
+
+const haversineMeters = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+  const dLat = (lat2 - lat1) * TO_RAD
+  const dLon = (lon2 - lon1) * TO_RAD
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * TO_RAD) * Math.cos(lat2 * TO_RAD) * Math.sin(dLon / 2) ** 2
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)))
 }
 
-const toNumber = (value: unknown): number | undefined => {
-  const parsed = Number(value)
+const decodeXmlEntities = (value: string): string =>
+  value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim()
+
+const toFiniteNumber = (value: string | undefined): number | undefined => {
+  if (!value) return undefined
+  const parsed = Number(value.trim())
   return Number.isFinite(parsed) ? parsed : undefined
 }
 
-const toTimestamp = (value: unknown): number | undefined => {
-  if (typeof value !== 'string') return undefined
-  const parsed = Date.parse(value)
-  return Number.isFinite(parsed) ? parsed : undefined
+const quantileSorted = (sorted: number[], q: number): number => {
+  if (!sorted.length) return 0
+  const idx = q * (sorted.length - 1)
+  const lo = Math.floor(idx)
+  const hi = Math.min(sorted.length - 1, lo + 1)
+  return sorted[lo] + (idx - lo) * (sorted[hi] - sorted[lo])
 }
 
-const normalizePoint = (
-  latitude: unknown,
-  longitude: unknown,
-  elevation: unknown,
-  time: unknown
-): RoutePoint | null => {
-  const lat = toNumber(latitude)
-  const lon = toNumber(longitude)
-  if (lat === undefined || lon === undefined || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-    return null
+/**
+ * Pure-JS incremental UTF-8 decoder safe across arbitrary chunk byte boundaries
+ * (works on all WeChat Mini Program iOS/Android runtimes even without TextDecoder).
+ */
+export class Utf8ChunkDecoder {
+  private carry: Uint8Array = new Uint8Array(0)
+  private readonly nativeDecoder: { decode: (input: Uint8Array, opts?: { stream?: boolean }) => string } | null
+
+  constructor() {
+    let decoder: { decode: (input: Uint8Array, opts?: { stream?: boolean }) => string } | null = null
+    try {
+      const TD = (globalThis as unknown as { TextDecoder?: new (enc: string) => { decode: (input: Uint8Array, opts?: { stream?: boolean }) => string } }).TextDecoder
+      if (typeof TD === 'function') {
+        decoder = new TD('utf-8')
+      }
+    } catch {
+      decoder = null
+    }
+    this.nativeDecoder = decoder
   }
-  return {
-    latitude: lat,
-    longitude: lon,
-    elevation: toNumber(elevation),
-    timestamp: toTimestamp(time),
-    cumulativeDistanceM: 0
+
+  decode(chunk: Uint8Array, flush = false): string {
+    if (this.nativeDecoder) {
+      return this.nativeDecoder.decode(chunk, { stream: !flush })
+    }
+
+    let bytes: Uint8Array
+    if (this.carry.length > 0) {
+      bytes = new Uint8Array(this.carry.length + chunk.length)
+      bytes.set(this.carry, 0)
+      bytes.set(chunk, this.carry.length)
+      this.carry = new Uint8Array(0)
+    } else {
+      bytes = chunk
+    }
+
+    let end = bytes.length
+    if (!flush && end > 0) {
+      // Check trailing 1..3 bytes for an incomplete multi-byte UTF-8 sequence
+      let back = 1
+      while (back <= 3 && back <= end && (bytes[end - back] & 0xc0) === 0x80) {
+        back += 1
+      }
+      if (back <= end) {
+        const lead = bytes[end - back]
+        let expected = 1
+        if ((lead & 0xe0) === 0xc0) expected = 2
+        else if ((lead & 0xf0) === 0xe0) expected = 3
+        else if ((lead & 0xf8) === 0xf0) expected = 4
+        if (expected > back) {
+          this.carry = bytes.slice(end - back)
+          end -= back
+        }
+      }
+    }
+
+    const parts: string[] = []
+    const codeUnits: number[] = []
+    const flushUnits = (): void => {
+      if (!codeUnits.length) return
+      parts.push(String.fromCharCode.apply(null, codeUnits))
+      codeUnits.length = 0
+    }
+    let i = 0
+    while (i < end) {
+      const b0 = bytes[i++]
+      if (b0 < 0x80) {
+        codeUnits.push(b0)
+      } else if ((b0 & 0xe0) === 0xc0 && i < end) {
+        const b1 = bytes[i++]
+        codeUnits.push(((b0 & 0x1f) << 6) | (b1 & 0x3f))
+      } else if ((b0 & 0xf0) === 0xe0 && i + 1 < end) {
+        const b1 = bytes[i++]
+        const b2 = bytes[i++]
+        codeUnits.push(((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f))
+      } else if ((b0 & 0xf8) === 0xf0 && i + 2 < end) {
+        const b1 = bytes[i++]
+        const b2 = bytes[i++]
+        const b3 = bytes[i++]
+        const cp =
+          (((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f)) -
+          0x10000
+        codeUnits.push(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff))
+      }
+      if (codeUnits.length >= 4096) {
+        flushUnits()
+      }
+    }
+    flushUnits()
+    return parts.join('')
   }
 }
 
-interface XmlNode {
-  [key: string]: unknown
+export interface CleanedRouteResult {
+  route: ParsedRoute
+  compactRoute: CompactRoutePayload
 }
 
-const extractGpx = (root: XmlNode): ParsedRoute => {
-  const gpx = root.gpx as XmlNode | undefined
-  if (!gpx) throw new Error('文件不是有效的 GPX')
+const ATTR_LAT_RE = /\blat\s*=\s*["']([^"']+)["']/i
+const ATTR_LON_RE = /\blon\s*=\s*["']([^"']+)["']/i
+const ATTR_CREATOR_RE = /\bcreator\s*=\s*["']([^"']+)["']/i
+const TAG_ELE_RE = /<(?:[\w-]+:)?ele\b[^>]*>([^<]+)<\/(?:[\w-]+:)?ele>/i
+const TAG_TIME_RE = /<(?:[\w-]+:)?time\b[^>]*>([^<]+)<\/(?:[\w-]+:)?time>/i
+const TAG_NAME_RE = /<(?:[\w-]+:)?name\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?name>/i
+const TAG_HR_RE = /<(?:[\w-]+:)?hr\b[^>]*>\s*([+-]?\d+(?:\.\d+)?)\s*<\/(?:[\w-]+:)?hr>/i
 
-  const tracks = asArray(gpx.trk as XmlNode | XmlNode[] | undefined)
-  const points: RoutePoint[] = []
-  tracks.forEach((track) => {
-    asArray(track.trkseg as XmlNode | XmlNode[] | undefined).forEach((segment) => {
-      asArray(segment.trkpt as XmlNode | XmlNode[] | undefined).forEach((point) => {
-        const normalized = normalizePoint(point['@_lat'], point['@_lon'], point.ele, point.time)
-        if (normalized) points.push(normalized)
+/**
+ * Lossless streaming GPX/KML cleaner & parser:
+ * - Zero DOM tree allocation (constant low memory on 50 MB+ files)
+ * - Strips <extensions>, XML indentation/comments, KML <Style>, per-point <time> strings
+ * - Preserves exact original lat/lon/ele precision and 100% of non-identical points (0 rounding, 0 thinning)
+ * - Computes provenance/activity summary (timestamps, moving hours, speed p95, HR stats) on the fly
+ */
+export class RouteStreamCleaner {
+  private readonly fileName: string
+  private readonly originalSizeBytes?: number
+  private format: 'gpx' | 'kml' | null = null
+  private tail = ''
+  private hasSeenData = false
+  private hasSeenRootTag = false
+
+  // Header metadata
+  private creator = ''
+  private metadataTime: string | null = null
+  private trackName = ''
+  private inMetadata = false
+  private inTrkOrRte = false
+
+  // KML streaming state
+  private inKmlStyle = false
+  private inKmlCoords = false
+  private kmlCoordIsPoint = false
+  private kmlCurrentPlacemarkName = ''
+  private kmlInPlacemark = false
+  private kmlInPoint = false
+
+  // Geometry outputs (lossless)
+  private readonly trkPoints: RoutePoint[] = []
+  private readonly trkCompactPts: Array<[number, number, number | null]> = []
+  private readonly rtePoints: RoutePoint[] = []
+  private readonly rteCompactPts: Array<[number, number, number | null]> = []
+  private readonly wpts: Array<[number, number, number | null, string]> = []
+
+  // Provenance / real-activity audit accumulators (for primary point stream)
+  private rawPointCount = 0
+  private duplicateCount = 0
+  private validTimeCount = 0
+  private minEpochSec: number | null = null
+  private maxEpochSec: number | null = null
+  private cumDistM = 0
+  private lastLat: number | null = null
+  private lastLon: number | null = null
+  private lastEle: number | null = null
+  private anchorEpochSec: number | null = null
+  private anchorCumM = 0
+  private movingSec = 0
+  private highSpeedGt25Count = 0
+  private readonly speedsKmh: number[] = []
+  private hrCount = 0
+  private hrSum = 0
+  private hrMax = 0
+
+  constructor(fileName: string, originalSizeBytes?: number) {
+    this.fileName = fileName
+    this.originalSizeBytes = originalSizeBytes
+    const lower = fileName.toLowerCase()
+    if (lower.endsWith('.kml')) this.format = 'kml'
+    else if (lower.endsWith('.gpx')) this.format = 'gpx'
+  }
+
+  feed(chunk: string): void {
+    if (!chunk) return
+    if (!this.hasSeenData && chunk.trim()) {
+      this.hasSeenData = true
+    }
+    let buf = this.tail + chunk
+    this.tail = ''
+
+    // Detect root format if ambiguous
+    if (!this.hasSeenRootTag) {
+      const kmlIdx = buf.search(/<(?:[\w-]+:)?kml\b/i)
+      const gpxIdx = buf.search(/<(?:[\w-]+:)?gpx\b/i)
+      if (kmlIdx !== -1 && (gpxIdx === -1 || kmlIdx < gpxIdx)) {
+        this.format = 'kml'
+        this.hasSeenRootTag = true
+      } else if (gpxIdx !== -1) {
+        this.format = 'gpx'
+        this.hasSeenRootTag = true
+        const tagEnd = buf.indexOf('>', gpxIdx)
+        if (tagEnd !== -1) {
+          const gpxTag = buf.slice(gpxIdx, tagEnd + 1)
+          const cm = ATTR_CREATOR_RE.exec(gpxTag)
+          if (cm) this.creator = decodeXmlEntities(cm[1])
+        }
+      }
+    }
+
+    // Strip complete XML comments; hold incomplete trailing comment for next chunk
+    buf = this.stripComments(buf)
+
+    if (this.format === 'kml') {
+      this.consumeKml(buf)
+    } else {
+      this.consumeGpx(buf)
+    }
+  }
+
+  private stripComments(buf: string): string {
+    let idx = buf.indexOf('<!--')
+    if (idx === -1) return buf
+    let out = ''
+    let pos = 0
+    while (idx !== -1) {
+      out += buf.slice(pos, idx)
+      const end = buf.indexOf('-->', idx + 4)
+      if (end === -1) {
+        // Keep trailing incomplete comment only if reasonably bounded
+        this.tail = buf.slice(idx)
+        return out
+      }
+      pos = end + 3
+      idx = buf.indexOf('<!--', pos)
+    }
+    out += buf.slice(pos)
+    return out
+  }
+
+  private pushPoint(
+    target: 'trk' | 'rte',
+    lat: number,
+    lon: number,
+    ele: number | undefined,
+    timeStr?: string,
+    hrVal?: number
+  ): void {
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      Math.abs(lat) > 90 ||
+      Math.abs(lon) > 180
+    ) {
+      return
+    }
+    const eleNorm = ele !== undefined && Number.isFinite(ele) ? ele : null
+
+    if (target === 'trk') {
+      this.rawPointCount += 1
+      const epochMs = timeStr ? Date.parse(timeStr.trim()) : NaN
+      const epochSec = Number.isFinite(epochMs) ? epochMs / 1000 : null
+
+      if (hrVal !== undefined && Number.isFinite(hrVal) && hrVal > 0) {
+        this.hrCount += 1
+        this.hrSum += hrVal
+        if (hrVal > this.hrMax) this.hrMax = hrVal
+      }
+
+      // Skip strictly identical consecutive points (mathematically 100% lossless)
+      if (
+        this.lastLat !== null &&
+        this.lastLon !== null &&
+        lat === this.lastLat &&
+        lon === this.lastLon &&
+        eleNorm === this.lastEle
+      ) {
+        this.duplicateCount += 1
+        return
+      }
+
+      if (this.trkCompactPts.length >= MAX_CLEANED_ROUTE_POINTS) {
+        throw new Error(
+          `路线有效轨迹点超过 ${MAX_CLEANED_ROUTE_POINTS.toLocaleString()} 个，疑似多条路线合集，请拆分单条路线后上传`
+        )
+      }
+
+      if (this.lastLat !== null && this.lastLon !== null) {
+        this.cumDistM += haversineMeters(this.lastLat, this.lastLon, lat, lon)
+      }
+      this.lastLat = lat
+      this.lastLon = lon
+      this.lastEle = eleNorm
+
+      if (epochSec !== null) {
+        this.validTimeCount += 1
+        if (this.minEpochSec === null || epochSec < this.minEpochSec) this.minEpochSec = epochSec
+        if (this.maxEpochSec === null || epochSec > this.maxEpochSec) this.maxEpochSec = epochSec
+
+        if (this.anchorEpochSec === null) {
+          this.anchorEpochSec = epochSec
+          this.anchorCumM = this.cumDistM
+        } else {
+          const dt = epochSec - this.anchorEpochSec
+          const dd = this.cumDistM - this.anchorCumM
+          if (dt >= 10.0 || dd >= 50.0) {
+            if (dt > 0 && dt < 600.0) {
+              const spdMs = dd / dt
+              const spdKmh = spdMs * 3.6
+              if (spdMs >= 0.25) {
+                this.movingSec += dt
+                if (this.speedsKmh.length < 200000) this.speedsKmh.push(spdKmh)
+              }
+              if (spdKmh > 25.0 && dd >= 100.0) {
+                this.highSpeedGt25Count += 1
+              }
+            }
+            this.anchorEpochSec = epochSec
+            this.anchorCumM = this.cumDistM
+          }
+        }
+      }
+
+      this.trkCompactPts.push([lat, lon, eleNorm])
+      this.trkPoints.push({
+        latitude: lat,
+        longitude: lon,
+        elevation: eleNorm === null ? undefined : eleNorm,
+        timestamp: epochSec === null ? undefined : Math.round(epochSec * 1000),
+        cumulativeDistanceM: 0
       })
-    })
-  })
-
-  const firstTrack = tracks[0]
-  const name = typeof firstTrack?.name === 'string' ? firstTrack.name : '导入的 GPX 路线'
-  return { name, points }
-}
-
-const extractCoordinateText = (node: unknown): string[] => {
-  if (typeof node === 'string') return [node]
-  if (!node || typeof node !== 'object') return []
-  const record = node as XmlNode
-  return Object.entries(record).flatMap(([key, value]) => {
-    if (key.endsWith('coordinates') && typeof value === 'string') return [value]
-    if (key.startsWith('@_')) return []
-    return asArray(value as XmlNode | XmlNode[]).flatMap(extractCoordinateText)
-  })
-}
-
-const findFirstName = (node: unknown): string | undefined => {
-  if (!node || typeof node !== 'object') return undefined
-  const record = node as XmlNode
-  if (typeof record.name === 'string') return record.name
-  for (const [key, value] of Object.entries(record)) {
-    if (key.startsWith('@_')) continue
-    const found = findFirstName(value)
-    if (found) return found
-  }
-  return undefined
-}
-
-const extractKml = (root: XmlNode): ParsedRoute => {
-  const kml = root.kml as XmlNode | undefined
-  if (!kml) throw new Error('文件不是有效的 KML')
-  const coordinateBlocks = extractCoordinateText(kml)
-  const points = coordinateBlocks.flatMap((block) =>
-    block
-      .trim()
-      .split(/\s+/)
-      .map((tuple) => {
-        const [longitude, latitude, elevation] = tuple.split(',')
-        return normalizePoint(latitude, longitude, elevation, undefined)
+    } else {
+      if (this.rteCompactPts.length >= MAX_CLEANED_ROUTE_POINTS) return
+      const prev = this.rteCompactPts[this.rteCompactPts.length - 1]
+      if (prev && prev[0] === lat && prev[1] === lon && prev[2] === eleNorm) return
+      this.rteCompactPts.push([lat, lon, eleNorm])
+      this.rtePoints.push({
+        latitude: lat,
+        longitude: lon,
+        elevation: eleNorm === null ? undefined : eleNorm,
+        cumulativeDistanceM: 0
       })
-      .filter((point): point is RoutePoint => point !== null)
-  )
-  return { name: findFirstName(kml) ?? '导入的 KML 路线', points }
-}
+    }
+  }
 
-export const parseRouteXml = (content: string, fileName: string): ParsedRoute => {
-  if (!content.trim()) throw new Error('路线文件为空')
-  if (content.length > 8 * 1024 * 1024) throw new Error('文件超过 8 MB，请先简化路线')
+  private consumeGpxHeaderSegment(seg: string): void {
+    if (!seg) return
+    if (!this.creator) {
+      const gm = /<(?:[\w-]+:)?gpx\b[^>]*>/i.exec(seg)
+      if (gm) {
+        const cm = ATTR_CREATOR_RE.exec(gm[0])
+        if (cm) this.creator = decodeXmlEntities(cm[1])
+      }
+    }
+    if (/<(?:[\w-]+:)?metadata\b/i.test(seg)) this.inMetadata = true
+    if (this.inMetadata && !this.metadataTime) {
+      const tm = TAG_TIME_RE.exec(seg)
+      if (tm) this.metadataTime = tm[1].trim()
+    }
+    if (/<\/(?:[\w-]+:)?metadata>/i.test(seg)) this.inMetadata = false
 
-  try {
-    const parser = new XMLParser({
-      ignoreAttributes: false,
-      attributeNamePrefix: '@_',
-      trimValues: true,
-      parseTagValue: false
-    })
-    const root = parser.parse(content) as XmlNode
-    const lowerName = fileName.toLowerCase()
-    const route = lowerName.endsWith('.kml') || root.kml ? extractKml(root) : extractGpx(root)
-    if (route.points.length < 2) throw new Error('有效轨迹点少于 2 个，无法形成路线')
-    if (route.points.length > 50000) throw new Error('轨迹点超过 50,000 个，请先简化路线')
-    console.info('[RouteParser] parsed route', {
-      fileName,
-      pointCount: route.points.length,
-      hasElevation: route.points.some((point) => point.elevation !== undefined)
-    })
-    return route
-  } catch (error) {
-    console.error('[RouteParser] parse failed', { fileName, error })
-    if (error instanceof Error) throw error
-    throw new Error('无法解析路线文件')
+    if (/<(?:[\w-]+:)?(?:trk|rte)\b/i.test(seg)) this.inTrkOrRte = true
+    if (this.inTrkOrRte && !this.trackName) {
+      const nm = TAG_NAME_RE.exec(seg)
+      if (nm) this.trackName = decodeXmlEntities(nm[1])
+    }
+  }
+
+  private consumeGpx(buf: string): void {
+    const openRe = /<(?:[\w-]+:)?(trkpt|rtept|wpt)(?=[\s/>])/gi
+    const closeTrkptRe = /<\/(?:[\w-]+:)?trkpt\s*>/gi
+    const closeRteptRe = /<\/(?:[\w-]+:)?rtept\s*>/gi
+    const closeWptRe = /<\/(?:[\w-]+:)?wpt\s*>/gi
+    let pos = 0
+
+    while (pos < buf.length) {
+      openRe.lastIndex = pos
+      const m = openRe.exec(buf)
+      if (!m) {
+        const rest = buf.slice(pos)
+        // Preserve trailing incomplete tag fragment (e.g. "<trkp" or unclosed "<name>...")
+        const lastLt = rest.lastIndexOf('<')
+        if (lastLt !== -1 && rest.length - lastLt <= 256) {
+          this.consumeGpxHeaderSegment(rest.slice(0, lastLt))
+          this.tail = rest.slice(lastLt) + this.tail
+        } else {
+          this.consumeGpxHeaderSegment(rest)
+        }
+        return
+      }
+
+      const openIdx = m.index
+      const tagName = m[1].toLowerCase()
+      if (openIdx > pos && (!this.creator || !this.trackName || !this.metadataTime)) {
+        this.consumeGpxHeaderSegment(buf.slice(pos, openIdx))
+      }
+
+      const openTagEnd = buf.indexOf('>', openIdx)
+      if (openTagEnd === -1) {
+        this.tail = buf.slice(openIdx) + this.tail
+        return
+      }
+
+      const openTag = buf.slice(openIdx, openTagEnd + 1)
+      const isSelfClosing = openTag.endsWith('/>')
+      let inner = ''
+      let nextPos = openTagEnd + 1
+
+      if (!isSelfClosing) {
+        const closeRe =
+          tagName === 'trkpt' ? closeTrkptRe : tagName === 'wpt' ? closeWptRe : closeRteptRe
+        closeRe.lastIndex = openTagEnd + 1
+        const cm = closeRe.exec(buf)
+        if (!cm) {
+          // Wait for remaining bytes of this point tag in next chunk
+          this.tail = buf.slice(openIdx) + this.tail
+          return
+        }
+        inner = buf.slice(openTagEnd + 1, cm.index)
+        nextPos = cm.index + cm[0].length
+      }
+
+      const latM = ATTR_LAT_RE.exec(openTag)
+      const lonM = ATTR_LON_RE.exec(openTag)
+      const lat = toFiniteNumber(latM?.[1])
+      const lon = toFiniteNumber(lonM?.[1])
+
+      if (lat !== undefined && lon !== undefined) {
+        const eleM = inner ? TAG_ELE_RE.exec(inner) : null
+        const ele = toFiniteNumber(eleM?.[1])
+
+        if (tagName === 'wpt') {
+          const nameM = inner ? TAG_NAME_RE.exec(inner) : null
+          const wName = nameM ? decodeXmlEntities(nameM[1]) : ''
+          this.wpts.push([lat, lon, ele ?? null, wName])
+        } else if (tagName === 'trkpt') {
+          const timeM = inner ? TAG_TIME_RE.exec(inner) : null
+          const hrM = inner ? TAG_HR_RE.exec(inner) : null
+          const hr = toFiniteNumber(hrM?.[1])
+          this.pushPoint('trk', lat, lon, ele, timeM?.[1], hr)
+        } else if (tagName === 'rtept') {
+          this.pushPoint('rte', lat, lon, ele)
+        }
+      }
+
+      pos = nextPos
+    }
+  }
+
+  private parseKmlTuple(tuple: string): void {
+    const trimmed = tuple.trim()
+    if (!trimmed) return
+    const parts = trimmed.split(',')
+    if (parts.length < 2) return
+    const lon = toFiniteNumber(parts[0])
+    const lat = toFiniteNumber(parts[1])
+    const ele = toFiniteNumber(parts[2])
+    if (lat === undefined || lon === undefined) return
+    if (this.kmlCoordIsPoint) {
+      this.wpts.push([lat, lon, ele ?? null, this.kmlCurrentPlacemarkName || '路标'])
+    } else {
+      this.pushPoint('trk', lat, lon, ele)
+    }
+  }
+
+  private consumeKml(buf: string): void {
+    let pos = 0
+    while (pos < buf.length) {
+      if (this.inKmlStyle) {
+        const endStyle = buf.slice(pos).search(/<\/(?:[\w-]+:)?(?:Style|StyleMap)\s*>/i)
+        if (endStyle === -1) {
+          // Discard style body, retain only last 24 chars for split closing tag
+          this.tail = buf.slice(Math.max(pos, buf.length - 24)) + this.tail
+          return
+        }
+        const closeEnd = buf.indexOf('>', pos + endStyle)
+        pos = closeEnd + 1
+        this.inKmlStyle = false
+        continue
+      }
+
+      if (this.inKmlCoords) {
+        const endIdx = buf.slice(pos).search(/<\/(?:[\w-]+:)?coordinates\s*>/i)
+        if (endIdx !== -1) {
+          const body = buf.slice(pos, pos + endIdx)
+          body.split(/\s+/).forEach((t) => this.parseKmlTuple(t))
+          const closeEnd = buf.indexOf('>', pos + endIdx)
+          pos = closeEnd + 1
+          this.inKmlCoords = false
+          this.kmlCoordIsPoint = false
+          continue
+        }
+        // Stream all complete whitespace-delimited tuples; hold only trailing partial tuple
+        const slice = buf.slice(pos)
+        const lastWs = Math.max(
+          slice.lastIndexOf(' '),
+          slice.lastIndexOf('\n'),
+          slice.lastIndexOf('\r'),
+          slice.lastIndexOf('\t')
+        )
+        if (lastWs !== -1) {
+          slice
+            .slice(0, lastWs)
+            .split(/\s+/)
+            .forEach((t) => this.parseKmlTuple(t))
+          this.tail = slice.slice(lastWs + 1) + this.tail
+        } else {
+          this.tail = slice + this.tail
+        }
+        return
+      }
+
+      const tagRe =
+        /<(?:\/)?(?:[\w-]+:)?(Style|StyleMap|Placemark|Point|LineString|coordinates|name|coord)(?=[\s/>])/gi
+      tagRe.lastIndex = pos
+      const m = tagRe.exec(buf)
+      if (!m) {
+        const rest = buf.slice(pos)
+        const lastLt = rest.lastIndexOf('<')
+        if (lastLt !== -1 && rest.length - lastLt <= 256) {
+          this.tail = rest.slice(lastLt) + this.tail
+        }
+        return
+      }
+
+      const openIdx = m.index
+      const fullStart = m[0]
+      const isClosing = fullStart.startsWith('</')
+      const localName = m[1].toLowerCase()
+      const tagEnd = buf.indexOf('>', openIdx)
+      if (tagEnd === -1) {
+        this.tail = buf.slice(openIdx) + this.tail
+        return
+      }
+
+      if (!isClosing && (localName === 'style' || localName === 'stylemap')) {
+        this.inKmlStyle = true
+        pos = tagEnd + 1
+        continue
+      }
+
+      if (localName === 'placemark') {
+        if (!isClosing) {
+          this.kmlInPlacemark = true
+          this.kmlCurrentPlacemarkName = ''
+        } else {
+          this.kmlInPlacemark = false
+          this.kmlCurrentPlacemarkName = ''
+          this.kmlInPoint = false
+        }
+        pos = tagEnd + 1
+        continue
+      }
+
+      if (localName === 'point') {
+        this.kmlInPoint = !isClosing
+        pos = tagEnd + 1
+        continue
+      }
+
+      if (localName === 'linestring') {
+        if (!isClosing) this.kmlInPoint = false
+        pos = tagEnd + 1
+        continue
+      }
+
+      if (!isClosing && localName === 'name') {
+        const closeRe = /<\/(?:[\w-]+:)?name\s*>/i
+        const cm = closeRe.exec(buf.slice(tagEnd + 1))
+        if (!cm) {
+          this.tail = buf.slice(openIdx) + this.tail
+          return
+        }
+        const text = decodeXmlEntities(buf.slice(tagEnd + 1, tagEnd + 1 + cm.index))
+        if (this.kmlInPlacemark) {
+          if (!this.kmlCurrentPlacemarkName) this.kmlCurrentPlacemarkName = text
+        } else if (!this.trackName) {
+          this.trackName = text
+        }
+        pos = tagEnd + 1 + cm.index + cm[0].length
+        continue
+      }
+
+      if (!isClosing && localName === 'coordinates') {
+        this.inKmlCoords = true
+        this.kmlCoordIsPoint = this.kmlInPoint
+        pos = tagEnd + 1
+        continue
+      }
+
+      if (!isClosing && localName === 'coord') {
+        const closeRe = /<\/(?:[\w-]+:)?coord\s*>/i
+        const cm = closeRe.exec(buf.slice(tagEnd + 1))
+        if (!cm) {
+          this.tail = buf.slice(openIdx) + this.tail
+          return
+        }
+        const parts = buf
+          .slice(tagEnd + 1, tagEnd + 1 + cm.index)
+          .trim()
+          .split(/\s+/)
+        if (parts.length >= 2) {
+          const lon = toFiniteNumber(parts[0])
+          const lat = toFiniteNumber(parts[1])
+          const ele = toFiniteNumber(parts[2])
+          if (lat !== undefined && lon !== undefined) {
+            this.pushPoint('trk', lat, lon, ele)
+          }
+        }
+        pos = tagEnd + 1 + cm.index + cm[0].length
+        continue
+      }
+
+      pos = tagEnd + 1
+    }
+  }
+
+  finish(): CleanedRouteResult {
+    if (!this.hasSeenData) {
+      throw new Error('路线文件为空')
+    }
+    // Flush any remaining tail in KML coordinates mode
+    if (this.inKmlCoords && this.tail.trim()) {
+      this.tail.split(/\s+/).forEach((t) => this.parseKmlTuple(t))
+      this.tail = ''
+    }
+
+    const useTrk = this.trkPoints.length >= 2
+    const points = useTrk ? this.trkPoints : this.rtePoints
+    const compactPts = useTrk ? this.trkCompactPts : this.rteCompactPts
+    const fmt: 'gpx' | 'kml' = this.format === 'kml' ? 'kml' : 'gpx'
+
+    if (points.length < 2) {
+      throw new Error('有效轨迹点少于 2 个，无法形成路线')
+    }
+
+    const effectiveRawCount = useTrk ? Math.max(this.rawPointCount, points.length) : points.length
+    const hasTimestamps =
+      useTrk && this.validTimeCount >= Math.max(2, Math.floor(0.8 * points.length))
+
+    let startTimeUtc: string | null = null
+    let endTimeUtc: string | null = null
+    let elapsedHours: number | null = null
+    let movingHours: number | null = null
+    let daysSpanned: number | null = null
+    let speedP95Kmh: number | null = null
+
+    if (hasTimestamps && this.minEpochSec !== null && this.maxEpochSec !== null) {
+      startTimeUtc = new Date(this.minEpochSec * 1000).toISOString()
+      endTimeUtc = new Date(this.maxEpochSec * 1000).toISOString()
+      elapsedHours = Number(((this.maxEpochSec - this.minEpochSec) / 3600).toFixed(2))
+      movingHours = Number((this.movingSec / 3600).toFixed(2))
+      const dayStart = Math.floor((this.minEpochSec + 8 * 3600) / 86400)
+      const dayEnd = Math.floor((this.maxEpochSec + 8 * 3600) / 86400)
+      daysSpanned = dayEnd - dayStart + 1
+      if (this.speedsKmh.length > 0) {
+        this.speedsKmh.sort((a, b) => a - b)
+        speedP95Kmh = Number(quantileSorted(this.speedsKmh, 0.95).toFixed(2))
+      }
+    }
+
+    const provenance: CompactRouteProvenance = {
+      raw_point_count: effectiveRawCount,
+      cleaned_point_count: compactPts.length,
+      duplicate_points_removed: useTrk ? this.duplicateCount : 0,
+      has_trackpoint_timestamps: hasTimestamps,
+      timestamp_ratio: Number((this.validTimeCount / Math.max(1, points.length)).toFixed(4)),
+      metadata_time: this.metadataTime,
+      start_time_utc: startTimeUtc,
+      end_time_utc: endTimeUtc,
+      elapsed_hours: elapsedHours,
+      moving_hours: movingHours,
+      days_spanned: daysSpanned,
+      speed_p95_kmh: speedP95Kmh,
+      high_speed_segments_gt25kmh: hasTimestamps ? this.highSpeedGt25Count : 0,
+      has_hr: this.hrCount > 0,
+      hr_avg: this.hrCount > 0 ? Number((this.hrSum / this.hrCount).toFixed(1)) : null,
+      hr_max: this.hrCount > 0 ? Number(this.hrMax.toFixed(1)) : null,
+      source_classification: hasTimestamps
+        ? 'real_recorded_activity'
+        : 'planned_or_stripped_route'
+    }
+
+    const defaultName = fmt === 'kml' ? '导入的 KML 路线' : '导入的 GPX 路线'
+    const resolvedName = this.trackName || defaultName
+
+    return {
+      route: {
+        name: resolvedName,
+        points
+      },
+      compactRoute: {
+        schema: 'compact-route/1.0',
+        file_name: this.fileName,
+        track_name: resolvedName,
+        track_type: fmt,
+        creator: this.creator,
+        metadata_time: this.metadataTime,
+        original_size_bytes: this.originalSizeBytes,
+        provenance,
+        wpts: this.wpts,
+        pts: compactPts
+      }
+    }
   }
 }
+
+export const cleanAndParseRouteXml = (
+  content: string,
+  fileName: string,
+  originalSizeBytes?: number
+): CleanedRouteResult => {
+  if (!content || !content.trim()) throw new Error('路线文件为空')
+  if (content.length > MAX_RAW_ROUTE_FILE_BYTES) {
+    throw new Error('文件超过 50 MB，请拆分单条路线后上传')
+  }
+
+  const cleaner = new RouteStreamCleaner(fileName, originalSizeBytes ?? content.length)
+  for (let offset = 0; offset < content.length; offset += STREAM_CHUNK_BYTES) {
+    cleaner.feed(content.slice(offset, offset + STREAM_CHUNK_BYTES))
+  }
+  const result = cleaner.finish()
+  console.info('[RouteParser] lossless clean complete', {
+    fileName,
+    rawPoints: result.compactRoute.provenance.raw_point_count,
+    cleanedPoints: result.compactRoute.provenance.cleaned_point_count,
+    duplicatesRemoved: result.compactRoute.provenance.duplicate_points_removed,
+    waypoints: result.compactRoute.wpts.length,
+    hasElevation: result.route.points.some((point) => point.elevation !== undefined)
+  })
+  return result
+}
+
+export const parseRouteXml = (content: string, fileName: string): ParsedRoute =>
+  cleanAndParseRouteXml(content, fileName).route

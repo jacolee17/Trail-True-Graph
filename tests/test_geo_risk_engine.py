@@ -350,6 +350,184 @@ class TestGeoRiskEngine(unittest.TestCase):
                     server.shutdown()
                     server.server_close()
 
+    def test_compact_route_lossless_zero_drift_on_real_gpx_tracks(self):
+        import xml.etree.ElementTree as ET
+        from geo_risk.gpx_parser import (
+            _extract_xml_route,
+            compact_route_to_gpx,
+            parse_and_analyze_compact_route,
+        )
+
+        for fname in (
+            "伊犁哈萨克自治州徒步20260610094727.gpx",
+            "北京香山sn线.gpx",
+            "鹏越野-麻田岭-东甸子梁越野B队.gpx",
+        ):
+            fpath = ROOT / "tests" / fname
+            if not fpath.is_file():
+                continue
+            orig = parse_and_analyze_gpx(str(fpath), CANDIDATE_CONFIG)
+            creator, meta_time, track_name, track_type, wpts, raw_pts = _extract_xml_route(
+                ET.parse(str(fpath)).getroot(), fname
+            )
+            # Build strictly lossless compact_route/1.0 (strip per-point time/extensions, dedup only exact consecutive duplicates)
+            compact_pts = []
+            for pt in raw_pts:
+                item = [pt["lat"], pt["lon"], pt["ele"]]
+                if compact_pts and compact_pts[-1] == item:
+                    continue
+                compact_pts.append(item)
+            compact_payload = {
+                "schema": "compact-route/1.0",
+                "file_name": fname,
+                "track_name": track_name,
+                "track_type": track_type,
+                "creator": creator,
+                "metadata_time": meta_time,
+                "provenance": dict(orig["provenance"]),
+                "wpts": [[w["lat"], w["lon"], w["ele"], w["name"]] for w in wpts],
+                "pts": compact_pts,
+            }
+            comp = parse_and_analyze_compact_route(compact_payload, CANDIDATE_CONFIG)
+            for key in (
+                "total_km",
+                "gain_smooth_m",
+                "loss_smooth_m",
+                "forward_50m_max_pct",
+                "forward_cliff_event_count",
+            ):
+                self.assertEqual(orig["summary"][key], comp["summary"][key], f"{fname} mismatch on {key}")
+            for pkey in (
+                "source_classification",
+                "has_hr",
+                "hr_avg",
+                "hr_max",
+                "days_spanned",
+                "moving_hours",
+                "waypoint_count",
+            ):
+                self.assertEqual(orig["provenance"][pkey], comp["provenance"][pkey], f"{fname} mismatch on {pkey}")
+
+            # Ensure compact_route_to_gpx round-trip also yields identical geometry
+            gpx_roundtrip = compact_route_to_gpx(compact_payload)
+            rt = parse_and_analyze_route_content(gpx_roundtrip, fname, CANDIDATE_CONFIG)
+            self.assertEqual(orig["summary"]["total_km"], rt["summary"]["total_km"])
+            self.assertEqual(orig["summary"]["gain_smooth_m"], rt["summary"]["gain_smooth_m"])
+
+    def test_http_api_compact_route_and_gzip_upload(self):
+        import gzip
+        import urllib.error
+
+        sample_gpx = (ROOT / "tests" / "fixtures" / "sample-route.gpx").read_text(encoding="utf-8")
+        orig = parse_and_analyze_route_content(sample_gpx, "sample-route.gpx", CANDIDATE_CONFIG)
+        compact_payload = {
+            "schema": "compact-route/1.0",
+            "file_name": "sample-route.gpx",
+            "track_name": orig["track_name"],
+            "track_type": "gpx",
+            "creator": orig["creator"],
+            "metadata_time": None,
+            "provenance": dict(orig["provenance"]),
+            "wpts": [[w["lat"], w["lon"], w["ele"], w["name"]] for w in orig["waypoints"]],
+            "pts": [
+                [lat, lon, ele]
+                for lat, lon, ele in zip(
+                    orig["resampled"]["lats"],
+                    orig["resampled"]["lons"],
+                    orig["resampled"]["eles"],
+                )
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            mock_dem = {"valid": True, "summary": {"gpx_dem_ele_mae_m": 8.0, "gpx_dem_ele_bias_m": 1.0, "dem_cross_max_pct": 28.0}, "by_segment": {}}
+            mock_osm = {"valid": True, "mirror_used": "mock", "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.9, "max_bailout_drivable_km": 0.5, "top_anchored_pois": []}, "by_segment": {}}
+            mock_traces = {"valid": True, "summary": {"overall_trace_coverage_pct": 0.0, "matched_distinct_traces": 0, "matched_recent_3y_traces": 0, "overall_recent_3y_coverage_pct": 0.0, "latest_verified_year": None}, "by_segment": {}}
+            mock_nom = {"valid": True, "anchors": [{"label": "起点", "km": 0.0, "name": "示例山口"}]}
+
+            with (
+                patch.object(app, "UPLOADS", tmp / "uploads"),
+                patch.object(app, "REPORTS", tmp / "reports"),
+                patch.object(app, "AUDIT", tmp / "audit"),
+                patch.object(app, "GEO_CACHE_ROOT", tmp / "geo-cache"),
+                patch("geo_risk.report_adapter.enrich_with_dem", return_value=mock_dem),
+                patch("geo_risk.report_adapter.enrich_with_osm", return_value=mock_osm),
+                patch("geo_risk.report_adapter.enrich_with_osm_traces", return_value=mock_traces),
+                patch("geo_risk.report_adapter.enrich_with_nominatim", return_value=mock_nom),
+            ):
+                server = ThreadingHTTPServer(("127.0.0.1", 0), app.TrailRequestHandler)
+                port = server.server_address[1]
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    # 1. Gzip-compressed compact_route/1.0 upload succeeds & passes integrity
+                    body_gz = gzip.compress(
+                        json.dumps({
+                            "file_name": "sample-route.gpx",
+                            "compact_route": compact_payload,
+                            "model": "open-geo-v7",
+                        }).encode("utf-8")
+                    )
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/analyze",
+                        data=body_gz,
+                        headers={
+                            "Content-Type": "application/json",
+                            "Content-Encoding": "gzip",
+                        },
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        self.assertEqual(resp.status, 202)
+                        job = json.loads(resp.read().decode("utf-8"))
+
+                    report_id = None
+                    for _ in range(50):
+                        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/jobs/{job['job_id']}", timeout=10) as r:
+                            st = json.loads(r.read().decode("utf-8"))
+                        if st["status"] == "succeeded":
+                            report_id = st["report_id"]
+                            break
+                        self.assertNotEqual(st["status"], "failed", st)
+                        time.sleep(0.05)
+                    self.assertIsNotNone(report_id)
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/reports/{report_id}", timeout=10) as r:
+                        full_report = json.loads(r.read().decode("utf-8"))
+                    self.assertEqual(full_report["integrity"]["status"], "passed")
+
+                    # 2. Invalid compact_route schema rejected synchronously with 400
+                    bad_req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/analyze",
+                        data=json.dumps({
+                            "file_name": "sample-route.gpx",
+                            "compact_route": {"schema": "wrong/0.0", "pts": [[39.9, 116.1, 100]]},
+                            "model": "open-geo-v7",
+                        }).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as ctx:
+                        urllib.request.urlopen(bad_req, timeout=10)
+                    self.assertEqual(ctx.exception.code, 400)
+
+                    # 3. Unsupported Content-Encoding returns 415 so client can safely fall back
+                    bad_enc_req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/analyze",
+                        data=b"not-br-data",
+                        headers={
+                            "Content-Type": "application/json",
+                            "Content-Encoding": "br",
+                        },
+                        method="POST",
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as enc_ctx:
+                        urllib.request.urlopen(bad_enc_req, timeout=10)
+                    self.assertEqual(enc_ctx.exception.code, 415)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,7 +8,14 @@ from .geo_layers import (
     enrich_with_osm_traces,
     load_web_evidence,
 )
-from .gpx_parser import haversine_m, parse_and_analyze_gpx, parse_and_analyze_route_content
+from .gpx_parser import (
+    MAX_COMPACT_ROUTE_POINTS,
+    compact_route_to_gpx,
+    haversine_m,
+    parse_and_analyze_compact_route,
+    parse_and_analyze_gpx,
+    parse_and_analyze_route_content,
+)
 from .report_adapter import (
     OPEN_GEO_ENGINE_VERSION,
     build_backend_report,
@@ -27,9 +34,11 @@ __all__ = [
     "BASELINE_CONFIG",
     "CANDIDATE_CONFIG",
     "EngineConfig",
+    "MAX_COMPACT_ROUTE_POINTS",
     "OPEN_GEO_ENGINE_VERSION",
     "build_backend_report",
     "build_miniapp_report",
+    "compact_route_to_gpx",
     "enrich_with_dem",
     "enrich_with_nominatim",
     "enrich_with_osm",
@@ -37,6 +46,7 @@ __all__ = [
     "evaluate_track",
     "haversine_m",
     "load_web_evidence",
+    "parse_and_analyze_compact_route",
     "parse_and_analyze_gpx",
     "parse_and_analyze_route_content",
     "relative_physical_badge",
