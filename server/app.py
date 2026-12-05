@@ -1494,9 +1494,11 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self._json(
                 {
                     "status": "ok",
+                    "pid": os.getpid(),
                     "ai_mode": AI_MODE,
                     "ai_configured": AI_MODE == "mock"
                     or any(item.configured for item in MODEL_PROVIDERS.values()),
+                    "l1_web_search_enabled": bool(os.environ.get("ARK_API_KEY", "").strip()),
                     "model": MODEL_PROVIDERS[DEFAULT_MODEL_ALIAS].model,
                     "default_model": DEFAULT_MODEL_ALIAS,
                     "runtime": {
@@ -1635,8 +1637,12 @@ def main() -> None:
     TRACK_LIBRARY_ROOT.mkdir(parents=True, exist_ok=True)
     SEARCH_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
     GEO_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
+    ThreadingHTTPServer.allow_reuse_address = True
     server = ThreadingHTTPServer((HOST, PORT), TrailRequestHandler)
-    print("Trail True Graph running at http://{}:{}/".format(HOST, PORT))
+    print(
+        "Trail True Graph running at http://{}:{}/ (pid={})".format(HOST, PORT, os.getpid()),
+        flush=True,
+    )
     print(
         "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | providers: {}".format(
             AI_MODE,
@@ -1648,7 +1654,8 @@ def main() -> None:
                 "{}={}".format(alias, MODEL_PROVIDERS[alias].configured)
                 for alias in PUBLIC_MODEL_ALIASES
             ),
-        )
+        ),
+        flush=True,
     )
     server.serve_forever()
 
