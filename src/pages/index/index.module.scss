@@ -162,7 +162,7 @@
 }
 
 .historySection {
-  margin-top: $space-lg;
+  margin-top: calc(#{$space-lg} + #{$space-md});
 }
 
 .historyHead {
