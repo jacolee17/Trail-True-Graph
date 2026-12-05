@@ -183,42 +183,46 @@ const IndexPage: React.FC = () => {
     <View className={styles.pageWrap}>
       <View className={styles.page}>
         <View className={styles.hero}>
-          <Text className={styles.title}>你的轨迹{'\n'}靠不靠谱？{'\n'}能不能走通？</Text>
-          <Text className={styles.subtitle}>
-            用真实等高线、路网、实走记录分析轨迹有没有坑。
+          <Text className={styles.title}>
+            你的轨迹靠不靠谱？{'\n'}能不能走通？{'\n'}
+            {isImporting ? '正在读取轨迹...' : '上传路线开始分析'}
           </Text>
-        </View>
-
-        <View className={styles.sourceCard}>
-          <View className={styles.uploadHead}>
-            <Text className={styles.uploadTitle}>
-              {isImporting ? '正在读取轨迹...' : '上传路线开始分析'}
+          <View className={styles.subtitleBlock}>
+            <Text className={styles.subtitle}>
+              用真实等高线、路网、实走记录分析轨迹有没有坑。
             </Text>
-            <View className={styles.formatPill}>
-              <Text className={styles.formatPillText}>GPX / KML</Text>
+            <View className={styles.formatRow}>
+              <Text className={styles.formatLabel}>支持</Text>
+              <View className={styles.formatTag}>
+                <Text className={styles.formatTagText}>.kml</Text>
+              </View>
+              <Text className={styles.formatLabel}>和</Text>
+              <View className={styles.formatTag}>
+                <Text className={styles.formatTagText}>.gpx</Text>
+              </View>
             </View>
           </View>
+        </View>
 
-          <View className={styles.uploadActions}>
-            <View
-              className={styles.uploadBtnPrimary}
-              onClick={() => handleImport('wechat')}
-            >
-              <View className={styles.uploadBtnCopy}>
-                <Text className={styles.uploadBtnTitlePrimary}>从微信聊天记录上传</Text>
-              </View>
-              <Text className={styles.uploadBtnArrowPrimary}>›</Text>
+        <View className={styles.uploadActions}>
+          <View
+            className={styles.uploadBtnPrimary}
+            onClick={() => handleImport('wechat')}
+          >
+            <View className={styles.uploadBtnCopy}>
+              <Text className={styles.uploadBtnTitlePrimary}>从微信聊天记录上传</Text>
             </View>
+            <Text className={styles.uploadBtnArrowPrimary}>›</Text>
+          </View>
 
-            <View
-              className={styles.uploadBtnSecondary}
-              onClick={() => handleImport('file')}
-            >
-              <View className={styles.uploadBtnCopy}>
-                <Text className={styles.uploadBtnTitleSecondary}>从手机上传</Text>
-              </View>
-              <Text className={styles.uploadBtnArrowSecondary}>›</Text>
+          <View
+            className={styles.uploadBtnSecondary}
+            onClick={() => handleImport('file')}
+          >
+            <View className={styles.uploadBtnCopy}>
+              <Text className={styles.uploadBtnTitleSecondary}>从手机上传</Text>
             </View>
+            <Text className={styles.uploadBtnArrowSecondary}>›</Text>
           </View>
         </View>
 
