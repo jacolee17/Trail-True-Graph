@@ -9,12 +9,15 @@ import styles from './index.module.scss'
 
 // 固定步骤文案（与后端阶段进度映射对齐）
 export const ANALYSIS_STEPS = [
-  { label: '解析路线与海拔', percent: 16 },
-  { label: '计算坡度与累计升降', percent: 32 },
-  { label: '按通行风险切段', percent: 56 },
-  { label: '匹配路线证据', percent: 82 },
-  { label: '生成风险结论', percent: 100 }
+  { label: '解析轨迹与断崖扫描', percent: 12 },
+  { label: 'Copernicus DEM 地形核验', percent: 28 },
+  { label: 'OSM 路网匹配', percent: 48 },
+  { label: 'OSM 真人历史近 3 年验证', percent: 72 },
+  { label: '生成通险报告', percent: 100 }
 ] as const
+
+const FIXED_ERROR_TITLE = '分析未完成'
+const FIXED_ERROR_MESSAGE = '轨迹文件无法解析，请重新选择。'
 
 const wait = (duration: number): Promise<void> =>
   new Promise((resolve) => {
@@ -24,6 +27,7 @@ const wait = (duration: number): Promise<void> =>
 interface AnalyzingModalProps {
   visible: boolean
   importedRoute: ImportedRouteFile | null
+  initialError?: boolean
   onCancel: () => void
   onComplete: (report: RiskReport) => void
 }
@@ -31,21 +35,29 @@ interface AnalyzingModalProps {
 const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
   visible,
   importedRoute,
+  initialError = false,
   onCancel,
   onComplete
 }) => {
   const [activeStep, setActiveStep] = useState(0)
   const [progressPercent, setProgressPercent] = useState<number>(ANALYSIS_STEPS[0].percent)
-  const [errorMessage, setErrorMessage] = useState('')
+  const [hasError, setHasError] = useState(false)
   const cancelledRef = useRef(false)
 
   useEffect(() => {
-    if (!visible || !importedRoute) return
+    if (!visible) return
+
+    if (initialError) {
+      setHasError(true)
+      return
+    }
+
+    if (!importedRoute) return
 
     cancelledRef.current = false
     setActiveStep(0)
     setProgressPercent(ANALYSIS_STEPS[0].percent)
-    setErrorMessage('')
+    setHasError(false)
 
     const advanceTo = (stepIndex: number, percent?: number) => {
       if (cancelledRef.current) return
@@ -56,7 +68,7 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
     const run = async () => {
       try {
         if (!importedRoute.route?.points?.length) {
-          throw new Error('路线轨迹点为空，请重新选择文件')
+          throw new Error('路线轨迹点为空')
         }
 
         advanceTo(0)
@@ -85,9 +97,8 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
         }
       } catch (error) {
         if (cancelledRef.current) return
-        const message = error instanceof Error ? error.message : '路线分析失败'
         console.error('[AnalyzingModal] analysis failed', { error })
-        setErrorMessage(message)
+        setHasError(true)
       }
     }
 
@@ -95,7 +106,7 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
     return () => {
       cancelledRef.current = true
     }
-  }, [visible, importedRoute, onComplete])
+  }, [visible, importedRoute, initialError, onComplete])
 
   const handleCancel = () => {
     cancelledRef.current = true
@@ -111,13 +122,13 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
       <View className={styles.dialog}>
         <View className={styles.header}>
           <View className={styles.titleRow}>
-            <Text className={styles.title}>{errorMessage ? '分析未完成' : '分析路线中...'}</Text>
-            {!errorMessage && <Text className={styles.percent}>{progressPercent}%</Text>}
+            <Text className={styles.title}>{hasError ? FIXED_ERROR_TITLE : '分析路线中...'}</Text>
+            {!hasError && <Text className={styles.percent}>{progressPercent}%</Text>}
           </View>
-          {errorMessage && <Text className={styles.errorSummary}>{errorMessage}</Text>}
+          {hasError && <Text className={styles.errorSummary}>{FIXED_ERROR_MESSAGE}</Text>}
         </View>
 
-        {!errorMessage && (
+        {!hasError && (
           <>
             <View className={styles.steps}>
               {ANALYSIS_STEPS.map((step, index) => {
@@ -158,12 +169,15 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
               <Text className={styles.disclaimer}>
                 * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
               </Text>
+              <Text className={styles.disclaimer}>
+                * 分析时长与网络环境有关，请等待
+              </Text>
             </View>
           </>
         )}
 
         <View className={styles.cancelRow} onClick={handleCancel}>
-          <Text className={styles.cancelText}>{errorMessage ? '关闭' : '取消分析'}</Text>
+          <Text className={styles.cancelText}>{hasError ? '关闭' : '取消分析'}</Text>
         </View>
       </View>
     </View>

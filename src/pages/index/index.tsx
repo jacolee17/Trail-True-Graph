@@ -47,9 +47,10 @@ const HISTORY_ITEMS: HistoryRouteItem[] = [
 const IndexPage: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false)
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
+  const [importErrorOpen, setImportErrorOpen] = useState(false)
   const setReport = useReportStore((state) => state.setReport)
 
-  const isModalOpen = analyzingRoute !== null
+  const isModalOpen = analyzingRoute !== null || importErrorOpen
 
   useEffect(() => {
     try {
@@ -80,11 +81,15 @@ const IndexPage: React.FC = () => {
         fileName: imported.name,
         pointCount: imported.route.points.length
       })
+      setImportErrorOpen(false)
       setAnalyzingRoute(imported)
     } catch (error) {
       const message = error instanceof Error ? error.message : '路线导入失败'
       console.error('[IndexPage] import failed', { source, error })
-      Taro.showModal({ title: '无法导入路线', content: message, showCancel: false })
+      if (!/cancel|未选择/i.test(message)) {
+        setAnalyzingRoute(null)
+        setImportErrorOpen(true)
+      }
     } finally {
       setIsImporting(false)
     }
@@ -92,12 +97,14 @@ const IndexPage: React.FC = () => {
 
   const handleCancelAnalysis = useCallback(() => {
     setAnalyzingRoute(null)
+    setImportErrorOpen(false)
   }, [])
 
   const handleCompleteAnalysis = useCallback(
     async (report: RiskReport) => {
       setReport(report)
       setAnalyzingRoute(null)
+      setImportErrorOpen(false)
       await Taro.navigateTo({ url: '/pages/report/index' })
     },
     [setReport]
@@ -191,6 +198,7 @@ const IndexPage: React.FC = () => {
       <AnalyzingModal
         visible={isModalOpen}
         importedRoute={analyzingRoute}
+        initialError={importErrorOpen}
         onCancel={handleCancelAnalysis}
         onComplete={handleCompleteAnalysis}
       />

@@ -30,9 +30,11 @@
   position: relative;
 }
 
+// 注意：以下与 Canvas 像素坐标系（MAIN_HEIGHT=156 / MINI_HEIGHT=48）严格对齐的尺寸
+// 必须使用大写 PX，避免被 Taro pxtransform 转为 rpx 导致高度减半、导航条错位重叠。
 .canvasWrap {
   position: relative;
-  height: 156px;
+  height: 156PX;
   box-sizing: content-box;
   background: #fbfcfa;
   border-bottom: 1rpx solid $color-border;
@@ -45,21 +47,21 @@
 .hitZone {
   position: absolute;
   top: 0;
-  height: 156px;
+  height: 156PX;
   z-index: 2;
-  border: 2px solid transparent;
-  border-radius: 4px;
+  border: 2PX solid transparent;
+  border-radius: 4PX;
   box-sizing: border-box;
 }
 
 .endpointFlag {
   position: absolute;
-  width: 24px;
-  height: 24px;
+  width: 24PX;
+  height: 24PX;
   border-radius: 50%;
   background: $color-bg-card;
-  border: 1.5px solid $color-border;
-  box-shadow: 0 2px 6px rgba(29, 41, 36, 0.18);
+  border: 1.5PX solid $color-border;
+  box-shadow: 0 2PX 6PX rgba(29, 41, 36, 0.18);
   transform: translate(-50%, -50%);
   z-index: 4;
   pointer-events: none;
@@ -75,13 +77,13 @@
 
 .axis {
   position: relative;
-  height: 30px;
+  height: 30PX;
   background: transparent;
 }
 
 .axisTick {
   position: absolute;
-  top: 8px;
+  top: 8PX;
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.2;
@@ -103,7 +105,7 @@
 
 .minimap {
   position: relative;
-  height: 48px;
+  height: 48PX;
   margin: $space-md $space-md 0;
   border: 1rpx solid $color-border;
   border-radius: $radius-md;
@@ -123,18 +125,18 @@
 
 .miniCanvas {
   width: 100%;
-  height: 48px;
+  height: 48PX;
   display: block;
 }
 
 .minimapWindow {
   position: absolute;
-  top: -6px;
-  height: 60px;
-  border: 2px solid $color-primary;
-  border-radius: 8px;
+  top: -6PX;
+  height: 60PX;
+  border: 2PX solid $color-primary;
+  border-radius: 8PX;
   background: rgba(40, 72, 61, 0.1);
-  box-shadow: 0 3px 10px rgba(29, 41, 36, 0.18);
+  box-shadow: 0 3PX 10PX rgba(29, 41, 36, 0.18);
   pointer-events: none;
   z-index: 2;
   box-sizing: border-box;
@@ -144,19 +146,19 @@
     content: '';
     position: absolute;
     top: 50%;
-    width: 2px;
-    height: 16px;
-    border-radius: 999px;
+    width: 2PX;
+    height: 16PX;
+    border-radius: 999PX;
     background: rgba(40, 72, 61, 0.55);
     transform: translateY(-50%);
   }
 
   &::before {
-    left: 4px;
+    left: 4PX;
   }
 
   &::after {
-    right: 4px;
+    right: 4PX;
   }
 }
 
