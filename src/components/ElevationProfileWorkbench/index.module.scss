@@ -11,8 +11,12 @@
   background: transparent;
 }
 
+// 注意：以下与 Canvas 像素坐标系（MAIN_HEIGHT=156 / AXIS=30 / MINI_HEIGHT=48）严格对齐的尺寸
+// 必须使用大写 PX，避免被 Taro pxtransform 转为 rpx 导致高度减半、导航条错位重叠或首次渲染错乱。
 .viewport {
+  position: relative;
   width: 100%;
+  height: 187PX;
   border-top: 1rpx solid $color-border;
   border-bottom: 0;
   border-left: 0;
@@ -20,24 +24,26 @@
   border-radius: 0;
   background: transparent;
   overflow: hidden;
+  box-sizing: content-box;
 }
 
 .scroll {
   width: 100%;
+  height: 187PX;
+  white-space: nowrap;
 }
 
 .track {
   position: relative;
+  height: 187PX;
 }
 
-// 注意：以下与 Canvas 像素坐标系（MAIN_HEIGHT=156 / MINI_HEIGHT=48）严格对齐的尺寸
-// 必须使用大写 PX，避免被 Taro pxtransform 转为 rpx 导致高度减半、导航条错位重叠。
 .canvasWrap {
   position: relative;
   height: 156PX;
   box-sizing: content-box;
   background: #fbfcfa;
-  border-bottom: 1rpx solid $color-border;
+  border-bottom: 1PX solid $color-border;
 }
 
 .mainCanvas {
@@ -49,30 +55,8 @@
   top: 0;
   height: 156PX;
   z-index: 2;
-  border: 2PX solid transparent;
-  border-radius: 4PX;
+  background: transparent;
   box-sizing: border-box;
-}
-
-.endpointFlag {
-  position: absolute;
-  width: 24PX;
-  height: 24PX;
-  border-radius: 50%;
-  background: $color-bg-card;
-  border: 1.5PX solid $color-border;
-  box-shadow: 0 2PX 6PX rgba(29, 41, 36, 0.18);
-  transform: translate(-50%, -50%);
-  z-index: 4;
-  pointer-events: none;
-  box-sizing: border-box;
-  @include flex-center;
-}
-
-.endpointFlagText {
-  display: block;
-  font-size: $type-sm;
-  line-height: 1;
 }
 
 .axis {

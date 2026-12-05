@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Text, View } from '@tarojs/components'
+import { useDidShow, useReady } from '@tarojs/taro'
 import classnames from 'classnames'
 import ElevationProfileWorkbench from '@/components/ElevationProfileWorkbench'
 import { useReportStore } from '@/store/reportStore'
@@ -9,6 +10,15 @@ const ReportPage: React.FC = () => {
   const report = useReportStore((state) => state.report)
   const selectedSegmentId = useReportStore((state) => state.selectedSegmentId)
   const selectSegment = useReportStore((state) => state.selectSegment)
+  const [layoutTick, setLayoutTick] = useState(0)
+
+  useReady(() => {
+    setLayoutTick((tick) => tick + 1)
+  })
+
+  useDidShow(() => {
+    setLayoutTick((tick) => tick + 1)
+  })
 
   const activeSegmentId =
     selectedSegmentId || report.fixedDistanceSegments[0]?.id || report.riskSegments[0]?.id
@@ -40,6 +50,7 @@ const ReportPage: React.FC = () => {
           segments={report.fixedDistanceSegments}
           profilePoints={report.profilePoints}
           selectedSegmentId={activeSegmentId}
+          refreshNonce={layoutTick}
           onSelectSegment={(segment) => selectSegment(segment.id)}
         />
       </View>

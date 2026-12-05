@@ -1,9 +1,11 @@
 @use '@/styles/variables.scss' as *;
 
 .page {
+  width: 100%;
   min-height: 100vh;
   padding: $space-md $space-lg calc($space-lg + env(safe-area-inset-bottom));
   background: $color-bg-page;
+  overflow-x: hidden;
 }
 
 .reportHead {
