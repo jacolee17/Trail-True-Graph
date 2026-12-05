@@ -750,13 +750,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       </View>
 
       {selectedSegment && (
-        <View
-          className={classnames(
-            styles.detailCard,
-            (selectedSegment.road.tone === 'extreme' || selectedSegment.coupledDanger) &&
-              styles.detailCardExtreme
-          )}
-        >
+        <View className={styles.detailCard}>
           <Text className={styles.detailRange}>{selectedSegment.label}</Text>
           <View className={styles.detailBadgeWrap}>
             <Text
