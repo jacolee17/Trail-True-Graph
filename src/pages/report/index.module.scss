@@ -3,6 +3,7 @@
 .page {
   width: 100%;
   min-height: 100vh;
+  box-sizing: border-box;
   padding: $space-md $space-lg calc($space-lg + env(safe-area-inset-bottom));
   background: $color-bg-page;
   overflow-x: hidden;
@@ -60,6 +61,10 @@
   color: $color-error;
 }
 
+.extreme {
+  color: $color-risk-extreme;
+}
+
 .unknown {
   color: $color-risk-unknown;
 }
@@ -77,11 +82,20 @@
   margin-top: $space-lg;
 }
 
+.footerNotes {
+  padding: $space-lg $radius-xl 0;
+  text-align: left;
+}
+
+.dataSourceNote,
 .disclaimer {
   display: block;
-  padding: $space-lg $radius-xl 0;
   color: $color-text-tertiary;
   font-size: $type-sm;
-  line-height: 1.5;
+  line-height: 1.35;
   text-align: left;
+}
+
+.disclaimer {
+  margin-top: $space-md;
 }

@@ -60,7 +60,9 @@ const SegmentPage: React.FC = () => {
               key={`${height}-${index}`}
               className={classnames(
                 styles.profileBar,
-                (segment.road.tone === 'critical' || segment.road.tone === 'uncertain') &&
+                (segment.road.tone === 'extreme' ||
+                  segment.road.tone === 'critical' ||
+                  segment.road.tone === 'uncertain') &&
                   styles.profileBarRisk
               )}
               style={{ height: `${height}%` }}

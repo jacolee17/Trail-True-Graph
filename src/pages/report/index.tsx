@@ -21,7 +21,10 @@ const ReportPage: React.FC = () => {
   })
 
   const activeSegmentId =
-    selectedSegmentId || report.fixedDistanceSegments[0]?.id || report.riskSegments[0]?.id
+    selectedSegmentId ||
+    report.viewAZones?.[0]?.id ||
+    report.fixedDistanceSegments[0]?.id ||
+    report.riskSegments[0]?.id
 
   const metaParts = [`${report.distanceKm} km`]
   if (report.ascentM !== undefined) {
@@ -48,6 +51,7 @@ const ReportPage: React.FC = () => {
         <ElevationProfileWorkbench
           distanceKm={report.distanceKm}
           segments={report.fixedDistanceSegments}
+          viewAZones={report.viewAZones}
           profilePoints={report.profilePoints}
           selectedSegmentId={activeSegmentId}
           refreshNonce={layoutTick}
@@ -55,9 +59,14 @@ const ReportPage: React.FC = () => {
         />
       </View>
 
-      <Text className={styles.disclaimer}>
-        * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
-      </Text>
+      <View className={styles.footerNotes}>
+        <Text className={styles.dataSourceNote}>
+          * 路网来自 OpenStreetMap，地形高程结合原轨迹与 Copernicus DEM 核验，历史通行记录来自 OpenStreetMap 公开轨迹库。
+        </Text>
+        <Text className={styles.disclaimer}>
+          * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+        </Text>
+      </View>
     </View>
   )
 }

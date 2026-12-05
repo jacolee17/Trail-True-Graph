@@ -4,7 +4,7 @@ export type EvidenceType = 'direct' | 'partial' | 'indirect' | 'negative'
 
 export type EvidenceCategory = '记录' | '路况' | '路网'
 
-export type RiskTone = 'safe' | 'caution' | 'uncertain' | 'critical' | 'unknown'
+export type RiskTone = 'safe' | 'caution' | 'uncertain' | 'critical' | 'extreme' | 'unknown'
 
 export interface RoutePoint {
   latitude: number
@@ -33,6 +33,7 @@ export interface RiskAxis {
 
 export interface RouteSegment {
   id: string
+  zoneKey?: string
   label: string
   startKm: number
   endKm: number
@@ -41,6 +42,7 @@ export interface RouteSegment {
   maxSlopePercent?: number
   continuousClimbM?: number
   continuousDescentM?: number
+  coupledDanger?: boolean
   road: RiskAxis
   terrain: RiskAxis
   fitness: RiskAxis
@@ -70,6 +72,7 @@ export interface RiskReport {
   overallLevel: string
   overallTone: RiskTone
   conclusion: string
+  viewAZones?: RouteSegment[]
   fixedDistanceSegments: RouteSegment[]
   riskSegments: RouteSegment[]
   profilePoints?: ProfilePoint[]
