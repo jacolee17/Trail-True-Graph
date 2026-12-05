@@ -183,7 +183,7 @@ const IndexPage: React.FC = () => {
     <View className={styles.pageWrap}>
       <View className={styles.page}>
         <View className={styles.hero}>
-          <Text className={styles.title}>你的轨迹{'\n'}能不能走通？{'\n'}靠不靠谱？</Text>
+          <Text className={styles.title}>你的轨迹{'\n'}靠不靠谱？{'\n'}能不能走通？</Text>
           <Text className={styles.subtitle}>
             用真实等高线、路网、实走记录分析轨迹有没有坑。
           </Text>
