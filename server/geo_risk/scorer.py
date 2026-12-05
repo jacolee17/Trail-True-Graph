@@ -621,6 +621,11 @@ def evaluate_track(
     osm_traces = osm_traces or {"valid": False}
     osm_sparse = osm.get("summary", {}).get("osm_is_sparse", False) if osm.get("valid") else False
     web_seg_notes = web_ev.get("segment_notes", {}) if web_ev.get("valid") else {}
+    route_traversal = web_ev.get("route_traversal") if web_ev.get("valid") else None
+    has_valid_rt = (
+        isinstance(route_traversal, dict)
+        and route_traversal.get("corroboration") not in (None, "none")
+    )
     dem_by_seg = dem.get("by_segment", {}) if dem.get("valid") else {}
     osm_by_seg = osm.get("by_segment", {}) if osm.get("valid") else {}
     traces_by_seg = osm_traces.get("by_segment", {}) if osm_traces.get("valid") else {}
@@ -647,6 +652,16 @@ def evaluate_track(
             if ov > best_ov + 1e-6:
                 best_ov = ov
                 matched_web = wn
+
+        if has_valid_rt:
+            if matched_web is None:
+                matched_web = route_traversal
+            elif (
+                matched_web.get("corroboration") in (None, "none")
+                and not matched_web.get("condition_fact")
+                and not matched_web.get("note")
+            ):
+                matched_web = route_traversal
 
         terrain = _score_segment_terrain(seg, dem_seg, osm_seg, cfg)
         trail = _score_segment_trail(seg, osm_seg, osm_sparse, matched_web, cfg, trace_seg=trace_seg)

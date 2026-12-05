@@ -1154,11 +1154,19 @@ def run_open_geo_pipeline(
                         }
                         cand_res = init_res
 
+    rt_payload = web_ev.get("route_traversal") if isinstance(web_ev.get("route_traversal"), dict) else {}
+    web_items = web_ev.get("items") or []
     emit("llm_gate", "门控决策与 L1 公开路况旁证", {
         **llm_gate_meta,
         "valid": web_ev.get("valid", False),
         "identified_name": web_ev.get("track_identified_name"),
-        "item_count": len(web_ev.get("items", [])),
+        "item_count": len(web_items),
+        "route_traversal_strength": rt_payload.get("corroboration", "none"),
+        "source_titles": [
+            str(item.get("title") or "")[:40]
+            for item in web_items[:4]
+            if isinstance(item, dict) and item.get("title")
+        ],
     })
 
     if cand_res is None:

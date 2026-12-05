@@ -274,8 +274,238 @@ class TestLlmGateAndExtractor(unittest.TestCase):
         skeleton = payload["route_skeleton"]
         self.assertIn("西藏自治区", skeleton["region"])
         self.assertIn("波密县", skeleton["region"])
+        self.assertEqual(skeleton["start_anchor"], "玉普乡")
         self.assertIn("巴拉拉垭口", skeleton["osm_anchors"])
         self.assertIn("松拉垭口", skeleton["osm_anchors"])
+
+    def test_build_extractor_input_preserves_start_and_end_anchors_with_many_pois(self) -> None:
+        from geo_risk.l1_extractor import build_extractor_input
+
+        track = {"file_name": "念青东曲通C.kml", "summary": {"total_km": 125.7, "gain_smooth_m": 4647}}
+        nom = {
+            "valid": True,
+            "anchors": [
+                {"label": "起点", "km": 0.0, "province": "西藏自治区", "city": "波密县", "name": "倾多镇"},
+                {"label": "50%", "km": 62.8, "province": "西藏自治区", "city": "洛隆县", "name": "腊久乡"},
+                {"label": "终点", "km": 125.7, "province": "西藏自治区", "city": "波密县", "name": "多吉乡"},
+            ],
+        }
+        osm = {
+            "valid": True,
+            "summary": {
+                "top_anchored_pois": [
+                    {"name": f"小村{i}", "kind": "hamlet", "km": float(i * 5)} for i in range(1, 10)
+                ] + [
+                    {"name": "巴拉拉垭口", "kind": "saddle", "km": 21.15},
+                    {"name": "松拉垭口", "kind": "saddle", "km": 96.4},
+                ]
+            },
+        }
+        payload = build_extractor_input(track, nom, osm, [])
+        skeleton = payload["route_skeleton"]
+        self.assertEqual(skeleton["start_anchor"], "倾多镇")
+        self.assertEqual(skeleton["end_anchor"], "多吉乡")
+        self.assertIn("倾多镇", skeleton["osm_anchors"])
+        self.assertIn("多吉乡", skeleton["osm_anchors"])
+        self.assertIn("巴拉拉垭口", skeleton["osm_anchors"])
+        self.assertIn("松拉垭口", skeleton["osm_anchors"])
+
+    def test_route_traversal_full_route_2bulu_validation_and_propagation(self) -> None:
+        from geo_risk.l1_extractor import convert_validated_to_web_evidence
+        from geo_risk.scorer import evaluate_track
+
+        raw = json.dumps({
+            "route_name": "念青东曲通C",
+            "sources": [
+                {
+                    "id": "src_1",
+                    "date": "2025-11",
+                    "title": "念青东-曲通C徒步游记 - 两步路",
+                    "url": "https://www.2bulu.com/community/gotohuatinfo.htm?id=demo",
+                    "snippet": "倾多镇至多吉乡全程130公里，2025年10月完整走通。",
+                },
+                {
+                    "id": "src_2",
+                    "date": "2026-03",
+                    "title": "某地森林防火封山通告",
+                    "snippet": "局部路段临时封山管控。",
+                },
+            ],
+            "route_traversal": {
+                "corroboration": "strong",  # Must be capped at medium for route-level
+                "latest_year": 2025,
+                "matched_distance_km": 130,
+                "record_fact": "2025年两步路有多条全程穿越轨迹与游记",
+                "condition_fact": "高海拔牧道与垭口路线，近期多人走通",
+                "source_ids": ["src_1"],
+            },
+            "zones": [
+                {
+                    "zone_id": "zone-1",
+                    "corroboration": "none",
+                    "latest_year": None,
+                    "record_fact": None,
+                    "condition_fact": None,
+                    "source_ids": [],
+                },
+                {
+                    "zone_id": "zone-2",
+                    "corroboration": "none",
+                    "latest_year": 2026,
+                    "record_fact": None,
+                    "condition_fact": "2026年3月局部路段临时封山管控",
+                    "source_ids": ["src_2"],
+                },
+            ],
+        }, ensure_ascii=False)
+        validated = parse_and_validate_llm_output(
+            raw,
+            allowed_zone_ids={"zone-1", "zone-2"},
+            allowed_source_ids=None,
+            current_year=2026,
+            route_distance_km=125.7,
+        )
+        self.assertTrue(validated["valid"])
+        rt = validated["route_traversal"]
+        self.assertIsNotNone(rt)
+        self.assertEqual(rt["corroboration"], "medium")
+        self.assertEqual(rt["latest_year"], 2025)
+        self.assertEqual(rt["record_fact"], "2025年两步路有多条全程穿越轨迹与游记")
+
+        disputed = [
+            {"zone_id": "zone-1", "start_km": 0.0, "end_km": 2.5},
+            {"zone_id": "zone-2", "start_km": 2.5, "end_km": 5.0},
+        ]
+        web_ev = convert_validated_to_web_evidence(validated, disputed, validated["sources"], {"decision": "llm_extracted"})
+
+        # Build a minimal 4-segment track:
+        # seg 0 -> zone-1 none, seg 1 -> zone-2 closure, seg 2 -> uncovered, seg 3 -> coupled_danger redline
+        def _seg(idx: int, s_km: float, e_km: float, *, cliff: bool = False) -> dict:
+            return {
+                "seg_idx": idx,
+                "label": f"{s_km}–{e_km} km",
+                "start_km": s_km,
+                "end_km": e_km,
+                "length_km": e_km - s_km,
+                "gain_smooth_m": 120.0,
+                "loss_smooth_m": 80.0,
+                "grade_p95_pct": 42.0 if cliff else 12.0,
+                "grade_max_pct": 80.0 if cliff else 18.0,
+                "steep_pct_ge35": 20.0 if cliff else 0.0,
+                "forward_50m_max_pct": 80.0 if cliff else 18.0,
+                "forward_50m_max_vert_m": 40.0 if cliff else 9.0,
+                "forward_50m_p95_pct": 42.0 if cliff else 12.0,
+                "forward_cliff_events": (
+                    [{
+                        "km": s_km + 1.0,
+                        "direction": "急升",
+                        "forward_50m_grade_pct": 80.0,
+                        "vert_change_50m_m": 40.0,
+                        "severity": "断崖/绝壁风险",
+                    }]
+                    if cliff
+                    else []
+                ),
+                "steep_50m_pct_ge35": 20.0 if cliff else 0.0,
+                "ele_start_m": 3800.0,
+                "ele_end_m": 3840.0,
+                "ele_max_m": 3900.0,
+                "ele_min_m": 3780.0,
+                "waypoints": [],
+            }
+
+        track = {
+            "file_name": "念青东曲通C.kml",
+            "summary": {
+                "total_km": 10.0,
+                "gain_smooth_m": 480.0,
+                "loss_smooth_m": 320.0,
+                "ele_max_m": 3900.0,
+                "ele_min_m": 3780.0,
+                "forward_50m_max_pct": 80.0,
+                "forward_cliff_event_count": 1,
+            },
+            "provenance": {"has_trackpoint_timestamps": False, "waypoint_count": 0, "jump_anomalies": []},
+            "segments": [
+                _seg(0, 0.0, 2.5),
+                _seg(1, 2.5, 5.0),
+                _seg(2, 5.0, 7.5),
+                _seg(3, 7.5, 10.0, cliff=True),
+            ],
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "top_anchored_pois": []},
+            "by_segment": {
+                0: {"osm_match_ratio": 0.2, "off_osm_ratio": 0.8, "bailout_drivable_max_km": 8.0, "waterway_near_count": 0, "osm_cliffs": []},
+                1: {"osm_match_ratio": 0.2, "off_osm_ratio": 0.8, "bailout_drivable_max_km": 8.0, "waterway_near_count": 0, "osm_cliffs": []},
+                2: {"osm_match_ratio": 0.7, "off_osm_ratio": 0.3, "bailout_drivable_max_km": 4.0, "waterway_near_count": 0, "osm_cliffs": []},
+                3: {"osm_match_ratio": 0.1, "off_osm_ratio": 0.9, "bailout_drivable_max_km": 8.0, "waterway_near_count": 0, "osm_cliffs": []},
+            },
+        }
+        ev = evaluate_track(track, {"valid": False}, osm, {"valid": False}, web_ev, CANDIDATE_CONFIG)
+        # Seg 0 (zone-1 none) and Seg 2 (uncovered) inherit route_traversal medium record
+        self.assertEqual(ev["segments"][0]["trail"]["web_strength"], "medium")
+        self.assertIn("两步路", ev["segments"][0]["trail"]["web_record_fact"])
+        self.assertEqual(ev["segments"][2]["trail"]["web_strength"], "medium")
+        self.assertIn("两步路", ev["segments"][2]["trail"]["web_record_fact"])
+        # Seg 1 (zone-2 closure warning) preserves its closure condition_fact without being overwritten
+        self.assertEqual(ev["segments"][1]["trail"]["web_strength"], "none")
+        self.assertIn("封山管控", ev["segments"][1]["trail"]["web_condition_fact"])
+        # Seg 3 (unmapped hard cliff) MUST retain coupled_danger 🔴🔴 hard redline even with route_traversal
+        self.assertTrue(ev["segments"][3]["coupled_danger"])
+        self.assertEqual(ev["segments"][3]["primary_badge"], "🔴🔴")
+
+    def test_route_traversal_mileage_anti_extrapolation_rejects_short_loop(self) -> None:
+        for matched_dist in (19, None):
+            raw = json.dumps({
+                "route_name": "麻田岭穿越",
+                "sources": [
+                    {
+                        "id": "src_1",
+                        "date": "2026-09",
+                        "title": "青崖子—东甸子梁19公里穿越",
+                        "snippet": "经典19公里草甸主线走通，路况良好。",
+                    }
+                ],
+                "route_traversal": {
+                    "corroboration": "medium",
+                    "latest_year": 2026,
+                    "matched_distance_km": matched_dist,
+                    "record_fact": "2026年有多条走通轨迹",
+                    "condition_fact": "草甸路况良好",
+                    "source_ids": ["src_1"],
+                },
+                "zones": [],
+            }, ensure_ascii=False)
+            res = parse_and_validate_llm_output(
+                raw,
+                allowed_zone_ids=set(),
+                allowed_source_ids=None,
+                current_year=2026,
+                route_distance_km=38.9,
+            )
+            self.assertTrue(res["valid"])
+            self.assertEqual(res["route_traversal"]["corroboration"], "weak")
+
+    def test_l2_cache_version_v2_ignores_stale_unversioned_files(self) -> None:
+        from geo_risk.llm_gate import L1_CACHE_VERSION
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = "abc1234567890abcdef12345"
+            legacy_dir = Path(tmp) / "l2-llm-cache"
+            legacy_dir.mkdir(parents=True, exist_ok=True)
+            (legacy_dir / f"{fp}.json").write_text(
+                json.dumps({"_cached_at": 9999999999, "payload": {"valid": True, "track_identified_name": "旧缓存"}}),
+                encoding="utf-8",
+            )
+            # Legacy unversioned file must NOT be returned
+            self.assertIsNone(load_l2_cache(tmp, fp))
+            saved = save_l2_cache(tmp, fp, {"valid": True, "track_identified_name": "新版v2"})
+            self.assertIsNotNone(saved)
+            self.assertTrue(saved.name.startswith(f"{L1_CACHE_VERSION}_"))
+            hit = load_l2_cache(tmp, fp)
+            self.assertEqual(hit["track_identified_name"], "新版v2")
 
 
 if __name__ == "__main__":

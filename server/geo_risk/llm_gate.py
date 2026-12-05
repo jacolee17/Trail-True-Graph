@@ -11,9 +11,10 @@ from typing import Any, Dict, List, Optional
 
 
 DEFAULT_L2_TTL_DAYS = 30
+L1_CACHE_VERSION = "v2"
 
 
-def select_disputed_zones(eval_res: Dict[str, Any], max_zones: int = 4) -> List[Dict[str, Any]]:
+def select_disputed_zones(eval_res: Dict[str, Any], max_zones: int = 8) -> List[Dict[str, Any]]:
     """Select risk zones with genuine open-geo blind spots that need L1 web corroboration.
 
     Follows docs/report-detail-script-vs-llm-architecture.md Section 3.1:
@@ -100,7 +101,7 @@ def compute_route_fingerprint(track: Dict[str, Any]) -> str:
 
 
 def _cache_path(cache_dir: str, fingerprint: str) -> Path:
-    return Path(cache_dir) / "l2-llm-cache" / f"{fingerprint}.json"
+    return Path(cache_dir) / "l2-llm-cache" / f"{L1_CACHE_VERSION}_{fingerprint}.json"
 
 
 def load_l2_cache(
@@ -135,6 +136,7 @@ def save_l2_cache(cache_dir: str, fingerprint: str, payload: Dict[str, Any]) -> 
     path.parent.mkdir(parents=True, exist_ok=True)
     envelope = {
         "_cached_at": time.time(),
+        "schema_version": L1_CACHE_VERSION,
         "fingerprint": fingerprint,
         "payload": payload,
     }

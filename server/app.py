@@ -532,6 +532,13 @@ def _process_open_geo_job(
             extra += f" mirror={data['mirror_used']}"
         if data.get("decision"):
             extra += f" decision={data['decision']}"
+        if kind == "llm_gate":
+            extra += f" sources={data.get('item_count', 0)}"
+            if data.get("route_traversal_strength"):
+                extra += f" route_traversal={data['route_traversal_strength']}"
+            titles = [t for t in (data.get("source_titles") or []) if t]
+            if titles:
+                extra += " hits=[" + " | ".join(titles[:3]) + "]"
         if data.get("reason") and not valid_flag:
             extra += f" reason={str(data['reason'])[:140]}"
         print(
