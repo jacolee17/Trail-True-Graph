@@ -1,4 +1,4 @@
 export default definePageConfig({
-  navigationBarTitleText: '实时地图',
+  navigationBarTitleText: '',
   backgroundColor: '#f3f5f1'
 })

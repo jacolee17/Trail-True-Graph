@@ -211,21 +211,48 @@
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.4;
+  @include text-ellipsis;
 }
 
 .historyResult {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   height: $space-lg;
   margin-top: $space-md;
   padding: 0 $space-sm;
   border-radius: $radius-md;
+  box-sizing: border-box;
 }
 
 .historyResultText {
   font-size: $type-sm;
   font-weight: $font-weight-semibold;
   line-height: 1;
+  @include text-ellipsis;
+}
+
+.historyEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 196rpx;
+  padding: $space-lg;
+  border: 1rpx dashed $color-border;
+  border-radius: $radius-xl;
+  background: rgba(255, 255, 255, 0.42);
+  box-sizing: border-box;
+}
+
+.historyEmptyText {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
+}
+
+.pill_extreme {
+  background: rgba(122, 28, 28, 0.12);
+  color: $color-risk-extreme;
 }
 
 .pill_critical {
@@ -233,7 +260,8 @@
   color: $color-error;
 }
 
-.pill_caution {
+.pill_caution,
+.pill_uncertain {
   background: rgba(181, 139, 60, 0.12);
   color: #826227;
 }
@@ -241,4 +269,9 @@
 .pill_safe {
   background: rgba(77, 125, 102, 0.11);
   color: $color-success;
+}
+
+.pill_unknown {
+  background: $color-bg-soft;
+  color: $color-text-secondary;
 }

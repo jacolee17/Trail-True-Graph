@@ -1,16 +1,23 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
+import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
 import {
   canPickLocalOsFileNatively,
   chooseAndParseRoute,
   setPendingImportedRoute,
   type ImportedRouteFile
 } from '@/services/routeImport'
+import {
+  groupHistoryByTimeline,
+  loadHistoryEntries,
+  loadHistoryReportById,
+  saveReportToHistory,
+  type HistoryReportEntry
+} from '@/services/historyStorage'
 import { isWebViewUploadEnabled } from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
-import { sampleReport } from '@/data/sampleReport'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
 
@@ -39,52 +46,27 @@ const syncTabBarVisibility = (visible: boolean, animation: boolean): void => {
   }
 }
 
-interface HistoryRouteItem {
-  id: string
-  date: string
-  name: string
-  meta: string
-  result: string
-  tone: 'critical' | 'caution' | 'safe'
-}
-
-const HISTORY_ITEMS: HistoryRouteItem[] = [
-  {
-    id: 'matianling',
-    date: '08/16',
-    name: '麻田岭—东甸子梁越野A队',
-    meta: '47.8 km · 爬升 2,337 m',
-    result: '高风险',
-    tone: 'critical'
-  },
-  {
-    id: 'east-ridge',
-    date: '08/09',
-    name: '东脊环线',
-    meta: '18.4 km · 爬升 1,120 m',
-    result: '中风险',
-    tone: 'caution'
-  },
-  {
-    id: 'north-slope',
-    date: '07/28',
-    name: '北坡营地线',
-    meta: '12.8 km · 爬升 760 m',
-    result: '低风险',
-    tone: 'safe'
-  }
-]
-
 const IndexPage: React.FC = () => {
   const router = useRouter()
   const [isImporting, setIsImporting] = useState(false)
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
   const [externalJobId, setExternalJobId] = useState<string | null>(null)
   const [importErrorOpen, setImportErrorOpen] = useState(false)
+  const [historyItems, setHistoryItems] = useState<HistoryReportEntry[]>(() =>
+    loadHistoryEntries()
+  )
+  const [timelineOpen, setTimelineOpen] = useState(false)
   const navigatingAwayRef = useRef(false)
   const setReport = useReportStore((state) => state.setReport)
 
-  const isModalOpen = analyzingRoute !== null || externalJobId !== null || importErrorOpen
+  const isAnalyzingModalOpen =
+    analyzingRoute !== null || externalJobId !== null || importErrorOpen
+  const shouldHideTabBar = isAnalyzingModalOpen || timelineOpen
+
+  const timelineGroups = useMemo(
+    () => groupHistoryByTimeline(historyItems),
+    [historyItems]
+  )
 
   useEffect(() => {
     const incomingJobId = router.params?.jobId ? decodeURIComponent(router.params.jobId) : ''
@@ -95,21 +77,22 @@ const IndexPage: React.FC = () => {
   }, [router.params?.jobId])
 
   useEffect(() => {
-    if (isModalOpen) {
+    if (shouldHideTabBar) {
       navigatingAwayRef.current = false
       syncTabBarVisibility(false, true)
     } else if (!navigatingAwayRef.current) {
       syncTabBarVisibility(true, true)
     }
-  }, [isModalOpen])
+  }, [shouldHideTabBar])
 
   useDidShow(() => {
     navigatingAwayRef.current = false
-    syncTabBarVisibility(!isModalOpen, false)
+    setHistoryItems(loadHistoryEntries())
+    syncTabBarVisibility(!shouldHideTabBar, false)
   })
 
   const handleImport = async (source: 'wechat' | 'file') => {
-    if (isImporting || isModalOpen) return
+    if (isImporting || isAnalyzingModalOpen) return
 
     if (source === 'file' && !canPickLocalOsFileNatively()) {
       if (isWebViewUploadEnabled()) {
@@ -161,6 +144,8 @@ const IndexPage: React.FC = () => {
   const handleCompleteAnalysis = useCallback(
     async (report: RiskReport) => {
       navigatingAwayRef.current = true
+      const nextHistory = saveReportToHistory(report)
+      setHistoryItems(nextHistory)
       setReport(report)
       setAnalyzingRoute(null)
       setExternalJobId(null)
@@ -170,14 +155,37 @@ const IndexPage: React.FC = () => {
     [setReport]
   )
 
-  const handleOpenHistory = async () => {
-    setReport(sampleReport)
-    await Taro.navigateTo({ url: '/pages/report/index' })
-  }
+  const handleOpenHistory = useCallback(
+    async (entry: HistoryReportEntry) => {
+      const savedReport = loadHistoryReportById(entry.id)
+      if (!savedReport) {
+        setHistoryItems(loadHistoryEntries())
+        setTimelineOpen(false)
+        Taro.showToast({
+          title: '该历史报告已过期或不可用',
+          icon: 'none',
+          duration: 2000
+        })
+        return
+      }
+      navigatingAwayRef.current = true
+      setTimelineOpen(false)
+      setReport(savedReport)
+      await Taro.navigateTo({ url: '/pages/report/index' })
+    },
+    [setReport]
+  )
 
-  const handleViewAllExamples = async () => {
-    await Taro.switchTab({ url: '/pages/examples/index' })
-  }
+  const handleOpenTimeline = useCallback(() => {
+    const freshEntries = loadHistoryEntries()
+    setHistoryItems(freshEntries)
+    if (freshEntries.length === 0) return
+    setTimelineOpen(true)
+  }, [])
+
+  const handleCloseTimeline = useCallback(() => {
+    setTimelineOpen(false)
+  }, [])
 
   return (
     <View className={styles.pageWrap}>
@@ -229,41 +237,60 @@ const IndexPage: React.FC = () => {
         <View className={styles.historySection}>
           <View className={styles.historyHead}>
             <Text className={styles.historyTitle}>历史查询</Text>
-            <View className={styles.historyActions}>
-              <Text className={styles.historyActionBtn} onClick={handleViewAllExamples}>
-                查看全部
-              </Text>
-            </View>
+            {historyItems.length > 0 && (
+              <View className={styles.historyActions}>
+                <Text className={styles.historyActionBtn} onClick={handleOpenTimeline}>
+                  时间线
+                </Text>
+              </View>
+            )}
           </View>
 
-          <ScrollView scrollX className={styles.historyScroll} showScrollbar={false}>
-            <View className={styles.historyTrack}>
-              {HISTORY_ITEMS.map((item) => (
-                <View
-                  key={item.id}
-                  className={styles.historyCard}
-                  onClick={handleOpenHistory}
-                >
-                  <Text className={styles.historyDate}>{item.date}</Text>
-                  <Text className={styles.historyName}>{item.name}</Text>
-                  <Text className={styles.historyMeta}>{item.meta}</Text>
-                  <View className={`${styles.historyResult} ${styles[`pill_${item.tone}`]}`}>
-                    <Text className={styles.historyResultText}>{item.result}</Text>
+          {historyItems.length > 0 ? (
+            <ScrollView scrollX className={styles.historyScroll} showScrollbar={false}>
+              <View className={styles.historyTrack}>
+                {historyItems.map((item) => (
+                  <View
+                    key={item.id}
+                    className={styles.historyCard}
+                    onClick={() => handleOpenHistory(item)}
+                  >
+                    <Text className={styles.historyDate}>{item.date}</Text>
+                    <Text className={styles.historyName}>{item.name}</Text>
+                    <Text className={styles.historyMeta}>{item.meta}</Text>
+                    <View
+                      className={`${styles.historyResult} ${
+                        styles[`pill_${item.tone}`] || styles.pill_unknown
+                      }`}
+                    >
+                      <Text className={styles.historyResultText}>{item.result}</Text>
+                    </View>
                   </View>
-                </View>
-              ))}
+                ))}
+              </View>
+            </ScrollView>
+          ) : (
+            <View className={styles.historyEmpty}>
+              <Text className={styles.historyEmptyText}>三个月内无历史报告</Text>
             </View>
-          </ScrollView>
+          )}
         </View>
       </View>
 
       <AnalyzingModal
-        visible={isModalOpen}
+        visible={isAnalyzingModalOpen}
         importedRoute={analyzingRoute}
         externalJobId={externalJobId}
         initialError={importErrorOpen}
         onCancel={handleCancelAnalysis}
         onComplete={handleCompleteAnalysis}
+      />
+
+      <HistoryTimelineSheet
+        visible={timelineOpen}
+        groups={timelineGroups}
+        onClose={handleCloseTimeline}
+        onSelectReport={handleOpenHistory}
       />
     </View>
   )
