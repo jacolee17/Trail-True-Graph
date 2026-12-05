@@ -596,10 +596,34 @@
     .screen[data-screen="input"] .screen-inner {
       display: flex;
       flex-direction: column;
+      justify-content: flex-end;
     }
 
     .hero-block {
       position: relative;
+    }
+
+    .hero-format-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: var(--font-body);
+      line-height: 1.5;
+    }
+
+    .hero-format-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #e7ede8;
+      color: var(--ink-2);
+      font-size: var(--font-body);
+      font-weight: 500;
+      line-height: 1.2;
     }
 
     .hero-mark {
@@ -621,47 +645,19 @@
       width: 100%;
       position: relative;
       display: block;
-      margin-top: calc(var(--space-3) + var(--space-2));
-      padding: var(--space-3);
+      margin-top: calc(var(--space-3) + var(--space-1));
+      padding: 0;
       overflow: visible;
-      border: 1px solid var(--line);
-      border-radius: 16px;
+      border: 0;
+      border-radius: 0;
       color: var(--ink);
-      background: #ffffff;
-      box-shadow: var(--shadow-card);
+      background: transparent;
+      box-shadow: none;
       text-align: left;
     }
 
-    .upload-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-1);
-    }
-
-    .upload-title {
-      color: var(--ink);
-      font-size: var(--font-title);
-      font-weight: 700;
-      line-height: 1.3;
-    }
-
-    .format-pill {
-      display: inline-flex;
-      align-items: center;
-      height: 21px;
-      padding: 0 var(--space-1);
-      border-radius: 6px;
-      background: var(--paper-deep);
-      color: var(--ink-2);
-      font-size: var(--font-body);
-      font-weight: 500;
-      line-height: 1;
-      flex-shrink: 0;
-    }
-
     .upload-actions {
-      margin-top: var(--space-2);
+      margin-top: 0;
       display: grid;
       gap: var(--space-1);
     }
@@ -693,8 +689,9 @@
 
     .upload-action-btn.secondary {
       border: 1px solid var(--line);
-      background: var(--paper);
+      background: #ffffff;
       color: var(--ink);
+      box-shadow: var(--shadow-card);
     }
 
     .upload-action-btn.secondary:hover {
@@ -906,8 +903,7 @@
     }
 
     .history-section {
-      margin-top: auto;
-      padding-top: calc(var(--space-3) * 2);
+      margin-top: calc(var(--space-3) * 2);
     }
 
     .history-head {
@@ -2178,17 +2174,19 @@
               <path d="M7 82 31 34l16 26 16-39 30 61" fill="none" stroke="#28483d" stroke-width="4"/>
               <path d="M16 82h67" fill="none" stroke="#28483d" stroke-width="3"/>
             </svg>
-            <h1>你的轨迹<br>靠不靠谱？<br>能不能走通？</h1>
+            <h1>你的轨迹靠不靠谱？<br>能不能走通？<br>上传路线开始分析</h1>
             <div class="hero-support">
               <p class="lead">用真实等高线、路网、实走记录分析轨迹有没有坑。</p>
+              <div class="hero-format-row">
+                <span>支持</span>
+                <span class="hero-format-tag">.kml</span>
+                <span>和</span>
+                <span class="hero-format-tag">.gpx</span>
+              </div>
             </div>
           </div>
 
           <div class="source-card">
-            <div class="upload-head">
-              <strong class="upload-title">上传路线开始分析</strong>
-              <span class="format-pill">GPX / KML</span>
-            </div>
             <div class="upload-actions">
               <button class="upload-action-btn primary" id="upload-from-wechat" type="button">
                 <span class="upload-action-copy">
