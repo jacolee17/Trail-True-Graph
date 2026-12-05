@@ -74,7 +74,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_local_dotenv(env_path: Path) -> None:
-    """Load key=value pairs from repo .env without overriding already-exported shell vars."""
+    """Load key=value pairs from local .env files without overriding non-empty exported shell vars."""
     if not env_path.is_file():
         return
     try:
@@ -89,13 +89,19 @@ def _load_local_dotenv(env_path: Path) -> None:
             val = val.strip()
             if len(val) >= 2 and ((val[0] == val[-1] == '"') or (val[0] == val[-1] == "'")):
                 val = val[1:-1]
-            if key and key not in os.environ:
+            if key and not os.environ.get(key, "").strip():
                 os.environ[key] = val
     except OSError:
         pass
 
 
-_load_local_dotenv(ROOT / ".env")
+for _candidate_env in (
+    ROOT / ".env.local",
+    ROOT / ".env",
+    ROOT / "server" / ".env.local",
+    ROOT / "server" / ".env",
+):
+    _load_local_dotenv(_candidate_env)
 
 RUNTIME_LOCATION = resolve_runtime_root(ROOT)
 RUNTIME = RUNTIME_LOCATION.path
