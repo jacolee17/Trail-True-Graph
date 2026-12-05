@@ -76,32 +76,28 @@
   margin-top: 0;
 }
 
-.uploadBtnPrimary,
-.uploadBtnSecondary {
+.uploadBtn {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: $button-height-lg;
+  margin-bottom: $space-sm;
   padding: $space-lg $space-md;
+  border: 1rpx solid $color-border;
   border-radius: $radius-lg;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
   box-sizing: border-box;
   transition: opacity $transition-fast, transform $transition-fast;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
 
   &:active {
     opacity: 0.88;
     transform: scale(0.99);
   }
-}
-
-.uploadBtnPrimary {
-  background: $color-primary;
-}
-
-.uploadBtnSecondary {
-  margin-top: $space-sm;
-  border: 1rpx solid $color-border;
-  background: $color-bg-card;
-  box-shadow: $shadow-card;
 }
 
 .uploadBtnCopy {
@@ -110,32 +106,15 @@
   margin-right: $space-md;
 }
 
-.uploadBtnTitlePrimary,
-.uploadBtnTitleSecondary {
+.uploadBtnTitle {
   display: block;
+  color: $color-text-primary;
   font-size: $type-sm;
+  font-weight: $font-weight-semibold;
   line-height: 1.4;
 }
 
-.uploadBtnTitlePrimary {
-  color: $color-text-white;
-  font-weight: $font-weight-semibold;
-}
-
-.uploadBtnArrowPrimary {
-  flex-shrink: 0;
-  color: $color-text-white;
-  font-size: $type-md;
-  font-weight: $font-weight-semibold;
-  line-height: 1;
-}
-
-.uploadBtnTitleSecondary {
-  color: $color-text-primary;
-  font-weight: $font-weight-semibold;
-}
-
-.uploadBtnArrowSecondary {
+.uploadBtnArrow {
   flex-shrink: 0;
   color: $color-primary;
   font-size: $type-md;

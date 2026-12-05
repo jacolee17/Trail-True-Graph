@@ -206,23 +206,23 @@ const IndexPage: React.FC = () => {
 
         <View className={styles.uploadActions}>
           <View
-            className={styles.uploadBtnPrimary}
+            className={styles.uploadBtn}
             onClick={() => handleImport('wechat')}
           >
             <View className={styles.uploadBtnCopy}>
-              <Text className={styles.uploadBtnTitlePrimary}>从微信聊天记录上传</Text>
+              <Text className={styles.uploadBtnTitle}>从微信聊天记录上传</Text>
             </View>
-            <Text className={styles.uploadBtnArrowPrimary}>›</Text>
+            <Text className={styles.uploadBtnArrow}>›</Text>
           </View>
 
           <View
-            className={styles.uploadBtnSecondary}
+            className={styles.uploadBtn}
             onClick={() => handleImport('file')}
           >
             <View className={styles.uploadBtnCopy}>
-              <Text className={styles.uploadBtnTitleSecondary}>从手机上传</Text>
+              <Text className={styles.uploadBtnTitle}>从手机上传</Text>
             </View>
-            <Text className={styles.uploadBtnArrowSecondary}>›</Text>
+            <Text className={styles.uploadBtnArrow}>›</Text>
           </View>
         </View>
 
