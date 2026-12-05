@@ -1,4 +1,4 @@
 export default definePageConfig({
-  navigationBarTitleText: '路线风险评估',
+  navigationBarTitleText: '',
   backgroundColor: '#f3f5f1',
 });
