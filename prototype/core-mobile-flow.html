@@ -1040,7 +1040,13 @@
       line-height: 1;
     }
 
-    .history-card.caution .history-result {
+    .history-card.extreme .history-result {
+      color: #7a1c1c;
+      background: rgba(122, 28, 28, 0.12);
+    }
+
+    .history-card.caution .history-result,
+    .history-card.uncertain .history-result {
       color: #826227;
       background: var(--amber-pale);
     }
@@ -1049,6 +1055,172 @@
       color: var(--safe);
       background: var(--forest-pale);
     }
+
+    .history-card.unknown .history-result {
+      color: var(--ink-2);
+      background: #e7ede8;
+    }
+
+    .history-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 98px;
+      padding: var(--space-3);
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.42);
+      color: var(--muted);
+      font-size: var(--font-body);
+      line-height: 1.5;
+    }
+
+    .timeline-layer {
+      position: absolute;
+      z-index: 42;
+      inset: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .timeline-layer.open {
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .timeline-scrim {
+      position: absolute;
+      inset: 0;
+      border: 0;
+      background: rgba(23, 26, 24, 0.34);
+      opacity: 0;
+      transition: opacity .2s ease;
+    }
+
+    .timeline-layer.open .timeline-scrim { opacity: 1; }
+
+    .timeline-sheet {
+      max-height: 82%;
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px 16px 0 0;
+      background: var(--paper);
+      box-shadow: 0 -10px 30px rgba(23, 26, 24, 0.16);
+      transform: translateY(100%);
+      transition: transform .26s cubic-bezier(.2,.8,.2,1);
+    }
+
+    .timeline-layer.open .timeline-sheet { transform: translateY(0); }
+
+    .timeline-grab {
+      width: 34px;
+      height: 4px;
+      margin: 8px auto 4px;
+      border-radius: 99px;
+      background: var(--line);
+      flex: 0 0 auto;
+    }
+
+    .timeline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-1) var(--space-3) var(--space-2);
+      border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
+
+    .timeline-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-1);
+    }
+
+    .timeline-title {
+      color: var(--ink);
+      font-size: var(--font-title);
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .timeline-subtitle {
+      color: var(--muted);
+      font-size: var(--font-body);
+    }
+
+    .timeline-close {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      color: var(--muted);
+      background: transparent;
+      font-size: var(--font-title);
+      cursor: pointer;
+    }
+
+    .timeline-body {
+      overflow-y: auto;
+      padding: var(--space-2) 0 var(--space-3);
+      flex: 1 1 auto;
+    }
+
+    .timeline-group {
+      margin-bottom: var(--space-3);
+    }
+
+    .timeline-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .timeline-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--space-3) var(--space-1);
+    }
+
+    .timeline-group-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink);
+      font-size: var(--font-body);
+      font-weight: 600;
+    }
+
+    .timeline-group-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gray-300, #bdc5c0);
+    }
+
+    .timeline-group-dot.current {
+      background: var(--forest);
+    }
+
+    .timeline-group-count {
+      color: var(--muted);
+      font-size: var(--font-body);
+    }
+
+    .timeline-group-scroll {
+      display: flex;
+      gap: var(--space-2);
+      padding: 2px var(--space-3) var(--space-1);
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .timeline-group-scroll::-webkit-scrollbar { display: none; }
 
     .toast {
       position: absolute;
@@ -2216,6 +2388,7 @@
                 </span>
               </button>
               <div class="model-menu" id="model-menu" role="menu" aria-label="选择分析模型">
+                <button class="model-option" role="menuitemradio" aria-checked="false" data-model="open-geo-v7">open-geo-v7 (零爬虫开源地信)</button>
                 <button class="model-option selected" role="menuitemradio" aria-checked="true" data-model="deepseek-v4.1-flash">deepseek-v4.1-flash</button>
                 <button class="model-option" role="menuitemradio" aria-checked="false" data-model="deepseek-v4-pro">deepseek-v4-pro</button>
                 <button class="model-option" role="menuitemradio" aria-checked="false" data-model="doubao-seed-2.1-pro">doubao-seed-2.1-pro</button>
@@ -2241,29 +2414,11 @@
               <h3>历史查询</h3>
               <div class="history-actions">
                 <button class="history-all" id="library-import" hidden>导入轨迹</button>
-                <button class="history-all" id="history-all">查看全部</button>
+                <button class="history-all" id="history-all" hidden>时间线</button>
               </div>
             </div>
-            <div class="history-scroll" role="group" aria-label="历史路线，可横向滑动浏览" tabindex="0">
-              <button class="history-card" data-history-report="example">
-                <span class="history-date">08/16</span>
-                <strong class="history-name">麻田岭—东甸子梁越野A队</strong>
-                <span class="history-meta">47.8 km · 爬升 2,337 m</span>
-                <span class="history-result">高风险</span>
-              </button>
-              <button class="history-card caution" data-history-report>
-                <span class="history-date">08/09</span>
-                <strong class="history-name">东脊环线</strong>
-                <span class="history-meta">18.4 km · 爬升 1,120 m</span>
-                <span class="history-result">中风险</span>
-              </button>
-              <button class="history-card safe" data-history-report>
-                <span class="history-date">07/28</span>
-                <strong class="history-name">北坡营地线</strong>
-                <span class="history-meta">12.8 km · 爬升 760 m</span>
-                <span class="history-result">低风险</span>
-              </button>
-            </div>
+            <div class="history-scroll" id="history-scroll" role="group" aria-label="历史路线，可横向滑动浏览" tabindex="0" hidden></div>
+            <div class="history-empty" id="history-empty">三个月内无历史报告</div>
           </section>
         </div>
       </section>
@@ -2531,6 +2686,26 @@
           </div>
           <span class="track-evidence-list-label">公开来源</span>
           <div class="track-evidence-records" id="track-evidence-records"></div>
+        </section>
+      </div>
+
+      <div class="timeline-layer" id="history-timeline-layer" aria-hidden="true">
+        <button class="timeline-scrim" id="history-timeline-scrim" type="button" aria-label="关闭时间线"></button>
+        <section
+          class="timeline-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="history-timeline-title"
+        >
+          <div class="timeline-grab" aria-hidden="true"></div>
+          <div class="timeline-head">
+            <div class="timeline-title-group">
+              <strong class="timeline-title" id="history-timeline-title">时间线</strong>
+              <span class="timeline-subtitle">仅保留近 3 个月报告</span>
+            </div>
+            <button class="timeline-close" id="history-timeline-close" type="button" aria-label="关闭时间线">×</button>
+          </div>
+          <div class="timeline-body" id="history-timeline-body"></div>
         </section>
       </div>
 
@@ -3694,6 +3869,7 @@
             if (!reportResponse.ok) throw new Error("报告读取失败");
             const report = await reportResponse.json();
             applyReport(report);
+            saveProtoHistory(report, job.report_id);
             const reportUrl = new URL(window.location.href);
             reportUrl.searchParams.set("report", job.report_id);
             window.history.replaceState(null, "", reportUrl);
@@ -3807,11 +3983,208 @@
         }
       });
       document.querySelector("#live-track").addEventListener("click", () => {
-        showToast("手机实时轨迹入口已保留，当前原型暂不申请定位权限");
+        showToast("功能暂未上线");
       });
-      document.querySelector("#history-all").addEventListener("click", () => {
-        showToast("当前展示最近 3 条查询记录");
-      });
+
+      const PROTO_HISTORY_KEY = "trail_proto_history_v1";
+      const historyAllBtn = document.querySelector("#history-all");
+      const historyEmptyEl = document.querySelector("#history-empty");
+      const timelineLayer = document.querySelector("#history-timeline-layer");
+      const timelineScrim = document.querySelector("#history-timeline-scrim");
+      const timelineClose = document.querySelector("#history-timeline-close");
+      const timelineBody = document.querySelector("#history-timeline-body");
+
+      const getProtoWeekStart = (now) => {
+        const day = now.getDay();
+        const diffToMonday = day === 0 ? 6 : day - 1;
+        return new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - diffToMonday,
+          0,
+          0,
+          0,
+          0
+        ).getTime();
+      };
+      const getProtoMonthStart = (now, offset) =>
+        new Date(now.getFullYear(), now.getMonth() + offset, 1, 0, 0, 0, 0).getTime();
+      const getProtoMonthNum = (now, offset) =>
+        new Date(now.getFullYear(), now.getMonth() + offset, 1).getMonth() + 1;
+      const formatProtoMonthDay = (ts) => {
+        const d = new Date(ts);
+        return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+      };
+      const loadProtoHistory = (now = new Date()) => {
+        const cutoff = getProtoMonthStart(now, -2);
+        try {
+          const raw = JSON.parse(localStorage.getItem(PROTO_HISTORY_KEY) || "[]");
+          if (!Array.isArray(raw)) return [];
+          const valid = raw
+            .filter((item) => item && typeof item.generatedAt === "number" && item.generatedAt >= cutoff)
+            .sort((a, b) => b.generatedAt - a.generatedAt);
+          if (valid.length !== raw.length) {
+            localStorage.setItem(PROTO_HISTORY_KEY, JSON.stringify(valid));
+          }
+          return valid;
+        } catch {
+          return [];
+        }
+      };
+      const groupProtoHistory = (entries, now = new Date()) => {
+        const weekStart = getProtoWeekStart(now);
+        const currMonthStart = getProtoMonthStart(now, 0);
+        const prev1Start = getProtoMonthStart(now, -1);
+        const prev2Start = getProtoMonthStart(now, -2);
+        const buckets = { this_week: [], month_earlier: [], prev_1: [], prev_2: [] };
+        for (const item of entries) {
+          if (item.generatedAt >= weekStart) buckets.this_week.push(item);
+          else if (item.generatedAt >= currMonthStart) buckets.month_earlier.push(item);
+          else if (item.generatedAt >= prev1Start) buckets.prev_1.push(item);
+          else if (item.generatedAt >= prev2Start) buckets.prev_2.push(item);
+        }
+        return [
+          { key: "this_week", label: "本周", items: buckets.this_week },
+          { key: "month_earlier", label: `${getProtoMonthNum(now, 0)}月更早`, items: buckets.month_earlier },
+          { key: "prev_1", label: `${getProtoMonthNum(now, -1)}月`, items: buckets.prev_1 },
+          { key: "prev_2", label: `${getProtoMonthNum(now, -2)}月`, items: buckets.prev_2 }
+        ].filter((group) => group.items.length > 0);
+      };
+      const createProtoHistoryCard = (item, fromTimeline = false) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `history-card${item.tone && item.tone !== "critical" ? ` ${item.tone}` : ""}`;
+        btn.innerHTML = `
+          <span class="history-date">${formatProtoMonthDay(item.generatedAt)}</span>
+          <strong class="history-name"></strong>
+          <span class="history-meta"></span>
+          <span class="history-result"></span>
+        `;
+        btn.querySelector(".history-name").textContent = item.name || "未命名路线";
+        btn.querySelector(".history-meta").textContent = item.meta || "";
+        btn.querySelector(".history-result").textContent = item.result || "待核验";
+        btn.addEventListener("click", async (event) => {
+          if (!fromTimeline && historyDragged) {
+            event.preventDefault();
+            historyDragged = false;
+            return;
+          }
+          if (fromTimeline) closeTimelineSheet();
+          if (item.report) {
+            applyReport(item.report);
+            showScreen("report");
+            return;
+          }
+          if (item.reportId) {
+            try {
+              const response = await fetch(
+                `/api/reports/${encodeURIComponent(item.reportId)}`,
+                { cache: "no-store" }
+              );
+              if (!response.ok) throw new Error("历史报告读取失败");
+              applyReport(await response.json());
+              const reportUrl = new URL(window.location.href);
+              reportUrl.searchParams.set("report", item.reportId);
+              window.history.replaceState(null, "", reportUrl);
+              showScreen("report");
+            } catch (error) {
+              showToast(error.message || "历史报告读取失败");
+            }
+          }
+        });
+        return btn;
+      };
+      const renderProtoHistory = () => {
+        const items = loadProtoHistory();
+        const hasItems = items.length > 0;
+        historyAllBtn.hidden = !hasItems;
+        historyScroll.hidden = !hasItems;
+        historyEmptyEl.hidden = hasItems;
+        historyScroll.innerHTML = "";
+        if (!hasItems) return;
+        items.forEach((item) => historyScroll.appendChild(createProtoHistoryCard(item, false)));
+      };
+      const openTimelineSheet = () => {
+        const items = loadProtoHistory();
+        if (!items.length) {
+          renderProtoHistory();
+          return;
+        }
+        const groups = groupProtoHistory(items);
+        timelineBody.innerHTML = "";
+        groups.forEach((group) => {
+          const section = document.createElement("div");
+          section.className = "timeline-group";
+          section.innerHTML = `
+            <div class="timeline-group-head">
+              <span class="timeline-group-title">
+                <i class="timeline-group-dot${group.key === "this_week" ? " current" : ""}" aria-hidden="true"></i>
+                <span></span>
+              </span>
+              <span class="timeline-group-count"></span>
+            </div>
+            <div class="timeline-group-scroll"></div>
+          `;
+          section.querySelector(".timeline-group-title span").textContent = group.label;
+          section.querySelector(".timeline-group-count").textContent = `${group.items.length} 份`;
+          const track = section.querySelector(".timeline-group-scroll");
+          group.items.forEach((item) => track.appendChild(createProtoHistoryCard(item, true)));
+          timelineBody.appendChild(section);
+        });
+        timelineLayer.classList.add("open");
+        timelineLayer.setAttribute("aria-hidden", "false");
+      };
+      const closeTimelineSheet = () => {
+        timelineLayer.classList.remove("open");
+        timelineLayer.setAttribute("aria-hidden", "true");
+      };
+      function saveProtoHistory(report, reportId) {
+        const now = Date.now();
+        const route = report?.route || {};
+        const overall = report?.overall || {};
+        const name = route.name || report?.routeName || "未命名路线";
+        const distKm = Number(route.distance_km ?? report?.distanceKm ?? 0);
+        const gainM = Number(route.elevation_gain_m ?? report?.ascentM ?? 0);
+        const levelText =
+          report?.evaluation?.conclusion ||
+          overall.conclusion ||
+          report?.overallLevel ||
+          "待核验";
+        const tone = /极高/.test(levelText)
+          ? "extreme"
+          : /高风险|极高/.test(levelText)
+            ? "critical"
+            : /中风险|谨慎/.test(levelText)
+              ? "caution"
+              : /低风险|可控/.test(levelText)
+                ? "safe"
+                : "unknown";
+        const id = reportId || report?.id || `proto-${now}`;
+        const entry = {
+          id,
+          reportId: reportId || null,
+          name,
+          meta: `${distKm.toFixed(1)} km${gainM ? ` · 爬升 ${Math.round(gainM).toLocaleString("en-US")} m` : ""}`,
+          result: levelText,
+          tone,
+          generatedAt: now,
+          report
+        };
+        const existing = loadProtoHistory().filter((item) => item.id !== id);
+        const next = [entry, ...existing].slice(0, 40);
+        try {
+          localStorage.setItem(PROTO_HISTORY_KEY, JSON.stringify(next));
+        } catch {
+          // ignore quota error
+        }
+        renderProtoHistory();
+      }
+
+      historyAllBtn.addEventListener("click", openTimelineSheet);
+      timelineScrim.addEventListener("click", closeTimelineSheet);
+      timelineClose.addEventListener("click", closeTimelineSheet);
+      renderProtoHistory();
+
       libraryImport.addEventListener("click", () => libraryFileInput.click());
       libraryFileInput.addEventListener("change", async () => {
         const files = [...(libraryFileInput.files || [])];
@@ -3862,33 +4235,6 @@
         historyScroll.scrollBy({
           left: event.key === "ArrowRight" ? 197 : -197,
           behavior: "smooth"
-        });
-      });
-      document.querySelectorAll("[data-history-report]").forEach((card) => {
-        card.addEventListener("click", async (event) => {
-          if (historyDragged) {
-            event.preventDefault();
-            historyDragged = false;
-            return;
-          }
-          const reportId = card.dataset.historyReport;
-          if (reportId) {
-            try {
-              const response = await fetch(
-                `/api/reports/${encodeURIComponent(reportId)}`,
-                { cache: "no-store" }
-              );
-              if (!response.ok) throw new Error("示例报告读取失败");
-              applyReport(await response.json());
-              const reportUrl = new URL(window.location.href);
-              reportUrl.searchParams.set("report", reportId);
-              window.history.replaceState(null, "", reportUrl);
-            } catch (error) {
-              showToast(error.message || "示例报告读取失败");
-              return;
-            }
-          }
-          showScreen("report");
         });
       });
 
