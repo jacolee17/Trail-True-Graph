@@ -625,9 +625,22 @@ def _analyze_parsed_route(
     projected_wpts.sort(key=lambda item: item["km"])
 
     total_km = total_m / 1000.0
-    seg_km = cfg.short_segment_km if total_km < cfg.short_track_threshold_km else cfg.long_segment_km
+    if total_km <= cfg.short_track_threshold_km:
+        seg_km = cfg.short_segment_km
+    elif total_km <= cfg.mid_track_threshold_km:
+        seg_km = cfg.mid_segment_km
+    else:
+        seg_km = cfg.long_segment_km
     seg_m = seg_km * 1000.0
     n_segs = max(1, math.ceil(total_m / seg_m))
+
+    def _fmt_seg_km(val_km: float) -> str:
+        rounded = round(val_km, 2)
+        if abs(rounded - round(rounded)) < 1e-6:
+            return str(int(round(rounded)))
+        if abs(rounded * 10 - round(rounded * 10)) < 1e-6:
+            return f"{rounded:.1f}"
+        return f"{rounded:.2f}"
 
     segments = []
     for k in range(n_segs):
@@ -653,11 +666,7 @@ def _analyze_parsed_route(
         ]
         segments.append({
             "seg_idx": k,
-            "label": (
-                f"{lo/1000.0:.0f}–{hi/1000.0:.2f} km"
-                if hi == total_m and (hi - lo) < seg_m * 0.98
-                else f"{lo/1000.0:.0f}–{hi/1000.0:.0f} km"
-            ),
+            "label": f"{_fmt_seg_km(lo / 1000.0)}–{_fmt_seg_km(hi / 1000.0)} km",
             "start_km": round(lo / 1000.0, 2),
             "end_km": round(hi / 1000.0, 2),
             "length_km": round((hi - lo) / 1000.0, 2),

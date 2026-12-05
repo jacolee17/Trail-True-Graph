@@ -701,6 +701,62 @@ class TestGeoRiskEngine(unittest.TestCase):
                 "pts": [[30.0, 96.0, 3800.0]] * (MAX_COMPACT_ROUTE_POINTS + 1),
             })
 
+    def test_corridor_osm_tiling_splits_large_tracks_and_keeps_small_tracks_single(self):
+        from geo_risk.geo_layers import _build_osm_corridor_bboxes
+
+        small_track = {
+            "summary": {"bbox": {"min_lat": 40.0, "max_lat": 40.08, "min_lon": 116.0, "max_lon": 116.09}},
+            "resampled": {"lats": [40.0, 40.04, 40.08], "lons": [116.0, 116.05, 116.09]},
+        }
+        self.assertEqual(len(_build_osm_corridor_bboxes(small_track, 0.012)), 1)
+
+        long_lats = [30.15 + i * 0.01 for i in range(30)]
+        long_lons = [95.74 + i * 0.017 for i in range(30)]
+        large_track = {
+            "summary": {
+                "bbox": {
+                    "min_lat": min(long_lats),
+                    "max_lat": max(long_lats),
+                    "min_lon": min(long_lons),
+                    "max_lon": max(long_lons),
+                }
+            },
+            "resampled": {"lats": long_lats, "lons": long_lons},
+        }
+        tiles = _build_osm_corridor_bboxes(large_track, 0.012)
+        self.assertGreaterEqual(len(tiles), 2)
+        for s_lat, w_lon, n_lat, e_lon in tiles:
+            self.assertLessEqual(n_lat - s_lat, 0.26)
+            self.assertLessEqual(e_lon - w_lon, 0.26)
+
+    def test_l1_recent_record_takes_priority_over_stale_osm_traces(self):
+        from geo_risk.report_adapter import _build_zone_evidence_items
+
+        zone = {
+            "zone_id": 1,
+            "badge": "🟡",
+            "coupled_danger": False,
+            "max_trace_discount": 0.0,
+            "max_trace_distinct": 4,
+            "trace_coverage_pct": 60.0,
+            "max_recent_3y_distinct": 0,
+            "recent_3y_coverage_pct": 0.0,
+            "trace_latest_year": 2017,
+            "has_anon_cloud": False,
+            "web_record_facts": ["2025年两步路有多支队伍完整走通曲通C线"],
+            "web_condition_facts": [],
+            "web_strengths": ["strong"],
+            "cliff_events": [],
+            "osm_cliffs": [],
+            "has_hard_cliff": False,
+            "max_fwd_grade": 30.0,
+            "min_osm_match": 0.65,
+        }
+        items = _build_zone_evidence_items(zone)
+        rec = next(it for it in items if it["category"] == "记录")
+        self.assertEqual(rec["type"], "direct")
+        self.assertIn("两步路", rec["summary"])
+
 
 if __name__ == "__main__":
     unittest.main()

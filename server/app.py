@@ -71,6 +71,32 @@ class OpenGeoProvider:
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load_local_dotenv(env_path: Path) -> None:
+    """Load key=value pairs from repo .env without overriding already-exported shell vars."""
+    if not env_path.is_file():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            if line.startswith("export "):
+                line = line[7:].strip()
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip()
+            if len(val) >= 2 and ((val[0] == val[-1] == '"') or (val[0] == val[-1] == "'")):
+                val = val[1:-1]
+            if key and key not in os.environ:
+                os.environ[key] = val
+    except OSError:
+        pass
+
+
+_load_local_dotenv(ROOT / ".env")
+
 RUNTIME_LOCATION = resolve_runtime_root(ROOT)
 RUNTIME = RUNTIME_LOCATION.path
 UPLOADS = RUNTIME / "uploads"
@@ -1599,11 +1625,12 @@ def main() -> None:
     server = ThreadingHTTPServer((HOST, PORT), TrailRequestHandler)
     print("Trail True Graph running at http://{}:{}/".format(HOST, PORT))
     print(
-        "AI mode: {} | default: {} | configured: {} | providers: {}".format(
+        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | providers: {}".format(
             AI_MODE,
             DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
             or any(item.configured for item in MODEL_PROVIDERS.values()),
+            bool(os.environ.get("ARK_API_KEY", "").strip()),
             ", ".join(
                 "{}={}".format(alias, MODEL_PROVIDERS[alias].configured)
                 for alias in PUBLIC_MODEL_ALIASES

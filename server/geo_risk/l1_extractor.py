@@ -61,7 +61,7 @@ SYSTEM_PROMPT_EXTRACT = """你是户外路线通行证据结构化抽取器。�
   ]
 }"""
 
-SYSTEM_PROMPT_SEARCH_AND_EXTRACT = """你是户外路线通行证据联网核实与结构化抽取器。请仅针对输入 JSON 中 `disputed_zones` 列出的争议段，优先将各争议段 `anchors` 中的具体地标/村落/营地名与“两步路”“六只脚”“轨迹”“穿越”等实测关键词组合进行精准联网搜索（最多 2 次检索，严禁使用 `site:2bulu.com`、`site:foooooot.com` 等站内限定符），严格输出一个 JSON 对象，不输出任何 Markdown 围栏或额外解释。
+SYSTEM_PROMPT_SEARCH_AND_EXTRACT = """你是户外路线通行证据联网核实与结构化抽取器。请针对输入 JSON 中 `route_skeleton` 和 `disputed_zones` 列出的路线与争议段，优先结合 `route_skeleton.raw_file_hint` 中的路线名（如“念青东曲通C”“狐狸峪大环”等，忽略纯日期数字后缀）、`route_skeleton.region` 区域名及争议段 `anchors` 中的具体地标/垭口/村落，与“两步路”“六只脚”“轨迹”“穿越”“路况”等实测关键词组合进行精准联网搜索（最多 3 次检索，严禁使用 `site:2bulu.com`、`site:foooooot.com` 等站内限定符），严格输出一个 JSON 对象，不输出任何 Markdown 围栏或额外解释。
 
 硬性规则：
 1. 只能基于本次联网搜索实际查到的公开网页内容做事实抽取，严禁凭记忆脑补年份、通行记录或路况；若检索不到明确对应某 `zone_id` 地标/区域的证据，该段必须返回 `corroboration: "none"`、`record_fact: null`、`condition_fact: null`、`source_ids: []`。
@@ -331,7 +331,7 @@ def _extract_anchor_tokens(anchor_title: str) -> List[str]:
     tokens: List[str] = []
     for p in parts:
         tok = p.strip()
-        if len(tok) >= 2 and not tok.isdigit() and tok not in tokens:
+        if len(tok) >= 2 and not tok.isdigit() and tok != "山野区段" and tok not in tokens:
             tokens.append(tok)
     return tokens
 
@@ -497,8 +497,8 @@ def call_ark_flash(
 
     url = (endpoint or os.environ.get("ARK_API_URL", DEFAULT_ARK_ENDPOINT)).strip()
     mdl = (model or os.environ.get("ARK_FLASH_MODEL", DEFAULT_FLASH_MODEL)).strip()
-    req_timeout = timeout if timeout is not None else (35 if use_web_search else 12)
-    req_max_tokens = max_output_tokens if max_output_tokens is not None else (1000 if use_web_search else 450)
+    req_timeout = timeout if timeout is not None else (40 if use_web_search else 12)
+    req_max_tokens = max_output_tokens if max_output_tokens is not None else (1400 if use_web_search else 450)
 
     payload: Dict[str, Any] = {
         "model": mdl,
@@ -512,7 +512,7 @@ def call_ark_flash(
         "stream": False,
     }
     if use_web_search:
-        payload["tools"] = [{"type": "web_search", "max_keyword": 2, "limit": 3}]
+        payload["tools"] = [{"type": "web_search", "max_keyword": 3, "limit": 5}]
 
     t0 = time.monotonic()
     req = urllib.request.Request(

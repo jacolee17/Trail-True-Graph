@@ -228,6 +228,9 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
         yr_str = f"，最新 {latest_y} 年" if latest_y else ""
         rec_type = "direct"
         rec_summary = f"近 3 年有 {rec_cnt} 条真人轨迹走通（覆盖 {rec_cov}%{yr_str}）"
+    elif l1_rec_facts and (l1_strengths & {"strong", "medium"}):
+        rec_type = "direct" if "strong" in l1_strengths else "partial"
+        rec_summary = l1_rec_facts[0]
     elif dist_cnt > 0 and cov_pct > 0:
         yr_str = f"，最新 {latest_y} 年" if latest_y else ""
         rec_type = "partial"
@@ -236,7 +239,7 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
         rec_type = "partial"
         rec_summary = f"有匿名轨迹点云覆盖 {cov_pct}%，缺年份无法确认近期走通"
     elif l1_rec_facts:
-        rec_type = "partial" if (l1_strengths & {"strong", "medium"}) else "indirect"
+        rec_type = "indirect"
         rec_summary = l1_rec_facts[0]
     else:
         rec_type = "indirect"

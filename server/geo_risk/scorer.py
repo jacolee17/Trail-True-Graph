@@ -11,7 +11,7 @@ Key three-layer orthogonal separation (candidate-recent3y-discount-v7):
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .config import EngineConfig
 
@@ -453,9 +453,18 @@ def _synthesize_route_hazard(
             "coupled_danger": False,
         }
 
+    has_steep_or_cliff = (
+        bool(terrain.get("has_hard_cliff"))
+        or bool(terrain.get("forward_cliff_events"))
+        or bool(terrain.get("has_forward_cliff"))
+    )
     high_trail = t_score >= cfg.couple_trail_threshold
     high_terrain = g_score >= cfg.couple_terrain_threshold or terrain["has_forward_cliff"]
-    coupled = t_score >= cfg.couple_trail_threshold and g_score >= cfg.couple_terrain_threshold
+    coupled = (
+        t_score >= cfg.couple_trail_threshold
+        and g_score >= cfg.couple_terrain_threshold
+        and has_steep_or_cliff
+    )
 
     # Hard redline (Section 5.3): L1 web evidence alone cannot clear coupled_danger without L3 GPS proof
     t_before_web = trail.get("score_before_web", t_score)
@@ -464,6 +473,7 @@ def _synthesize_route_hazard(
         and t_before_web is not None
         and t_before_web >= cfg.couple_trail_threshold
         and g_score >= cfg.couple_terrain_threshold
+        and has_steep_or_cliff
         and not trace_disc.get("qualified")
     ):
         coupled = True
@@ -741,114 +751,165 @@ def evaluate_track(
             f"🔍 原轨迹含 {prov['waypoint_count']} 个路标，密集分布在 {min(w_kms):.1f}–{max(w_kms):.1f}km（高概率为复杂路段/岔路提示）"
         )
 
-    # View A (PRIMARY): Risk-Zone Cards merged STRICTLY by primary_badge (Route Hazard ONLY)
-    risk_zone_cards: List[Dict[str, Any]] = []
+    # View A (PRIMARY): Hazard-driven automatic risk-zone segmentation with flicker denoising
+    _BADGE_RANK = {"🟢": 0, "🟡": 1, "🟠": 2, "🔴": 3, "🔴🔴": 4}
+    zone_groups: List[Tuple[str, List[Dict[str, Any]]]] = []
     for s in seg_results:
         badge = s["primary_badge"]
-        if risk_zone_cards and risk_zone_cards[-1]["badge"] == badge:
-            z = risk_zone_cards[-1]
-            z["end_km"] = s["end_km"]
-            z["length_km"] = round(z["end_km"] - z["start_km"], 2)
-            z["gain_m"] += s["gain_smooth_m"]
-            z["loss_m"] += s["loss_smooth_m"]
-            z["effort_km"] += s["relative_physical"]["effort_km"]
-            z["max_seg_rel_ratio"] = max(z["max_seg_rel_ratio"], s["relative_physical"]["ratio"])
-            z["max_hazard"] = max(z["max_hazard"], s["route_hazard"]["score"])
-            z["max_fwd_grade"] = max(z["max_fwd_grade"], s["terrain"]["forward_50m_max_pct"])
-            z["max_cross"] = max(z["max_cross"], (s["dem"] or {}).get("dem_cross_max_pct", 0.0))
-            seg_osm_match = (s["osm"] or {}).get("osm_match_ratio")
-            if seg_osm_match is not None:
-                z["min_osm_match"] = (
-                    seg_osm_match if z["min_osm_match"] is None else min(z["min_osm_match"], seg_osm_match)
-                )
-            tr_s = s.get("osm_trace") or {}
-            z["trace_cov_weighted"] += tr_s.get("trace_coverage_ratio", 0.0) * s["length_km"]
-            z["recent_3y_cov_weighted"] += tr_s.get("recent_3y_coverage_ratio", 0.0) * s["length_km"]
-            z["max_trace_distinct"] = max(z["max_trace_distinct"], tr_s.get("distinct_trace_count", 0))
-            z["max_recent_3y_distinct"] = max(z["max_recent_3y_distinct"], tr_s.get("recent_3y_trace_count", 0))
-            z["max_recent_3y_cont"] = max(z["max_recent_3y_cont"], tr_s.get("recent_3y_continuous_count", 0))
-            z["max_trace_discount"] = max(z["max_trace_discount"], s["route_hazard"].get("recent_trace_discount", 0.0))
-            z["max_l1_discount"] = max(z["max_l1_discount"], s["route_hazard"].get("l1_corroboration_discount", 0.0))
-            z["max_trace_cont"] = max(z["max_trace_cont"], tr_s.get("continuous_pass_count", 0))
-            if tr_s.get("has_anonymous_point_cloud"):
-                z["has_anon_cloud"] = True
-            if tr_s.get("latest_year") is not None:
-                z["trace_latest_year"] = (
-                    tr_s["latest_year"]
-                    if z["trace_latest_year"] is None
-                    else max(z["trace_latest_year"], tr_s["latest_year"])
-                )
-            b_km = (s["osm"] or {}).get("bailout_drivable_max_km")
-            if b_km is not None:
-                z["max_bailout_km"] = b_km if z["max_bailout_km"] is None else max(z["max_bailout_km"], b_km)
-            z["cliff_events"].extend(s["terrain"]["forward_cliff_events"])
-            z["osm_cliffs"].extend(s["terrain"]["osm_cliffs"])
-            if s["terrain"].get("has_hard_cliff"):
-                z["has_hard_cliff"] = True
-            z["waypoints"].extend(s["waypoints"])
-            z["segment_indices"].append(s["seg_idx"])
-            if s["coupled_danger"]:
-                z["coupled_danger"] = True
-            if s["route_hazard"]["quadrant"] not in z["quadrants"]:
-                z["quadrants"].append(s["route_hazard"]["quadrant"])
-            if s["trail"].get("seasonal_warning") and s["trail"]["seasonal_warning"] not in z["seasonal_warnings"]:
-                z["seasonal_warnings"].append(s["trail"]["seasonal_warning"])
+        if zone_groups and zone_groups[-1][0] == badge:
+            zone_groups[-1][1].append(s)
+        else:
+            zone_groups.append((badge, [s]))
+
+    def _group_len_km(segs: List[Dict[str, Any]]) -> float:
+        return round(segs[-1]["end_km"] - segs[0]["start_km"], 2)
+
+    # 1. Absorb tiny head/tail slivers (< 0.6 km) unless they carry elevated/high risk
+    if (
+        len(zone_groups) > 1
+        and _group_len_km(zone_groups[-1][1]) < 0.6
+        and zone_groups[-1][0] not in ("🟠", "🔴", "🔴🔴")
+        and not any(s["coupled_danger"] for s in zone_groups[-1][1])
+    ):
+        zone_groups[-2][1].extend(zone_groups[-1][1])
+        zone_groups.pop()
+    if (
+        len(zone_groups) > 1
+        and _group_len_km(zone_groups[0][1]) < 0.6
+        and zone_groups[0][0] not in ("🟠", "🔴", "🔴🔴")
+        and not any(s["coupled_danger"] for s in zone_groups[0][1])
+    ):
+        zone_groups[1] = (zone_groups[1][0], zone_groups[0][1] + zone_groups[1][1])
+        zone_groups.pop(0)
+
+    # 2. Iterative 1-unit sandwich flicker absorption (never swallows 🟠/🔴/🔴🔴 into lower risk)
+    changed = True
+    while changed and len(zone_groups) >= 3:
+        changed = False
+        for i in range(1, len(zone_groups) - 1):
+            prev_badge, prev_segs = zone_groups[i - 1]
+            cur_badge, cur_segs = zone_groups[i]
+            next_badge, next_segs = zone_groups[i + 1]
+            if prev_badge != next_badge or len(cur_segs) > 1:
+                continue
+            r_cur = _BADGE_RANK.get(cur_badge, 1)
+            r_nb = _BADGE_RANK.get(prev_badge, 1)
+            s0 = cur_segs[0]
+            absorb_dip = r_cur < r_nb
+            absorb_mild_bump = (
+                prev_badge == "🟢"
+                and cur_badge == "🟡"
+                and s0["route_hazard"]["score"] < 4.1
+                and (s0["trail"].get("osm_match_ratio") is None or s0["trail"]["osm_match_ratio"] >= 0.70)
+                and not s0["terrain"]["forward_cliff_events"]
+            )
+            if absorb_dip or absorb_mild_bump:
+                zone_groups[i - 1 : i + 2] = [(prev_badge, prev_segs + cur_segs + next_segs)]
+                changed = True
+                break
+
+    risk_zone_cards: List[Dict[str, Any]] = []
+    for zone_id, (badge, segs_slice) in enumerate(zone_groups, start=1):
+        first_s = segs_slice[0]
+        last_s = segs_slice[-1]
+        start_km = first_s["start_km"]
+        end_km = last_s["end_km"]
+        length_km = round(end_km - start_km, 2)
+        coupled_flag = any(s["coupled_danger"] for s in segs_slice)
+        max_hz = max(s["route_hazard"]["score"] for s in segs_slice)
+
+        osm_vals = [
+            (s["osm"] or {}).get("osm_match_ratio")
+            for s in segs_slice
+            if (s["osm"] or {}).get("osm_match_ratio") is not None
+        ]
+        bail_vals = [
+            (s["osm"] or {}).get("bailout_drivable_max_km")
+            for s in segs_slice
+            if (s["osm"] or {}).get("bailout_drivable_max_km") is not None
+        ]
+        trace_yrs = [
+            (s.get("osm_trace") or {}).get("latest_year")
+            for s in segs_slice
+            if (s.get("osm_trace") or {}).get("latest_year") is not None
+        ]
+
+        cliff_events: List[Dict[str, Any]] = []
+        osm_cliffs: List[Dict[str, Any]] = []
+        waypoints: List[str] = []
+        quadrants: List[str] = []
+        seasonal_warnings: List[str] = []
+        web_notes: List[str] = []
+        web_record_facts: List[str] = []
+        web_condition_facts: List[str] = []
+        web_strengths: List[str] = []
+
+        for s in segs_slice:
+            cliff_events.extend(s["terrain"]["forward_cliff_events"])
+            osm_cliffs.extend(s["terrain"]["osm_cliffs"])
+            waypoints.extend(s["waypoints"])
+            if s["route_hazard"]["quadrant"] not in quadrants:
+                quadrants.append(s["route_hazard"]["quadrant"])
+            if s["trail"].get("seasonal_warning") and s["trail"]["seasonal_warning"] not in seasonal_warnings:
+                seasonal_warnings.append(s["trail"]["seasonal_warning"])
             if (
                 s["trail"].get("web_note")
                 and s["trail"].get("web_strength") != "negative"
-                and s["trail"]["web_note"] not in z["web_notes"]
+                and s["trail"]["web_note"] not in web_notes
             ):
-                z["web_notes"].append(s["trail"]["web_note"])
-            if s["trail"].get("web_record_fact") and s["trail"]["web_record_fact"] not in z["web_record_facts"]:
-                z["web_record_facts"].append(s["trail"]["web_record_fact"])
-            if s["trail"].get("web_condition_fact") and s["trail"]["web_condition_fact"] not in z["web_condition_facts"]:
-                z["web_condition_facts"].append(s["trail"]["web_condition_fact"])
-            if s["trail"].get("web_strength") and s["trail"]["web_strength"] not in z["web_strengths"]:
-                z["web_strengths"].append(s["trail"]["web_strength"])
-        else:
-            b_km = (s["osm"] or {}).get("bailout_drivable_max_km")
-            tr_s = s.get("osm_trace") or {}
-            risk_zone_cards.append({
-                "zone_id": len(risk_zone_cards) + 1,
-                "start_km": s["start_km"],
-                "end_km": s["end_km"],
-                "length_km": s["length_km"],
-                "badge": badge,
-                "risk_level": s["risk_level"],
-                "coupled_danger": s["coupled_danger"],
-                "gain_m": s["gain_smooth_m"],
-                "loss_m": s["loss_smooth_m"],
-                "effort_km": s["relative_physical"]["effort_km"],
-                "max_seg_rel_ratio": s["relative_physical"]["ratio"],
-                "max_hazard": s["route_hazard"]["score"],
-                "max_fwd_grade": s["terrain"]["forward_50m_max_pct"],
-                "max_cross": (s["dem"] or {}).get("dem_cross_max_pct", 0.0),
-                "min_osm_match": (s["osm"] or {}).get("osm_match_ratio"),
-                "trace_cov_weighted": tr_s.get("trace_coverage_ratio", 0.0) * s["length_km"],
-                "recent_3y_cov_weighted": tr_s.get("recent_3y_coverage_ratio", 0.0) * s["length_km"],
-                "max_trace_distinct": tr_s.get("distinct_trace_count", 0),
-                "max_recent_3y_distinct": tr_s.get("recent_3y_trace_count", 0),
-                "max_recent_3y_cont": tr_s.get("recent_3y_continuous_count", 0),
-                "max_trace_discount": s["route_hazard"].get("recent_trace_discount", 0.0),
-                "max_l1_discount": s["route_hazard"].get("l1_corroboration_discount", 0.0),
-                "max_trace_cont": tr_s.get("continuous_pass_count", 0),
-                "trace_latest_year": tr_s.get("latest_year"),
-                "has_anon_cloud": bool(tr_s.get("has_anonymous_point_cloud")),
-                "max_bailout_km": b_km,
-                "cliff_events": list(s["terrain"]["forward_cliff_events"]),
-                "osm_cliffs": list(s["terrain"]["osm_cliffs"]),
-                "has_hard_cliff": bool(s["terrain"].get("has_hard_cliff")),
-                "waypoints": list(s["waypoints"]),
-                "quadrants": [s["route_hazard"]["quadrant"]],
-                "seasonal_warnings": [s["trail"]["seasonal_warning"]] if s["trail"].get("seasonal_warning") else [],
-                "web_notes": [s["trail"]["web_note"]]
-                if (s["trail"].get("web_note") and s["trail"].get("web_strength") != "negative")
-                else [],
-                "web_record_facts": [s["trail"]["web_record_fact"]] if s["trail"].get("web_record_fact") else [],
-                "web_condition_facts": [s["trail"]["web_condition_fact"]] if s["trail"].get("web_condition_fact") else [],
-                "web_strengths": [s["trail"]["web_strength"]] if s["trail"].get("web_strength") else [],
-                "segment_indices": [s["seg_idx"]],
-            })
+                web_notes.append(s["trail"]["web_note"])
+            if s["trail"].get("web_record_fact") and s["trail"]["web_record_fact"] not in web_record_facts:
+                web_record_facts.append(s["trail"]["web_record_fact"])
+            if s["trail"].get("web_condition_fact") and s["trail"]["web_condition_fact"] not in web_condition_facts:
+                web_condition_facts.append(s["trail"]["web_condition_fact"])
+            if s["trail"].get("web_strength") and s["trail"]["web_strength"] not in web_strengths:
+                web_strengths.append(s["trail"]["web_strength"])
+
+        risk_zone_cards.append({
+            "zone_id": zone_id,
+            "start_km": start_km,
+            "end_km": end_km,
+            "length_km": length_km,
+            "badge": badge,
+            "risk_level": risk_level_name(max_hz, coupled=coupled_flag),
+            "coupled_danger": coupled_flag,
+            "gain_m": sum(s["gain_smooth_m"] for s in segs_slice),
+            "loss_m": sum(s["loss_smooth_m"] for s in segs_slice),
+            "effort_km": sum(s["relative_physical"]["effort_km"] for s in segs_slice),
+            "max_seg_rel_ratio": max(s["relative_physical"]["ratio"] for s in segs_slice),
+            "max_hazard": max_hz,
+            "max_fwd_grade": max(s["terrain"]["forward_50m_max_pct"] for s in segs_slice),
+            "max_cross": max((s["dem"] or {}).get("dem_cross_max_pct", 0.0) for s in segs_slice),
+            "min_osm_match": min(osm_vals) if osm_vals else None,
+            "trace_cov_weighted": sum(
+                (s.get("osm_trace") or {}).get("trace_coverage_ratio", 0.0) * s["length_km"]
+                for s in segs_slice
+            ),
+            "recent_3y_cov_weighted": sum(
+                (s.get("osm_trace") or {}).get("recent_3y_coverage_ratio", 0.0) * s["length_km"]
+                for s in segs_slice
+            ),
+            "max_trace_distinct": max((s.get("osm_trace") or {}).get("distinct_trace_count", 0) for s in segs_slice),
+            "max_recent_3y_distinct": max((s.get("osm_trace") or {}).get("recent_3y_trace_count", 0) for s in segs_slice),
+            "max_recent_3y_cont": max((s.get("osm_trace") or {}).get("recent_3y_continuous_count", 0) for s in segs_slice),
+            "max_trace_discount": max(s["route_hazard"].get("recent_trace_discount", 0.0) for s in segs_slice),
+            "max_l1_discount": max(s["route_hazard"].get("l1_corroboration_discount", 0.0) for s in segs_slice),
+            "max_trace_cont": max((s.get("osm_trace") or {}).get("continuous_pass_count", 0) for s in segs_slice),
+            "trace_latest_year": max(trace_yrs) if trace_yrs else None,
+            "has_anon_cloud": any(bool((s.get("osm_trace") or {}).get("has_anonymous_point_cloud")) for s in segs_slice),
+            "max_bailout_km": max(bail_vals) if bail_vals else None,
+            "cliff_events": cliff_events,
+            "osm_cliffs": osm_cliffs,
+            "has_hard_cliff": any(bool(s["terrain"].get("has_hard_cliff")) for s in segs_slice),
+            "waypoints": waypoints,
+            "quadrants": quadrants,
+            "seasonal_warnings": seasonal_warnings,
+            "web_notes": web_notes,
+            "web_record_facts": web_record_facts,
+            "web_condition_facts": web_condition_facts,
+            "web_strengths": web_strengths,
+            "segment_indices": [s["seg_idx"] for s in segs_slice],
+        })
 
     for z in risk_zone_cards:
         z["anchor_title"] = _pick_anchor_label(z["start_km"], z["end_km"], nom_anchors, top_pois)
