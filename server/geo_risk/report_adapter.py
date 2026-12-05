@@ -190,6 +190,8 @@ def _zone_plain_conclusion(z: Dict[str, Any]) -> str:
         if has_cliffs:
             if min_osm < 0.50:
                 return "公开底图偏弱，局部坡度很陡但无断崖阻断，需核对路线谨慎通过。"
+            if min_osm < 0.75:
+                return "大部分有公开路径，局部坡度很陡但无断崖阻断，整体基本可通。"
             return "有明确路径，局部坡度很陡但无断崖阻断，整体基本可通。"
         if is_steep:
             if min_osm < 0.50:
@@ -251,7 +253,7 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
     cliffs = sorted(z.get("cliff_events", []), key=lambda x: -x["forward_50m_grade_pct"])
     osm_cliffs = z.get("osm_cliffs", [])
     cliff_names = "、".join(dict.fromkeys(c["name"] for c in osm_cliffs[:2]))
-    is_hard_cliff = any(ev.get("severity") == "断崖/绝壁风险" for ev in cliffs)
+    is_hard_cliff = any(ev.get("severity") == "断崖/绝壁风险" for ev in cliffs) or bool(z.get("has_hard_cliff"))
     max_grade = z.get("max_fwd_grade") or 0.0
     l1_cond_facts = z.get("web_condition_facts") or []
 
@@ -261,6 +263,9 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
         cnt_note = f"，共 {len(cliffs)} 处极陡坎" if len(cliffs) > 1 else ""
         cond_type = "negative"
         cond_summary = f"{_fmt_km(top['km'])} km 处前方{dir_text} {top['forward_50m_grade_pct']}%（断崖级陡坡）{cnt_note}"
+    elif is_hard_cliff:
+        cond_type = "negative"
+        cond_summary = "地形模型检测到沿线存在断崖级陡坡"
     elif cliffs:
         top = cliffs[0]
         dir_text = "急降" if top["vert_change_50m_m"] < 0 else "急升"

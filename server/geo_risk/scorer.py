@@ -173,7 +173,8 @@ def _score_segment_terrain(
         score += 0.6
 
     score = _clamp(score)
-    has_forward_cliff = (eff_fwd_max >= cfg.forward_cliff_threshold_pct) or (
+    has_hard_cliff = (cliff_count > 0) or (eff_fwd_max >= cfg.forward_cliff_threshold_pct)
+    has_forward_cliff = has_hard_cliff or (
         len(osm_cliffs) > 0 and eff_fwd_max >= 40.0
     )
     return {
@@ -185,6 +186,7 @@ def _score_segment_terrain(
         "dem_along_max_pct": dem_along_max,
         "forward_cliff_events": fwd_events,
         "osm_cliffs": osm_cliffs,
+        "has_hard_cliff": has_hard_cliff,
         "has_forward_cliff": has_forward_cliff,
     }
 
@@ -475,6 +477,8 @@ def _synthesize_route_hazard(
         coupled = False
 
     clear_osm = osm_match is not None and osm_match >= 0.75
+    has_hard_cliff = bool(terrain.get("has_hard_cliff"))
+    osm_non_negative = osm_match is not None and int(round(osm_match * 100)) >= 40
     if coupled:
         raw_hazard = _clamp(max(0.50 * t_score + 0.50 * g_score + 1.4, 8.4))
         quad = "🔴🔴 无路+前方陡崖·极危探索"
@@ -487,13 +491,19 @@ def _synthesize_route_hazard(
             raw_hazard = _clamp(min(6.2, 0.45 * t_score + 0.55 * g_score))
         else:
             raw_hazard = _clamp(0.35 * t_score + 0.65 * g_score)
-        if terrain["has_forward_cliff"]:
+        if has_hard_cliff:
             quad = "🟠 有路但前方遇断崖/极陡坎"
         else:
             quad = "🟡 有路但坡陡·防滑护膝"
     else:
         raw_hazard = _clamp(0.55 * t_score + 0.45 * g_score)
         quad = "🟢 成熟顺行"
+
+    # Evidence-Severity Coherence: when a segment is not coupled_danger and NEITHER
+    # [路网] (>=40% public map match) nor [路况] (no >=65% hard cliff) is negative/red,
+    # keep raw hazard within 🟡 (<=4.85) so yellow/green evidence never renders as red/orange-red.
+    if not coupled and osm_non_negative and not has_hard_cliff:
+        raw_hazard = min(raw_hazard, 4.85)
 
     disc = trace_disc["discount"] if trace_disc.get("qualified") else 0.0
     l1_disc = 0.0
@@ -773,6 +783,8 @@ def evaluate_track(
                 z["max_bailout_km"] = b_km if z["max_bailout_km"] is None else max(z["max_bailout_km"], b_km)
             z["cliff_events"].extend(s["terrain"]["forward_cliff_events"])
             z["osm_cliffs"].extend(s["terrain"]["osm_cliffs"])
+            if s["terrain"].get("has_hard_cliff"):
+                z["has_hard_cliff"] = True
             z["waypoints"].extend(s["waypoints"])
             z["segment_indices"].append(s["seg_idx"])
             if s["coupled_danger"]:
@@ -825,6 +837,7 @@ def evaluate_track(
                 "max_bailout_km": b_km,
                 "cliff_events": list(s["terrain"]["forward_cliff_events"]),
                 "osm_cliffs": list(s["terrain"]["osm_cliffs"]),
+                "has_hard_cliff": bool(s["terrain"].get("has_hard_cliff")),
                 "waypoints": list(s["waypoints"]),
                 "quadrants": [s["route_hazard"]["quadrant"]],
                 "seasonal_warnings": [s["trail"]["seasonal_warning"]] if s["trail"].get("seasonal_warning") else [],

@@ -610,6 +610,97 @@ class TestGeoRiskEngine(unittest.TestCase):
             self.assertIn("暂不可用", net_ev["summary"])
             self.assertNotIn("100%", net_ev["summary"])
 
+    def test_evidence_severity_coherence_yellow_road_and_terrain_never_red(self):
+        track = self._base_track()
+        # Case A: clear OSM (91%) + moderate 56% steepness (no >=65% hard cliff) -> [路网]=direct, [路况]=partial
+        track["segments"][0].update({
+            "grade_p95_pct": 38.0,
+            "grade_max_pct": 56.0,
+            "forward_50m_max_pct": 56.0,
+            "forward_50m_max_vert_m": 28.0,
+            "forward_cliff_events": [{
+                "km": 2.5, "span_km": [2.45, 2.55], "span_m": 100, "ele_m": 1400.0,
+                "forward_50m_grade_pct": 56.0, "vert_change_50m_m": 28.0,
+                "direction": "前方陡升/急坎", "severity": "前进极陡坡/急坎",
+            }],
+        })
+        # Case B: partial OSM (48%) + moderate 55% steepness (no >=65% hard cliff) -> [路网]=partial, [路况]=partial
+        track["segments"][1].update({
+            "grade_p95_pct": 34.0,
+            "grade_max_pct": 55.0,
+            "forward_50m_max_pct": 55.0,
+            "forward_50m_max_vert_m": 27.5,
+            "forward_cliff_events": [{
+                "km": 7.4, "span_km": [7.35, 7.45], "span_m": 100, "ele_m": 1900.0,
+                "forward_50m_grade_pct": 55.0, "vert_change_50m_m": -27.5,
+                "direction": "前方陡降/断坎", "severity": "前进极陡坡/急坎",
+            }],
+        })
+        dem = {
+            "valid": True,
+            "summary": {"gpx_dem_ele_mae_m": 10.0, "gpx_dem_ele_bias_m": 0.0, "dem_cross_p90_pct": 50.0, "dem_cross_max_pct": 85.0},
+            "by_segment": {
+                "0": {"dem_samples": 10, "dem_along_max_pct": 28.0, "dem_cross_p90_pct": 55.0, "dem_cross_max_pct": 85.0},
+                "1": {"dem_samples": 10, "dem_along_max_pct": 30.0, "dem_cross_p90_pct": 50.0, "dem_cross_max_pct": 80.0},
+            },
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.70, "max_bailout_drivable_km": 2.0, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.91, "off_osm_ratio": 0.09, "bailout_drivable_max_km": 1.2, "waterway_near_count": 0, "nearby_cliffs": [{"name": "七星崖", "km": 2.5}]},
+                "1": {"osm_match_ratio": 0.48, "off_osm_ratio": 0.52, "bailout_drivable_max_km": 2.0, "waterway_near_count": 0, "nearby_cliffs": []},
+            },
+        }
+        res = evaluate_track(track, dem, osm, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG)
+        for seg in res["segments"]:
+            self.assertFalse(seg["terrain"]["has_hard_cliff"])
+            self.assertLessEqual(seg["route_hazard"]["score"], 4.85)
+            self.assertIn(seg["primary_badge"], ("🟢", "🟡"))
+
+        # Case C: true >=65% hard cliff on clear OSM MUST still surface 🟠 (not capped)
+        track_cliff = self._base_track()
+        dem_cliff = {
+            "valid": True,
+            "summary": {"gpx_dem_ele_mae_m": 10.0, "gpx_dem_ele_bias_m": 0.0, "dem_cross_p90_pct": 40.0, "dem_cross_max_pct": 50.0},
+            "by_segment": {
+                "0": {"dem_samples": 10, "dem_along_max_pct": 18.0, "dem_cross_p90_pct": 20.0, "dem_cross_max_pct": 25.0},
+                "1": {"dem_samples": 10, "dem_along_max_pct": 68.0, "dem_cross_p90_pct": 45.0, "dem_cross_max_pct": 55.0},
+            },
+        }
+        osm_clear = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.95, "max_bailout_drivable_km": 1.0, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.98, "off_osm_ratio": 0.02, "bailout_drivable_max_km": 0.5, "waterway_near_count": 0, "nearby_cliffs": []},
+                "1": {"osm_match_ratio": 0.92, "off_osm_ratio": 0.08, "bailout_drivable_max_km": 1.0, "waterway_near_count": 0, "nearby_cliffs": []},
+            },
+        }
+        res_cliff = evaluate_track(track_cliff, dem_cliff, osm_clear, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG)
+        self.assertTrue(res_cliff["segments"][1]["terrain"]["has_hard_cliff"])
+        self.assertEqual(res_cliff["segments"][1]["primary_badge"], "🟠")
+
+    def test_compact_route_point_limit_supports_165k_and_rejects_over_500k(self):
+        from geo_risk.gpx_parser import MAX_COMPACT_ROUTE_POINTS, _validate_compact_route
+
+        self.assertEqual(MAX_COMPACT_ROUTE_POINTS, 500_000)
+        pts_165k = [[30.0 + i * 1e-6, 96.0 + i * 1e-6, 3800.0] for i in range(165_032)]
+        validated = _validate_compact_route({
+            "schema": "compact-route/1.0",
+            "file_name": "large-multi-day.kml",
+            "track_name": "Large Track",
+            "track_type": "kml",
+            "pts": pts_165k,
+        })
+        self.assertEqual(len(validated[6]), 165_032)
+
+        with self.assertRaises(ValueError):
+            _validate_compact_route({
+                "schema": "compact-route/1.0",
+                "file_name": "too-many.kml",
+                "pts": [[30.0, 96.0, 3800.0]] * (MAX_COMPACT_ROUTE_POINTS + 1),
+            })
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -225,8 +225,8 @@ def parse_route_xml(content: str, file_name: str) -> Tuple[str, List[RoutePoint]
 
     if len(points) < 2:
         raise ValueError("有效轨迹点少于 2 个，无法形成路线")
-    if len(points) > 200_000:
-        raise ValueError("轨迹点超过 200,000 个，请先简化路线")
+    if len(points) > 500_000:
+        raise ValueError("轨迹点超过 500,000 个，请先简化路线")
     return source_format + ":" + route_name, points
 
 

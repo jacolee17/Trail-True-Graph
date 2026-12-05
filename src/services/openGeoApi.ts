@@ -8,7 +8,7 @@ const wait = (ms: number): Promise<void> =>
   })
 
 const REQUEST_TIMEOUT_MS = 30000
-const MAX_POLL_ATTEMPTS = 150
+const MAX_POLL_ATTEMPTS = 250
 const POLL_INTERVAL_MS = 1200
 
 // 注意：必须直接写 bare `process.env.TARO_APP_*`，禁止加 `typeof process` 或可选链 `?.`，

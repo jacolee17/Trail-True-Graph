@@ -745,7 +745,7 @@ def _analyze_parsed_route(
     }
 
 
-MAX_COMPACT_ROUTE_POINTS = 200_000
+MAX_COMPACT_ROUTE_POINTS = 500_000
 
 
 def _validate_compact_route(compact_route: Dict[str, Any]) -> Tuple[str, str, str, Optional[str], str, List[Dict[str, Any]], List[Dict[str, Any]], Optional[Dict[str, Any]], Optional[int]]:

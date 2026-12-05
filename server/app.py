@@ -84,7 +84,7 @@ EXAMPLES = ROOT / "server" / "examples"
 HOST = os.environ.get("TRAIL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TRAIL_PORT", "4180"))
 AI_MODE = os.environ.get("TRAIL_AI_MODE", "deepseek").strip().lower()
-MAX_BODY_BYTES = 32 * 1024 * 1024
+MAX_BODY_BYTES = 64 * 1024 * 1024
 MAX_AI_LOG_EVENTS = 120
 MAX_AI_LOG_STRING = 12000
 MAX_AI_LOG_PAYLOAD_BYTES = 120000
@@ -1143,7 +1143,7 @@ def _build_miniapp_upload_html() -> str:
 <body>
   <div class="card">
     <h1 class="title">选取手机本地轨迹文件</h1>
-    <p class="desc">支持 GPX / KML 格式（最大 32 MB）。选择后将直接提交至 Open-Geo v7 引擎分析并返回小程序报告页。</p>
+    <p class="desc">支持 GPX / KML 格式（最大 50 MB）。选择后将直接提交至 Open-Geo v7 引擎分析并返回小程序报告页。</p>
     <input id="fileInput" type="file" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,*/*">
     <button id="pickBtn" class="btn" type="button">选择手机文件</button>
     <div id="status" class="status"></div>
@@ -1273,7 +1273,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self._error(
                 HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                 "INVALID_SIZE",
-                "请求为空或超过 32 MB",
+                "请求为空或超过 64 MB",
             )
             return
         raw_body = self.rfile.read(content_length)
@@ -1286,7 +1286,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     self._error(
                         HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                         "INVALID_SIZE",
-                        "解压后请求超过 32 MB",
+                        "解压后请求超过 64 MB",
                     )
                     return
                 raw_body = decompressed
