@@ -88,8 +88,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: $space-md;
+  min-height: $button-height-lg;
+  padding: $space-lg $space-md;
   border-radius: $radius-lg;
+  box-sizing: border-box;
   transition: opacity $transition-fast, transform $transition-fast;
 
   &:active {
