@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
@@ -81,6 +81,7 @@ const IndexPage: React.FC = () => {
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
   const [externalJobId, setExternalJobId] = useState<string | null>(null)
   const [importErrorOpen, setImportErrorOpen] = useState(false)
+  const navigatingAwayRef = useRef(false)
   const setReport = useReportStore((state) => state.setReport)
 
   const isModalOpen = analyzingRoute !== null || externalJobId !== null || importErrorOpen
@@ -94,13 +95,16 @@ const IndexPage: React.FC = () => {
   }, [router.params?.jobId])
 
   useEffect(() => {
-    syncTabBarVisibility(!isModalOpen, true)
-    return () => {
-      syncTabBarVisibility(true, false)
+    if (isModalOpen) {
+      navigatingAwayRef.current = false
+      syncTabBarVisibility(false, true)
+    } else if (!navigatingAwayRef.current) {
+      syncTabBarVisibility(true, true)
     }
   }, [isModalOpen])
 
   useDidShow(() => {
+    navigatingAwayRef.current = false
     syncTabBarVisibility(!isModalOpen, false)
   })
 
@@ -148,6 +152,7 @@ const IndexPage: React.FC = () => {
   }
 
   const handleCancelAnalysis = useCallback(() => {
+    navigatingAwayRef.current = false
     setAnalyzingRoute(null)
     setExternalJobId(null)
     setImportErrorOpen(false)
@@ -155,6 +160,7 @@ const IndexPage: React.FC = () => {
 
   const handleCompleteAnalysis = useCallback(
     async (report: RiskReport) => {
+      navigatingAwayRef.current = true
       setReport(report)
       setAnalyzingRoute(null)
       setExternalJobId(null)
