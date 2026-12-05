@@ -56,6 +56,14 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
       },
       webpackChain(chain) {
         chain.resolve.plugin('tsconfig-paths').use(TsconfigPathsPlugin);
+        if (chain.optimization.minimizers.has('terserPlugin')) {
+          chain.optimization.minimizer('terserPlugin').tap((args) => {
+            if (args[0]) {
+              args[0].extractComments = false;
+            }
+            return args;
+          });
+        }
       },
     },
     h5: {

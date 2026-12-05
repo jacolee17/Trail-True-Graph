@@ -142,6 +142,7 @@ export class Utf8ChunkDecoder {
 export interface CleanedRouteResult {
   route: ParsedRoute
   compactRoute: CompactRoutePayload
+  cleanedSizeBytes: number
 }
 
 const ATTR_LAT_RE = /\blat\s*=\s*["']([^"']+)["']/i
@@ -719,23 +720,30 @@ export class RouteStreamCleaner {
     const defaultName = fmt === 'kml' ? '导入的 KML 路线' : '导入的 GPX 路线'
     const resolvedName = this.trackName || defaultName
 
+    const compactRoute: CompactRoutePayload = {
+      schema: 'compact-route/1.0',
+      file_name: this.fileName,
+      track_name: resolvedName,
+      track_type: fmt,
+      creator: this.creator,
+      metadata_time: this.metadataTime,
+      original_size_bytes: this.originalSizeBytes,
+      provenance,
+      wpts: this.wpts,
+      pts: compactPts
+    }
+
+    // Approximate serialized compact JSON size without allocating an extra multi-MB string
+    const cleanedSizeBytes =
+      compactPts.length * 36 + this.wpts.length * 72 + 512
+
     return {
       route: {
         name: resolvedName,
         points
       },
-      compactRoute: {
-        schema: 'compact-route/1.0',
-        file_name: this.fileName,
-        track_name: resolvedName,
-        track_type: fmt,
-        creator: this.creator,
-        metadata_time: this.metadataTime,
-        original_size_bytes: this.originalSizeBytes,
-        provenance,
-        wpts: this.wpts,
-        pts: compactPts
-      }
+      compactRoute,
+      cleanedSizeBytes
     }
   }
 }
