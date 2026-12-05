@@ -528,6 +528,88 @@ class TestGeoRiskEngine(unittest.TestCase):
                     server.shutdown()
                     server.server_close()
 
+    def test_dem_cross_check_filters_fake_staircase_and_pause_glitches(self):
+        track = self._base_track()
+        # Simulate a fake 98% GPS pause jump on a gentle 17.7% DEM slope with 86% OSM match
+        track["segments"][1]["forward_50m_max_pct"] = 98.0
+        track["segments"][1]["forward_50m_max_vert_m"] = 49.0
+        track["segments"][1]["grade_p95_pct"] = 25.0
+        track["segments"][1]["grade_max_pct"] = 49.0
+        track["segments"][1]["forward_cliff_events"] = [{
+            "km": 7.4, "span_km": [7.35, 7.45], "span_m": 50, "ele_m": 5280.0,
+            "forward_50m_grade_pct": 98.0, "vert_change_50m_m": -49.0,
+            "direction": "前方陡降/断坎", "severity": "断崖/绝壁风险",
+        }]
+        dem = {
+            "valid": True,
+            "summary": {"gpx_dem_ele_mae_m": 12.0, "gpx_dem_ele_bias_m": 0.0, "dem_cross_p90_pct": 40.0, "dem_cross_max_pct": 60.0},
+            "by_segment": {
+                "0": {"dem_samples": 10, "dem_along_max_pct": 14.0, "dem_cross_p90_pct": 25.0, "dem_cross_max_pct": 35.0},
+                "1": {"dem_samples": 10, "dem_along_max_pct": 17.7, "dem_cross_p90_pct": 45.0, "dem_cross_max_pct": 60.0},
+            },
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": True, "overall_osm_match_ratio": 0.9, "max_bailout_drivable_km": 4.9, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.95, "off_osm_ratio": 0.05, "bailout_drivable_max_km": 4.0, "waterway_near_count": 0, "nearby_cliffs": []},
+                "1": {"osm_match_ratio": 0.86, "off_osm_ratio": 0.14, "bailout_drivable_max_km": 4.9, "waterway_near_count": 0, "nearby_cliffs": []},
+            },
+        }
+        res = evaluate_track(track, dem, osm, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG)
+        seg1 = res["segments"][1]
+        self.assertLessEqual(seg1["terrain"]["forward_50m_max_pct"], 40.0)
+        self.assertEqual(seg1["terrain"]["forward_cliff_events"], [])
+        self.assertFalse(seg1["terrain"]["has_forward_cliff"])
+        self.assertIn(seg1["primary_badge"], ("🟢", "🟡"))
+
+    def test_confirmed_osm_and_recent_l1_does_not_overrate_as_high_risk(self):
+        track = self._base_track()
+        dem = {
+            "valid": True,
+            "summary": {"gpx_dem_ele_mae_m": 11.0, "gpx_dem_ele_bias_m": 0.0, "dem_cross_p90_pct": 55.0, "dem_cross_max_pct": 90.0},
+            "by_segment": {
+                "0": {"dem_samples": 10, "dem_along_max_pct": 15.0, "dem_cross_p90_pct": 25.0, "dem_cross_max_pct": 30.0},
+                "1": {"dem_samples": 10, "dem_along_max_pct": 26.0, "dem_cross_p90_pct": 65.0, "dem_cross_max_pct": 90.0},
+            },
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.95, "max_bailout_drivable_km": 0.9, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.98, "off_osm_ratio": 0.02, "bailout_drivable_max_km": 0.4, "waterway_near_count": 0, "nearby_cliffs": []},
+                "1": {"osm_match_ratio": 0.92, "off_osm_ratio": 0.08, "bailout_drivable_max_km": 0.9, "waterway_near_count": 0, "nearby_cliffs": []},
+            },
+        }
+        web_strong = {
+            "valid": True,
+            "items": [],
+            "segment_notes": {
+                "s1": {
+                    "start_km": 5.0, "end_km": 10.0, "corroboration": "strong",
+                    "latest_year": "2025", "record_fact": "2025年有多支队伍完整走通",
+                }
+            },
+        }
+        res_plain = evaluate_track(track, dem, osm, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG)
+        res_l1 = evaluate_track(track, dem, osm, {"valid": False}, web_strong, CANDIDATE_CONFIG)
+        # Clear OSM path (>=75%) must not be mislabeled as 🔴 missing-path high risk even before L1
+        self.assertNotIn(res_plain["segments"][1]["primary_badge"], ("🔴", "🔴🔴"))
+        # Adding validated recent L1 strong evidence must meaningfully lower non-coupled hazard
+        self.assertLess(res_l1["segments"][1]["route_hazard"]["score"], res_plain["segments"][1]["route_hazard"]["score"] - 0.8)
+        self.assertIn(res_l1["segments"][1]["primary_badge"], ("🟢", "🟡"))
+
+    def test_osm_outage_does_not_fabricate_coupled_danger_or_100pct_match(self):
+        track = self._base_track()
+        res = evaluate_track(track, {"valid": False}, {"valid": False}, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG)
+        self.assertEqual(res["scores"]["coupled_danger_segments"], 0)
+        mini = build_miniapp_report(track, res)
+        for z in mini["viewAZones"]:
+            self.assertIsNone(z["osmMatchPct"])
+            net_ev = next(e for e in z["evidence"] if e["category"] == "路网")
+            self.assertIn("暂不可用", net_ev["summary"])
+            self.assertNotIn("100%", net_ev["summary"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -263,13 +263,22 @@ def _point_to_seg_dist_sq(px: float, py: float, x1: float, y1: float, x2: float,
 def _query_overpass(query: str) -> Tuple[Optional[Dict[str, Any]], str]:
     data = urllib.parse.urlencode({"data": query}).encode("utf-8")
     errors = []
-    for mirror in OVERPASS_MIRRORS:
-        try:
-            req = urllib.request.Request(mirror, data=data, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                return json.loads(r.read().decode("utf-8")), mirror
-        except Exception as e:
-            errors.append(f"{mirror}: {e}")
+    for round_idx in range(2):
+        for mirror in OVERPASS_MIRRORS:
+            try:
+                req = urllib.request.Request(mirror, data=data, headers={"User-Agent": USER_AGENT})
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    raw_text = r.read().decode("utf-8", errors="replace").strip()
+                if not raw_text.startswith("{"):
+                    raise ValueError(f"non-JSON response ({raw_text[:48]!r})")
+                parsed = json.loads(raw_text)
+                if not isinstance(parsed, dict) or "elements" not in parsed:
+                    raise ValueError("missing elements key in Overpass JSON")
+                return parsed, mirror
+            except Exception as e:
+                errors.append(f"{mirror}: {e}")
+        if round_idx == 0:
+            time.sleep(1.0)
     return None, "; ".join(errors)
 
 

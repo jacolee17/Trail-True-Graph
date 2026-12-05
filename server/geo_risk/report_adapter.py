@@ -104,7 +104,14 @@ def _overall_display_label(badge: str, coupled_count: int) -> str:
     return "风险待核验"
 
 
-def _zone_display_label(badge: str, coupled: bool = False) -> str:
+def _zone_display_label(
+    badge: str,
+    coupled: bool = False,
+    *,
+    max_fwd_grade: float = 0.0,
+    has_cliffs: bool = False,
+    has_osm_cliffs: bool = False,
+) -> str:
     if coupled or badge == "🔴🔴":
         return "极高风险"
     if badge == "🔴":
@@ -112,7 +119,9 @@ def _zone_display_label(badge: str, coupled: bool = False) -> str:
     if badge == "🟠":
         return "谨慎通行"
     if badge == "🟡":
-        return "局部较陡"
+        if max_fwd_grade >= 35.0 or has_cliffs or has_osm_cliffs:
+            return "局部较陡"
+        return "基本可通"
     if badge == "🟢":
         return "安全可通"
     return "状态待核验"
@@ -135,31 +144,68 @@ def _clean_hard_alert(raw: str) -> str:
 
 def _zone_plain_conclusion(z: Dict[str, Any]) -> str:
     """Strictly answer (1) whether a path exists and (2) whether it is passable."""
-    min_osm = z.get("min_osm_match") or 0.0
-    has_recent = z.get("max_trace_discount", 0.0) > 0
+    raw_min_osm = z.get("min_osm_match")
+    min_osm = raw_min_osm if raw_min_osm is not None else -1.0
+    has_recent_l3 = z.get("max_trace_discount", 0.0) > 0
+    l1_strengths = set(z.get("web_strengths") or [])
+    has_recent_l1 = bool(l1_strengths & {"strong", "medium"})
     has_cliffs = bool(z.get("cliff_events"))
     has_osm_cliffs = bool(z.get("osm_cliffs"))
+    max_grade = float(z.get("max_fwd_grade") or 0.0)
+    is_steep = has_cliffs or has_osm_cliffs or max_grade >= 35.0
 
     if z.get("coupled_danger"):
         return "缺少明确路径且前方存在断崖级陡坡，无法确认能否走通。"
     if z["badge"] in ("🔴🔴", "🔴"):
+        if min_osm >= 0.70:
+            return "有明确路径，但前方存在极陡险段，能否顺利通过需现场确认。"
+        if not is_steep:
+            return "公开路径缺失且缺少近期实证，地形虽较缓但能否走通需现场确认。"
         return "路径不连续且前方坡度很陡，能否直接通过不确定。"
     if z["badge"] == "🟠":
+        if raw_min_osm is None:
+            return "路网核验暂不可用，能否顺畅走通需现场确认。"
         if min_osm < 0.50:
+            if has_cliffs:
+                return "局部路径不明确且前方局部较陡，能否顺畅走通需现场确认。"
             return "局部路径不明确，前方无断崖阻断，能否顺畅走通需现场确认。"
         if has_cliffs:
             return "有明确路径，但前方局部极陡，能否顺利通过需谨慎判断。"
         return "局部路径偏弱或坡度较陡，能否顺畅走通待确认。"
     if z["badge"] == "🟡":
-        if has_recent:
-            return "有明确路径且近 3 年有人走通，局部较陡但可通过。"
+        if has_recent_l3:
+            if is_steep:
+                return "有明确路径且近 3 年有人走通，局部较陡但可通过。"
+            return "有明确路径且近 3 年有人走通，整体基本可通。"
+        if has_recent_l1:
+            if min_osm >= 0.70:
+                return (
+                    "有明确路径且有近期通行记录，局部较陡但基本可通。"
+                    if is_steep
+                    else "有明确路径且有近期通行记录，整体基本可通。"
+                )
+            return "公开底图偏弱但有近期通行记录，整体基本可通，局部需核对路线。"
         if has_osm_cliffs:
             return "有明确路径，局部临近崖壁，整体基本可通。"
         if has_cliffs:
+            if min_osm < 0.50:
+                return "公开底图偏弱，局部坡度很陡但无断崖阻断，需核对路线谨慎通过。"
             return "有明确路径，局部坡度很陡但无断崖阻断，整体基本可通。"
-        return "有明确路径且无断崖阻断，局部较陡但基本可通。"
-    if has_recent:
+        if is_steep:
+            if min_osm < 0.50:
+                return "公开底图偏弱但无断崖阻断，局部较陡需核对路线，整体基本可通。"
+            if min_osm < 0.75:
+                return "大部分有公开路径且无断崖阻断，局部较陡但基本可通。"
+            return "有明确路径且无断崖阻断，局部较陡但基本可通。"
+        if min_osm >= 0.70:
+            return "有明确路径且坡度较缓，整体基本可通。"
+        if min_osm >= 0.50:
+            return "大部分有公开路径且坡度较缓，局部需核对路线，整体基本可通。"
+        return "公开底图偏弱但坡度较缓，无断崖阻断，需核对离线轨迹通过。"
+    if has_recent_l3:
         return "有明确成熟路径，近 3 年有人走通，可顺畅通过。"
+    if has_recent_l1:
+        return "有明确路径且有近期通行记录，可顺畅通过。"
     return "有明确路径且无断崖阻断，可正常走通。"
 
 
@@ -242,19 +288,24 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
     })
 
     # 3. 路网 (open map trail/road match)
-    osm_pct = int(round((z.get("min_osm_match") or 0.0) * 100))
-    if osm_pct >= 80:
-        net_type = "direct"
-        net_summary = f"公开地图路径清晰，贴合度 {osm_pct}%"
-    elif osm_pct >= 50:
-        net_type = "direct" if osm_pct >= 75 else "partial"
-        net_summary = f"大部分有公开路径，贴合度 {osm_pct}%"
-    elif osm_pct >= 30:
-        net_type = "partial" if osm_pct >= 40 else "negative"
-        net_summary = f"公开路径不连续，贴合度仅 {osm_pct}%"
+    raw_min_osm = z.get("min_osm_match")
+    if raw_min_osm is None:
+        net_type = "indirect"
+        net_summary = "公开路网服务暂不可用，未能核验路网贴合度"
     else:
-        net_type = "negative"
-        net_summary = f"基本脱离公开路网，贴合度仅 {osm_pct}%"
+        osm_pct = int(round(raw_min_osm * 100))
+        if osm_pct >= 80:
+            net_type = "direct"
+            net_summary = f"公开地图路径清晰，贴合度 {osm_pct}%"
+        elif osm_pct >= 50:
+            net_type = "direct" if osm_pct >= 75 else "partial"
+            net_summary = f"大部分有公开路径，贴合度 {osm_pct}%"
+        elif osm_pct >= 30:
+            net_type = "partial" if osm_pct >= 40 else "negative"
+            net_summary = f"公开路径不连续，贴合度仅 {osm_pct}%"
+        else:
+            net_type = "negative"
+            net_summary = f"基本脱离公开路网，贴合度仅 {osm_pct}%"
     items.append({
         "id": f"{prefix}-network",
         "type": net_type,
@@ -376,7 +427,13 @@ def build_miniapp_report(
         tone = _badge_to_tone(z["badge"])
         rp = z["relative_physical"]
         range_label = _fmt_range(z["start_km"], z["end_km"])
-        zone_level = _zone_display_label(z["badge"], bool(z["coupled_danger"]))
+        zone_level = _zone_display_label(
+            z["badge"],
+            bool(z["coupled_danger"]),
+            max_fwd_grade=float(z.get("max_fwd_grade") or 0.0),
+            has_cliffs=bool(z.get("cliff_events")),
+            has_osm_cliffs=bool(z.get("osm_cliffs")),
+        )
         zone_conclusion = _zone_plain_conclusion(z)
         view_a_zones.append({
             "id": f"zone-{z['zone_id']}",
@@ -389,7 +446,7 @@ def build_miniapp_report(
             "descentM": z["loss_m"],
             "maxSlopePercent": round(z["max_fwd_grade"], 1),
             "forward50mMaxPct": round(z["max_fwd_grade"], 1),
-            "osmMatchPct": round((z.get("min_osm_match") or 0.0) * 100, 1),
+            "osmMatchPct": round(z["min_osm_match"] * 100, 1) if z.get("min_osm_match") is not None else None,
             "bailoutKm": z.get("max_bailout_km"),
             "hazardBadge": z["badge"],
             "hazardScore": z["max_hazard"],
@@ -464,7 +521,13 @@ def build_miniapp_report(
             "road": {
                 "status": "available",
                 "score": c["route_hazard_score"],
-                "level": _zone_display_label(c["badge"], bool(c["coupled_danger"])),
+                "level": _zone_display_label(
+                    c["badge"],
+                    bool(c["coupled_danger"]),
+                    max_fwd_grade=float(c.get("forward_50m_max_pct") or 0.0),
+                    has_cliffs=bool(c.get("forward_cliff_events")),
+                    has_osm_cliffs=bool(c.get("osm_cliffs")),
+                ),
                 "tone": tone,
                 "reasons": [c["quadrant"], c["evidence_level"]],
             },

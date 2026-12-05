@@ -104,9 +104,37 @@ def _score_segment_terrain(
     gmax = seg["grade_max_pct"]
     fwd_50_max = seg.get("forward_50m_max_pct", gmax)
     fwd_50_vert = seg.get("forward_50m_max_vert_m", 0.0)
-    fwd_events = seg.get("forward_cliff_events", [])
+    fwd_events = list(seg.get("forward_cliff_events", []))
 
     dem_along_max = (dem_seg or {}).get("dem_along_max_pct", 0.0)
+    dem_samples = (dem_seg or {}).get("dem_samples", 0)
+
+    # Cross-validate GPX/KML 50m slope spikes against Copernicus DEM to filter out
+    # nearest-neighbor SRTM staircase quantization and GPS pause/barometer jumps.
+    if dem_samples >= 3 and dem_along_max > 0:
+        dem_cap = max(dem_along_max * 2.1, dem_along_max + 22.0)
+        if fwd_50_max > dem_cap:
+            fwd_50_max = round(dem_cap, 1)
+            fwd_50_vert = round(min(fwd_50_vert, fwd_50_max * 0.5), 1)
+            cleaned_events: List[Dict[str, Any]] = []
+            for ev in fwd_events:
+                if ev["forward_50m_grade_pct"] <= dem_cap:
+                    cleaned_events.append(ev)
+                elif dem_cap >= cfg.forward_steep_threshold_pct:
+                    ev_copy = dict(ev)
+                    ev_copy["forward_50m_grade_pct"] = round(dem_cap, 1)
+                    sign = -1.0 if ev["vert_change_50m_m"] < 0 else 1.0
+                    ev_copy["vert_change_50m_m"] = round(
+                        sign * min(abs(ev["vert_change_50m_m"]), dem_cap * 0.5), 1
+                    )
+                    ev_copy["severity"] = (
+                        "断崖/绝壁风险" if dem_cap >= cfg.forward_cliff_threshold_pct else "前进极陡坡/急坎"
+                    )
+                    cleaned_events.append(ev_copy)
+            fwd_events = cleaned_events
+            gmax = min(gmax, fwd_50_max)
+            g95 = min(g95, max(dem_along_max * 1.45, dem_along_max + 12.0))
+
     eff_fwd_max = max(fwd_50_max, dem_along_max * 0.9)
     cliff_count = sum(1 for e in fwd_events if e["severity"] == "断崖/绝壁风险")
     steep_count = len(fwd_events)
@@ -120,7 +148,7 @@ def _score_segment_terrain(
     sustained_score = min(10.0, (g95 / 35.0) * 6.8 + (gmax / 68.0) * 3.2)
 
     osm_match = (osm_seg or {}).get("osm_match_ratio", 0.5)
-    if dem_seg and dem_seg.get("dem_samples", 0) > 0:
+    if dem_seg and dem_samples > 0:
         cs90 = dem_seg["dem_cross_p90_pct"]
         csmax = dem_seg["dem_cross_max_pct"]
         raw_cross = min(10.0, (cs90 / 60.0) * 5.5 + (csmax / 110.0) * 4.5)
@@ -183,14 +211,26 @@ def _score_segment_physical_abs(seg: Dict[str, Any], track_summary: Dict[str, An
     return _clamp(raw)
 
 
-def _bailout_isolation_score(bailout_km: Optional[float]) -> float:
+def _bailout_isolation_score(
+    bailout_km: Optional[float],
+    match_ratio: Optional[float] = None,
+) -> float:
     if bailout_km is None:
-        return 2.6
-    if bailout_km <= 1.0:
-        return 0.4 * bailout_km
-    if bailout_km <= 5.0:
-        return 0.4 + 1.2 * ((bailout_km - 1.0) / 4.0)
-    return min(3.4, 1.6 + 1.8 * ((bailout_km - 5.0) / 10.0))
+        raw = 2.0
+    elif bailout_km <= 1.0:
+        raw = 0.35 * bailout_km
+    elif bailout_km <= 5.0:
+        raw = 0.35 + 0.85 * ((bailout_km - 1.0) / 4.0)
+    else:
+        raw = min(2.2, 1.2 + 1.0 * ((bailout_km - 5.0) / 10.0))
+
+    # Deep-mountain isolation is already surfaced in hard_alerts; avoid treating
+    # well-matched OSM mountain trails as missing paths purely due to road distance.
+    if match_ratio is not None and match_ratio >= 0.75:
+        return round(raw * 0.45, 2)
+    if match_ratio is not None and match_ratio >= 0.55:
+        return round(raw * 0.70, 2)
+    return round(raw, 2)
 
 
 def _compute_recent_trace_discount(
@@ -291,19 +331,21 @@ def _score_segment_trail(
         waters = osm_seg["waterway_near_count"]
 
         off_weight = 4.6 if osm_sparse else 7.4
-        base = off * off_weight + _bailout_isolation_score(bailout)
+        base = off * off_weight + _bailout_isolation_score(bailout, match)
         if bailout is None:
             reasons.append("检索框内无OSM可通车公路")
         elif bailout >= 5.0:
             reasons.append(f"深山孤立段（距最近公路 {bailout}km）")
         if waters >= 2:
-            base += min(1.0, 0.35 * waters)
+            base += min(0.8, 0.25 * waters)
             reasons.append(f"邻近{waters}处水系")
-        if osm_sparse and match < 0.70:
-            base = max(base, 5.0)
+        if osm_sparse and match < 0.50:
+            base = max(base, 4.6)
             reasons.append("区域OSM底图稀疏（缺数据≠无路）")
     else:
-        base = 6.0
+        # OSM API failure is an unknown blind spot, not confirmed off-road wilderness;
+        # keep below couple_trail_threshold (6.0) to prevent false coupled_danger alarms.
+        base = 5.2
         match = None
         reasons.append("OSM不可用")
 
@@ -357,6 +399,9 @@ def _score_segment_trail(
     elif osm_seg and match is not None and match >= 0.40:
         ev_core = f"L2-OSM部分贴合({int(match*100)}%)"
         verdict = "🟡 部分有路网，局部需核实"
+    elif match is None:
+        ev_core = "L2-OSM暂不可用"
+        verdict = "🟠 公开路网服务暂不可用，待核实"
     elif osm_sparse:
         ev_core = f"OSM稀疏({int((match or 0)*100)}%)"
         verdict = "🟠 底图稀疏，存在寻路不确定性"
@@ -368,6 +413,7 @@ def _score_segment_trail(
     return {
         "score": score,
         "score_before_web": score_before_web,
+        "osm_match_ratio": match,
         "badge": risk_badge(score),
         "evidence_level": " + ".join(ev_parts),
         "verdict": verdict,
@@ -391,12 +437,15 @@ def _synthesize_route_hazard(
     t_score = trail["score"]
     g_score = terrain["score"]
     trace_disc = trail.get("trace_discount") or {"qualified": False, "discount": 0.0}
+    osm_match = trail.get("osm_match_ratio")
+    web_strength = trail.get("web_strength", "none")
 
     if t_score is None:
         return {
             "score": g_score,
             "raw_score_before_trace": g_score,
             "recent_trace_discount": 0.0,
+            "l1_corroboration_discount": 0.0,
             "badge": risk_badge(g_score),
             "quadrant": "仅前进地形（Baseline无路况数据）",
             "coupled_danger": False,
@@ -425,6 +474,7 @@ def _synthesize_route_hazard(
     ):
         coupled = False
 
+    clear_osm = osm_match is not None and osm_match >= 0.75
     if coupled:
         raw_hazard = _clamp(max(0.50 * t_score + 0.50 * g_score + 1.4, 8.4))
         quad = "🔴🔴 无路+前方陡崖·极危探索"
@@ -432,7 +482,11 @@ def _synthesize_route_hazard(
         raw_hazard = _clamp(0.68 * t_score + 0.32 * g_score)
         quad = "🟠 地形尚可·易迷野路"
     elif (not high_trail) and high_terrain:
-        raw_hazard = _clamp(0.32 * t_score + 0.68 * g_score)
+        # On confirmed OSM paths (>=75% match), steepness indicates caution rather than missing-path high risk.
+        if clear_osm:
+            raw_hazard = _clamp(min(6.2, 0.45 * t_score + 0.55 * g_score))
+        else:
+            raw_hazard = _clamp(0.35 * t_score + 0.65 * g_score)
         if terrain["has_forward_cliff"]:
             quad = "🟠 有路但前方遇断崖/极陡坎"
         else:
@@ -442,14 +496,29 @@ def _synthesize_route_hazard(
         quad = "🟢 成熟顺行"
 
     disc = trace_disc["discount"] if trace_disc.get("qualified") else 0.0
-    hazard = _clamp(raw_hazard - disc)
+    l1_disc = 0.0
+    # Validated recent L1 traversal evidence lowers non-coupled hazard when L3 GPS discount did not trigger,
+    # while never clearing coupled_danger and never pushing unmapped (<50% OSM) segments into green.
+    if not coupled and disc == 0.0:
+        if web_strength == "strong":
+            l1_disc = 1.1 if clear_osm else (0.7 if (osm_match is not None and osm_match >= 0.50) else 0.4)
+        elif web_strength == "medium":
+            l1_disc = 0.55 if clear_osm else (0.35 if (osm_match is not None and osm_match >= 0.50) else 0.2)
+
+    hazard = _clamp(raw_hazard - disc - l1_disc)
+    if not coupled and l1_disc > 0 and (osm_match is None or osm_match < 0.50):
+        hazard = max(hazard, 3.4)
+
     if disc > 0:
         quad = f"{quad}（近3年真人实证 -{disc}）"
+    elif l1_disc > 0:
+        quad = f"{quad}（近期公开记录旁证 -{l1_disc}）"
 
     return {
         "score": hazard,
         "raw_score_before_trace": raw_hazard,
         "recent_trace_discount": disc,
+        "l1_corroboration_discount": l1_disc,
         "badge": "🔴🔴" if coupled else risk_badge(hazard),
         "quadrant": quad,
         "coupled_danger": coupled,
@@ -677,7 +746,11 @@ def evaluate_track(
             z["max_hazard"] = max(z["max_hazard"], s["route_hazard"]["score"])
             z["max_fwd_grade"] = max(z["max_fwd_grade"], s["terrain"]["forward_50m_max_pct"])
             z["max_cross"] = max(z["max_cross"], (s["dem"] or {}).get("dem_cross_max_pct", 0.0))
-            z["min_osm_match"] = min(z["min_osm_match"], (s["osm"] or {}).get("osm_match_ratio", 1.0))
+            seg_osm_match = (s["osm"] or {}).get("osm_match_ratio")
+            if seg_osm_match is not None:
+                z["min_osm_match"] = (
+                    seg_osm_match if z["min_osm_match"] is None else min(z["min_osm_match"], seg_osm_match)
+                )
             tr_s = s.get("osm_trace") or {}
             z["trace_cov_weighted"] += tr_s.get("trace_coverage_ratio", 0.0) * s["length_km"]
             z["recent_3y_cov_weighted"] += tr_s.get("recent_3y_coverage_ratio", 0.0) * s["length_km"]
@@ -685,6 +758,7 @@ def evaluate_track(
             z["max_recent_3y_distinct"] = max(z["max_recent_3y_distinct"], tr_s.get("recent_3y_trace_count", 0))
             z["max_recent_3y_cont"] = max(z["max_recent_3y_cont"], tr_s.get("recent_3y_continuous_count", 0))
             z["max_trace_discount"] = max(z["max_trace_discount"], s["route_hazard"].get("recent_trace_discount", 0.0))
+            z["max_l1_discount"] = max(z["max_l1_discount"], s["route_hazard"].get("l1_corroboration_discount", 0.0))
             z["max_trace_cont"] = max(z["max_trace_cont"], tr_s.get("continuous_pass_count", 0))
             if tr_s.get("has_anonymous_point_cloud"):
                 z["has_anon_cloud"] = True
@@ -737,13 +811,14 @@ def evaluate_track(
                 "max_hazard": s["route_hazard"]["score"],
                 "max_fwd_grade": s["terrain"]["forward_50m_max_pct"],
                 "max_cross": (s["dem"] or {}).get("dem_cross_max_pct", 0.0),
-                "min_osm_match": (s["osm"] or {}).get("osm_match_ratio", 1.0),
+                "min_osm_match": (s["osm"] or {}).get("osm_match_ratio"),
                 "trace_cov_weighted": tr_s.get("trace_coverage_ratio", 0.0) * s["length_km"],
                 "recent_3y_cov_weighted": tr_s.get("recent_3y_coverage_ratio", 0.0) * s["length_km"],
                 "max_trace_distinct": tr_s.get("distinct_trace_count", 0),
                 "max_recent_3y_distinct": tr_s.get("recent_3y_trace_count", 0),
                 "max_recent_3y_cont": tr_s.get("recent_3y_continuous_count", 0),
                 "max_trace_discount": s["route_hazard"].get("recent_trace_discount", 0.0),
+                "max_l1_discount": s["route_hazard"].get("l1_corroboration_discount", 0.0),
                 "max_trace_cont": tr_s.get("continuous_pass_count", 0),
                 "trace_latest_year": tr_s.get("latest_year"),
                 "has_anon_cloud": bool(tr_s.get("has_anonymous_point_cloud")),
@@ -960,8 +1035,13 @@ def render_report_md(
         lines.append(f"- **通险主结论**：{z['headline']}（通险峰值 `{z['max_hazard']}`｜象限：`{' / '.join(z['quadrants'])}`）")
         lines.append(f"- **体能 Warning / Advice（相对全程）**：{rp['advisory_text']}")
         lines.append(f"- **真人历史 GPS 实证（L3 · OSM Public Traces）**：{z['trace_summary_text']}")
+        osm_match_str = (
+            f"{int(z['min_osm_match']*100)}%"
+            if z.get("min_osm_match") is not None
+            else "暂不可用"
+        )
         lines.append(
-            f"- **空间硬数据**：爬升 `↑{z['gain_m']}m` 下降 `↓{z['loss_m']}m` | 前进50m最大坡 `{z['max_fwd_grade']}%` | 最低OSM贴合 `{int(z['min_osm_match']*100)}%` | 最远下撤公路 `{bail_str}`"
+            f"- **空间硬数据**：爬升 `↑{z['gain_m']}m` 下降 `↓{z['loss_m']}m` | 前进50m最大坡 `{z['max_fwd_grade']}%` | 最低OSM贴合 `{osm_match_str}` | 最远下撤公路 `{bail_str}`"
         )
         if z["cliff_events"] or z["osm_cliffs"]:
             ev_strs = [

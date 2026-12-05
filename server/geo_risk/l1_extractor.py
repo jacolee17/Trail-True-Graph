@@ -204,22 +204,36 @@ def build_extractor_input(
     summary = track.get("summary") or {}
     raw_file_hint = os.path.splitext(os.path.basename(track.get("file_name") or ""))[0]
 
-    # Build region from Nominatim anchors
+    # Build region from Nominatim anchors (supports both flat geo_layers fields and nested address dicts)
     region_parts: List[str] = []
     nom_names: List[str] = []
     for a in (nom.get("anchors") or []):
         addr = a.get("address") or {}
-        for k in ("state", "province", "city", "county", "district"):
-            v = addr.get(k)
+        for v in (
+            a.get("province"),
+            a.get("city"),
+            a.get("county"),
+            addr.get("state"),
+            addr.get("province"),
+            addr.get("city"),
+            addr.get("county"),
+            addr.get("district"),
+        ):
             if isinstance(v, str) and v.strip() and v.strip() not in region_parts:
                 region_parts.append(v.strip())
-        short = a.get("short_name") or a.get("display_name", "").split(",")[0]
-        if isinstance(short, str) and short.strip() and short.strip() not in nom_names:
-            nom_names.append(short.strip())
+        for short in (
+            a.get("name"),
+            a.get("village_or_road"),
+            a.get("short_name"),
+            (a.get("display_name") or "").split(",")[0],
+        ):
+            if isinstance(short, str) and short.strip() and short.strip() not in nom_names:
+                nom_names.append(short.strip())
 
     # Collect compact OSM anchors (POIs + Nominatim short names, max 8)
     osm_anchors: List[str] = []
-    for p in (osm.get("top_pois") or []):
+    raw_pois = ((osm.get("summary") or {}).get("top_anchored_pois") or []) or (osm.get("top_pois") or [])
+    for p in raw_pois:
         name = p.get("name") if isinstance(p, dict) else str(p)
         if isinstance(name, str) and name.strip() and name.strip() not in osm_anchors:
             osm_anchors.append(name.strip())
@@ -624,7 +638,8 @@ def extract_l1_evidence_with_flash(
     if raw_sources is not None:
         # Mode A: Pre-fetched public texts -> clean/truncate locally + no-tool JSON extraction
         anchors = [dz.get("anchor_title", "") for dz in disputed_zones]
-        for p in (osm.get("top_pois") or [])[:6]:
+        raw_pois = ((osm.get("summary") or {}).get("top_anchored_pois") or []) or (osm.get("top_pois") or [])
+        for p in raw_pois[:6]:
             if isinstance(p, dict) and p.get("name"):
                 anchors.append(str(p["name"]))
         cleaned_sources = prepare_sources(raw_sources, anchors=anchors, max_sources=5)

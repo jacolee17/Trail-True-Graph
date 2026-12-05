@@ -251,6 +251,32 @@ class TestLlmGateAndExtractor(unittest.TestCase):
         # Source does not mention 大台子村 or 曹庄子村 -> strong must be capped to medium
         self.assertEqual(res["zones"]["zone-3"]["corroboration"], "medium")
 
+    def test_build_extractor_input_reads_geo_layers_anchor_schema(self) -> None:
+        from geo_risk.l1_extractor import build_extractor_input
+
+        track = {"file_name": "念青东曲通C.kml", "summary": {"total_km": 125.7, "gain_smooth_m": 4647}}
+        nom = {
+            "valid": True,
+            "anchors": [
+                {"label": "起点", "km": 0.0, "province": "西藏自治区", "city": "林芝市", "county": "波密县", "name": "玉普乡"},
+            ],
+        }
+        osm = {
+            "valid": True,
+            "summary": {
+                "top_anchored_pois": [
+                    {"name": "巴拉拉垭口", "kind": "saddle", "km": 21.15},
+                    {"name": "松拉垭口", "kind": "saddle", "km": 96.4},
+                ]
+            },
+        }
+        payload = build_extractor_input(track, nom, osm, [])
+        skeleton = payload["route_skeleton"]
+        self.assertIn("西藏自治区", skeleton["region"])
+        self.assertIn("波密县", skeleton["region"])
+        self.assertIn("巴拉拉垭口", skeleton["osm_anchors"])
+        self.assertIn("松拉垭口", skeleton["osm_anchors"])
+
 
 if __name__ == "__main__":
     unittest.main()
