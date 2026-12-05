@@ -883,8 +883,37 @@ class TestGeoRiskEngine(unittest.TestCase):
         res = evaluate_track(track, {"valid": False}, osm, {"valid": False}, legacy_web, CANDIDATE_CONFIG)
         mini = build_miniapp_report(track, res)
         rec = next(it for it in mini["viewAZones"][0]["evidence"] if it["category"] == "记录")
+        self.assertEqual(rec["type"], "direct")
         self.assertIn("伊赛牧道", rec["summary"])
         self.assertNotIn("暂无公开真人通行轨迹", rec["summary"])
+
+        # 3. [路网] >=70% (e.g. 74%) -> direct (green); 65% -> partial (yellow)
+        from geo_risk.report_adapter import _build_zone_evidence_items
+
+        base_z = {
+            "zone_id": 2,
+            "badge": "🟢",
+            "coupled_danger": False,
+            "max_trace_discount": 0.0,
+            "max_trace_distinct": 0,
+            "trace_coverage_pct": 0.0,
+            "max_recent_3y_distinct": 0,
+            "recent_3y_coverage_pct": 0.0,
+            "trace_latest_year": None,
+            "has_anon_cloud": False,
+            "web_record_facts": ["2025年两步路有多条全程走通记录"],
+            "web_condition_facts": [],
+            "web_strengths": ["medium"],
+            "cliff_events": [],
+            "osm_cliffs": [],
+            "has_hard_cliff": False,
+            "max_fwd_grade": 20.0,
+        }
+        items_74 = _build_zone_evidence_items({**base_z, "min_osm_match": 0.742})
+        self.assertEqual(next(it for it in items_74 if it["category"] == "记录")["type"], "direct")
+        self.assertEqual(next(it for it in items_74 if it["category"] == "路网")["type"], "direct")
+        items_65 = _build_zone_evidence_items({**base_z, "min_osm_match": 0.65})
+        self.assertEqual(next(it for it in items_65 if it["category"] == "路网")["type"], "partial")
 
 
 if __name__ == "__main__":

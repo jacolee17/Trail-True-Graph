@@ -231,7 +231,7 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
         rec_type = "direct"
         rec_summary = f"近 3 年有 {rec_cnt} 条真人轨迹走通（覆盖 {rec_cov}%{yr_str}）"
     elif l1_rec_facts and (l1_strengths & {"strong", "medium"}):
-        rec_type = "direct" if "strong" in l1_strengths else "partial"
+        rec_type = "direct"
         rec_summary = l1_rec_facts[0]
     elif dist_cnt > 0 and cov_pct > 0:
         yr_str = f"，最新 {latest_y} 年" if latest_y else ""
@@ -300,7 +300,7 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
         "summary": cond_summary,
     })
 
-    # 3. 路网 (open map trail/road match)
+    # 3. 路网 (open map trail/road match; >=70% aligns with _zone_plain_conclusion "有明确路径")
     raw_min_osm = z.get("min_osm_match")
     if raw_min_osm is None:
         net_type = "indirect"
@@ -311,7 +311,7 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
             net_type = "direct"
             net_summary = f"公开地图路径清晰，贴合度 {osm_pct}%"
         elif osm_pct >= 50:
-            net_type = "direct" if osm_pct >= 75 else "partial"
+            net_type = "direct" if osm_pct >= 70 else "partial"
             net_summary = f"大部分有公开路径，贴合度 {osm_pct}%"
         elif osm_pct >= 30:
             net_type = "partial" if osm_pct >= 40 else "negative"
@@ -372,7 +372,7 @@ def _build_km5_evidence_items(c: Dict[str, Any]) -> List[Dict[str, Any]]:
     bail_str = f"距最近公路 {bail} km" if bail is not None else "检索框内无公路"
     items.append({
         "id": f"{prefix}-osm",
-        "type": "direct" if (osm_pct or 0) >= 75 else ("partial" if (osm_pct or 0) >= 40 else "negative"),
+        "type": "direct" if (osm_pct or 0) >= 70 else ("partial" if (osm_pct or 0) >= 40 else "negative"),
         "category": "路网",
         "status": "available",
         "summary": f"OSM 路网贴合 {osm_pct if osm_pct is not None else '未知'}% · {bail_str} · {c['evidence_level']}",
