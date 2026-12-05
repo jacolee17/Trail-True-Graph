@@ -12,14 +12,13 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: $space-lg;
+  padding: $space-md $space-lg $space-lg;
   background: $color-bg-page;
   box-sizing: border-box;
 }
 
 .hero {
-  margin-bottom: $space-lg;
+  margin-bottom: $space-md;
 }
 
 .title {
@@ -162,7 +161,8 @@
 }
 
 .historySection {
-  margin-top: calc(#{$space-lg} + #{$space-md});
+  margin-top: auto;
+  padding-top: calc(#{$space-lg} * 2);
 }
 
 .historyHead {
