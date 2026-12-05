@@ -379,6 +379,11 @@ def _score_segment_trail(
         web_note_text = web_seg_note.get("note")
         web_record_fact = web_seg_note.get("record_fact")
         web_condition_fact = web_seg_note.get("condition_fact")
+        if not web_record_fact and strength in ("strong", "medium", "weak"):
+            if isinstance(web_note_text, str) and web_note_text.strip():
+                web_record_fact = web_note_text.strip()[:34]
+            elif latest_yr and str(latest_yr).strip() not in ("", "—"):
+                web_record_fact = f"{str(latest_yr).strip()}年有公开通行记录"
         if strength == "strong":
             base -= 1.2
             web_tag = f"L1强旁证({latest_yr or '近期'})"

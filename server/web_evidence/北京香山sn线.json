@@ -21,6 +21,8 @@
       "end_km": 2.0,
       "corroboration": "strong",
       "latest_year": "2026",
+      "record_fact": "2025–2026年两步路高频通行塔后身—北斗崖成熟野线",
+      "condition_fact": "局部风化碎石岩壁陡爬段，需防滑通行",
       "note": "塔后身—北斗崖/断崖陡爬段，成熟高热度路线但局部碎石坡度大(42%)"
     },
     "seg_main": {
@@ -28,6 +30,8 @@
       "end_km": 16.15,
       "corroboration": "strong",
       "latest_year": "2026",
+      "record_fact": "2025–2026年两步路高频通行香山—陈家沟—转马台成熟线",
+      "condition_fact": "成熟防火道与野路网，岔口较多但路径明确",
       "note": "香山—陈家沟—转马台高热度成熟路网，岔路多但下撤公路均在410m内"
     }
   }

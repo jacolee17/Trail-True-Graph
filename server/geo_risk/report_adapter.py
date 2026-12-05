@@ -281,8 +281,11 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
         cond_type = "partial"
         cond_summary = f"前方无大落差断坎，局部邻近{cliff_names}"
     elif l1_cond_facts:
-        cond_type = "partial" if max_grade >= 35.0 else "direct"
         cond_summary = l1_cond_facts[0]
+        has_cond_caution = any(
+            kw in cond_summary for kw in ("封山", "管控", "禁行", "断路", "塌方", "滑坡", "核实", "防滑", "陡")
+        )
+        cond_type = "partial" if (max_grade >= 35.0 or has_cond_caution) else "direct"
     elif max_grade >= 35.0:
         cond_type = "direct"
         cond_summary = "局部坡度较陡，但前方无急坎或断崖"

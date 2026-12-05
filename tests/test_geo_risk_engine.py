@@ -793,6 +793,99 @@ class TestGeoRiskEngine(unittest.TestCase):
         self.assertEqual(coupled_zone["road"]["level"], "极高风险 · 无路断崖")
         self.assertIn("请勿贸然进入", coupled_zone["conclusion"])
 
+    def test_osm_v06_map_conversion_and_400_subdivision(self):
+        import io
+        from geo_risk.geo_layers import _convert_osm_v06_elements, _fetch_osm_v06_map_elements
+
+        raw = [
+            {"type": "node", "id": 1, "lat": 44.21, "lon": 81.25},
+            {"type": "node", "id": 2, "lat": 44.22, "lon": 81.26},
+            {"type": "node", "id": 3, "lat": 44.215, "lon": 81.255, "tags": {"tourism": "camp_site", "name": "2730营地"}},
+            {"type": "node", "id": 4, "lat": 44.216, "lon": 81.256, "tags": {"amenity": "bench"}},
+            {"type": "way", "id": 10, "nodes": [1, 2], "tags": {"highway": "track", "name": "伊赛牧道"}},
+            {"type": "way", "id": 11, "nodes": [1, 2], "tags": {"natural": "wood"}},
+        ]
+        converted = _convert_osm_v06_elements(raw)
+        ways = [el for el in converted if el["type"] == "way"]
+        pois = [el for el in converted if el["type"] == "node"]
+        self.assertEqual(len(ways), 1)
+        self.assertEqual(ways[0]["tags"]["highway"], "track")
+        self.assertEqual(len(ways[0]["geometry"]), 2)
+        self.assertEqual(len(pois), 1)
+        self.assertEqual(pois[0]["tags"]["name"], "2730营地")
+
+        # Simulate HTTP 400 (too many nodes) on parent bbox -> automatic subdivision into track-active quadrants
+        calls = []
+
+        class _FakeResp:
+            def __init__(self, payload: dict):
+                self._buf = json.dumps(payload).encode("utf-8")
+
+            def read(self):
+                return self._buf
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=20):
+            calls.append(req.full_url)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(req.full_url, 400, "Too many nodes", {}, io.BytesIO(b""))
+            return _FakeResp({"elements": raw})
+
+        with patch("geo_risk.geo_layers.urllib.request.urlopen", side_effect=fake_urlopen):
+            els, mirror = _fetch_osm_v06_map_elements(
+                44.20, 81.20, 44.30, 81.30,
+                track_pts=[(44.21, 81.22)],
+                pad=0.005,
+            )
+        self.assertIsNotNone(els)
+        self.assertEqual(mirror, "api.openstreetmap.org/api/0.6/map")
+        # 1 failed parent call + only 1 active quadrant (pruned 3 empty quadrants away from track)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(len([el for el in els if el["type"] == "way"]), 1)
+
+    def test_static_and_legacy_web_evidence_surfaces_in_record_pill(self):
+        from geo_risk.geo_layers import load_web_evidence
+
+        # 1. Static 伊犁 JSON has explicit record_fact and surfaces in [记录]
+        ili_ev = load_web_evidence(str(ROOT / "server" / "web_evidence"), "伊犁哈萨克自治州徒步20260610094727.gpx")
+        self.assertTrue(ili_ev["valid"])
+        for seg_note in ili_ev["segment_notes"].values():
+            self.assertTrue(seg_note.get("record_fact"))
+
+        # 2. Legacy note-only web_evidence (without record_fact) still populates web_record_fact via fallback
+        track = self._base_track()
+        legacy_web = {
+            "valid": True,
+            "items": [],
+            "segment_notes": {
+                "seg_a": {
+                    "start_km": 0.0,
+                    "end_km": 10.0,
+                    "corroboration": "medium",
+                    "latest_year": "2026",
+                    "note": "伊赛牧道主廊道近期多人走通",
+                }
+            },
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.85, "max_bailout_drivable_km": 1.0, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.9, "off_osm_ratio": 0.1, "bailout_drivable_max_km": 1.0, "waterway_near_count": 0, "nearby_cliffs": []},
+                "1": {"osm_match_ratio": 0.8, "off_osm_ratio": 0.2, "bailout_drivable_max_km": 1.0, "waterway_near_count": 0, "nearby_cliffs": []},
+            },
+        }
+        res = evaluate_track(track, {"valid": False}, osm, {"valid": False}, legacy_web, CANDIDATE_CONFIG)
+        mini = build_miniapp_report(track, res)
+        rec = next(it for it in mini["viewAZones"][0]["evidence"] if it["category"] == "记录")
+        self.assertIn("伊赛牧道", rec["summary"])
+        self.assertNotIn("暂无公开真人通行轨迹", rec["summary"])
+
 
 if __name__ == "__main__":
     unittest.main()

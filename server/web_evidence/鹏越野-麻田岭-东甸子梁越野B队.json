@@ -21,6 +21,8 @@
       "end_km": 25.0,
       "corroboration": "strong",
       "latest_year": "2026",
+      "record_fact": "2025–2026年两步路高频通行经典草甸/机耕道主线",
+      "condition_fact": "经典高山草甸与机耕道，路径成熟清晰",
       "note": "经典麻田岭—北骆驼庵—东甸子梁草甸/机耕道核心区，2025–2026高频通行"
     },
     "seg_transition": {
@@ -28,6 +30,8 @@
       "end_km": 30.0,
       "corroboration": "weak",
       "latest_year": "2025",
+      "record_fact": "常规20km主线未完全覆盖大台子村方向支线",
+      "condition_fact": "切入外围支梁，岔路与路迹衔接需现场核对",
       "note": "偏离常规20km主线切向大台子村，OSM贴合骤降至42%，且规划者在此密集打标1–12号路点"
     },
     "seg_wild": {
@@ -35,6 +39,8 @@
       "end_km": 38.94,
       "corroboration": "weak",
       "latest_year": "—",
+      "record_fact": "大台子村—曹庄子村后程缺公开连续长线走通记录",
+      "condition_fact": "外围支梁碎石陡坡急降段，路径连续性待核实",
       "note": "大台子村—曹庄子村后程陡坡急降段，OSM贴合仅21–23%且缺公开连续长线实证，规划者在35.5km垭口打标22–23号"
     }
   }
