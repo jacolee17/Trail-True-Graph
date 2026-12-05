@@ -33,7 +33,9 @@ OPEN_GEO_ENGINE_VERSION = "open-geo-v7/candidate-recent3y-discount-v7"
 
 
 def _badge_to_tone(badge: str) -> str:
-    if badge in ("🔴🔴", "🔴"):
+    if badge == "🔴🔴":
+        return "extreme"
+    if badge == "🔴":
         return "critical"
     if badge == "🟠":
         return "uncertain"
@@ -91,7 +93,7 @@ def _fmt_range(start_km: float, end_km: float) -> str:
 
 
 def _overall_display_label(badge: str, coupled_count: int) -> str:
-    if badge == "🔴🔴" or coupled_count >= 2:
+    if badge == "🔴🔴" or coupled_count >= 1:
         return "极高风险"
     if badge == "🔴":
         return "高风险"
@@ -113,7 +115,7 @@ def _zone_display_label(
     has_osm_cliffs: bool = False,
 ) -> str:
     if coupled or badge == "🔴🔴":
-        return "极高风险"
+        return "极高风险 · 无路断崖"
     if badge == "🔴":
         return "高风险"
     if badge == "🟠":
@@ -155,7 +157,7 @@ def _zone_plain_conclusion(z: Dict[str, Any]) -> str:
     is_steep = has_cliffs or has_osm_cliffs or max_grade >= 35.0
 
     if z.get("coupled_danger"):
-        return "缺少明确路径且前方存在断崖级陡坡，无法确认能否走通。"
+        return "缺少明确路径且前方存在断崖级陡坡，无法确认能否走通，请勿贸然进入。"
     if z["badge"] in ("🔴🔴", "🔴"):
         if min_osm >= 0.70:
             return "有明确路径，但前方存在极陡险段，能否顺利通过需现场确认。"
@@ -425,7 +427,7 @@ def build_miniapp_report(
             identified_name = " — ".join(dedup_names[:3])
 
     display_name = identified_name or track.get("track_name") or os.path.splitext(track["file_name"])[0]
-    overall_badge = sc["primary_hazard_badge"]
+    overall_badge = "🔴🔴" if sc["coupled_danger_segments"] >= 1 else sc["primary_hazard_badge"]
     overall_tone = _badge_to_tone(overall_badge)
     overall_level = _overall_display_label(overall_badge, sc["coupled_danger_segments"])
 
@@ -473,8 +475,8 @@ def build_miniapp_report(
             "terrain": {
                 "status": "available",
                 "score": z["max_hazard"],
-                "level": "前进陡崖" if z["cliff_events"] else "坡度可控",
-                "tone": "critical" if z["coupled_danger"] else tone,
+                "level": "无路断崖" if z["coupled_danger"] else ("前进陡崖" if z["cliff_events"] else "坡度可控"),
+                "tone": "extreme" if z["coupled_danger"] else tone,
                 "reasons": [f"最大坡度 {z['max_fwd_grade']}%"],
             },
             "fitness": {
@@ -579,9 +581,9 @@ def build_miniapp_report(
     if sc["coupled_danger_segments"] > 0 and top_zone:
         has_clear_prefix = any(z["priority"] <= 2 for z in view_a_zones)
         if has_clear_prefix:
-            overall_conclusion = f"前段有明确路径，但 {top_zone['label']} 缺少明确路径且前方极陡，难以直接走通。"
+            overall_conclusion = f"前段有明确路径，但 {top_zone['label']} 缺少明确路径且前方存在断崖级陡坡，请勿贸然进入。"
         else:
-            overall_conclusion = f"{top_zone['label']} 缺少明确路径且前方极陡，无法确认能否走通。"
+            overall_conclusion = f"{top_zone['label']} 缺少明确路径且前方存在断崖级陡坡，无法确认能否走通，请勿贸然进入。"
     elif overall_badge in ("🔴🔴", "🔴") and top_zone:
         overall_conclusion = f"{top_zone['label']} 路径不明确且前方陡峭，能否走通不确定。"
     elif overall_badge == "🟠" and top_zone:

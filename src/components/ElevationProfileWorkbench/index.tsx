@@ -21,6 +21,7 @@ const TONE_COLOR: Record<RiskTone, string> = {
   caution: '#b58b3c',
   uncertain: '#bc6c4d',
   critical: '#a64b42',
+  extreme: '#7a1c1c',
   unknown: '#6d726e'
 }
 
@@ -29,6 +30,7 @@ const TONE_BG: Record<RiskTone, string> = {
   caution: 'rgba(181, 139, 60, 0.09)',
   uncertain: 'rgba(188, 108, 77, 0.10)',
   critical: 'rgba(166, 75, 66, 0.12)',
+  extreme: 'rgba(122, 28, 28, 0.19)',
   unknown: 'rgba(109, 114, 110, 0.08)'
 }
 
@@ -37,6 +39,7 @@ const TONE_BG_ACTIVE: Record<RiskTone, string> = {
   caution: 'rgba(181, 139, 60, 0.19)',
   uncertain: 'rgba(188, 108, 77, 0.20)',
   critical: 'rgba(166, 75, 66, 0.22)',
+  extreme: 'rgba(122, 28, 28, 0.28)',
   unknown: 'rgba(109, 114, 110, 0.16)'
 }
 
@@ -173,8 +176,9 @@ const buildColoredStrokePaths = (
         d += `M${f1(seg.x1)} ${f1(seg.y1)}L${f1(seg.x2)} ${f1(seg.y2)}`
       }
     } else {
+      const w = curTone === 'extreme' ? strokeWidth + 0.5 : strokeWidth
       out.push(
-        `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`
+        `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
       )
       curTone = seg.tone
       d = `M${f1(seg.x1)} ${f1(seg.y1)}L${f1(seg.x2)} ${f1(seg.y2)}`
@@ -182,8 +186,9 @@ const buildColoredStrokePaths = (
     lastX = seg.x2
     lastY = seg.y2
   }
+  const finalW = curTone === 'extreme' ? strokeWidth + 0.5 : strokeWidth
   out.push(
-    `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`
+    `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}" stroke-width="${finalW}" stroke-linecap="round" stroke-linejoin="round"/>`
   )
   return out.join('')
 }
@@ -381,10 +386,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         : padTop + plotH * 0.55
 
     const layers: string[] = [
-      `<defs><linearGradient id="epwFill" x1="0" y1="0" x2="0" y2="1">` +
+      `<defs>` +
+        `<linearGradient id="epwFill" x1="0" y1="0" x2="0" y2="1">` +
         `<stop offset="0%" stop-color="#28483d" stop-opacity="0.16"/>` +
         `<stop offset="100%" stop-color="#28483d" stop-opacity="0.02"/>` +
-        `</linearGradient></defs>`
+        `</linearGradient>` +
+        `<pattern id="epwHazardHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+        `<line x1="0" y1="0" x2="0" y2="8" stroke="#7a1c1c" stroke-opacity="0.18" stroke-width="1.5"/>` +
+        `</pattern>` +
+        `</defs>`
     ]
 
     // 1. Risk-zone tint bands + dashed boundary guides
@@ -397,9 +407,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       const active = seg.id === selectedSegment?.id
       const prevActive = idx > 0 && riskZones[idx - 1].id === selectedSegment?.id
       const fill = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone]
+      const bandW = Math.max(1, fillRight - fillLeft)
       layers.push(
-        `<rect x="${fillLeft}" y="0" width="${Math.max(1, fillRight - fillLeft)}" height="${height}" fill="${fill}"/>`
+        `<rect x="${fillLeft}" y="0" width="${bandW}" height="${height}" fill="${fill}"/>`
       )
+      if (seg.road.tone === 'extreme' || seg.coupledDanger) {
+        layers.push(
+          `<rect x="${fillLeft}" y="0" width="${bandW}" height="${height}" fill="url(#epwHazardHatch)"/>`
+        )
+      }
       if (active) {
         activeRect = {
           left: fillLeft,
@@ -734,10 +750,25 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       </View>
 
       {selectedSegment && (
-        <View className={styles.detailCard}>
+        <View
+          className={classnames(
+            styles.detailCard,
+            (selectedSegment.road.tone === 'extreme' || selectedSegment.coupledDanger) &&
+              styles.detailCardExtreme
+          )}
+        >
           <Text className={styles.detailRange}>{selectedSegment.label}</Text>
           <View className={styles.detailBadgeWrap}>
-            <Text className={classnames(styles.detailBadge, styles[selectedSegment.road.tone])}>
+            <Text
+              className={classnames(
+                styles.detailBadge,
+                styles[
+                  selectedSegment.coupledDanger && selectedSegment.road.tone !== 'extreme'
+                    ? 'extreme'
+                    : selectedSegment.road.tone
+                ]
+              )}
+            >
               {selectedSegment.road.level}
             </Text>
           </View>

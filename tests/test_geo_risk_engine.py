@@ -757,6 +757,42 @@ class TestGeoRiskEngine(unittest.TestCase):
         self.assertEqual(rec["type"], "direct")
         self.assertIn("两步路", rec["summary"])
 
+    def test_coupled_extreme_distinct_from_single_red_in_miniapp_report(self):
+        from geo_risk.report_adapter import _badge_to_tone, _zone_display_label
+
+        self.assertEqual(_badge_to_tone("🔴🔴"), "extreme")
+        self.assertEqual(_badge_to_tone("🔴"), "critical")
+        self.assertNotEqual(_badge_to_tone("🔴🔴"), _badge_to_tone("🔴"))
+        self.assertEqual(_zone_display_label("🔴🔴", coupled=True), "极高风险 · 无路断崖")
+        self.assertEqual(_zone_display_label("🔴", coupled=False), "高风险")
+
+        track = self._base_track()
+        dem = {
+            "valid": True,
+            "summary": {"gpx_dem_ele_mae_m": 10.0, "gpx_dem_ele_bias_m": 0.0, "dem_cross_p90_pct": 30.0, "dem_cross_max_pct": 40.0},
+            "by_segment": {
+                "0": {"dem_samples": 10, "dem_along_max_pct": 18.0, "dem_cross_p90_pct": 20.0, "dem_cross_max_pct": 25.0},
+                "1": {"dem_samples": 10, "dem_along_max_pct": 72.0, "dem_cross_p90_pct": 30.0, "dem_cross_max_pct": 35.0},
+            },
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "overall_osm_match_ratio": 0.55, "max_bailout_drivable_km": 2.0, "top_anchored_pois": []},
+            "by_segment": {
+                "0": {"osm_match_ratio": 0.98, "off_osm_ratio": 0.02, "bailout_drivable_max_km": 0.4, "waterway_near_count": 0, "nearby_cliffs": []},
+                "1": {"osm_match_ratio": 0.15, "off_osm_ratio": 0.85, "bailout_drivable_max_km": 2.0, "waterway_near_count": 1, "nearby_cliffs": []},
+            },
+        }
+        res = evaluate_track(track, dem, osm, {"valid": False}, {"valid": False}, CANDIDATE_CONFIG)
+        mini = build_miniapp_report(track, res)
+        self.assertEqual(mini["overallTone"], "extreme")
+        self.assertEqual(mini["overallLevel"], "极高风险")
+        self.assertEqual(mini["overallBadge"], "🔴🔴")
+        coupled_zone = mini["viewAZones"][1]
+        self.assertEqual(coupled_zone["road"]["tone"], "extreme")
+        self.assertEqual(coupled_zone["road"]["level"], "极高风险 · 无路断崖")
+        self.assertIn("请勿贸然进入", coupled_zone["conclusion"])
+
 
 if __name__ == "__main__":
     unittest.main()
