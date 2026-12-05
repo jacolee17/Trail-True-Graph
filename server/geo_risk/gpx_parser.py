@@ -175,7 +175,7 @@ def _extract_xml_route(
                         pm_name = ch.text.strip()
                         break
                 has_line = any(
-                    _local_tag(sub.tag) in {"LineString", "Track"}
+                    _local_tag(sub.tag) in {"LineString", "Track", "LinearRing"}
                     for sub in node.iter()
                 )
                 if has_line:
@@ -183,7 +183,7 @@ def _extract_xml_route(
                         track_name = pm_name
                     for geom in node.iter():
                         gtag = _local_tag(geom.tag)
-                        if gtag not in {"LineString", "Track"}:
+                        if gtag not in {"LineString", "Track", "LinearRing"}:
                             continue
                         whens = [
                             sub.text.strip()
@@ -195,16 +195,21 @@ def _extract_xml_route(
                             stag = _local_tag(sub.tag)
                             if not sub.text or stag not in {"coordinates", "coord"}:
                                 continue
-                            tokens = (
-                                re.split(r"\s+", sub.text.strip())
+                            coord_text = (
+                                re.sub(r"\s*,\s*", ",", sub.text.strip())
                                 if stag == "coordinates"
-                                else [sub.text.strip()]
+                                else sub.text.strip()
+                            )
+                            tokens = (
+                                re.split(r"\s+", coord_text)
+                                if stag == "coordinates"
+                                else [coord_text]
                             )
                             for tok in tokens:
                                 parts = (
                                     tok.split(",")
                                     if stag == "coordinates"
-                                    else tok.split()
+                                    else (re.split(r"\s*,\s*", tok) if "," in tok else tok.split())
                                 )
                                 ts = whens[c_idx] if c_idx < len(whens) else None
                                 c_idx += 1
