@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Image, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
+import BottomTabBar from '@/components/BottomTabBar'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
 import {
   canPickLocalOsFileNatively,
@@ -27,31 +28,6 @@ const WECHAT_ICON_URI =
 const FILE_ICON_URI =
   'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjg0ODNkIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTQgMi44SDcuMkEyLjIgMi4yIDAgMCAwIDUgNXYxNGEyLjIgMi4yIDAgMCAwIDIuMiAyLjJoOS42QTIuMiAyLjIgMCAwIDAgMTkgMTlWNy44TDE0IDIuOFoiLz48cGF0aCBkPSJNMTMuOCAyLjhWOGg1LjIiLz48cGF0aCBkPSJNOSAxMi42aDYiLz48cGF0aCBkPSJNOSAxNi4yaDQiLz48L3N2Zz4='
 
-const isIndexTabActive = (): boolean => {
-  try {
-    const pages = Taro.getCurrentPages?.() || []
-    const top = pages[pages.length - 1]
-    const route = String(top?.route || '').replace(/^\//, '')
-    return !route || route === 'pages/index/index'
-  } catch {
-    return true
-  }
-}
-
-const syncTabBarVisibility = (visible: boolean, animation: boolean): void => {
-  if (!isIndexTabActive()) return
-  try {
-    const call = visible
-      ? Taro.showTabBar({ animation, fail: () => {} })
-      : Taro.hideTabBar({ animation, fail: () => {} })
-    if (call && typeof (call as Promise<unknown>).catch === 'function') {
-      ;(call as Promise<unknown>).catch(() => {})
-    }
-  } catch {
-    // H5 或非 TabBar 环境忽略
-  }
-}
-
 const IndexPage: React.FC = () => {
   const router = useRouter()
   const [isImporting, setIsImporting] = useState(false)
@@ -62,7 +38,6 @@ const IndexPage: React.FC = () => {
     loadHistoryEntries()
   )
   const [timelineOpen, setTimelineOpen] = useState(false)
-  const navigatingAwayRef = useRef(false)
   const setReport = useReportStore((state) => state.setReport)
 
   const isAnalyzingModalOpen =
@@ -81,19 +56,8 @@ const IndexPage: React.FC = () => {
     }
   }, [router.params?.jobId])
 
-  useEffect(() => {
-    if (isAnalyzingModalOpen) {
-      navigatingAwayRef.current = false
-      syncTabBarVisibility(false, true)
-    } else if (!navigatingAwayRef.current) {
-      syncTabBarVisibility(true, true)
-    }
-  }, [isAnalyzingModalOpen])
-
   useDidShow(() => {
-    navigatingAwayRef.current = false
     setHistoryItems(loadHistoryEntries())
-    syncTabBarVisibility(!isAnalyzingModalOpen, false)
   })
 
   const handleImport = async (source: 'wechat' | 'file') => {
@@ -140,7 +104,6 @@ const IndexPage: React.FC = () => {
   }
 
   const handleCancelAnalysis = useCallback(() => {
-    navigatingAwayRef.current = false
     setAnalyzingRoute(null)
     setExternalJobId(null)
     setImportErrorOpen(false)
@@ -148,7 +111,6 @@ const IndexPage: React.FC = () => {
 
   const handleCompleteAnalysis = useCallback(
     async (report: RiskReport) => {
-      navigatingAwayRef.current = true
       const nextHistory = saveReportToHistory(report)
       setHistoryItems(nextHistory)
       setReport(report)
@@ -173,7 +135,6 @@ const IndexPage: React.FC = () => {
         })
         return
       }
-      navigatingAwayRef.current = true
       setTimelineOpen(false)
       setReport(savedReport)
       await Taro.navigateTo({ url: '/pages/report/index' })
@@ -190,6 +151,14 @@ const IndexPage: React.FC = () => {
 
   const handleCloseTimeline = useCallback(() => {
     setTimelineOpen(false)
+  }, [])
+
+  const handleTapLiveMap = useCallback(() => {
+    Taro.showToast({
+      title: '功能暂未上线',
+      icon: 'none',
+      duration: 2000
+    })
   }, [])
 
   return (
@@ -306,6 +275,11 @@ const IndexPage: React.FC = () => {
         groups={timelineGroups}
         onClose={handleCloseTimeline}
         onSelectReport={handleOpenHistory}
+      />
+
+      <BottomTabBar
+        onSelectAnalyze={handleCloseTimeline}
+        onSelectLiveMap={handleTapLiveMap}
       />
     </View>
   )

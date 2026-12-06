@@ -33,6 +33,22 @@ export const isWebViewUploadEnabled = (): boolean => {
   return CONFIGURED_WEBVIEW_UPLOAD !== 'false' && CONFIGURED_WEBVIEW_UPLOAD !== '0'
 }
 
+export const fetchOpenGeoReportById = async (reportId: string): Promise<RiskReport> => {
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl) {
+    throw new Error('未配置 Open-Geo 后端地址')
+  }
+  const reportRes = await Taro.request({
+    url: `${baseUrl}/api/reports/${encodeURIComponent(reportId)}?format=miniapp`,
+    method: 'GET',
+    timeout: REQUEST_TIMEOUT_MS
+  })
+  if (reportRes.statusCode >= 200 && reportRes.statusCode < 300 && reportRes.data?.routeName) {
+    return reportRes.data as RiskReport
+  }
+  throw new Error('读取结构化体检报告失败')
+}
+
 export const pollOpenGeoJob = async (
   jobId: string,
   onProgress?: (percent: number, message: string) => void
@@ -59,15 +75,7 @@ export const pollOpenGeoJob = async (
       throw new Error(job.error?.message || 'Open-Geo v7 路线分析失败')
     }
     if (job.status === 'succeeded' && job.report_id) {
-      const reportRes = await Taro.request({
-        url: `${baseUrl}/api/reports/${encodeURIComponent(job.report_id)}?format=miniapp`,
-        method: 'GET',
-        timeout: REQUEST_TIMEOUT_MS
-      })
-      if (reportRes.statusCode >= 200 && reportRes.statusCode < 300 && reportRes.data?.routeName) {
-        return reportRes.data as RiskReport
-      }
-      throw new Error('读取结构化体检报告失败')
+      return fetchOpenGeoReportById(job.report_id)
     }
   }
 
