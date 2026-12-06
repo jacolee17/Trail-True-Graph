@@ -16,7 +16,14 @@ export interface HistoryReportEntry {
   generatedAt: number
 }
 
-export type TimelineBucketKey = 'this_week' | 'month_earlier' | 'prev_1' | 'prev_2'
+export type TimelineBucketKey =
+  | 'today'
+  | 'yesterday'
+  | 'day_before'
+  | 'this_week'
+  | 'month_earlier'
+  | 'prev_1'
+  | 'prev_2'
 
 export interface TimelineGroup {
   key: TimelineBucketKey
@@ -44,6 +51,20 @@ export const formatNumberWithCommas = (value: number): string => {
   const rounded = Math.round(value)
   return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
+
+/**
+ * 本地时间某天 00:00:00.000（dayOffset = 0 为今天，-1 为昨天，-2 为前天）
+ */
+export const getDayStartTimestamp = (now: Date = new Date(), dayOffset = 0): number =>
+  new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + dayOffset,
+    0,
+    0,
+    0,
+    0
+  ).getTime()
 
 /**
  * 本周起点：本地时间周一 00:00:00.000
@@ -84,16 +105,21 @@ export const groupHistoryByTimeline = (
   entries: HistoryReportEntry[],
   now: Date = new Date()
 ): TimelineGroup[] => {
+  const todayStart = getDayStartTimestamp(now, 0)
+  const yesterdayStart = getDayStartTimestamp(now, -1)
+  const dayBeforeStart = getDayStartTimestamp(now, -2)
   const weekStart = getWeekStartTimestamp(now)
   const currMonthStart = getMonthStartTimestamp(now, 0)
   const prev1MonthStart = getMonthStartTimestamp(now, -1)
   const prev2MonthStart = getMonthStartTimestamp(now, -2)
 
-  const currMonthNum = getMonthNumber(now, 0)
   const prev1MonthNum = getMonthNumber(now, -1)
   const prev2MonthNum = getMonthNumber(now, -2)
 
   const buckets: Record<TimelineBucketKey, HistoryReportEntry[]> = {
+    today: [],
+    yesterday: [],
+    day_before: [],
     this_week: [],
     month_earlier: [],
     prev_1: [],
@@ -107,7 +133,13 @@ export const groupHistoryByTimeline = (
 
   for (const entry of validSorted) {
     const ts = entry.generatedAt
-    if (ts >= weekStart) {
+    if (ts >= todayStart) {
+      buckets.today.push(entry)
+    } else if (ts >= yesterdayStart) {
+      buckets.yesterday.push(entry)
+    } else if (ts >= dayBeforeStart) {
+      buckets.day_before.push(entry)
+    } else if (ts >= weekStart) {
       buckets.this_week.push(entry)
     } else if (ts >= currMonthStart) {
       buckets.month_earlier.push(entry)
@@ -119,8 +151,11 @@ export const groupHistoryByTimeline = (
   }
 
   const orderedDefs: Array<{ key: TimelineBucketKey; label: string }> = [
+    { key: 'today', label: '今天' },
+    { key: 'yesterday', label: '昨天' },
+    { key: 'day_before', label: '前天' },
     { key: 'this_week', label: '本周' },
-    { key: 'month_earlier', label: `${currMonthNum}月更早` },
+    { key: 'month_earlier', label: '本月较早' },
     { key: 'prev_1', label: `${prev1MonthNum}月` },
     { key: 'prev_2', label: `${prev2MonthNum}月` }
   ]

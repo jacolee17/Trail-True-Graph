@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
+import { Image, Input, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
 import type { MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
 import cardPinIcon from '@/assets/map/card-pin.png'
@@ -7,6 +7,8 @@ import cardReportIcon from '@/assets/map/card-report.png'
 import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
 import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
+import ctrlPinActiveIcon from '@/assets/map/ctrl-pin-active.png'
+import ctrlPinIcon from '@/assets/map/ctrl-pin.png'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
 import {
   fetchMiniappReportById,
@@ -42,6 +44,44 @@ import styles from './index.module.scss'
 const MAP_ID = 'trail-live-map'
 const DEFAULT_RADIUS_KM = 50
 const DEFAULT_CENTER_GCJ02 = { latitude: 39.985, longitude: 116.173 }
+const MANUAL_SHEET_EXIT_MS = 260
+const USER_MANUAL_PIN_ICON = '/assets/map/pin-user.png'
+
+interface ManualLocationPreset {
+  id: string
+  name: string
+  region: string
+  hint: string
+  wgsLat: number
+  wgsLon: number
+}
+
+const MANUAL_LOCATION_PRESETS: ManualLocationPreset[] = [
+  {
+    id: 'xiangshan_start',
+    name: '香山 SN 起点',
+    region: '北京 · 海淀',
+    hint: '轨迹起点 · 距香山路线 0 m',
+    wgsLat: 39.997722,
+    wgsLon: 116.187933
+  },
+  {
+    id: 'matianling_hazard',
+    name: '麻田岭高危段',
+    region: '河北 · 蔚县',
+    hint: '上里罗村无路陡坡 · 触发高危提示',
+    wgsLat: 39.644967,
+    wgsLon: 114.822276
+  },
+  {
+    id: 'yili_start',
+    name: '伊犁托赛线起点',
+    region: '新疆 · 伊犁',
+    hint: '轨迹起点 · 距伊赛牧道 0 m',
+    wgsLat: 44.212172,
+    wgsLon: 81.28767
+  }
+]
 
 const TONE_PIN_ICON: Record<RiskTone, string> = {
   safe: '/assets/map/pin-safe.png',
@@ -258,6 +298,12 @@ const LiveRiskMapPage: React.FC = () => {
   const [isSatellite, setIsSatellite] = useState(false)
   const [locationState, setLocationState] = useState<LocationState>('locating')
   const [userLoc, setUserLoc] = useState<UserGpsLocation | null>(null)
+  const [manualLabel, setManualLabel] = useState<string>('')
+  const [manualSheetVisible, setManualSheetVisible] = useState(false)
+  const [manualSheetMounted, setManualSheetMounted] = useState(false)
+  const [manualSheetClosing, setManualSheetClosing] = useState(false)
+  const [manualLatInput, setManualLatInput] = useState('')
+  const [manualLonInput, setManualLonInput] = useState('')
 
   const [publicCards, setPublicCards] = useState<NearbyReportCardItem[]>([])
   const [localCards, setLocalCards] = useState<NearbyReportCardItem[]>([])
@@ -278,6 +324,31 @@ const LiveRiskMapPage: React.FC = () => {
   const hasAutoCenteredOnGpsRef = useRef(false)
   const programmaticMoveUntilRef = useRef(0)
   const lastMarkerTapAtRef = useRef(0)
+  const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (manualCloseTimerRef.current) {
+      clearTimeout(manualCloseTimerRef.current)
+      manualCloseTimerRef.current = null
+    }
+    if (manualSheetVisible) {
+      setManualSheetClosing(false)
+      setManualSheetMounted(true)
+    } else if (manualSheetMounted) {
+      setManualSheetClosing(true)
+      manualCloseTimerRef.current = setTimeout(() => {
+        setManualSheetMounted(false)
+        setManualSheetClosing(false)
+        manualCloseTimerRef.current = null
+      }, MANUAL_SHEET_EXIT_MS)
+    }
+    return () => {
+      if (manualCloseTimerRef.current) {
+        clearTimeout(manualCloseTimerRef.current)
+        manualCloseTimerRef.current = null
+      }
+    }
+  }, [manualSheetVisible, manualSheetMounted])
 
   const markProgrammaticMove = useCallback((durationMs = 900) => {
     programmaticMoveUntilRef.current = Date.now() + durationMs
@@ -449,41 +520,53 @@ const LiveRiskMapPage: React.FC = () => {
   }, [])
 
   const locateAndRefresh = useCallback(
-    async (moveCamera = true) => {
+    async (moveCamera = true): Promise<boolean> => {
       setLocationState('locating')
 
       if (process.env.TARO_ENV === 'h5') {
         if (typeof navigator !== 'undefined' && navigator.geolocation) {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              const wgsLat = pos.coords.latitude
-              const wgsLon = pos.coords.longitude
-              const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
-              const next = { gcjLat, gcjLon, wgsLat, wgsLon }
-              lastLocRef.current = next
-              setUserLoc(next)
-              setLocationState('locked')
-              if (moveCamera) setMapCenter({ latitude: gcjLat, longitude: gcjLon })
-              loadReports(wgsLat, wgsLon)
-            },
-            () => {
-              setLocationState('manual')
-              loadReports()
-            },
-            { enableHighAccuracy: true, timeout: 6000 }
-          )
-          return
+          return new Promise<boolean>((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                const wgsLat = pos.coords.latitude
+                const wgsLon = pos.coords.longitude
+                const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
+                const next = { gcjLat, gcjLon, wgsLat, wgsLon }
+                lastLocRef.current = next
+                setManualLabel('')
+                setUserLoc(next)
+                setLocationState('locked')
+                if (moveCamera) setMapCenter({ latitude: gcjLat, longitude: gcjLon })
+                loadReports(wgsLat, wgsLon)
+                resolve(true)
+              },
+              () => {
+                setLocationState('denied')
+                loadReports()
+                resolve(false)
+              },
+              { enableHighAccuracy: true, timeout: 6000 }
+            )
+          })
         }
-        setLocationState('manual')
+        setLocationState('denied')
         await loadReports()
-        return
+        return false
       }
 
       try {
-        const res = await Taro.getLocation({
-          type: 'gcj02',
-          isHighAccuracy: true
-        })
+        let res: Taro.getLocation.SuccessCallbackResult
+        try {
+          res = await Taro.getLocation({
+            type: 'gcj02',
+            isHighAccuracy: true,
+            highAccuracyExpireTime: 3500
+          })
+        } catch {
+          res = await Taro.getLocation({
+            type: 'gcj02'
+          })
+        }
         const [wgsLat, wgsLon] = gcj02ToWgs84(res.latitude, res.longitude)
         const next: UserGpsLocation = {
           gcjLat: res.latitude,
@@ -492,6 +575,7 @@ const LiveRiskMapPage: React.FC = () => {
           wgsLon
         }
         lastLocRef.current = next
+        setManualLabel('')
         setUserLoc(next)
         setLocationState('locked')
         if (moveCamera || !hasAutoCenteredOnGpsRef.current) {
@@ -502,14 +586,180 @@ const LiveRiskMapPage: React.FC = () => {
         }
         startForegroundTracking()
         await loadReports(wgsLat, wgsLon)
+        return true
       } catch (err) {
         console.warn('[LiveMap] getLocation failed or denied, falling back to catalog mode', err)
         setLocationState('denied')
         await loadReports()
+        return false
       }
     },
     [loadReports, markProgrammaticMove, startForegroundTracking]
   )
+
+  const openManualLocationSheet = useCallback(() => {
+    if (userLoc) {
+      setManualLatInput(userLoc.wgsLat.toFixed(6))
+      setManualLonInput(userLoc.wgsLon.toFixed(6))
+    }
+    setManualSheetVisible(true)
+  }, [userLoc])
+
+  const closeManualLocationSheet = useCallback(() => {
+    setManualSheetVisible(false)
+  }, [])
+
+  const applyManualLocation = useCallback(
+    async (wgsLat: number, wgsLon: number, label = '自定义坐标') => {
+      stopForegroundTracking()
+      const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
+      const next: UserGpsLocation = {
+        gcjLat,
+        gcjLon,
+        wgsLat,
+        wgsLon
+      }
+      lastLocRef.current = next
+      setUserLoc(next)
+      setLocationState('manual')
+      setManualLabel(label)
+      setManualLatInput(wgsLat.toFixed(6))
+      setManualLonInput(wgsLon.toFixed(6))
+      setManualSheetVisible(false)
+
+      const nextCenter = {
+        latitude: Number(gcjLat.toFixed(6)),
+        longitude: Number(gcjLon.toFixed(6))
+      }
+      markProgrammaticMove(900)
+      setMapCenter(nextCenter)
+      setMapScale(13)
+      if (process.env.TARO_ENV !== 'h5') {
+        try {
+          Taro.createMapContext(MAP_ID).moveToLocation(nextCenter)
+        } catch {
+          // ignore if map context does not support coordinate args
+        }
+      }
+
+      await loadReports(wgsLat, wgsLon)
+      Taro.showToast({
+        title: `已定位：${label}`,
+        icon: 'none',
+        duration: 1800
+      })
+    },
+    [loadReports, markProgrammaticMove, stopForegroundTracking]
+  )
+
+  const handleUseMapCenter = useCallback(async () => {
+    if (process.env.TARO_ENV === 'h5') {
+      const [wgsLat, wgsLon] = activeOverlay?.center
+        ? activeOverlay.center
+        : gcj02ToWgs84(mapCenter.latitude, mapCenter.longitude)
+      await applyManualLocation(wgsLat, wgsLon, '地图中心')
+      return
+    }
+
+    const readCenter = () =>
+      new Promise<{ latitude: number; longitude: number }>((resolve) => {
+        try {
+          Taro.createMapContext(MAP_ID).getCenterLocation({
+            success: (res) => {
+              if (
+                typeof res?.latitude === 'number' &&
+                typeof res?.longitude === 'number' &&
+                Number.isFinite(res.latitude) &&
+                Number.isFinite(res.longitude)
+              ) {
+                resolve({ latitude: res.latitude, longitude: res.longitude })
+              } else {
+                resolve(mapCenter)
+              }
+            },
+            fail: () => resolve(mapCenter)
+          })
+        } catch {
+          resolve(mapCenter)
+        }
+      })
+
+    const gcjCenter = await readCenter()
+    const [wgsLat, wgsLon] = gcj02ToWgs84(gcjCenter.latitude, gcjCenter.longitude)
+    await applyManualLocation(wgsLat, wgsLon, '地图中心')
+  }, [activeOverlay, applyManualLocation, mapCenter])
+
+  const handleApplyManualCoords = useCallback(async () => {
+    let rawLat = manualLatInput.trim()
+    let rawLon = manualLonInput.trim()
+
+    if (rawLat && !rawLon && /[,，\s]+/.test(rawLat)) {
+      const parts = rawLat.split(/[,，\s]+/).filter(Boolean)
+      if (parts.length >= 2) {
+        rawLat = parts[0]
+        rawLon = parts[1]
+        setManualLatInput(rawLat)
+        setManualLonInput(rawLon)
+      }
+    }
+
+    const lat = Number(rawLat)
+    const lon = Number(rawLon)
+    if (!rawLat || !rawLon || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      Taro.showToast({ title: '请输入有效的纬度与经度', icon: 'none', duration: 2000 })
+      return
+    }
+    if (Math.abs(lat) > 90 && Math.abs(lon) <= 90) {
+      Taro.showToast({
+        title: '纬度需在 -90~90，请检查是否与经度填反',
+        icon: 'none',
+        duration: 2400
+      })
+      return
+    }
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      Taro.showToast({ title: '经纬度超出范围（纬 -90~90，经 -180~180）', icon: 'none', duration: 2200 })
+      return
+    }
+
+    await applyManualLocation(lat, lon, '自定义坐标')
+  }, [applyManualLocation, manualLatInput, manualLonInput])
+
+  const handleRestoreAutoLocation = useCallback(async () => {
+    setManualSheetVisible(false)
+    setManualLabel('')
+    const ok = await locateAndRefresh(true)
+    if (!ok) {
+      lastLocRef.current = null
+      setUserLoc(null)
+      Taro.showToast({
+        title: '真实定位暂不可用，已切换全部路线',
+        icon: 'none',
+        duration: 2200
+      })
+    } else {
+      Taro.showToast({
+        title: '已恢复实时定位',
+        icon: 'none',
+        duration: 1800
+      })
+    }
+  }, [locateAndRefresh])
+
+  const handleClearManualLocation = useCallback(async () => {
+    stopForegroundTracking()
+    lastLocRef.current = null
+    setUserLoc(null)
+    setManualLabel('')
+    setLocationState('denied')
+    setManualSheetVisible(false)
+    await loadReports()
+    Taro.showToast({
+      title: '已清除定位，展示全部实测路线',
+      icon: 'none',
+      duration: 1800
+    })
+  }, [loadReports, stopForegroundTracking])
 
   useEffect(() => {
     locateAndRefresh(true)
@@ -532,7 +782,7 @@ const LiveRiskMapPage: React.FC = () => {
   // Risk-colored GCJ-02 polylines with soft dark drop shadow
   const polylines = useMemo(() => buildWeappRiskPolylines(activeOverlay), [activeOverlay])
 
-  // Unselected nearby route pins + selected route start/end/hazard markers
+  // Unselected nearby route pins + selected route start/end/hazard markers + manual location blue dot
   const markers = useMemo(() => {
     const result: NonNullable<MapProps['markers']> = []
     const idMap: Record<number, string> = {}
@@ -607,9 +857,36 @@ const LiveRiskMapPage: React.FC = () => {
       }
     }
 
+    if (locationState === 'manual' && userLoc) {
+      result.push({
+        id: nextId++,
+        latitude: Number(userLoc.gcjLat.toFixed(6)),
+        longitude: Number(userLoc.gcjLon.toFixed(6)),
+        iconPath: USER_MANUAL_PIN_ICON,
+        width: 30,
+        height: 30,
+        anchor: { x: 0.5, y: 0.5 },
+        zIndex: 30,
+        callout: {
+          content: manualLabel ? `手动定位 · ${manualLabel}` : '手动指定位置',
+          color: '#ffffff',
+          fontSize: 11,
+          borderRadius: 8,
+          borderWidth: 0,
+          borderColor: 'transparent',
+          bgColor: '#2563eb',
+          padding: 6,
+          display: 'BYCLICK',
+          textAlign: 'center',
+          anchorX: 0,
+          anchorY: 0
+        }
+      })
+    }
+
     markerToReportRef.current = idMap
     return result
-  }, [cards, selectedCard, activeOverlay])
+  }, [cards, selectedCard, activeOverlay, locationState, userLoc, manualLabel])
 
   // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked & near/on route)
   const liveProximity = useMemo(() => {
@@ -769,32 +1046,51 @@ const LiveRiskMapPage: React.FC = () => {
   }, [])
 
   const handleLocateButton = useCallback(async () => {
+    if (userLoc) {
+      if (process.env.TARO_ENV !== 'h5') {
+        markProgrammaticMove(900)
+        try {
+          Taro.createMapContext(MAP_ID).moveToLocation({
+            latitude: userLoc.gcjLat,
+            longitude: userLoc.gcjLon
+          })
+        } catch {
+          setMapCenter({ latitude: userLoc.gcjLat, longitude: userLoc.gcjLon })
+        }
+      }
+      await loadReports(userLoc.wgsLat, userLoc.wgsLon)
+      return
+    }
+
     if (locationState === 'denied' && process.env.TARO_ENV !== 'h5') {
       try {
         const res = await Taro.openSetting()
         if (res.authSetting?.['scope.userLocation']) {
-          await locateAndRefresh(true)
-          return
+          const ok = await locateAndRefresh(true)
+          if (ok) return
         }
       } catch {
         // fall through to retry
       }
     }
-    if (userLoc && process.env.TARO_ENV !== 'h5') {
-      markProgrammaticMove(900)
-      try {
-        Taro.createMapContext(MAP_ID).moveToLocation({
-          latitude: userLoc.gcjLat,
-          longitude: userLoc.gcjLon
-        })
-      } catch {
-        setMapCenter({ latitude: userLoc.gcjLat, longitude: userLoc.gcjLon })
-      }
-      await loadReports(userLoc.wgsLat, userLoc.wgsLon)
-      return
+
+    const ok = await locateAndRefresh(true)
+    if (!ok) {
+      Taro.showToast({
+        title: '暂无法获取真实定位，可手动指定位置',
+        icon: 'none',
+        duration: 2200
+      })
+      openManualLocationSheet()
     }
-    await locateAndRefresh(true)
-  }, [locationState, userLoc, locateAndRefresh, loadReports, markProgrammaticMove])
+  }, [
+    locationState,
+    userLoc,
+    locateAndRefresh,
+    loadReports,
+    markProgrammaticMove,
+    openManualLocationSheet
+  ])
 
   const renderH5FallbackMap = () => {
     if (!activeOverlay?.zones?.length) {
@@ -882,8 +1178,14 @@ const LiveRiskMapPage: React.FC = () => {
         return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="${col}" stroke="#ffffff" stroke-width="4"/>`
       })
       .join('')
+    const userDotSvg = userLoc
+      ? (() => {
+          const [ux, uy] = toXY(userLoc.wgsLat, userLoc.wgsLon)
+          return `<circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="26" fill="rgba(37,99,235,0.22)"/><circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="4"/>`
+        })()
+      : ''
     const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}"><defs><filter id="trackShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#14221c" flood-opacity="0.34"/></filter></defs><g filter="url(#trackShadow)">${linesSvg}</g>${markersSvg}</svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}"><defs><filter id="trackShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#14221c" flood-opacity="0.34"/></filter></defs><g filter="url(#trackShadow)">${linesSvg}</g>${markersSvg}${userDotSvg}</svg>`
     )}`
 
     return (
@@ -908,6 +1210,13 @@ const LiveRiskMapPage: React.FC = () => {
       </View>
     )
   }
+
+  const manualStatusText =
+    locationState === 'manual'
+      ? `当前已手动指定${manualLabel ? ` · ${manualLabel}` : ''}`
+      : locationState === 'locked'
+        ? '当前使用实时 GPS 定位'
+        : '真实定位暂不可用，可手动指定位置'
 
   return (
     <View className={styles.page}>
@@ -951,7 +1260,7 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 右侧悬浮地图工具（纯 Icon：地图类型切换、定位），固定位置不随卡片收起/展开移动 */}
+      {/* 右侧悬浮地图工具（纯 Icon：图层切换、手动指定位置、定位），固定位置不随卡片收起/展开移动 */}
       <View className={styles.mapControls}>
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
@@ -963,6 +1272,20 @@ const LiveRiskMapPage: React.FC = () => {
           <Image
             className={styles.ctrlIconImg}
             src={isSatellite ? ctrlLayersActiveIcon : ctrlLayersIcon}
+            mode='aspectFit'
+          />
+        </View>
+
+        <View
+          className={`${styles.ctrlBtn} ${locationState === 'manual' ? styles.ctrlBtnActive : ''}`}
+          hoverClass={styles.ctrlBtnPressed}
+          hoverStartTime={0}
+          hoverStayTime={40}
+          onClick={openManualLocationSheet}
+        >
+          <Image
+            className={styles.ctrlIconImg}
+            src={locationState === 'manual' ? ctrlPinActiveIcon : ctrlPinIcon}
             mode='aspectFit'
           />
         </View>
@@ -1082,13 +1405,129 @@ const LiveRiskMapPage: React.FC = () => {
             </View>
           </ScrollView>
         ) : (
-          <View className={styles.emptyCard}>
+          <View className={styles.emptyCard} onClick={openManualLocationSheet}>
             <Text className={styles.emptyText}>
-              {userLoc ? `当前定位 ${DEFAULT_RADIUS_KM} km 内暂无可用报告` : '附近暂无可用路线报告'}
+              {userLoc
+                ? `当前位置 ${DEFAULT_RADIUS_KM} km 内暂无报告 · 点此切换位置`
+                : '附近暂无可用路线报告 · 点此手动指定位置'}
             </Text>
           </View>
         )}
       </View>
+
+      {/* 手动指定位置底部弹窗（零额外权限，兼容游客模式 / 模拟器 / 真机 / H5） */}
+      {manualSheetMounted && (
+        <View
+          className={`${styles.manualOverlay} ${
+            manualSheetClosing ? styles.manualOverlayClosing : ''
+          }`}
+          catchMove
+        >
+          <View
+            className={`${styles.manualScrim} ${
+              manualSheetClosing ? styles.manualScrimClosing : ''
+            }`}
+            onClick={manualSheetClosing ? undefined : closeManualLocationSheet}
+          />
+          <View
+            className={`${styles.manualSheet} ${
+              manualSheetClosing ? styles.manualSheetClosing : ''
+            }`}
+          >
+            <View className={styles.manualGrabBar} />
+
+            <View className={styles.manualHead}>
+              <View className={styles.manualHeadCopy}>
+                <Text className={styles.manualTitle}>手动指定位置</Text>
+                <Text className={styles.manualSubtitle}>{manualStatusText}</Text>
+              </View>
+              <View
+                className={styles.manualCloseBtn}
+                onClick={manualSheetClosing ? undefined : closeManualLocationSheet}
+              >
+                <Text className={styles.manualCloseText}>×</Text>
+              </View>
+            </View>
+
+            <ScrollView scrollY showScrollbar={false} className={styles.manualBody}>
+              <View className={styles.manualContent}>
+                <View className={styles.manualQuickRow}>
+                  <View className={styles.manualPrimaryBtn} onClick={handleUseMapCenter}>
+                    <Text className={styles.manualPrimaryBtnText}>设为当前地图中心</Text>
+                  </View>
+                  <View className={styles.manualSecondaryBtn} onClick={handleRestoreAutoLocation}>
+                    <Text className={styles.manualSecondaryBtnText}>恢复实时定位</Text>
+                  </View>
+                </View>
+
+                <View className={styles.manualSection}>
+                  <Text className={styles.manualSectionLabel}>实测路线快捷位置</Text>
+                  <View className={styles.presetList}>
+                    {MANUAL_LOCATION_PRESETS.map((preset) => {
+                      const isPicked =
+                        locationState === 'manual' && manualLabel === preset.name
+                      return (
+                        <View
+                          key={preset.id}
+                          className={`${styles.presetCard} ${
+                            isPicked ? styles.presetCardActive : ''
+                          }`}
+                          onClick={() =>
+                            applyManualLocation(preset.wgsLat, preset.wgsLon, preset.name)
+                          }
+                        >
+                          <View className={styles.presetTopRow}>
+                            <Text className={styles.presetName}>{preset.name}</Text>
+                            <Text className={styles.presetRegion}>{preset.region}</Text>
+                          </View>
+                          <Text className={styles.presetHint}>{preset.hint}</Text>
+                        </View>
+                      )
+                    })}
+                  </View>
+                </View>
+
+                <View className={styles.manualSection}>
+                  <Text className={styles.manualSectionLabel}>自定义 WGS-84 经纬度</Text>
+                  <View className={styles.coordInputRow}>
+                    <View className={styles.coordField}>
+                      <Text className={styles.coordFieldLabel}>纬度 Lat</Text>
+                      <Input
+                        className={styles.coordInput}
+                        type='text'
+                        value={manualLatInput}
+                        placeholder='如 39.9977'
+                        placeholderClass={styles.coordPlaceholder}
+                        onInput={(e) => setManualLatInput(e.detail.value)}
+                      />
+                    </View>
+                    <View className={styles.coordField}>
+                      <Text className={styles.coordFieldLabel}>经度 Lon</Text>
+                      <Input
+                        className={styles.coordInput}
+                        type='text'
+                        value={manualLonInput}
+                        placeholder='如 116.1879'
+                        placeholderClass={styles.coordPlaceholder}
+                        onInput={(e) => setManualLonInput(e.detail.value)}
+                      />
+                    </View>
+                  </View>
+                  <View className={styles.coordApplyBtn} onClick={handleApplyManualCoords}>
+                    <Text className={styles.coordApplyBtnText}>应用坐标</Text>
+                  </View>
+                </View>
+
+                {locationState === 'manual' && (
+                  <View className={styles.clearLinkWrap} onClick={handleClearManualLocation}>
+                    <Text className={styles.clearLinkText}>清除定位，查看全部实测路线</Text>
+                  </View>
+                )}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      )}
     </View>
   )
 }

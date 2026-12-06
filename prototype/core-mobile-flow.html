@@ -4086,6 +4086,16 @@
       const timelineClose = document.querySelector("#history-timeline-close");
       const timelineBody = document.querySelector("#history-timeline-body");
 
+      const getProtoDayStart = (now, dayOffset = 0) =>
+        new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + dayOffset,
+          0,
+          0,
+          0,
+          0
+        ).getTime();
       const getProtoWeekStart = (now) => {
         const day = now.getDay();
         const diffToMonday = day === 0 ? 6 : day - 1;
@@ -4124,20 +4134,37 @@
         }
       };
       const groupProtoHistory = (entries, now = new Date()) => {
+        const todayStart = getProtoDayStart(now, 0);
+        const yesterdayStart = getProtoDayStart(now, -1);
+        const dayBeforeStart = getProtoDayStart(now, -2);
         const weekStart = getProtoWeekStart(now);
         const currMonthStart = getProtoMonthStart(now, 0);
         const prev1Start = getProtoMonthStart(now, -1);
         const prev2Start = getProtoMonthStart(now, -2);
-        const buckets = { this_week: [], month_earlier: [], prev_1: [], prev_2: [] };
+        const buckets = {
+          today: [],
+          yesterday: [],
+          day_before: [],
+          this_week: [],
+          month_earlier: [],
+          prev_1: [],
+          prev_2: []
+        };
         for (const item of entries) {
-          if (item.generatedAt >= weekStart) buckets.this_week.push(item);
+          if (item.generatedAt >= todayStart) buckets.today.push(item);
+          else if (item.generatedAt >= yesterdayStart) buckets.yesterday.push(item);
+          else if (item.generatedAt >= dayBeforeStart) buckets.day_before.push(item);
+          else if (item.generatedAt >= weekStart) buckets.this_week.push(item);
           else if (item.generatedAt >= currMonthStart) buckets.month_earlier.push(item);
           else if (item.generatedAt >= prev1Start) buckets.prev_1.push(item);
           else if (item.generatedAt >= prev2Start) buckets.prev_2.push(item);
         }
         return [
+          { key: "today", label: "今天", items: buckets.today },
+          { key: "yesterday", label: "昨天", items: buckets.yesterday },
+          { key: "day_before", label: "前天", items: buckets.day_before },
           { key: "this_week", label: "本周", items: buckets.this_week },
-          { key: "month_earlier", label: `${getProtoMonthNum(now, 0)}月更早`, items: buckets.month_earlier },
+          { key: "month_earlier", label: "本月较早", items: buckets.month_earlier },
           { key: "prev_1", label: `${getProtoMonthNum(now, -1)}月`, items: buckets.prev_1 },
           { key: "prev_2", label: `${getProtoMonthNum(now, -2)}月`, items: buckets.prev_2 }
         ].filter((group) => group.items.length > 0);
@@ -4210,7 +4237,7 @@
           section.innerHTML = `
             <div class="timeline-group-head">
               <span class="timeline-group-title">
-                <i class="timeline-group-dot${group.key === "this_week" ? " current" : ""}" aria-hidden="true"></i>
+                <i class="timeline-group-dot${group.key === "today" || group.key === "this_week" ? " current" : ""}" aria-hidden="true"></i>
                 <span></span>
               </span>
               <span class="timeline-group-count"></span>

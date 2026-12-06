@@ -566,10 +566,371 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+
+  &:active {
+    opacity: 0.86;
+  }
 }
 
 .emptyText {
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.5;
+  text-align: center;
+}
+
+/* ============================================
+   手动指定位置底部弹窗（对齐时间线弹窗动效与山林绿配色，零 flex+gap）
+   ============================================ */
+@keyframes manualScrimIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes manualScrimOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes manualSheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes manualSheetDown {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.manualOverlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  overflow: hidden;
+}
+
+.manualOverlayClosing {
+  pointer-events: none;
+}
+
+.manualScrim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(23, 26, 24, 0.36);
+  animation: manualScrimIn 0.22s ease-out both;
+}
+
+.manualScrimClosing {
+  animation: manualScrimOut 0.24s ease-in forwards;
+}
+
+.manualSheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 82vh;
+  border-radius: 32rpx 32rpx 0 0;
+  background: $color-bg-page;
+  box-shadow: 0 -12rpx 40rpx rgba(23, 26, 24, 0.18);
+  padding-bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  animation: manualSheetUp 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.manualSheetClosing {
+  animation: manualSheetDown 0.24s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.manualGrabBar {
+  width: 68rpx;
+  height: 8rpx;
+  margin: 16rpx auto 8rpx;
+  border-radius: $radius-round;
+  background: $color-border;
+  flex-shrink: 0;
+}
+
+.manualHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: $space-sm $space-lg $space-md;
+  border-bottom: 1rpx solid $color-border;
+  flex-shrink: 0;
+}
+
+.manualHeadCopy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.manualTitle {
+  color: $color-text-primary;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  line-height: 1.3;
+}
+
+.manualSubtitle {
+  margin-top: 6rpx;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.manualCloseBtn {
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: -12rpx;
+  border-radius: $radius-round;
+  flex-shrink: 0;
+
+  &:active {
+    opacity: 0.65;
+  }
+}
+
+.manualCloseText {
+  color: $color-text-tertiary;
+  font-size: $type-md;
+  line-height: 1;
+}
+
+.manualBody {
+  width: 100%;
+  max-height: 66vh;
+  box-sizing: border-box;
+}
+
+.manualContent {
+  padding: $space-md $space-lg $space-sm;
+  box-sizing: border-box;
+}
+
+.manualQuickRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.manualPrimaryBtn,
+.manualSecondaryBtn {
+  flex: 1;
+  height: 84rpx;
+  border-radius: $radius-xl;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: opacity $transition-fast, background-color $transition-fast;
+
+  &:active {
+    opacity: 0.82;
+  }
+}
+
+.manualPrimaryBtn {
+  margin-right: $space-sm;
+  background: #e6efe9;
+  border: 1rpx solid #d2dfd6;
+}
+
+.manualPrimaryBtnText {
+  color: $color-primary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
+.manualSecondaryBtn {
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+}
+
+.manualSecondaryBtnText {
+  color: $color-text-secondary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+}
+
+.manualSection {
+  margin-top: $space-lg;
+}
+
+.manualSectionLabel {
+  display: block;
+  margin-bottom: $space-sm;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1.4;
+}
+
+.presetList {
+  display: flex;
+  flex-direction: column;
+}
+
+.presetCard {
+  padding: 22rpx $space-md;
+  margin-bottom: $space-sm;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  box-sizing: border-box;
+  transition: background-color $transition-fast, border-color $transition-fast, opacity $transition-fast;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.presetCardActive {
+  background: #e6efe9;
+  border-color: #b7cec0;
+}
+
+.presetTopRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.presetName {
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  line-height: 1.4;
+}
+
+.presetRegion {
+  color: $color-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.4;
+}
+
+.presetHint {
+  display: block;
+  margin-top: 6rpx;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
+}
+
+.coordInputRow {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.coordField {
+  flex: 1;
+  min-width: 0;
+  margin-right: $space-sm;
+  padding: 16rpx 20rpx;
+  border-radius: $radius-lg;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  box-sizing: border-box;
+
+  &:last-child {
+    margin-right: 0;
+  }
+}
+
+.coordFieldLabel {
+  display: block;
+  color: $color-text-tertiary;
+  font-size: $font-size-xs;
+  line-height: 1.3;
+  margin-bottom: 8rpx;
+}
+
+.coordInput {
+  width: 100%;
+  height: 44rpx;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+}
+
+.coordPlaceholder {
+  color: $color-text-disabled;
+  font-size: $type-sm;
+}
+
+.coordApplyBtn {
+  margin-top: $space-sm;
+  height: 84rpx;
+  border-radius: $radius-xl;
+  background: $color-primary;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+
+  &:active {
+    opacity: 0.88;
+  }
+}
+
+.coordApplyBtnText {
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
+.clearLinkWrap {
+  margin-top: $space-md;
+  padding: $space-sm 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+.clearLinkText {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  text-decoration: underline;
 }
