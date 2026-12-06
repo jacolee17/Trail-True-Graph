@@ -27,6 +27,7 @@ from .llm_gate import (
     save_l2_cache,
     select_disputed_zones,
 )
+from .map_overlay import build_map_overlay
 from .scorer import evaluate_track, render_report_md
 
 OPEN_GEO_ENGINE_VERSION = "open-geo-v7/candidate-recent3y-discount-v7"
@@ -666,6 +667,7 @@ def build_miniapp_report(
             {"distanceKm": p["distanceKm"], "elevationM": p["elevationM"]}
             for p in track.get("profile_points", [])
         ],
+        "mapOverlay": build_map_overlay(track, eval_res),
         "webEvidenceItems": list(web_ev.get("items", [])),
         "geoSummary": {
             "osmMatchPct": osm_overall_pct,
@@ -981,6 +983,7 @@ def build_backend_report(
             "web_evidence": eval_res["web_evidence"],
             "markdown_report": render_report_md(track, eval_res, baseline_res=baseline_res),
         },
+        "map_overlay": miniapp.get("mapOverlay"),
         "miniapp_report": miniapp,
         "provenance": {
             "provider": "open_geo",

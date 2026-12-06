@@ -1,6 +1,575 @@
 @use '@/styles/variables.scss' as *;
 
 .page {
-  min-height: 100vh;
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  overflow: clip;
   background: $color-bg-page;
+}
+
+.mapCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.h5MapFallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: $color-bg-page;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.h5MapStage {
+  position: relative;
+  flex-shrink: 0;
+  width: max(100%, 75vh);
+  aspect-ratio: 3 / 4;
+}
+
+.h5TileImg {
+  position: absolute;
+  display: block;
+}
+
+.h5MapSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+
+/* ============================================
+   居中悬浮比例尺（随底部卡片展开/收起平滑调整高度）
+   ============================================ */
+.scaleBarWrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(300rpx + env(safe-area-inset-bottom));
+  z-index: 18;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: bottom 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scaleBarWrapCompact {
+  bottom: calc(174rpx + env(safe-area-inset-bottom));
+}
+
+.scaleBarInner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scaleBarLabel {
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-text-secondary;
+  line-height: 1.2;
+  margin-bottom: 6rpx;
+  text-shadow: 0 0 6rpx rgba(255, 255, 255, 0.92);
+}
+
+.scaleBarLabelLight {
+  color: $color-text-white;
+  text-shadow: 0 1rpx 6rpx rgba(0, 0, 0, 0.68);
+}
+
+.scaleBarTick {
+  height: 10rpx;
+  border-left: 3rpx solid $color-text-secondary;
+  border-bottom: 3rpx solid $color-text-secondary;
+  border-right: 3rpx solid $color-text-secondary;
+  box-sizing: border-box;
+  filter: drop-shadow(0 0 3rpx rgba(255, 255, 255, 0.9));
+}
+
+.scaleBarTickLight {
+  border-color: $color-text-white;
+  filter: drop-shadow(0 1rpx 3rpx rgba(0, 0, 0, 0.6));
+}
+
+/* ============================================
+   右侧悬浮地图工具（纯 Icon 圆形按钮：地图类型切换、定位）
+   对齐 origin/main 按钮尺寸（$button-height-md）与浅绿激活规范
+   ============================================ */
+.mapControls {
+  position: absolute;
+  right: $space-lg;
+  bottom: calc(274rpx + env(safe-area-inset-bottom));
+  z-index: 23;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ctrlBtn {
+  width: $button-height-md;
+  height: $button-height-md;
+  border-radius: $radius-round;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  box-shadow: 0 8rpx 26rpx rgba(29, 41, 36, 0.18), 0 2rpx 8rpx rgba(29, 41, 36, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: $space-sm;
+  box-sizing: border-box;
+  transform: scale(1);
+  transition: transform 420ms cubic-bezier(0.22, 1.85, 0.36, 1), box-shadow 300ms ease, background-color $transition-fast, border-color $transition-fast;
+
+  &:first-child {
+    margin-top: 0;
+  }
+
+  &:active {
+    transform: scale(1.1);
+    box-shadow: 0 12rpx 32rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
+    transition: transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 150ms ease;
+  }
+}
+
+.ctrlBtnPressed {
+  transform: scale(1.1);
+  box-shadow: 0 12rpx 32rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
+  transition: transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 150ms ease;
+}
+
+.ctrlBtnActive {
+  background: #e6efe9;
+  border-color: #d2dfd6;
+
+  &:active {
+    background: #dce8e0;
+  }
+}
+
+.ctrlIconImg {
+  width: 44rpx;
+  height: 44rpx;
+  display: block;
+}
+
+/* ============================================
+   底部横向滑动报告卡片组、白色渐变遮罩与收起态居中悬浮组合
+   严格复用 origin/main 黄金分割间距与上传页 historyCard 规范（零 flex+gap）
+   ============================================ */
+.bottomGradientMask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(290rpx + env(safe-area-inset-bottom));
+  z-index: 22;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.78) 48%,
+    rgba(255, 255, 255, 0.28) 78%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bottomGradientMaskHidden {
+  opacity: 0;
+  transform: translate3d(0, $space-lg, 0);
+}
+
+.bottomDeck {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
+  z-index: 25;
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+.bottomDeckHidden {
+  transform: translate3d(0, 120%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.collapsedDock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
+  z-index: 26;
+  min-height: $button-height-md;
+  padding: 0 146rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  pointer-events: none;
+  transform: none;
+  opacity: 1;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.collapsedDockHidden {
+  transform: translate3d(0, 100%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.proximityBanner {
+  pointer-events: auto;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: stretch;
+  max-width: 100%;
+  min-width: 0;
+  min-height: $button-height-md;
+  padding: 0;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  box-shadow: 0 8rpx 28rpx rgba(29, 41, 36, 0.18), 0 2rpx 8rpx rgba(29, 41, 36, 0.1);
+  overflow: hidden;
+  box-sizing: border-box;
+  transform: scale(1);
+  transition: transform 420ms cubic-bezier(0.22, 1.85, 0.36, 1), box-shadow 300ms ease;
+
+  &:active {
+    transform: scale(1.06);
+    box-shadow: 0 12rpx 34rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12);
+    transition: transform 160ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 160ms ease;
+  }
+}
+
+.proximityBannerPressed {
+  transform: scale(1.06);
+  box-shadow: 0 12rpx 34rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12);
+  transition: transform 160ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 160ms ease;
+}
+
+.proximityTag {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  padding: $space-sm 22rpx;
+  box-shadow: 4rpx 0 12rpx rgba(29, 41, 36, 0.18);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.proximityTagText {
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.proximityCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  padding: $space-sm $space-md;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  border-left: 0;
+  border-radius: 0 $radius-xl $radius-xl 0;
+  box-sizing: border-box;
+}
+
+.proximityHeadline {
+  display: block;
+  max-width: 100%;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.proximitySubline {
+  display: block;
+  max-width: 100%;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.35;
+  @include text-ellipsis;
+}
+
+.collapsedCountBtn {
+  position: absolute;
+  right: calc(#{$space-lg} + #{$button-height-md} / 2);
+  top: 50%;
+  transform: translate(50%, -50%) scale(1);
+  z-index: 2;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: $button-height-md;
+  height: $button-height-md;
+  padding: 0 $space-sm;
+  border-radius: $radius-round;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  box-shadow: 0 8rpx 26rpx rgba(29, 41, 36, 0.18), 0 2rpx 8rpx rgba(29, 41, 36, 0.1);
+  box-sizing: border-box;
+  transition: transform 420ms cubic-bezier(0.22, 1.85, 0.36, 1), box-shadow 300ms ease, background-color $transition-fast;
+
+  &:active {
+    transform: translate(50%, -50%) scale(1.1);
+    box-shadow: 0 12rpx 32rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
+    transition: transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 150ms ease;
+  }
+}
+
+.collapsedCountBtnPressed {
+  transform: translate(50%, -50%) scale(1.1);
+  box-shadow: 0 12rpx 32rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
+  transition: transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 150ms ease;
+}
+
+.collapsedDockHidden .proximityBanner,
+.collapsedDockHidden .collapsedCountBtn {
+  pointer-events: none;
+}
+
+.collapsedCountChevron {
+  margin-right: 4rpx;
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+  line-height: 1;
+}
+
+.collapsedCountNum {
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+  line-height: 1;
+}
+
+.cardScroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.cardTrack {
+  display: inline-flex;
+  padding: 4rpx $space-lg $space-sm $space-lg;
+}
+
+.historyCard {
+  width: 408rpx;
+  margin-right: $space-md;
+  padding: $space-md;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  white-space: normal;
+  transition: background-color $transition-fast, border-color $transition-fast, box-shadow $transition-fast, opacity $transition-fast;
+
+  &:last-child {
+    margin-right: 0;
+  }
+
+  &:active {
+    opacity: 0.88;
+  }
+}
+
+.historyCardActive {
+  border-color: transparent;
+  background: $color-bg-soft;
+  box-shadow: $shadow-card-hover;
+}
+
+.historyTitleRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+}
+
+.riskDot {
+  width: $space-sm;
+  height: $space-sm;
+  border-radius: $radius-round;
+  margin-right: 12rpx;
+  flex-shrink: 0;
+}
+
+.historyName {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  color: $color-text-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.historyBody {
+  margin-top: $space-sm;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.historyInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-right: $space-sm;
+}
+
+.historyMeta {
+  display: block;
+  max-width: 100%;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.historyDistRow {
+  margin-top: 10rpx;
+  max-width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.distPinIcon {
+  width: $type-sm;
+  height: $type-sm;
+  margin-right: 8rpx;
+  flex-shrink: 0;
+  display: block;
+}
+
+.historyDistText {
+  display: block;
+  min-width: 0;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.reportJumpBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: $button-height-md;
+  height: $button-height-md;
+  border: 1rpx solid #d2dfd6;
+  border-radius: $radius-round;
+  background: $color-bg-card;
+  box-sizing: border-box;
+  transform: scale(1);
+  transition: transform 420ms cubic-bezier(0.22, 1.85, 0.36, 1), box-shadow 300ms ease, background-color $transition-fast, border-color $transition-fast;
+
+  &:active {
+    background: $color-bg-hover;
+    transform: scale(1.1);
+    box-shadow: 0 6rpx 20rpx rgba(40, 72, 61, 0.22);
+    transition: transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 150ms ease;
+  }
+}
+
+.reportJumpBtnPressed {
+  transform: scale(1.1);
+  box-shadow: 0 6rpx 20rpx rgba(40, 72, 61, 0.22);
+  transition: transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 150ms ease;
+}
+
+.reportJumpIcon {
+  width: 40rpx;
+  height: 40rpx;
+  display: block;
+}
+
+/* 风险等级标签色板（全等级统一实心醒目风险底色 + 白色文字，对齐地图轨迹色系） */
+.pill_extreme {
+  background: #d92626;
+  color: $color-text-white;
+}
+
+.pill_critical {
+  background: #f03e3e;
+  color: $color-text-white;
+}
+
+.pill_uncertain {
+  background: #f76321;
+  color: $color-text-white;
+}
+
+.pill_caution {
+  background: #e69b00;
+  color: $color-text-white;
+}
+
+.pill_safe {
+  background: #14b875;
+  color: $color-text-white;
+}
+
+.pill_unknown {
+  background: #7e90a6;
+  color: $color-text-white;
+}
+
+.emptyCard {
+  margin: 0 $space-lg;
+  min-height: 184rpx;
+  padding: $space-lg;
+  border: 1rpx dashed $color-border;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.emptyText {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
 }

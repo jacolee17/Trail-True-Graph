@@ -13,5 +13,31 @@ export default defineAppConfig({
     navigationBarBackgroundColor: '#f3f5f1',
     navigationBarTitleText: 'Trail Intelligence',
     navigationBarTextStyle: 'black'
-  }
+  },
+  tabBar: {
+    color: '#7f8b85',
+    selectedColor: '#28483d',
+    backgroundColor: '#ffffff',
+    borderStyle: 'white',
+    list: [
+      {
+        pagePath: 'pages/index/index',
+        text: '评估',
+        iconPath: 'assets/tabbar/analyze.png',
+        selectedIconPath: 'assets/tabbar/analyze-selected.png'
+      },
+      {
+        pagePath: 'pages/examples/index',
+        text: '实时地图',
+        iconPath: 'assets/tabbar/examples.png',
+        selectedIconPath: 'assets/tabbar/examples-selected.png'
+      }
+    ]
+  },
+  permission: {
+    'scope.userLocation': {
+      desc: '用于获取您的实时位置，发现附近户外路线并在地图上叠加通险风险'
+    }
+  },
+  requiredPrivateInfos: ['getLocation', 'startLocationUpdate', 'onLocationChange']
 })

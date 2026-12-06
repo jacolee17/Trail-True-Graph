@@ -16,6 +16,7 @@ from .gpx_parser import (
     parse_and_analyze_gpx,
     parse_and_analyze_route_content,
 )
+from .map_overlay import ReportGeoIndex, build_map_overlay
 from .report_adapter import (
     OPEN_GEO_ENGINE_VERSION,
     build_backend_report,
@@ -36,7 +37,9 @@ __all__ = [
     "EngineConfig",
     "MAX_COMPACT_ROUTE_POINTS",
     "OPEN_GEO_ENGINE_VERSION",
+    "ReportGeoIndex",
     "build_backend_report",
+    "build_map_overlay",
     "build_miniapp_report",
     "compact_route_to_gpx",
     "enrich_with_dem",
