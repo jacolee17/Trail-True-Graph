@@ -659,25 +659,25 @@
     .upload-actions {
       margin-top: 0;
       display: grid;
-      gap: var(--space-1);
+      gap: 10px;
     }
 
     .upload-action-btn {
       width: 100%;
-      min-height: 48px;
+      min-height: 68px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: var(--space-3) var(--space-2);
+      padding: 22px 16px;
       border-radius: 12px;
       box-sizing: border-box;
       text-align: left;
       cursor: pointer;
-      transition: opacity .15s ease, transform .15s ease, border-color .15s ease;
+      transition: opacity .15s ease, transform .15s ease, border-color .15s ease, background-color .15s ease;
     }
 
     .upload-action-btn:active {
-      opacity: .88;
+      background: #dce8e0;
       transform: scale(.99);
     }
 
@@ -688,14 +688,22 @@
     }
 
     .upload-action-btn.secondary {
-      border: 1px solid var(--line);
-      background: #ffffff;
+      border: 1px solid #d2dfd6;
+      background: #e6efe9;
       color: var(--ink);
-      box-shadow: var(--shadow-card);
+      box-shadow: 0 2px 7px rgba(40, 72, 61, 0.06);
     }
 
     .upload-action-btn.secondary:hover {
       border-color: var(--forest-2);
+    }
+
+    .upload-action-icon {
+      width: 22px;
+      height: 22px;
+      margin-right: 9px;
+      flex-shrink: 0;
+      display: block;
     }
 
     .upload-action-copy {
@@ -704,19 +712,18 @@
       margin-right: var(--space-2);
     }
 
-    .upload-action-title,
+    .upload-action-title {
+      display: block;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
     .upload-action-desc {
       display: block;
+      margin-top: var(--space-1);
       font-size: var(--font-body);
       line-height: 1.4;
-    }
-
-    .upload-action-title {
-      font-weight: 600;
-    }
-
-    .upload-action-desc {
-      margin-top: var(--space-1);
     }
 
     .upload-action-btn.primary .upload-action-desc {
@@ -728,7 +735,7 @@
     }
 
     .upload-action-arrow {
-      font-size: var(--font-title);
+      font-size: 21px;
       font-weight: 600;
       line-height: 1;
       flex-shrink: 0;
@@ -1100,7 +1107,8 @@
     .timeline-layer.open .timeline-scrim { opacity: 1; }
 
     .timeline-sheet {
-      max-height: 82%;
+      height: 86%;
+      max-height: 88%;
       position: absolute;
       right: 0;
       bottom: 0;
@@ -2361,12 +2369,27 @@
           <div class="source-card">
             <div class="upload-actions">
               <button class="upload-action-btn secondary" id="upload-from-wechat" type="button">
+                <svg class="upload-action-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M9.6 3.5C5.4 3.5 2 6.38 2 9.95c0 2.02 1.1 3.82 2.83 5l-.72 2.26 2.52-1.26c.92.28 1.92.44 2.97.44 4.2 0 7.6-2.88 7.6-6.44S13.8 3.5 9.6 3.5Z" fill="#28483d"/>
+                  <circle cx="7" cy="8.3" r="0.95" fill="#e6efe9"/>
+                  <circle cx="11.6" cy="8.3" r="0.95" fill="#e6efe9"/>
+                  <path d="M22.4 14.8c0-3.28-3.12-5.9-6.9-5.9s-6.9 2.62-6.9 5.9 3.12 5.9 6.9 5.9c.88 0 1.72-.14 2.5-.4l2.24 1.12-.64-2.02c1.66-1.08 2.8-2.74 2.8-4.6Z" fill="#e6efe9"/>
+                  <path d="M21.8 14.8c0-2.9-2.78-5.25-6.2-5.25s-6.2 2.35-6.2 5.25 2.78 5.25 6.2 5.25c.81 0 1.58-.13 2.29-.36l2.03 1.01-.57-1.82c1.48-.95 2.45-2.42 2.45-4.08Z" fill="#28483d"/>
+                  <circle cx="13.6" cy="14.1" r="0.88" fill="#e6efe9"/>
+                  <circle cx="17.6" cy="14.1" r="0.88" fill="#e6efe9"/>
+                </svg>
                 <span class="upload-action-copy">
                   <span class="upload-action-title">从微信聊天记录上传</span>
                 </span>
                 <span class="upload-action-arrow" aria-hidden="true">›</span>
               </button>
               <button class="upload-action-btn secondary" id="upload-from-file" type="button">
+                <svg class="upload-action-icon" viewBox="0 0 24 24" fill="none" stroke="#28483d" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2.8H7.2A2.2 2.2 0 0 0 5 5v14a2.2 2.2 0 0 0 2.2 2.2h9.6A2.2 2.2 0 0 0 19 19V7.8L14 2.8Z"/>
+                  <path d="M13.8 2.8V8h5.2"/>
+                  <path d="M9 12.6h6"/>
+                  <path d="M9 16.2h4"/>
+                </svg>
                 <span class="upload-action-copy">
                   <span class="upload-action-title">从手机上传</span>
                 </span>

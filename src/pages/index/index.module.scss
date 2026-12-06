@@ -80,24 +80,31 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: $button-height-lg;
-  margin-bottom: $space-sm;
-  padding: $space-lg $space-md;
-  border: 1rpx solid $color-border;
-  border-radius: $radius-lg;
-  background: $color-bg-card;
-  box-shadow: $shadow-card;
+  min-height: 136rpx;
+  margin-bottom: 20rpx;
+  padding: 44rpx 32rpx;
+  border: 1rpx solid #d2dfd6;
+  border-radius: 24rpx;
+  background: #e6efe9;
+  box-shadow: 0 4rpx 14rpx rgba(40, 72, 61, 0.06);
   box-sizing: border-box;
-  transition: opacity $transition-fast, transform $transition-fast;
+  transition: opacity $transition-fast, transform $transition-fast, background-color $transition-fast;
 
   &:last-child {
     margin-bottom: 0;
   }
 
   &:active {
-    opacity: 0.88;
+    background: #dce8e0;
     transform: scale(0.99);
   }
+}
+
+.uploadBtnIcon {
+  width: 44rpx;
+  height: 44rpx;
+  margin-right: 18rpx;
+  flex-shrink: 0;
 }
 
 .uploadBtnCopy {
@@ -109,15 +116,15 @@
 .uploadBtnTitle {
   display: block;
   color: $color-text-primary;
-  font-size: $type-sm;
+  font-size: $font-size-lg;
   font-weight: $font-weight-semibold;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .uploadBtnArrow {
   flex-shrink: 0;
   color: $color-primary;
-  font-size: $type-md;
+  font-size: 42rpx;
   font-weight: $font-weight-semibold;
   line-height: 1;
 }

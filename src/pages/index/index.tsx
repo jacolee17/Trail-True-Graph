@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, Text, View } from '@tarojs/components'
+import { Image, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
@@ -20,6 +20,12 @@ import { isWebViewUploadEnabled } from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
+
+const WECHAT_ICON_URI =
+  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSI+PHBhdGggZD0iTTkuNiAzLjVDNS40IDMuNSAyIDYuMzggMiA5Ljk1YzAgMi4wMiAxLjEgMy44MiAyLjgzIDVsLS43MiAyLjI2IDIuNTItMS4yNmMuOTIuMjggMS45Mi40NCAyLjk3LjQ0IDQuMiAwIDcuNi0yLjg4IDcuNi02LjQ0UzEzLjggMy41IDkuNiAzLjVaIiBmaWxsPSIjMjg0ODNkIi8+PGNpcmNsZSBjeD0iNyIgY3k9IjguMyIgcj0iMC45NSIgZmlsbD0iI2U2ZWZlOSIvPjxjaXJjbGUgY3g9IjExLjYiIGN5PSI4LjMiIHI9IjAuOTUiIGZpbGw9IiNlNmVmZTkiLz48cGF0aCBkPSJNMjIuNCAxNC44YzAtMy4yOC0zLjEyLTUuOS02LjktNS45cy02LjkgMi42Mi02LjkgNS45IDMuMTIgNS45IDYuOSA1LjljLjg4IDAgMS43Mi0uMTQgMi41LS40bDIuMjQgMS4xMi0uNjQtMi4wMmMxLjY2LTEuMDggMi44LTIuNzQgMi44LTQuNloiIGZpbGw9IiNlNmVmZTkiLz48cGF0aCBkPSJNMjEuOCAxNC44YzAtMi45LTIuNzgtNS4yNS02LjItNS4yNXMtNi4yIDIuMzUtNi4yIDUuMjUgMi43OCA1LjI1IDYuMiA1LjI1Yy44MSAwIDEuNTgtLjEzIDIuMjktLjM2bDIuMDMgMS4wMS0uNTctMS44MmMxLjQ4LS45NSAyLjQ1LTIuNDIgMi40NS00LjA4WiIgZmlsbD0iIzI4NDgzZCIvPjxjaXJjbGUgY3g9IjEzLjYiIGN5PSIxNC4xIiByPSIwLjg4IiBmaWxsPSIjZTZlZmU5Ii8+PGNpcmNsZSBjeD0iMTcuNiIgY3k9IjE0LjEiIHI9IjAuODgiIGZpbGw9IiNlNmVmZTkiLz48L3N2Zz4='
+
+const FILE_ICON_URI =
+  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjg0ODNkIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTQgMi44SDcuMkEyLjIgMi4yIDAgMCAwIDUgNXYxNGEyLjIgMi4yIDAgMCAwIDIuMiAyLjJoOS42QTIuMiAyLjIgMCAwIDAgMTkgMTlWNy44TDE0IDIuOFoiLz48cGF0aCBkPSJNMTMuOCAyLjhWOGg1LjIiLz48cGF0aCBkPSJNOSAxMi42aDYiLz48cGF0aCBkPSJNOSAxNi4yaDQiLz48L3N2Zz4='
 
 const isIndexTabActive = (): boolean => {
   try {
@@ -61,7 +67,6 @@ const IndexPage: React.FC = () => {
 
   const isAnalyzingModalOpen =
     analyzingRoute !== null || externalJobId !== null || importErrorOpen
-  const shouldHideTabBar = isAnalyzingModalOpen || timelineOpen
 
   const timelineGroups = useMemo(
     () => groupHistoryByTimeline(historyItems),
@@ -77,18 +82,18 @@ const IndexPage: React.FC = () => {
   }, [router.params?.jobId])
 
   useEffect(() => {
-    if (shouldHideTabBar) {
+    if (isAnalyzingModalOpen) {
       navigatingAwayRef.current = false
       syncTabBarVisibility(false, true)
     } else if (!navigatingAwayRef.current) {
       syncTabBarVisibility(true, true)
     }
-  }, [shouldHideTabBar])
+  }, [isAnalyzingModalOpen])
 
   useDidShow(() => {
     navigatingAwayRef.current = false
     setHistoryItems(loadHistoryEntries())
-    syncTabBarVisibility(!shouldHideTabBar, false)
+    syncTabBarVisibility(!isAnalyzingModalOpen, false)
   })
 
   const handleImport = async (source: 'wechat' | 'file') => {
@@ -217,6 +222,11 @@ const IndexPage: React.FC = () => {
             className={styles.uploadBtn}
             onClick={() => handleImport('wechat')}
           >
+            <Image
+              className={styles.uploadBtnIcon}
+              src={WECHAT_ICON_URI}
+              mode='aspectFit'
+            />
             <View className={styles.uploadBtnCopy}>
               <Text className={styles.uploadBtnTitle}>从微信聊天记录上传</Text>
             </View>
@@ -227,6 +237,11 @@ const IndexPage: React.FC = () => {
             className={styles.uploadBtn}
             onClick={() => handleImport('file')}
           >
+            <Image
+              className={styles.uploadBtnIcon}
+              src={FILE_ICON_URI}
+              mode='aspectFit'
+            />
             <View className={styles.uploadBtnCopy}>
               <Text className={styles.uploadBtnTitle}>从手机上传</Text>
             </View>
