@@ -93,11 +93,16 @@ class TestLiveRiskMap(unittest.TestCase):
             self.assertEqual(res_bbox["matchedCount"], 1)
             self.assertEqual(res_bbox["items"][0]["reportId"], "pub_matianling_b")
 
-            # 4. Far-away location (Shenzhen) gracefully falls back to nearest curated tracks
-            res_far = index.query_nearby(lat=22.54, lon=114.06, radius_km=30.0)
+            # 4. Far-away location (Shenzhen) strictly excludes reports > 50 km away
+            res_far = index.query_nearby(lat=22.54, lon=114.06, radius_km=50.0)
             self.assertEqual(res_far["matchedCount"], 0)
-            self.assertEqual(res_far["fallback"], "nearest")
-            self.assertEqual(len(res_far["items"]), 3)
+            self.assertIsNone(res_far["fallback"])
+            self.assertEqual(res_far["items"], [])
+
+            # 4b. Unlocated browse mode (no lat/lon/bbox) still returns catalog reports
+            res_catalog = index.query_nearby()
+            self.assertEqual(res_catalog["fallback"], "catalog")
+            self.assertEqual(len(res_catalog["items"]), 3)
 
             # 5. Upsert deduplication replaces same-route older record cleanly
             seed_data = json.loads(seed_path.read_text(encoding="utf-8"))

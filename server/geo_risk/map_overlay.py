@@ -596,11 +596,15 @@ class ReportGeoIndex:
         matched.sort(key=lambda pair: pair[0])
         scored.sort(key=lambda pair: pair[0])
 
+        has_geo_filter = (ref_lat is not None and ref_lon is not None) or bool(
+            bbox and len(bbox) == 4
+        )
         fallback: Optional[str] = None
-        if matched:
+        if has_geo_filter:
+            # Strict spatial filter: never return reports farther than radius_km (default 50 km)
             chosen = [item for _, item in matched[:limit]]
         else:
-            fallback = "nearest" if (ref_lat is not None and ref_lon is not None) else "catalog"
+            fallback = "catalog"
             chosen = [item for _, item in scored[:limit]]
 
         if include_overlay:

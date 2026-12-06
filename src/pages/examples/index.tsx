@@ -218,7 +218,7 @@ const LiveRiskMapPage: React.FC = () => {
         radiusKm: DEFAULT_RADIUS_KM,
         limit: 15
       })
-      setPublicCards(res.items.length > 0 ? res.items : OFFLINE_PUBLIC_MAP_CARDS)
+      setPublicCards(res.items)
     } catch (err) {
       console.warn('[LiveMap] nearby API unavailable, using offline curated public catalog', err)
       setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
@@ -755,7 +755,9 @@ const LiveRiskMapPage: React.FC = () => {
           </ScrollView>
         ) : (
           <View className={styles.emptyCard}>
-            <Text className={styles.emptyText}>附近暂无路线报告</Text>
+            <Text className={styles.emptyText}>
+              {userLoc ? `当前定位 ${DEFAULT_RADIUS_KM} km 内暂无可用报告` : '附近暂无可用路线报告'}
+            </Text>
           </View>
         )}
       </View>

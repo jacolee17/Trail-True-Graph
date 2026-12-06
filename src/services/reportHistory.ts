@@ -1,6 +1,6 @@
 import Taro from '@tarojs/taro'
 import type { NearbyReportCardItem, RiskReport } from '@/types/route'
-import { bboxIntersects, computeOverlayDistancesKm } from '@/utils/geoMap'
+import { bboxIntersects, computeOverlayDistancesKm, haversineKm } from '@/utils/geoMap'
 
 const HISTORY_STORAGE_KEY = 'trail_report_history_v1'
 const MAX_HISTORY_ITEMS = 10
@@ -130,8 +130,8 @@ export interface MergedNearbyResult {
 /**
  * Merges server public/verified report cards with user's locally analyzed reports,
  * deduplicates by reportId (preserving user's local fullReport & marking source='local'),
- * recomputes WGS-84 distance to track, and gracefully falls back to nearest/catalog items
- * when no report falls strictly inside radiusKm.
+ * recomputes WGS-84 distance to track, and strictly filters out reports farther than
+ * radiusKm (default 50 km) whenever a real-time GPS location or viewport bbox is provided.
  */
 export const mergeNearbyAndLocalCards = (
   publicCards: NearbyReportCardItem[],
@@ -183,6 +183,7 @@ export const mergeNearbyAndLocalCards = (
       : bbox
         ? (bbox[0] + bbox[2]) * 0.5
         : null
+  const hasGeoFilter = (effectiveRefLat !== null && effectiveRefLon !== null) || Boolean(bbox)
 
   const enriched: NearbyReportCardItem[] = []
   const matched: NearbyReportCardItem[] = []
@@ -191,10 +192,18 @@ export const mergeNearbyAndLocalCards = (
     let distTrack = raw.distanceToTrackKm ?? null
     let distStart = raw.distanceToStartKm ?? null
 
-    if (effectiveRefLat !== null && effectiveRefLon !== null && raw.mapOverlay) {
-      const d = computeOverlayDistancesKm(effectiveRefLat, effectiveRefLon, raw.mapOverlay)
-      distTrack = d.distanceToTrackKm
-      distStart = d.distanceToStartKm
+    if (effectiveRefLat !== null && effectiveRefLon !== null) {
+      if (raw.mapOverlay) {
+        const d = computeOverlayDistancesKm(effectiveRefLat, effectiveRefLon, raw.mapOverlay)
+        distTrack = d.distanceToTrackKm
+        distStart = d.distanceToStartKm
+      } else if (distTrack === null && raw.startPoint?.length === 2) {
+        const dStart = Number(
+          haversineKm(effectiveRefLat, effectiveRefLon, raw.startPoint[0], raw.startPoint[1]).toFixed(3)
+        )
+        distTrack = dStart
+        distStart = distStart ?? dStart
+      }
     }
 
     const item: NearbyReportCardItem = {
@@ -208,8 +217,8 @@ export const mergeNearbyAndLocalCards = (
       if (bboxIntersects(item.bbox, bbox, 0.02)) {
         matched.push(item)
       }
-    } else if (distTrack !== null) {
-      if (distTrack <= radiusKm) {
+    } else if (effectiveRefLat !== null && effectiveRefLon !== null) {
+      if (distTrack !== null && distTrack <= radiusKm) {
         matched.push(item)
       }
     } else {
@@ -233,7 +242,7 @@ export const mergeNearbyAndLocalCards = (
   matched.sort(sortFn)
   enriched.sort(sortFn)
 
-  if (matched.length > 0) {
+  if (hasGeoFilter) {
     return {
       items: matched,
       matchedNearbyCount: matched.length,
