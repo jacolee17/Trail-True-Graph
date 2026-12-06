@@ -11,7 +11,7 @@ const ExamplesPage: React.FC = () => {
     redirectingRef.current = true
 
     try {
-      const call = Taro.switchTab({
+      const call = Taro.reLaunch({
         url: '/pages/index/index',
         fail: () => {},
         complete: () => {

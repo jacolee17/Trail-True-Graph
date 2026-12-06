@@ -1564,15 +1564,57 @@
       box-shadow: 0 16px 36px rgba(23,26,24,.12);
     }
 
+    .decision-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      position: relative;
+      z-index: 1;
+    }
+
     .decision-title {
       display: block;
-      max-width: 280px;
+      flex: 1;
+      min-width: 0;
       position: relative;
       z-index: 1;
       font-family: var(--serif);
       font-size: var(--font-title);
       font-weight: 700;
       line-height: 1.25;
+    }
+
+    .share-trail-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex-shrink: 0;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--forest);
+      font-size: var(--font-body);
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform .15s ease, opacity .15s ease;
+    }
+
+    .share-trail-btn:active {
+      transform: scale(.98);
+      opacity: .88;
+    }
+
+    .share-trail-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: block;
     }
 
     .report-inner .section-block { margin-top: var(--space-4); }
@@ -2507,7 +2549,21 @@
           </div>
 
           <article class="decision-panel">
-            <strong class="decision-title" id="decision-title">路线证据待核验</strong>
+            <div class="decision-head">
+              <strong class="decision-title" id="decision-title">路线证据待核验</strong>
+              <button class="share-trail-btn" id="share-trail-btn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M9.6 3.5C5.4 3.5 2 6.38 2 9.95c0 2.02 1.1 3.82 2.83 5l-.72 2.26 2.52-1.26c.92.28 1.92.44 2.97.44 4.2 0 7.6-2.88 7.6-6.44S13.8 3.5 9.6 3.5Z" fill="#28483d"/>
+                  <circle cx="7" cy="8.3" r="0.95" fill="#ffffff"/>
+                  <circle cx="11.6" cy="8.3" r="0.95" fill="#ffffff"/>
+                  <path d="M22.4 14.8c0-3.28-3.12-5.9-6.9-5.9s-6.9 2.62-6.9 5.9 3.12 5.9 6.9 5.9c.88 0 1.72-.14 2.5-.4l2.24 1.12-.64-2.02c1.66-1.08 2.8-2.74 2.8-4.6Z" fill="#ffffff"/>
+                  <path d="M21.8 14.8c0-2.9-2.78-5.25-6.2-5.25s-6.2 2.35-6.2 5.25 2.78 5.25 6.2 5.25c.81 0 1.58-.13 2.29-.36l2.03 1.01-.57-1.82c1.48-.95 2.45-2.42 2.45-4.08Z" fill="#28483d"/>
+                  <circle cx="13.6" cy="14.1" r="0.88" fill="#ffffff"/>
+                  <circle cx="17.6" cy="14.1" r="0.88" fill="#ffffff"/>
+                </svg>
+                <span>分享给徒友</span>
+              </button>
+            </div>
           </article>
 
           <section class="section-block">
@@ -4009,6 +4065,17 @@
       });
       document.querySelector("#live-track").addEventListener("click", () => {
         showToast("功能暂未上线");
+      });
+      document.querySelector("#share-trail-btn")?.addEventListener("click", async () => {
+        const shareUrl = window.location.href;
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(shareUrl);
+          }
+        } catch {
+          // ignore clipboard permission fallback
+        }
+        showToast("已复制报告链接，可直接发给徒友");
       });
 
       const PROTO_HISTORY_KEY = "trail_proto_history_v1";
