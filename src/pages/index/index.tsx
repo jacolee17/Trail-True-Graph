@@ -90,7 +90,9 @@ const IndexPage: React.FC = () => {
 
   const openQueuedReportIfAny = useCallback(() => {
     if (consumePendingOpenReport()) {
-      Taro.navigateTo({ url: '/pages/report/index' })
+      setTimeout(() => {
+        Taro.navigateTo({ url: '/pages/report/index' })
+      }, 60)
     }
   }, [consumePendingOpenReport])
 
