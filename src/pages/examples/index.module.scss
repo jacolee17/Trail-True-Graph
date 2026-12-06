@@ -112,7 +112,7 @@
 .ctrlBtn {
   width: $button-height-md;
   height: $button-height-md;
-  border-radius: $radius-xl;
+  border-radius: $radius-round;
   background: $color-bg-card;
   border: 1rpx solid $color-border;
   box-shadow: $shadow-card;
@@ -294,7 +294,7 @@
   min-width: $button-height-md;
   height: $button-height-md;
   padding: 0 $space-sm;
-  border-radius: $radius-xl;
+  border-radius: $radius-round;
   background: $color-bg-card;
   border: 1rpx solid $color-border;
   box-shadow: $shadow-card;
