@@ -13,12 +13,11 @@
   height: 100%;
 }
 
-/* H5 fallback preview container */
 .h5MapFallback {
   position: relative;
   width: 100%;
   height: 100%;
-  background: #e5ece6;
+  background: $color-bg-page;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -31,131 +30,70 @@
 }
 
 /* ============================================
-   顶部同层悬浮 HUD（定位状态 / 来源筛选 / 实时临近提醒 / 图例）
-   严格不使用 flex + gap，兼容微信小程序低版本基础库
+   顶部轻浮层：仅保留克制的通险图例与 Phase 2 临近提醒
+   严格对齐 main 规范（黄金分割间距/字号，零 flex+gap）
    ============================================ */
-.topHud {
+.topOverlay {
   position: absolute;
-  top: 20rpx;
-  left: 24rpx;
-  right: 24rpx;
+  top: $space-md;
+  left: $space-lg;
+  right: $space-lg;
   z-index: 20;
   pointer-events: none;
 }
 
-.statusBar {
-  pointer-events: auto;
+.legendRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12rpx 16rpx 12rpx 20rpx;
+}
+
+.legendPill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 54rpx;
+  padding: 0 22rpx;
   border-radius: $radius-round;
   background: rgba(255, 255, 255, 0.94);
-  border: 1rpx solid rgba(29, 41, 36, 0.08);
-  box-shadow: $shadow-float;
+  border: 1rpx solid $color-border;
+  box-shadow: $shadow-card;
+  box-sizing: border-box;
 }
 
-.statusLeft {
+.legendItem {
   display: flex;
   align-items: center;
-  min-width: 0;
-  flex: 1;
-  margin-right: 12rpx;
+  margin-right: 18rpx;
+
+  &:last-child {
+    margin-right: 0;
+  }
 }
 
-.gpsDot {
-  width: 14rpx;
-  height: 14rpx;
+.legendDot {
+  width: 12rpx;
+  height: 12rpx;
   border-radius: 50%;
-  flex-shrink: 0;
-  margin-right: 12rpx;
-  background: $color-text-tertiary;
+  margin-right: 8rpx;
 }
 
-.gpsDotActive {
-  background: $color-success;
-  box-shadow: 0 0 0 6rpx rgba(77, 125, 102, 0.18);
-}
-
-.gpsDotWarn {
-  background: $color-warning;
-}
-
-.statusText {
-  font-size: 24rpx;
-  font-weight: $font-weight-medium;
-  color: $color-text-primary;
-  @include text-ellipsis;
-}
-
-.filterGroup {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  background: $color-bg-page;
-  border-radius: $radius-round;
-  padding: 4rpx;
-}
-
-.filterPill {
-  padding: 8rpx 16rpx;
-  border-radius: $radius-round;
-  margin-left: 4rpx;
-}
-
-.filterPill:first-child {
-  margin-left: 0;
-}
-
-.filterPillActive {
-  background: $color-primary;
-}
-
-.filterPillText {
+.legendText {
   font-size: 22rpx;
   font-weight: $font-weight-medium;
   color: $color-text-secondary;
   line-height: 1.2;
 }
 
-.filterPillTextActive {
-  color: $color-text-white;
-}
-
-/* 拖图后触发的「搜索此区域」悬浮胶囊 */
-.searchAreaRow {
-  margin-top: 14rpx;
-  display: flex;
-  justify-content: center;
-}
-
-.searchAreaBtn {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  padding: 12rpx 28rpx;
-  border-radius: $radius-round;
-  background: $color-primary;
-  box-shadow: $shadow-float;
-}
-
-.searchAreaText {
-  font-size: 24rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-white;
-  line-height: 1.2;
-}
-
-/* Phase 2：实时 GPS x 风险路段临近提醒横幅 */
 .proximityBanner {
   pointer-events: auto;
-  margin-top: 14rpx;
-  padding: 14rpx 20rpx;
-  border-radius: $radius-lg;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1rpx solid rgba(29, 41, 36, 0.08);
-  border-left-width: 8rpx;
-  box-shadow: $shadow-float;
+  margin-top: $space-sm;
+  padding: 16rpx 22rpx;
+  border-radius: $radius-xl;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1rpx solid $color-border;
+  border-left-width: 6rpx;
+  box-shadow: $shadow-card;
+  box-sizing: border-box;
 }
 
 .prox_safe {
@@ -180,69 +118,28 @@
 
 .proximityHeadline {
   display: block;
-  font-size: 24rpx;
+  font-size: $type-sm;
   font-weight: $font-weight-semibold;
   color: $color-text-primary;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .proximitySubline {
   display: block;
   margin-top: 4rpx;
   font-size: 22rpx;
-  color: $color-text-secondary;
-  line-height: 1.35;
-}
-
-/* 紧凑通险色图例 */
-.legendRow {
-  margin-top: 12rpx;
-  display: flex;
-  align-items: center;
-}
-
-.legendPill {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  padding: 8rpx 18rpx;
-  border-radius: $radius-round;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1rpx solid rgba(29, 41, 36, 0.06);
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
-}
-
-.legendItem {
-  display: flex;
-  align-items: center;
-  margin-right: 16rpx;
-}
-
-.legendItem:last-child {
-  margin-right: 0;
-}
-
-.legendDot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  margin-right: 6rpx;
-}
-
-.legendText {
-  font-size: 20rpx;
-  font-weight: $font-weight-medium;
-  color: $color-text-secondary;
-  line-height: 1.2;
+  color: $color-text-tertiary;
+  line-height: 1.4;
 }
 
 /* ============================================
-   右侧悬浮地图工具栈（卫星/标准、回定位、看全线）
+   右侧悬浮地图工具（标准/卫星、定位、全线）
+   对齐 main 卡片与浅绿激活规范
    ============================================ */
 .mapControls {
   position: absolute;
-  right: 24rpx;
-  bottom: 368rpx;
+  right: $space-lg;
+  bottom: 300rpx;
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -250,354 +147,213 @@
 }
 
 .ctrlBtn {
-  width: 84rpx;
-  height: 84rpx;
-  border-radius: 22rpx;
+  width: 82rpx;
+  height: 82rpx;
+  border-radius: $radius-xl;
   background: rgba(255, 255, 255, 0.95);
-  border: 1rpx solid rgba(29, 41, 36, 0.08);
-  box-shadow: $shadow-float;
+  border: 1rpx solid $color-border;
+  box-shadow: $shadow-card;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin-top: 16rpx;
-}
+  margin-top: $space-sm;
+  box-sizing: border-box;
+  transition: opacity $transition-fast, background-color $transition-fast;
 
-.ctrlBtn:first-child {
-  margin-top: 0;
+  &:first-child {
+    margin-top: 0;
+  }
+
+  &:active {
+    opacity: 0.85;
+  }
 }
 
 .ctrlBtnActive {
-  background: $color-primary;
-  border-color: $color-primary;
+  background: #e6efe9;
+  border-color: #d2dfd6;
 }
 
 .ctrlIcon {
-  font-size: 28rpx;
+  font-size: 26rpx;
   line-height: 1.1;
   color: $color-text-primary;
 }
 
 .ctrlIconActive {
-  color: $color-text-white;
+  color: $color-primary;
+  font-weight: $font-weight-semibold;
 }
 
 .ctrlLabel {
   margin-top: 4rpx;
   font-size: 18rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-secondary;
+  font-weight: $font-weight-medium;
+  color: $color-text-tertiary;
   line-height: 1.1;
 }
 
 .ctrlLabelActive {
-  color: $color-text-white;
+  color: $color-primary;
+  font-weight: $font-weight-semibold;
 }
 
 /* ============================================
-   底部横向滑动报告卡片组（Swiper 同层浮层）
+   底部横向滑动报告卡片组
+   严格复用 main 上传页 historyCard 规范（408rpx / 26rpx / 20rpx / $type-sm）
    ============================================ */
 .bottomDeck {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(20rpx + env(safe-area-inset-bottom));
+  bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 25;
 }
 
-.deckHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 32rpx 12rpx;
-}
-
-.deckHint {
-  padding: 6rpx 16rpx;
-  border-radius: $radius-round;
-  background: rgba(29, 41, 36, 0.72);
-  font-size: 20rpx;
-  font-weight: $font-weight-medium;
-  color: $color-text-white;
-}
-
-.deckCounter {
-  padding: 6rpx 14rpx;
-  border-radius: $radius-round;
-  background: rgba(255, 255, 255, 0.9);
-  font-size: 20rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-secondary;
-}
-
-.cardSwiper {
+.cardScroll {
   width: 100%;
-  height: 284rpx;
+  white-space: nowrap;
 }
 
-.swiperItem {
-  box-sizing: border-box;
-  padding: 4rpx 12rpx 8rpx;
+.cardTrack {
+  display: inline-flex;
+  padding: 6rpx $space-lg $space-sm $space-lg;
 }
 
-.reportCard {
-  position: relative;
-  height: 268rpx;
-  box-sizing: border-box;
-  border-radius: 24rpx;
-  background: rgba(255, 255, 255, 0.97);
-  border: 2rpx solid rgba(29, 41, 36, 0.08);
-  box-shadow: 0 8rpx 24rpx rgba(24, 49, 41, 0.12);
+.historyCard {
+  width: 408rpx;
+  margin-right: $space-md;
+  padding: $space-md;
+  border: 1rpx solid $color-border;
+  border-radius: $radius-xl;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 20rpx 22rpx 18rpx;
-}
-
-.reportCardActive {
-  border-color: $color-primary;
-  box-shadow: 0 10rpx 28rpx rgba(24, 49, 41, 0.18);
-}
-
-.cardAccentBar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 7rpx;
-}
-
-.accent_safe {
-  background: $color-success;
-}
-
-.accent_caution {
-  background: $color-warning;
-}
-
-.accent_uncertain {
-  background: $color-risk-high;
-}
-
-.accent_critical {
-  background: $color-error;
-}
-
-.accent_unknown {
-  background: $color-risk-unknown;
-}
-
-.cardTopRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 2rpx;
-}
-
-.cardTitleWrap {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  flex: 1;
-  margin-right: 12rpx;
-}
-
-.sourceTag {
   flex-shrink: 0;
-  padding: 4rpx 10rpx;
-  border-radius: 8rpx;
-  font-size: 19rpx;
-  font-weight: $font-weight-semibold;
-  margin-right: 10rpx;
-  line-height: 1.2;
+  box-sizing: border-box;
+  white-space: normal;
+  transition: border-color $transition-fast, box-shadow $transition-fast, opacity $transition-fast;
+
+  &:last-child {
+    margin-right: 0;
+  }
+
+  &:active {
+    opacity: 0.88;
+  }
 }
 
-.sourceTagPublic {
-  background: $color-bg-page;
-  color: $color-text-secondary;
+.historyCardActive {
+  border: 2rpx solid $color-primary;
+  box-shadow: $shadow-card-hover;
 }
 
-.sourceTagLocal {
-  background: $color-bg-soft;
-  color: $color-primary;
+.historyDate,
+.historyName,
+.historyMeta {
+  display: block;
 }
 
-.cardRouteName {
-  font-size: 28rpx;
-  font-weight: $font-weight-bold;
-  color: $color-text-primary;
-  line-height: 1.3;
+.historyDate {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
   @include text-ellipsis;
 }
 
-.riskPill {
-  flex-shrink: 0;
-  padding: 6rpx 14rpx;
-  border-radius: $radius-round;
+.historyName {
+  margin-top: $space-sm;
+  color: $color-text-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.historyMeta {
+  margin-top: $space-sm;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.historyFooter {
+  margin-top: $space-md;
   display: flex;
   align-items: center;
+  justify-content: space-between;
 }
 
-.pill_safe {
-  background: rgba(77, 125, 102, 0.12);
+.historyResult {
+  display: inline-flex;
+  align-items: center;
+  max-width: 240rpx;
+  height: $space-lg;
+  padding: 0 $space-sm;
+  border-radius: $radius-md;
+  box-sizing: border-box;
 }
 
-.pill_caution {
-  background: rgba(181, 139, 60, 0.14);
+.historyResultText {
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
+  @include text-ellipsis;
 }
 
-.pill_uncertain {
-  background: rgba(188, 108, 77, 0.15);
+.detailLink {
+  color: $color-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1.4;
+  flex-shrink: 0;
+  margin-left: $space-sm;
+}
+
+/* 对齐 origin/main 历史卡片风险徽章色板 */
+.pill_extreme {
+  background: rgba(122, 28, 28, 0.12);
+  color: $color-risk-extreme;
 }
 
 .pill_critical {
-  background: rgba(166, 75, 66, 0.14);
-}
-
-.pill_unknown {
-  background: rgba(109, 114, 110, 0.12);
-}
-
-.riskPillText {
-  font-size: 21rpx;
-  font-weight: $font-weight-semibold;
-  line-height: 1.2;
-}
-
-.text_safe {
-  color: $color-success;
-}
-
-.text_caution {
-  color: $color-warning;
-}
-
-.text_uncertain {
-  color: $color-risk-high;
-}
-
-.text_critical {
+  background: rgba(166, 75, 66, 0.11);
   color: $color-error;
 }
 
-.text_unknown {
-  color: $color-risk-unknown;
+.pill_caution,
+.pill_uncertain {
+  background: rgba(181, 139, 60, 0.12);
+  color: #826227;
 }
 
-.cardMetaRow {
-  display: flex;
-  align-items: center;
-  margin-top: 8rpx;
+.pill_safe {
+  background: rgba(77, 125, 102, 0.11);
+  color: $color-success;
 }
 
-.cardMetaDist {
-  font-size: 22rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-primary;
-  margin-right: 12rpx;
-}
-
-.cardMetaItem {
-  font-size: 22rpx;
+.pill_unknown {
+  background: $color-bg-soft;
   color: $color-text-secondary;
-  margin-right: 12rpx;
-}
-
-.cardSummary {
-  margin-top: 8rpx;
-  font-size: 23rpx;
-  color: $color-text-secondary;
-  line-height: 1.35;
-  @include text-ellipsis;
-}
-
-.cardFooter {
-  margin-top: 12rpx;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.ribbonWrap {
-  flex: 1;
-  min-width: 0;
-  margin-right: 18rpx;
-}
-
-.riskRibbon {
-  display: flex;
-  width: 100%;
-  height: 10rpx;
-  border-radius: $radius-round;
-  overflow: hidden;
-  background: $color-divider;
-}
-
-.ribbonSeg {
-  height: 100%;
-}
-
-.ribbonCaption {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 19rpx;
-  color: $color-text-tertiary;
-}
-
-.detailBtn {
-  flex-shrink: 0;
-  padding: 10rpx 20rpx;
-  border-radius: $radius-round;
-  background: $color-primary;
-  display: flex;
-  align-items: center;
-}
-
-.detailBtnText {
-  font-size: 22rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-white;
-  line-height: 1.2;
 }
 
 .emptyCard {
-  margin: 0 24rpx;
-  padding: 28rpx 26rpx;
-  border-radius: 24rpx;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1rpx solid $color-border;
-  box-shadow: $shadow-float;
+  margin: 0 $space-lg;
+  min-height: 168rpx;
+  padding: $space-md $space-lg;
+  border: 1rpx dashed $color-border;
+  border-radius: $radius-xl;
+  background: rgba(255, 255, 255, 0.92);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  box-sizing: border-box;
 }
 
-.emptyCopy {
-  flex: 1;
-  margin-right: 16rpx;
-}
-
-.emptyTitle {
-  display: block;
-  font-size: 26rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
-}
-
-.emptyDesc {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 22rpx;
-  color: $color-text-secondary;
-}
-
-.emptyAction {
-  flex-shrink: 0;
-  padding: 12rpx 22rpx;
-  border-radius: $radius-round;
-  background: $color-primary;
-  font-size: 22rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-text-white;
+.emptyText {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
 }

@@ -419,8 +419,7 @@ export interface WeappMapPolyline {
 
 /**
  * Convert a WGS-84 RouteMapOverlay into WeChat <Map> GCJ-02 risk-colored polylines.
- * Splits by risk zone (avoiding Android colorList truncation bugs) with crisp white halo
- * so risk colors stay legible over both standard maps and dark satellite imagery.
+ * Splits by risk zone (avoiding Android colorList truncation bugs) using clean direct risk strokes.
  */
 export const buildWeappRiskPolylines = (overlay?: RouteMapOverlay | null): WeappMapPolyline[] => {
   if (!overlay?.zones?.length) return []
@@ -437,9 +436,7 @@ export const buildWeappRiskPolylines = (overlay?: RouteMapOverlay | null): Weapp
     polylines.push({
       points: gcjPoints,
       color: RISK_TONE_HEX[zone.tone] || RISK_TONE_HEX.unknown,
-      width: 6,
-      borderColor: '#FFFFFF',
-      borderWidth: 2,
+      width: 5,
       dottedLine: zone.tone === 'unknown',
       level: 'abovelabels'
     })

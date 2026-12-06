@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, Map as WeappMap, Swiper, SwiperItem, Text, View } from '@tarojs/components'
+import { Image, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
 import type { MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
@@ -24,14 +24,12 @@ import {
   getOverlayGcj02FramePoints,
   haversineKm,
   RISK_TONE_HEX,
-  RISK_TONE_SHORT_LABEL,
   wgs84ToGcj02
 } from '@/utils/geoMap'
 import styles from './index.module.scss'
 
 const MAP_ID = 'trail-live-map'
 const DEFAULT_RADIUS_KM = 50
-// Default center: Beijing Xiangshan (GCJ-02) before first GPS lock
 const DEFAULT_CENTER_GCJ02 = { latitude: 39.985, longitude: 116.173 }
 
 const TONE_PIN_ICON: Record<RiskTone, string> = {
@@ -42,7 +40,6 @@ const TONE_PIN_ICON: Record<RiskTone, string> = {
   unknown: '/assets/map/pin-unknown.png'
 }
 
-type SourceFilter = 'all' | 'public' | 'local'
 type LocationState = 'locating' | 'locked' | 'denied' | 'manual'
 
 interface UserGpsLocation {
@@ -59,6 +56,38 @@ const LEGEND_ITEMS: Array<{ tone: RiskTone; label: string }> = [
   { tone: 'unknown', label: '待核验' }
 ]
 
+const formatShortDate = (ts?: number): string => {
+  if (!ts) return '实测'
+  const d = new Date(ts)
+  if (Number.isNaN(d.getTime())) return '实测'
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${mm}/${dd}`
+}
+
+const resolvePillClassKey = (card: NearbyReportCardItem): string => {
+  if (card.overallTone === 'critical' && (card.overallScore ?? 0) >= 8) {
+    return 'pill_extreme'
+  }
+  return `pill_${card.overallTone}`
+}
+
+const formatCardMeta = (card: NearbyReportCardItem): string => {
+  const distPart = `${card.distanceKm.toFixed(1)} km`
+  if (card.ascentM !== undefined) {
+    return `${distPart} · 爬升 ${Math.round(card.ascentM).toLocaleString()} m`
+  }
+  return distPart
+}
+
+const formatCardTopLine = (card: NearbyReportCardItem): string => {
+  const sourceLabel = card.source === 'local' ? formatShortDate(card.generatedAt) : '实测库'
+  if (card.distanceToTrackKm !== undefined && card.distanceToTrackKm !== null) {
+    return `距轨迹 ${formatDistanceShort(card.distanceToTrackKm)} · ${sourceLabel}`
+  }
+  return sourceLabel
+}
+
 const LiveRiskMapPage: React.FC = () => {
   const setReport = useReportStore((state) => state.setReport)
 
@@ -68,17 +97,12 @@ const LiveRiskMapPage: React.FC = () => {
   const [locationState, setLocationState] = useState<LocationState>('locating')
   const [userLoc, setUserLoc] = useState<UserGpsLocation | null>(null)
 
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
   const [publicCards, setPublicCards] = useState<NearbyReportCardItem[]>([])
   const [localCards, setLocalCards] = useState<NearbyReportCardItem[]>([])
-  const [activeBbox, setActiveBbox] = useState<[number, number, number, number] | null>(null)
-  const [showSearchArea, setShowSearchArea] = useState(false)
-  const [isLoadingNearby, setIsLoadingNearby] = useState(false)
-
   const [selectedReportId, setSelectedReportId] = useState<string>('')
   const [overlayCache, setOverlayCache] = useState<Record<string, RouteMapOverlay>>({})
-  const [loadingOverlayId, setLoadingOverlayId] = useState<string>('')
   const [openingReportId, setOpeningReportId] = useState<string>('')
+  const [scrollIntoCardId, setScrollIntoCardId] = useState<string>('')
 
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
@@ -95,21 +119,17 @@ const LiveRiskMapPage: React.FC = () => {
         refLat: userLoc?.wgsLat ?? null,
         refLon: userLoc?.wgsLon ?? null,
         radiusKm: DEFAULT_RADIUS_KM,
-        bbox: activeBbox,
-        sourceFilter
+        sourceFilter: 'all'
       }),
-    [publicCards, localCards, userLoc, activeBbox, sourceFilter]
+    [publicCards, localCards, userLoc]
   )
 
   const cards = merged.items
 
-  const selectedIndex = useMemo(() => {
-    if (!cards.length) return 0
-    const idx = cards.findIndex((c) => c.reportId === selectedReportId)
-    return idx >= 0 ? idx : 0
+  const selectedCard = useMemo(() => {
+    if (!cards.length) return null
+    return cards.find((c) => c.reportId === selectedReportId) || cards[0]
   }, [cards, selectedReportId])
-
-  const selectedCard = cards[selectedIndex] || null
 
   const activeOverlay: RouteMapOverlay | null = useMemo(() => {
     if (!selectedCard) return null
@@ -124,7 +144,7 @@ const LiveRiskMapPage: React.FC = () => {
       const ctx = Taro.createMapContext(MAP_ID)
       ctx.includePoints({
         points,
-        padding: [120, 44, 260, 44]
+        padding: [96, 44, 240, 44]
       })
     } catch {
       const [cLat, cLon] = wgs84ToGcj02(overlay.center[0], overlay.center[1])
@@ -133,7 +153,6 @@ const LiveRiskMapPage: React.FC = () => {
     }
   }, [])
 
-  // Keep selectedReportId synced when list changes
   useEffect(() => {
     if (!cards.length) {
       if (selectedReportId) setSelectedReportId('')
@@ -144,7 +163,6 @@ const LiveRiskMapPage: React.FC = () => {
     }
   }, [cards, selectedReportId])
 
-  // On-demand fetch mapOverlay whenever selected card changes
   useEffect(() => {
     if (!selectedCard) return
     const existing = selectedCard.mapOverlay || overlayCache[selectedCard.reportId]
@@ -155,7 +173,6 @@ const LiveRiskMapPage: React.FC = () => {
     if (!isOpenGeoBackendAvailable()) return
 
     let cancelled = false
-    setLoadingOverlayId(selectedCard.reportId)
     fetchReportMapOverlay(selectedCard.reportId)
       .then((ov) => {
         if (cancelled) return
@@ -168,49 +185,33 @@ const LiveRiskMapPage: React.FC = () => {
           err
         })
       })
-      .finally(() => {
-        if (!cancelled) setLoadingOverlayId('')
-      })
 
     return () => {
       cancelled = true
     }
   }, [selectedCard, overlayCache, frameOverlayOnMap])
 
-  const loadReports = useCallback(
-    async (opts: {
-      latWgs?: number | null
-      lonWgs?: number | null
-      bboxWgs?: [number, number, number, number] | null
-    }) => {
-      const localHistory = getLocalHistoryMapCards()
-      setLocalCards(localHistory)
-      setActiveBbox(opts.bboxWgs ?? null)
+  const loadReports = useCallback(async (latWgs?: number | null, lonWgs?: number | null) => {
+    setLocalCards(getLocalHistoryMapCards())
 
-      if (!isOpenGeoBackendAvailable()) {
-        setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
-        return
-      }
+    if (!isOpenGeoBackendAvailable()) {
+      setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
+      return
+    }
 
-      setIsLoadingNearby(true)
-      try {
-        const res = await fetchNearbyReports({
-          lat: opts.latWgs ?? null,
-          lon: opts.lonWgs ?? null,
-          radiusKm: DEFAULT_RADIUS_KM,
-          limit: 15,
-          bbox: opts.bboxWgs ?? null
-        })
-        setPublicCards(res.items.length > 0 ? res.items : OFFLINE_PUBLIC_MAP_CARDS)
-      } catch (err) {
-        console.warn('[LiveMap] nearby API unavailable, using offline curated public catalog', err)
-        setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
-      } finally {
-        setIsLoadingNearby(false)
-      }
-    },
-    []
-  )
+    try {
+      const res = await fetchNearbyReports({
+        lat: latWgs ?? null,
+        lon: lonWgs ?? null,
+        radiusKm: DEFAULT_RADIUS_KM,
+        limit: 15
+      })
+      setPublicCards(res.items.length > 0 ? res.items : OFFLINE_PUBLIC_MAP_CARDS)
+    } catch (err) {
+      console.warn('[LiveMap] nearby API unavailable, using offline curated public catalog', err)
+      setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
+    }
+  }, [])
 
   const stopForegroundTracking = useCallback(() => {
     if (process.env.TARO_ENV === 'h5') return
@@ -233,7 +234,10 @@ const LiveRiskMapPage: React.FC = () => {
 
   const startForegroundTracking = useCallback(() => {
     if (process.env.TARO_ENV === 'h5' || trackingActiveRef.current) return
-    if (typeof Taro.startLocationUpdate !== 'function' || typeof Taro.onLocationChange !== 'function') {
+    if (
+      typeof Taro.startLocationUpdate !== 'function' ||
+      typeof Taro.onLocationChange !== 'function'
+    ) {
       return
     }
 
@@ -272,7 +276,6 @@ const LiveRiskMapPage: React.FC = () => {
   const locateAndRefresh = useCallback(
     async (moveCamera = true) => {
       setLocationState('locating')
-      setShowSearchArea(false)
 
       if (process.env.TARO_ENV === 'h5') {
         if (typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -286,18 +289,18 @@ const LiveRiskMapPage: React.FC = () => {
               setUserLoc(next)
               setLocationState('locked')
               if (moveCamera) setMapCenter({ latitude: gcjLat, longitude: gcjLon })
-              loadReports({ latWgs: wgsLat, lonWgs: wgsLon })
+              loadReports(wgsLat, wgsLon)
             },
             () => {
               setLocationState('manual')
-              loadReports({})
+              loadReports()
             },
             { enableHighAccuracy: true, timeout: 6000 }
           )
           return
         }
         setLocationState('manual')
-        await loadReports({})
+        await loadReports()
         return
       }
 
@@ -322,11 +325,11 @@ const LiveRiskMapPage: React.FC = () => {
           setMapScale(12)
         }
         startForegroundTracking()
-        await loadReports({ latWgs: wgsLat, lonWgs: wgsLon })
+        await loadReports(wgsLat, wgsLon)
       } catch (err) {
         console.warn('[LiveMap] getLocation failed or denied, falling back to catalog mode', err)
         setLocationState('denied')
-        await loadReports({})
+        await loadReports()
       }
     },
     [loadReports, startForegroundTracking]
@@ -340,7 +343,6 @@ const LiveRiskMapPage: React.FC = () => {
   }, [locateAndRefresh, stopForegroundTracking])
 
   useDidShow(() => {
-    // Immediately reflect any report the user just analyzed on Tab 1
     setLocalCards(getLocalHistoryMapCards())
     if (locationState === 'locked') {
       startForegroundTracking()
@@ -351,16 +353,15 @@ const LiveRiskMapPage: React.FC = () => {
     stopForegroundTracking()
   })
 
-  // Phase 1: Risk-colored GCJ-02 polylines for the active report
+  // Clean risk-colored GCJ-02 polylines (no white halo)
   const polylines = useMemo(() => buildWeappRiskPolylines(activeOverlay), [activeOverlay])
 
-  // Map markers: unselected nearby route pins + selected route start/end/hazard markers
+  // Unselected nearby route pins + selected route start/end/hazard markers
   const markers = useMemo(() => {
     const result: NonNullable<MapProps['markers']> = []
     const idMap: Record<number, string> = {}
     let nextId = 1
 
-    // 1. Unselected nearby route pins (tapping selects card & draws its risk overlay)
     for (const card of cards) {
       if (selectedCard && card.reportId === selectedCard.reportId) continue
       const [gLat, gLon] = wgs84ToGcj02(card.startPoint[0], card.startPoint[1])
@@ -391,7 +392,6 @@ const LiveRiskMapPage: React.FC = () => {
       })
     }
 
-    // 2. Active selected route markers (Start, End, Key Hazard Zones)
     if (activeOverlay?.markers?.length) {
       for (const m of activeOverlay.markers) {
         const [gLat, gLon] = wgs84ToGcj02(m.lat, m.lon)
@@ -429,74 +429,20 @@ const LiveRiskMapPage: React.FC = () => {
     return result
   }, [cards, selectedCard, activeOverlay])
 
-  // Phase 2: Real-time GPS x Risk-Zone Proximity status banner
+  // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked & near/on route)
   const liveProximity = useMemo(() => {
     if (!userLoc || !activeOverlay) return null
-    return evaluateLiveProximity(userLoc.wgsLat, userLoc.wgsLon, activeOverlay)
+    const info = evaluateLiveProximity(userLoc.wgsLat, userLoc.wgsLon, activeOverlay)
+    return info.status === 'far' ? null : info
   }, [userLoc, activeOverlay])
 
-  const handleSwiperChange = useCallback(
-    (e: { detail: { current: number } }) => {
-      const idx = e.detail.current
-      const card = cards[idx]
-      if (card) {
-        setSelectedReportId(card.reportId)
-      }
-    },
-    [cards]
-  )
-
-  const handleMarkerTap = useCallback(
-    (e: { detail: { markerId: number } }) => {
-      const rid = markerToReportRef.current[e.detail.markerId]
-      if (rid) {
-        setSelectedReportId(rid)
-      }
-    },
-    []
-  )
-
-  const handleRegionChange = useCallback(
-    (e: {
-      type?: string
-      causedBy?: string
-      detail?: { type?: string; causedBy?: string }
-    }) => {
-      const phase = e.type || e.detail?.type
-      const causedBy = e.causedBy || e.detail?.causedBy
-      if (phase === 'end' && causedBy === 'drag') {
-        setShowSearchArea(true)
-      }
-    },
-    []
-  )
-
-  const handleSearchCurrentArea = useCallback(() => {
-    setShowSearchArea(false)
-    if (process.env.TARO_ENV === 'h5') {
-      loadReports({ latWgs: userLoc?.wgsLat ?? null, lonWgs: userLoc?.wgsLon ?? null })
-      return
+  const handleMarkerTap = useCallback((e: { detail: { markerId: number } }) => {
+    const rid = markerToReportRef.current[e.detail.markerId]
+    if (rid) {
+      setSelectedReportId(rid)
+      setScrollIntoCardId(`card-${rid}`)
     }
-    try {
-      const ctx = Taro.createMapContext(MAP_ID)
-      ctx.getRegion({
-        success: (reg) => {
-          const [swLat, swLon] = gcj02ToWgs84(reg.southwest.latitude, reg.southwest.longitude)
-          const [neLat, neLon] = gcj02ToWgs84(reg.northeast.latitude, reg.northeast.longitude)
-          loadReports({
-            latWgs: userLoc?.wgsLat ?? null,
-            lonWgs: userLoc?.wgsLon ?? null,
-            bboxWgs: [swLon, swLat, neLon, neLat]
-          })
-        },
-        fail: () => {
-          loadReports({ latWgs: userLoc?.wgsLat ?? null, lonWgs: userLoc?.wgsLon ?? null })
-        }
-      })
-    } catch {
-      loadReports({ latWgs: userLoc?.wgsLat ?? null, lonWgs: userLoc?.wgsLon ?? null })
-    }
-  }, [loadReports, userLoc])
+  }, [])
 
   const handleLocateButton = useCallback(async () => {
     if (locationState === 'denied' && process.env.TARO_ENV !== 'h5') {
@@ -519,7 +465,7 @@ const LiveRiskMapPage: React.FC = () => {
       } catch {
         setMapCenter({ latitude: userLoc.gcjLat, longitude: userLoc.gcjLon })
       }
-      await loadReports({ latWgs: userLoc.wgsLat, lonWgs: userLoc.wgsLon })
+      await loadReports(userLoc.wgsLat, userLoc.wgsLon)
       return
     }
     await locateAndRefresh(true)
@@ -558,29 +504,11 @@ const LiveRiskMapPage: React.FC = () => {
     [openingReportId, setReport]
   )
 
-  const statusHeadline = useMemo(() => {
-    if (isLoadingNearby) return '正在检索附近实测报告…'
-    if (activeBbox) {
-      return merged.matchedNearbyCount > 0
-        ? `当前视野发现 ${merged.matchedNearbyCount} 条路线报告`
-        : '视野内暂无报告 · 显示最近实测'
-    }
-    if (locationState === 'locating') return '正在获取 GPS 定位…'
-    if (locationState === 'locked') {
-      return merged.matchedNearbyCount > 0
-        ? `GPS 已定位 · 附近 ${merged.matchedNearbyCount} 条报告`
-        : '附近 50km 暂无 · 展示最近实测'
-    }
-    if (locationState === 'denied') return '定位未开启 · 点此授权或拖图探索'
-    return '浏览实测与历史路线报告'
-  }, [isLoadingNearby, activeBbox, merged.matchedNearbyCount, locationState])
-
-  // H5 visual SVG projection for web preview (non-weapp)
   const renderH5FallbackMap = () => {
     if (!activeOverlay?.zones?.length) {
       return (
         <View className={styles.h5MapFallback}>
-          <Text className={styles.emptyDesc}>H5 预览：请选择下方报告卡片预览通险叠加轨迹</Text>
+          <Text className={styles.emptyText}>选择下方路线卡片查看通险颜色叠加</Text>
         </View>
       )
     }
@@ -605,17 +533,14 @@ const LiveRiskMapPage: React.FC = () => {
           .join(' ')
         const stroke = RISK_TONE_HEX[z.tone] || RISK_TONE_HEX.unknown
         const dash = z.tone === 'unknown' ? ' stroke-dasharray="6 5"' : ''
-        return (
-          `<polyline points="${ptsStr}" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>` +
-          `<polyline points="${ptsStr}" fill="none" stroke="${stroke}" stroke-width="5"${dash} stroke-linecap="round" stroke-linejoin="round"/>`
-        )
+        return `<polyline points="${ptsStr}" fill="none" stroke="${stroke}" stroke-width="5"${dash} stroke-linecap="round" stroke-linejoin="round"/>`
       })
       .join('')
     const markersSvg = activeOverlay.markers
       .map((m) => {
         const [x, y] = toXY(m.lat, m.lon)
         const col = m.kind === 'start' ? '#28483d' : m.kind === 'end' ? '#1d2924' : '#a64b42'
-        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="${col}" stroke="#ffffff" stroke-width="2.5"/>`
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="${col}" stroke="#ffffff" stroke-width="2"/>`
       })
       .join('')
     const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
@@ -650,71 +575,11 @@ const LiveRiskMapPage: React.FC = () => {
           polyline={polylines}
           markers={markers}
           onMarkerTap={handleMarkerTap}
-          onRegionChange={handleRegionChange}
         />
       )}
 
-      {/* 顶部同层浮层：状态条 + 筛选 + 搜索此区域 + Phase 2 临近提醒 + 通险色图例 */}
-      <View className={styles.topHud}>
-        <View className={styles.statusBar}>
-          <View className={styles.statusLeft} onClick={handleLocateButton}>
-            <View
-              className={`${styles.gpsDot} ${
-                locationState === 'locked'
-                  ? styles.gpsDotActive
-                  : locationState === 'denied'
-                    ? styles.gpsDotWarn
-                    : ''
-              }`}
-            />
-            <Text className={styles.statusText}>{statusHeadline}</Text>
-          </View>
-
-          <View className={styles.filterGroup}>
-            {(
-              [
-                { key: 'all', label: '全部' },
-                { key: 'public', label: '实测' },
-                { key: 'local', label: '我的' }
-              ] as Array<{ key: SourceFilter; label: string }>
-            ).map((tab) => {
-              const active = sourceFilter === tab.key
-              return (
-                <View
-                  key={tab.key}
-                  className={`${styles.filterPill} ${active ? styles.filterPillActive : ''}`}
-                  onClick={() => setSourceFilter(tab.key)}
-                >
-                  <Text
-                    className={`${styles.filterPillText} ${
-                      active ? styles.filterPillTextActive : ''
-                    }`}
-                  >
-                    {tab.label}
-                  </Text>
-                </View>
-              )
-            })}
-          </View>
-        </View>
-
-        {showSearchArea && (
-          <View className={styles.searchAreaRow}>
-            <View className={styles.searchAreaBtn} onClick={handleSearchCurrentArea}>
-              <Text className={styles.searchAreaText}>搜索此区域报告</Text>
-            </View>
-          </View>
-        )}
-
-        {liveProximity && (
-          <View className={`${styles.proximityBanner} ${styles[`prox_${liveProximity.tone}`]}`}>
-            <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
-            {liveProximity.subline && (
-              <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
-            )}
-          </View>
-        )}
-
+      {/* 顶部仅保留极简通险色图例与 Phase 2 实时临近提醒（已移除顶部 GPS/tab 与搜索此区域按钮） */}
+      <View className={styles.topOverlay}>
         <View className={styles.legendRow}>
           <View className={styles.legendPill}>
             {LEGEND_ITEMS.map((item) => (
@@ -728,9 +593,18 @@ const LiveRiskMapPage: React.FC = () => {
             ))}
           </View>
         </View>
+
+        {liveProximity && (
+          <View className={`${styles.proximityBanner} ${styles[`prox_${liveProximity.tone}`]}`}>
+            <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
+            {liveProximity.subline && (
+              <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
+            )}
+          </View>
+        )}
       </View>
 
-      {/* 右侧浮动工具栈：卫星/标准切换、回我的定位、适配全线 */}
+      {/* 右侧悬浮地图工具（标准/卫星、定位、全线） */}
       <View className={styles.mapControls}>
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
@@ -757,176 +631,53 @@ const LiveRiskMapPage: React.FC = () => {
         )}
       </View>
 
-      {/* 底部横向滑动报告卡片组 */}
+      {/* 底部横向滑动报告卡片组：严格复用 main 上传页 historyCard 视觉结构 */}
       <View className={styles.bottomDeck}>
         {cards.length > 0 ? (
-          <>
-            <View className={styles.deckHeader}>
-              <Text className={styles.deckHint}>
-                {loadingOverlayId
-                  ? '正在加载通险叠加层…'
-                  : '左右滑动切换路线 · 地图实时叠加通险风险色'}
-              </Text>
-              <Text className={styles.deckCounter}>
-                {selectedIndex + 1} / {cards.length}
-              </Text>
-            </View>
-
-            <Swiper
-              className={styles.cardSwiper}
-              current={selectedIndex}
-              previousMargin='24rpx'
-              nextMargin='56rpx'
-              duration={240}
-              onChange={handleSwiperChange}
-            >
-              {cards.map((card, idx) => {
-                const isActive = idx === selectedIndex
-                const zones =
-                  card.zoneColorBar ||
-                  (card.mapOverlay?.zones || []).map((z) => ({
-                    startKm: z.startKm,
-                    endKm: z.endKm,
-                    tone: z.tone
-                  }))
-                const totalSpan = Math.max(0.1, card.distanceKm || 1)
-                const scoreLabel =
-                  card.overallScore !== undefined
-                    ? `${RISK_TONE_SHORT_LABEL[card.overallTone]} ${card.overallScore}`
-                    : card.overallLevel
-
+          <ScrollView
+            scrollX
+            scrollWithAnimation
+            scrollIntoView={scrollIntoCardId}
+            className={styles.cardScroll}
+            showScrollbar={false}
+          >
+            <View className={styles.cardTrack}>
+              {cards.map((card) => {
+                const isActive = selectedCard?.reportId === card.reportId
+                const pillKey = resolvePillClassKey(card)
                 return (
-                  <SwiperItem key={card.reportId} className={styles.swiperItem}>
-                    <View
-                      className={`${styles.reportCard} ${isActive ? styles.reportCardActive : ''}`}
-                      onClick={() => setSelectedReportId(card.reportId)}
-                    >
+                  <View
+                    key={card.reportId}
+                    id={`card-${card.reportId}`}
+                    className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
+                    onClick={() => setSelectedReportId(card.reportId)}
+                  >
+                    <Text className={styles.historyDate}>{formatCardTopLine(card)}</Text>
+                    <Text className={styles.historyName}>{card.routeName}</Text>
+                    <Text className={styles.historyMeta}>{formatCardMeta(card)}</Text>
+                    <View className={styles.historyFooter}>
                       <View
-                        className={`${styles.cardAccentBar} ${styles[`accent_${card.overallTone}`]}`}
-                      />
-
-                      <View>
-                        <View className={styles.cardTopRow}>
-                          <View className={styles.cardTitleWrap}>
-                            <Text
-                              className={`${styles.sourceTag} ${
-                                card.source === 'local'
-                                  ? styles.sourceTagLocal
-                                  : styles.sourceTagPublic
-                              }`}
-                            >
-                              {card.source === 'local' ? '我的' : '实测'}
-                            </Text>
-                            <Text className={styles.cardRouteName}>{card.routeName}</Text>
-                          </View>
-
-                          <View className={`${styles.riskPill} ${styles[`pill_${card.overallTone}`]}`}>
-                            <Text
-                              className={`${styles.riskPillText} ${
-                                styles[`text_${card.overallTone}`]
-                              }`}
-                            >
-                              {scoreLabel}
-                            </Text>
-                          </View>
-                        </View>
-
-                        <View className={styles.cardMetaRow}>
-                          {card.distanceToTrackKm !== undefined &&
-                            card.distanceToTrackKm !== null && (
-                              <Text className={styles.cardMetaDist}>
-                                距轨迹 {formatDistanceShort(card.distanceToTrackKm)}
-                              </Text>
-                            )}
-                          <Text className={styles.cardMetaItem}>
-                            {card.distanceKm.toFixed(1)} km
-                          </Text>
-                          {card.ascentM !== undefined && (
-                            <Text className={styles.cardMetaItem}>
-                              ↑{Math.round(card.ascentM)} m
-                            </Text>
-                          )}
-                        </View>
-
-                        <Text className={styles.cardSummary}>
-                          {card.topHazardSummary || '已叠加全段通险风险颜色'}
-                        </Text>
+                        className={`${styles.historyResult} ${
+                          styles[pillKey] || styles.pill_unknown
+                        }`}
+                      >
+                        <Text className={styles.historyResultText}>{card.overallLevel}</Text>
                       </View>
-
-                      <View className={styles.cardFooter}>
-                        <View className={styles.ribbonWrap}>
-                          <View className={styles.riskRibbon}>
-                            {zones.length > 0 ? (
-                              zones.map((z, zIdx) => {
-                                const span = Math.max(0.1, (z.endKm ?? 0) - (z.startKm ?? 0))
-                                return (
-                                  <View
-                                    key={`${card.reportId}-z-${zIdx}`}
-                                    className={styles.ribbonSeg}
-                                    style={{
-                                      flexGrow: Math.max(1, Math.round((span / totalSpan) * 100)),
-                                      backgroundColor:
-                                        RISK_TONE_HEX[z.tone] || RISK_TONE_HEX.unknown
-                                    }}
-                                  />
-                                )
-                              })
-                            ) : (
-                              <View
-                                className={styles.ribbonSeg}
-                                style={{
-                                  flexGrow: 1,
-                                  backgroundColor:
-                                    RISK_TONE_HEX[card.overallTone] || RISK_TONE_HEX.unknown
-                                }}
-                              />
-                            )}
-                          </View>
-                          <Text className={styles.ribbonCaption}>
-                            {zones.length > 0 ? `全程 ${zones.length} 个风险区间` : '通险区间概览'}
-                          </Text>
-                        </View>
-
-                        <View
-                          className={styles.detailBtn}
-                          onClick={(ev) => handleOpenFullReport(card, ev)}
-                        >
-                          <Text className={styles.detailBtnText}>
-                            {openingReportId === card.reportId ? '打开中…' : '完整报告 ›'}
-                          </Text>
-                        </View>
-                      </View>
+                      <Text
+                        className={styles.detailLink}
+                        onClick={(ev) => handleOpenFullReport(card, ev)}
+                      >
+                        {openingReportId === card.reportId ? '打开中…' : '详情 ›'}
+                      </Text>
                     </View>
-                  </SwiperItem>
+                  </View>
                 )
               })}
-            </Swiper>
-          </>
+            </View>
+          </ScrollView>
         ) : (
           <View className={styles.emptyCard}>
-            <View className={styles.emptyCopy}>
-              <Text className={styles.emptyTitle}>
-                {sourceFilter === 'local' ? '还没有本地分析记录' : '当前区域暂无报告'}
-              </Text>
-              <Text className={styles.emptyDesc}>
-                {sourceFilter === 'local'
-                  ? '去「评估」页上传一条 GPX/KML 后会自动出现在这里'
-                  : '可切换「全部」查看附近实测路线，或拖动地图重新检索'}
-              </Text>
-            </View>
-            <Text
-              className={styles.emptyAction}
-              onClick={() => {
-                if (sourceFilter === 'local') {
-                  Taro.switchTab({ url: '/pages/index/index' })
-                } else {
-                  setSourceFilter('all')
-                  setActiveBbox(null)
-                }
-              }}
-            >
-              {sourceFilter === 'local' ? '去上传' : '看全部'}
-            </Text>
+            <Text className={styles.emptyText}>附近暂无路线报告</Text>
           </View>
         )}
       </View>
