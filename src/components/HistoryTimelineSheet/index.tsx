@@ -66,7 +66,6 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
         <View className={styles.sheetHead}>
           <View className={styles.sheetTitleGroup}>
             <Text className={styles.sheetTitle}>时间线</Text>
-            <Text className={styles.sheetSubtitle}>仅保留近 3 个月报告</Text>
           </View>
           <View className={styles.closeBtn} onClick={closing ? undefined : onClose}>
             <Text className={styles.closeBtnText}>×</Text>
@@ -75,50 +74,56 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
 
         <ScrollView scrollY showScrollbar={false} className={styles.sheetBody}>
           <View className={styles.groupsWrap}>
-            {groups.map((group) => (
-              <View key={group.key} className={styles.groupSection}>
-                <View className={styles.groupHead}>
-                  <View className={styles.groupTitleWrap}>
-                    <View
-                      className={`${styles.groupDot} ${
-                        group.key === 'today' || group.key === 'this_week'
-                          ? styles.groupDotCurrent
-                          : styles.groupDotPast
-                      }`}
-                    />
-                    <Text className={styles.groupLabel}>{group.label}</Text>
-                  </View>
-                  <Text className={styles.groupCount}>{group.items.length} 份</Text>
-                </View>
-
-                <ScrollView
-                  scrollX
-                  showScrollbar={false}
-                  className={styles.groupScroll}
-                >
-                  <View className={styles.groupTrack}>
-                    {group.items.map((item) => (
+            <View className={styles.groupsList}>
+              {groups.map((group) => (
+                <View key={group.key} className={styles.groupSection}>
+                  <View className={styles.groupHead}>
+                    <View className={styles.groupTitleWrap}>
                       <View
-                        key={item.id}
-                        className={styles.reportCard}
-                        onClick={() => onSelectReport(item)}
-                      >
-                        <Text className={styles.cardDate}>{item.date}</Text>
-                        <Text className={styles.cardName}>{item.name}</Text>
-                        <Text className={styles.cardMeta}>{item.meta}</Text>
-                        <View
-                          className={`${styles.cardResult} ${
-                            styles[`pill_${item.tone}`] || styles.pill_unknown
-                          }`}
-                        >
-                          <Text className={styles.cardResultText}>{item.result}</Text>
-                        </View>
-                      </View>
-                    ))}
+                        className={`${styles.groupDot} ${
+                          group.key === 'today' || group.key === 'this_week'
+                            ? styles.groupDotCurrent
+                            : styles.groupDotPast
+                        }`}
+                      />
+                      <Text className={styles.groupLabel}>{group.label}</Text>
+                    </View>
+                    <Text className={styles.groupCount}>{group.items.length} 份</Text>
                   </View>
-                </ScrollView>
-              </View>
-            ))}
+
+                  <ScrollView
+                    scrollX
+                    showScrollbar={false}
+                    className={styles.groupScroll}
+                  >
+                    <View className={styles.groupTrack}>
+                      {group.items.map((item) => (
+                        <View
+                          key={item.id}
+                          className={styles.reportCard}
+                          onClick={() => onSelectReport(item)}
+                        >
+                          <Text className={styles.cardDate}>{item.date}</Text>
+                          <Text className={styles.cardName}>{item.name}</Text>
+                          <Text className={styles.cardMeta}>{item.meta}</Text>
+                          <View
+                            className={`${styles.cardResult} ${
+                              styles[`pill_${item.tone}`] || styles.pill_unknown
+                            }`}
+                          >
+                            <Text className={styles.cardResultText}>{item.result}</Text>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  </ScrollView>
+                </View>
+              ))}
+            </View>
+
+            <View className={styles.footerHint}>
+              <Text className={styles.footerHintText}>仅保留近 3 个月报告</Text>
+            </View>
           </View>
         </ScrollView>
       </View>
