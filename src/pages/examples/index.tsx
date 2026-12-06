@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
 import type { MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
-import ctrlFitIcon from '@/assets/map/ctrl-fit.png'
 import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
 import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
@@ -715,7 +714,7 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 右侧悬浮地图工具（纯 Icon：地图类型切换、定位、全线），固定位置不随卡片收起/展开移动 */}
+      {/* 右侧悬浮地图工具（纯 Icon：地图类型切换、定位），固定位置不随卡片收起/展开移动 */}
       <View className={styles.mapControls}>
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
@@ -731,15 +730,6 @@ const LiveRiskMapPage: React.FC = () => {
         <View className={styles.ctrlBtn} onClick={handleLocateButton}>
           <Image className={styles.ctrlIconImg} src={ctrlLocateIcon} mode='aspectFit' />
         </View>
-
-        {activeOverlay && (
-          <View
-            className={styles.ctrlBtn}
-            onClick={() => frameOverlayOnMap(activeOverlay, isDeckExpanded)}
-          >
-            <Image className={styles.ctrlIconImg} src={ctrlFitIcon} mode='aspectFit' />
-          </View>
-        )}
       </View>
 
       {/* 底部卡片组白底渐变遮罩（卡片展开时柔和托底，收起时平滑消隐） */}
