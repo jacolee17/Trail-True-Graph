@@ -86,11 +86,11 @@ const formatCardMeta = (card: NearbyReportCardItem): string => {
   return distPart
 }
 
-const formatCardTrackDistance = (card: NearbyReportCardItem): string => {
+const formatCardRiskBadge = (card: NearbyReportCardItem): string => {
   if (card.distanceToTrackKm !== undefined && card.distanceToTrackKm !== null) {
-    return `距轨迹 ${formatDistanceShort(card.distanceToTrackKm)}`
+    return `${card.overallLevel} · 距 ${formatDistanceShort(card.distanceToTrackKm)}`
   }
-  return ''
+  return card.overallLevel
 }
 
 const LiveRiskMapPage: React.FC = () => {
@@ -543,7 +543,8 @@ const LiveRiskMapPage: React.FC = () => {
   )
 
   const handleOpenFullReport = useCallback(
-    async (card: NearbyReportCardItem) => {
+    async (card: NearbyReportCardItem, e?: { stopPropagation?: () => void }) => {
+      if (e?.stopPropagation) e.stopPropagation()
       if (openingReportId) return
 
       if (card.fullReport) {
@@ -579,12 +580,13 @@ const LiveRiskMapPage: React.FC = () => {
   const handleSelectCard = useCallback(
     (card: NearbyReportCardItem) => {
       if (card.reportId === selectedReportId) {
-        handleOpenFullReport(card)
+        const ov = card.mapOverlay || overlayCache[card.reportId] || null
+        frameOverlayOnMap(ov, true)
         return
       }
       setSelectedReportId(card.reportId)
     },
-    [selectedReportId, handleOpenFullReport]
+    [selectedReportId, overlayCache, frameOverlayOnMap]
   )
 
   const handleExpandDeck = useCallback(() => {
@@ -747,25 +749,27 @@ const LiveRiskMapPage: React.FC = () => {
         }`}
       />
 
-      {/* 收起态底部居中悬浮组合：[风险标签 当前在 x–y km] + [▲ · 数量]；整体居中，点击右侧按钮展开卡片组 */}
+      {/* 收起态底部悬浮栏：左侧临近提示，右侧右对齐「▲ · 数量」按钮（与上方 3 枚地图控件严格右对齐） */}
       <View
         className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
       >
         {liveProximity && (
-          <View className={styles.proximityBanner}>
-            <View className={styles.proximityMainRow}>
-              <View
-                className={`${styles.proximityTag} ${
-                  styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
-                }`}
-              >
-                <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
+          <View className={styles.collapsedDockLeft}>
+            <View className={styles.proximityBanner}>
+              <View className={styles.proximityMainRow}>
+                <View
+                  className={`${styles.proximityTag} ${
+                    styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
+                  }`}
+                >
+                  <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
+                </View>
+                <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
               </View>
-              <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
+              {liveProximity.subline && (
+                <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
+              )}
             </View>
-            {liveProximity.subline && (
-              <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
-            )}
           </View>
         )}
 
@@ -790,7 +794,6 @@ const LiveRiskMapPage: React.FC = () => {
               {cards.map((card) => {
                 const isActive = selectedCard?.reportId === card.reportId
                 const pillKey = resolvePillClassKey(card)
-                const distLabel = formatCardTrackDistance(card)
                 return (
                   <View
                     key={card.reportId}
@@ -806,9 +809,14 @@ const LiveRiskMapPage: React.FC = () => {
                           styles[pillKey] || styles.pill_unknown
                         }`}
                       >
-                        <Text className={styles.historyResultText}>{card.overallLevel}</Text>
+                        <Text className={styles.historyResultText}>{formatCardRiskBadge(card)}</Text>
                       </View>
-                      {distLabel && <Text className={styles.historyDistance}>{distLabel}</Text>}
+                      <View
+                        className={styles.reportJumpBtn}
+                        onClick={(ev) => handleOpenFullReport(card, ev)}
+                      >
+                        <Text className={styles.reportJumpBtnText}>报告</Text>
+                      </View>
                     </View>
                   </View>
                 )

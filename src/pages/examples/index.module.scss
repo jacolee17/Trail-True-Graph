@@ -186,7 +186,7 @@
   padding: 0 $space-lg;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   box-sizing: border-box;
   pointer-events: none;
   transform: translate3d(0, 0, 0);
@@ -200,16 +200,25 @@
   pointer-events: none;
 }
 
+.collapsedDockLeft {
+  flex: 1;
+  min-width: 0;
+  margin-right: $space-sm;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  pointer-events: none;
+}
+
 .proximityBanner {
   pointer-events: auto;
   display: inline-flex;
   flex-direction: column;
   justify-content: center;
+  max-width: 100%;
   min-width: 0;
-  flex-shrink: 1;
   min-height: $button-height-md;
   padding: $space-sm $space-md;
-  margin-right: $space-sm;
   border-radius: $radius-button;
   background: $color-bg-card;
   border: 1rpx solid $color-border;
@@ -374,7 +383,8 @@
 .historyResult {
   display: inline-flex;
   align-items: center;
-  max-width: 220rpx;
+  flex: 0 1 auto;
+  min-width: 0;
   height: $space-lg;
   padding: 0 $space-sm;
   border-radius: $radius-md;
@@ -388,12 +398,30 @@
   @include text-ellipsis;
 }
 
-.historyDistance {
-  color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1.4;
+.reportJumpBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  height: $space-lg;
   margin-left: $space-sm;
+  padding: 0 $space-sm;
+  border: 1rpx solid #d2dfd6;
+  border-radius: $radius-md;
+  background: #e6efe9;
+  box-sizing: border-box;
+  transition: background-color $transition-fast;
+
+  &:active {
+    background: #dce8e0;
+  }
+}
+
+.reportJumpBtnText {
+  color: $color-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
 }
 
 /* 对齐 origin/main 历史卡片风险徽章色板 */
