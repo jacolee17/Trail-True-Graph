@@ -53,7 +53,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 300rpx;
+  bottom: calc(300rpx + env(safe-area-inset-bottom));
   z-index: 18;
   display: flex;
   justify-content: center;
@@ -62,7 +62,7 @@
 }
 
 .scaleBarWrapCompact {
-  bottom: 174rpx;
+  bottom: calc(174rpx + env(safe-area-inset-bottom));
 }
 
 .scaleBarInner {
@@ -73,14 +73,16 @@
 
 .scaleBarLabel {
   font-size: 20rpx;
-  font-weight: $font-weight-medium;
+  font-weight: $font-weight-semibold;
   color: $color-text-secondary;
   line-height: 1.2;
   margin-bottom: 6rpx;
+  text-shadow: 0 0 6rpx rgba(255, 255, 255, 0.92);
 }
 
 .scaleBarLabelLight {
   color: $color-text-white;
+  text-shadow: 0 1rpx 6rpx rgba(0, 0, 0, 0.68);
 }
 
 .scaleBarTick {
@@ -89,20 +91,22 @@
   border-bottom: 3rpx solid $color-text-secondary;
   border-right: 3rpx solid $color-text-secondary;
   box-sizing: border-box;
+  filter: drop-shadow(0 0 3rpx rgba(255, 255, 255, 0.9));
 }
 
 .scaleBarTickLight {
   border-color: $color-text-white;
+  filter: drop-shadow(0 1rpx 3rpx rgba(0, 0, 0, 0.6));
 }
 
 /* ============================================
-   右侧悬浮地图工具（纯 Icon：地图类型切换、定位）
+   右侧悬浮地图工具（纯 Icon 圆形按钮：地图类型切换、定位）
    对齐 origin/main 按钮尺寸（$button-height-md）与浅绿激活规范
    ============================================ */
 .mapControls {
   position: absolute;
   right: $space-lg;
-  bottom: 274rpx;
+  bottom: calc(274rpx + env(safe-area-inset-bottom));
   z-index: 23;
   display: flex;
   flex-direction: column;
@@ -380,8 +384,8 @@
 }
 
 .riskDot {
-  width: 16rpx;
-  height: 16rpx;
+  width: $space-sm;
+  height: $space-sm;
   border-radius: $radius-round;
   margin-right: 12rpx;
   flex-shrink: 0;
@@ -433,8 +437,8 @@
 }
 
 .distPinIcon {
-  width: 24rpx;
-  height: 24rpx;
+  width: $type-sm;
+  height: $type-sm;
   margin-right: 8rpx;
   flex-shrink: 0;
   display: block;
@@ -512,7 +516,7 @@
 
 .emptyCard {
   margin: 0 $space-lg;
-  min-height: 196rpx;
+  min-height: 184rpx;
   padding: $space-lg;
   border: 1rpx dashed $color-border;
   border-radius: $radius-xl;

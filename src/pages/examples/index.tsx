@@ -439,7 +439,7 @@ const LiveRiskMapPage: React.FC = () => {
             color: isHazard ? '#ffffff' : '#1d2924',
             fontSize: 11,
             borderRadius: 8,
-            bgColor: isHazard ? '#a64b42' : '#ffffff',
+            bgColor: isHazard ? RISK_TONE_HEX.critical : '#ffffff',
             padding: 6,
             display: isHazard ? 'ALWAYS' : 'BYCLICK'
           }
@@ -805,7 +805,7 @@ const LiveRiskMapPage: React.FC = () => {
         }`}
       />
 
-      {/* 收起态底部悬浮栏：风险位置提示居中，右侧右对齐「▲·数量」按钮 */}
+      {/* 收起态底部悬浮栏：风险位置提示居中，右侧与定位按钮居中对齐的圆形「▲·数量」按钮 */}
       <View
         className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
       >
