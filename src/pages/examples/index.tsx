@@ -678,27 +678,6 @@ const LiveRiskMapPage: React.FC = () => {
         />
       )}
 
-      {/* 顶部仅在定位临近轨迹时展示 Phase 2 实时临近提示（已移除顶部风险图例） */}
-      {liveProximity && (
-        <View className={styles.topOverlay}>
-          <View className={styles.proximityBanner}>
-            <View className={styles.proximityMainRow}>
-              <View
-                className={`${styles.proximityTag} ${
-                  styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
-                }`}
-              >
-                <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
-              </View>
-              <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
-            </View>
-            {liveProximity.subline && (
-              <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
-            )}
-          </View>
-        </View>
-      )}
-
       {/* 居中悬浮比例尺，随底部卡片展开/收起平滑调整高度 */}
       <View className={`${styles.scaleBarWrap} ${!isDeckExpanded ? styles.scaleBarWrapCompact : ''}`}>
         <View className={styles.scaleBarInner}>
@@ -748,15 +727,32 @@ const LiveRiskMapPage: React.FC = () => {
         }`}
       />
 
-      {/* 收起态底部缩略胶囊按钮：点击后按钮消失、卡片组从底部平滑升起 */}
+      {/* 收起态底部居中悬浮组合：[风险标签 当前在 x–y km] + [▲ · 数量]；整体居中，点击右侧按钮展开卡片组 */}
       <View
-        className={`${styles.collapsedPillWrap} ${isDeckExpanded ? styles.collapsedPillHidden : ''}`}
+        className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
       >
-        <View className={styles.collapsedPill} onClick={handleExpandDeck}>
-          <Text className={styles.collapsedPillChevron}>▲</Text>
-          <Text className={styles.collapsedPillText}>
-            附近有 <Text className={styles.collapsedPillCount}>{cards.length}</Text> 个可用报告
-          </Text>
+        {liveProximity && (
+          <View className={styles.proximityBanner}>
+            <View className={styles.proximityMainRow}>
+              <View
+                className={`${styles.proximityTag} ${
+                  styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
+                }`}
+              >
+                <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
+              </View>
+              <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
+            </View>
+            {liveProximity.subline && (
+              <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
+            )}
+          </View>
+        )}
+
+        <View className={styles.collapsedCountBtn} onClick={handleExpandDeck}>
+          <Text className={styles.collapsedCountChevron}>▲</Text>
+          <Text className={styles.collapsedCountSep}>·</Text>
+          <Text className={styles.collapsedCountNum}>{cards.length}</Text>
         </View>
       </View>
 

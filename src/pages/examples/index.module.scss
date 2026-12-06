@@ -30,70 +30,6 @@
 }
 
 /* ============================================
-   顶部轻浮层：仅保留 Phase 2 实时临近提醒
-   严格对齐 origin/main 黄金分割间距/字号/色板体系（零 flex+gap）
-   ============================================ */
-.topOverlay {
-  position: absolute;
-  top: $space-md;
-  left: $space-lg;
-  right: $space-lg;
-  z-index: 20;
-  pointer-events: none;
-}
-
-.proximityBanner {
-  pointer-events: auto;
-  display: inline-flex;
-  flex-direction: column;
-  max-width: 100%;
-  padding: $space-sm $space-md;
-  border-radius: $radius-xl;
-  background: $color-bg-card;
-  border: 1rpx solid $color-border;
-  box-shadow: $shadow-card;
-  box-sizing: border-box;
-}
-
-.proximityMainRow {
-  display: flex;
-  align-items: center;
-}
-
-.proximityTag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: $space-lg;
-  padding: 0 $space-sm;
-  border-radius: $radius-md;
-  margin-right: $space-sm;
-  flex-shrink: 0;
-  box-sizing: border-box;
-}
-
-.proximityTagText {
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-  line-height: 1;
-}
-
-.proximityHeadline {
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
-  line-height: 1.4;
-}
-
-.proximitySubline {
-  display: block;
-  margin-top: $space-sm;
-  font-size: $type-sm;
-  color: $color-text-tertiary;
-  line-height: 1.4;
-}
-
-/* ============================================
    居中悬浮比例尺（随底部卡片展开/收起平滑调整高度）
    ============================================ */
 .scaleBarWrap {
@@ -195,8 +131,8 @@
 }
 
 /* ============================================
-   底部横向滑动报告卡片组、白色渐变遮罩与缩略展开按钮
-   严格复用 origin/main 上传页 historyCard 规范（408rpx / $space-md / $radius-xl / $type-sm）
+   底部横向滑动报告卡片组、白色渐变遮罩与收起态居中悬浮组合
+   严格复用 origin/main 黄金分割间距与上传页 historyCard 规范（零 flex+gap）
    ============================================ */
 .bottomGradientMask {
   position: absolute;
@@ -240,33 +176,96 @@
   pointer-events: none;
 }
 
-.collapsedPillWrap {
+.collapsedDock {
   position: absolute;
   left: 0;
   right: 0;
   bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 26;
+  padding: 0 $space-lg;
   display: flex;
+  align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   pointer-events: none;
   transform: translate3d(0, 0, 0);
   opacity: 1;
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
 }
 
-.collapsedPillHidden {
+.collapsedDockHidden {
   transform: translate3d(0, 100%, 0);
   opacity: 0;
   pointer-events: none;
 }
 
-.collapsedPill {
+.proximityBanner {
+  pointer-events: auto;
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  flex-shrink: 1;
+  min-height: $button-height-md;
+  padding: $space-sm $space-md;
+  margin-right: $space-sm;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 1rpx solid $color-border;
+  box-shadow: $shadow-float;
+  box-sizing: border-box;
+}
+
+.proximityMainRow {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.proximityTag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: $space-lg;
+  padding: 0 $space-sm;
+  border-radius: $radius-md;
+  margin-right: $space-sm;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.proximityTagText {
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
+}
+
+.proximityHeadline {
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.proximitySubline {
+  display: block;
+  margin-top: $space-sm;
+  font-size: $type-sm;
+  color: $color-text-tertiary;
+  line-height: 1.4;
+  @include text-ellipsis;
+}
+
+.collapsedCountBtn {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   height: $button-height-md;
-  padding: 0 $space-lg;
-  border-radius: $radius-round;
+  padding: 0 $space-md;
+  border-radius: $radius-button;
   background: $color-bg-card;
   border: 1rpx solid $color-border;
   box-shadow: $shadow-float;
@@ -278,28 +277,31 @@
   }
 }
 
-.collapsedPillHidden .collapsedPill {
+.collapsedDockHidden .proximityBanner,
+.collapsedDockHidden .collapsedCountBtn {
   pointer-events: none;
 }
 
-.collapsedPillChevron {
-  margin-right: $space-sm;
+.collapsedCountChevron {
   font-size: 20rpx;
   font-weight: $font-weight-semibold;
   color: $color-primary;
   line-height: 1;
-  flex-shrink: 0;
 }
 
-.collapsedPillText {
+.collapsedCountSep {
+  margin: 0 8rpx;
   font-size: $type-sm;
   font-weight: $font-weight-semibold;
-  color: $color-text-primary;
+  color: $color-text-tertiary;
   line-height: 1;
 }
 
-.collapsedPillCount {
+.collapsedCountNum {
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
   color: $color-primary;
+  line-height: 1;
 }
 
 .cardScroll {
