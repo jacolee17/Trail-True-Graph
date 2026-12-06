@@ -531,7 +531,7 @@
   display: block;
 }
 
-/* 风险等级标签色板（高风险/极高风险采用高辨识度红底白字） */
+/* 风险等级标签色板（全等级统一实心醒目风险底色 + 白色文字，对齐地图轨迹色系） */
 .pill_extreme {
   background: #d92626;
   color: $color-text-white;
@@ -542,20 +542,24 @@
   color: $color-text-white;
 }
 
-.pill_caution,
 .pill_uncertain {
-  background: rgba(181, 139, 60, 0.12);
-  color: #826227;
+  background: #f76321;
+  color: $color-text-white;
+}
+
+.pill_caution {
+  background: #e69b00;
+  color: $color-text-white;
 }
 
 .pill_safe {
-  background: rgba(77, 125, 102, 0.11);
-  color: $color-success;
+  background: #14b875;
+  color: $color-text-white;
 }
 
 .pill_unknown {
-  background: $color-bg-soft;
-  color: $color-text-secondary;
+  background: #7e90a6;
+  color: $color-text-white;
 }
 
 .emptyCard {
