@@ -910,7 +910,7 @@
     }
 
     .history-section {
-      margin-top: calc(var(--space-3) * 2);
+      margin-top: calc(var(--space-3) * 3);
     }
 
     .history-head {
@@ -1088,11 +1088,13 @@
       inset: 0;
       visibility: hidden;
       pointer-events: none;
+      transition: visibility 0s linear .26s;
     }
 
     .timeline-layer.open {
       visibility: visible;
       pointer-events: auto;
+      transition-delay: 0s;
     }
 
     .timeline-scrim {

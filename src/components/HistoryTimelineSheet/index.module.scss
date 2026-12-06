@@ -9,12 +9,30 @@
   }
 }
 
+@keyframes scrimFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes sheetSlideUp {
   from {
     transform: translateY(100%);
   }
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes sheetSlideDown {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
   }
 }
 
@@ -27,6 +45,10 @@
   z-index: 960;
 }
 
+.overlayClosing {
+  pointer-events: none;
+}
+
 .scrim {
   position: absolute;
   top: 0;
@@ -34,7 +56,11 @@
   bottom: 0;
   left: 0;
   background: rgba(23, 26, 24, 0.34);
-  animation: scrimFadeIn 0.2s ease-out both;
+  animation: scrimFadeIn 0.22s ease-out both;
+}
+
+.scrimClosing {
+  animation: scrimFadeOut 0.24s ease-in forwards;
 }
 
 .sheet {
@@ -52,6 +78,10 @@
   padding-bottom: $space-sm;
   box-sizing: border-box;
   animation: sheetSlideUp 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.sheetClosing {
+  animation: sheetSlideDown 0.24s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .grabBar {
