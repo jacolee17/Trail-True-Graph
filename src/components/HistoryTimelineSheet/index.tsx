@@ -81,7 +81,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                   <View className={styles.groupTitleWrap}>
                     <View
                       className={`${styles.groupDot} ${
-                        group.key === 'this_week'
+                        group.key === 'today' || group.key === 'this_week'
                           ? styles.groupDotCurrent
                           : styles.groupDotPast
                       }`}
