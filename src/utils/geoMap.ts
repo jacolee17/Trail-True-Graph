@@ -419,11 +419,14 @@ export interface WeappMapPolyline {
 
 /**
  * Convert a WGS-84 RouteMapOverlay into WeChat <Map> GCJ-02 risk-colored polylines.
- * Splits by risk zone (avoiding Android colorList truncation bugs) using clean direct risk strokes.
+ * Splits by risk zone (avoiding Android colorList truncation bugs) and renders soft dark
+ * drop-shadow underlays beneath the risk strokes so the track lifts cleanly off terrain/satellite maps.
  */
 export const buildWeappRiskPolylines = (overlay?: RouteMapOverlay | null): WeappMapPolyline[] => {
   if (!overlay?.zones?.length) return []
-  const polylines: WeappMapPolyline[] = []
+  const outerShadows: WeappMapPolyline[] = []
+  const innerShadows: WeappMapPolyline[] = []
+  const strokes: WeappMapPolyline[] = []
   for (const zone of overlay.zones) {
     if (!zone.points || zone.points.length < 2) continue
     const gcjPoints = zone.points.map(([lat, lon]) => {
@@ -433,15 +436,30 @@ export const buildWeappRiskPolylines = (overlay?: RouteMapOverlay | null): Weapp
         longitude: Number(gLon.toFixed(6))
       }
     })
-    polylines.push({
+    const isDotted = zone.tone === 'unknown'
+    outerShadows.push({
+      points: gcjPoints,
+      color: '#14221c1F',
+      width: 11,
+      dottedLine: isDotted,
+      level: 'abovelabels'
+    })
+    innerShadows.push({
+      points: gcjPoints,
+      color: '#14221c38',
+      width: 8,
+      dottedLine: isDotted,
+      level: 'abovelabels'
+    })
+    strokes.push({
       points: gcjPoints,
       color: RISK_TONE_HEX[zone.tone] || RISK_TONE_HEX.unknown,
       width: 5,
-      dottedLine: zone.tone === 'unknown',
+      dottedLine: isDotted,
       level: 'abovelabels'
     })
   }
-  return polylines
+  return [...outerShadows, ...innerShadows, ...strokes]
 }
 
 /**
