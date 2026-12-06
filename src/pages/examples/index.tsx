@@ -700,7 +700,12 @@ const LiveRiskMapPage: React.FC = () => {
     const markersSvg = activeOverlay.markers
       .map((m) => {
         const [x, y] = toXY(m.lat, m.lon)
-        const col = m.kind === 'start' ? '#28483d' : m.kind === 'end' ? '#1d2924' : '#a64b42'
+        const col =
+          m.kind === 'start'
+            ? '#28483d'
+            : m.kind === 'end'
+              ? '#1d2924'
+              : RISK_TONE_HEX.critical
         return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="${col}" stroke="#ffffff" stroke-width="4"/>`
       })
       .join('')

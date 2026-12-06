@@ -8,11 +8,11 @@ import type {
 } from '@/types/route'
 
 export const RISK_TONE_HEX: Record<RiskTone, string> = {
-  safe: '#4d7d66',
-  caution: '#b58b3c',
-  uncertain: '#bc6c4d',
-  critical: '#a64b42',
-  unknown: '#6d726e'
+  safe: '#14c47d',
+  caution: '#f7b500',
+  uncertain: '#ff6b2b',
+  critical: '#f03e3e',
+  unknown: '#8a9bb0'
 }
 
 export const RISK_TONE_SHORT_LABEL: Record<RiskTone, string> = {
