@@ -966,7 +966,7 @@ const LiveRiskMapPage: React.FC = () => {
         }`}
       />
 
-      {/* 收起态底部悬浮栏：风险位置提示居中，右侧与定位按钮居中对齐的圆形「▲·数量」按钮 */}
+      {/* 收起态底部悬浮栏：风险位置提示居中，右侧与定位按钮居中对齐的圆形「▲数量」按钮 */}
       <View
         className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
       >
@@ -1003,7 +1003,6 @@ const LiveRiskMapPage: React.FC = () => {
           onClick={handleExpandDeck}
         >
           <Text className={styles.collapsedCountChevron}>▲</Text>
-          <Text className={styles.collapsedCountSep}>·</Text>
           <Text className={styles.collapsedCountNum}>{cards.length}</Text>
         </View>
       </View>

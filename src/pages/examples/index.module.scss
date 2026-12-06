@@ -245,7 +245,7 @@
   padding: 0;
   border-radius: $radius-xl;
   background: $color-bg-card;
-  box-shadow: $shadow-float;
+  box-shadow: 0 8rpx 28rpx rgba(29, 41, 36, 0.18), 0 2rpx 8rpx rgba(29, 41, 36, 0.1);
   overflow: hidden;
   box-sizing: border-box;
   transform: scale(1);
@@ -253,23 +253,26 @@
 
   &:active {
     transform: scale(1.06);
-    box-shadow: 0 10rpx 28rpx rgba(29, 41, 36, 0.16);
+    box-shadow: 0 12rpx 34rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12);
     transition: transform 160ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 160ms ease;
   }
 }
 
 .proximityBannerPressed {
   transform: scale(1.06);
-  box-shadow: 0 10rpx 28rpx rgba(29, 41, 36, 0.16);
+  box-shadow: 0 12rpx 34rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12);
   transition: transform 160ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 160ms ease;
 }
 
 .proximityTag {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   align-self: stretch;
   padding: $space-sm 22rpx;
+  box-shadow: 4rpx 0 12rpx rgba(29, 41, 36, 0.18);
   flex-shrink: 0;
   box-sizing: border-box;
 }
@@ -355,17 +358,10 @@
 }
 
 .collapsedCountChevron {
+  margin-right: 4rpx;
   font-size: 20rpx;
   font-weight: $font-weight-semibold;
   color: $color-primary;
-  line-height: 1;
-}
-
-.collapsedCountSep {
-  margin: 0;
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
-  color: $color-text-tertiary;
   line-height: 1;
 }
 
