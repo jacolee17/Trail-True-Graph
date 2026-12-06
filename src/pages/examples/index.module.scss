@@ -144,6 +144,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  transition: bottom 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mapControlsCompact {
+  bottom: 148rpx;
 }
 
 .ctrlBtn {
@@ -200,7 +205,7 @@
 }
 
 /* ============================================
-   底部横向滑动报告卡片组
+   底部横向滑动报告卡片组与缩略展开按钮
    严格复用 main 上传页 historyCard 规范（408rpx / 26rpx / 20rpx / $type-sm）
    ============================================ */
 .bottomDeck {
@@ -209,6 +214,85 @@
   right: 0;
   bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 25;
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+.bottomDeckHidden {
+  transform: translate3d(0, 120%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.collapsedPillWrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(#{$space-lg} + env(safe-area-inset-bottom));
+  z-index: 26;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.collapsedPillHidden {
+  transform: translate3d(0, 100%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.collapsedPill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 76rpx;
+  padding: 0 $space-lg;
+  border-radius: $radius-round;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1rpx solid $color-border;
+  box-shadow: $shadow-card-hover;
+  box-sizing: border-box;
+  transition: opacity $transition-fast;
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.collapsedPillHidden .collapsedPill {
+  pointer-events: none;
+}
+
+.collapsedPillDot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: $color-primary;
+  margin-right: 14rpx;
+  flex-shrink: 0;
+}
+
+.collapsedPillText {
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  line-height: 1;
+}
+
+.collapsedPillCount {
+  color: $color-primary;
+}
+
+.collapsedPillChevron {
+  margin-left: 12rpx;
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+  line-height: 1;
 }
 
 .cardScroll {

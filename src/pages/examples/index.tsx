@@ -103,6 +103,7 @@ const LiveRiskMapPage: React.FC = () => {
   const [overlayCache, setOverlayCache] = useState<Record<string, RouteMapOverlay>>({})
   const [openingReportId, setOpeningReportId] = useState<string>('')
   const [scrollIntoCardId, setScrollIntoCardId] = useState<string>('')
+  const [isDeckExpanded, setIsDeckExpanded] = useState(true)
 
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
@@ -112,6 +113,12 @@ const LiveRiskMapPage: React.FC = () => {
     null
   )
   const hasAutoCenteredOnGpsRef = useRef(false)
+  const programmaticMoveUntilRef = useRef(0)
+  const lastMarkerTapAtRef = useRef(0)
+
+  const markProgrammaticMove = useCallback((durationMs = 900) => {
+    programmaticMoveUntilRef.current = Date.now() + durationMs
+  }, [])
 
   const merged = useMemo(
     () =>
@@ -136,22 +143,26 @@ const LiveRiskMapPage: React.FC = () => {
     return selectedCard.mapOverlay || overlayCache[selectedCard.reportId] || null
   }, [selectedCard, overlayCache])
 
-  const frameOverlayOnMap = useCallback((overlay: RouteMapOverlay | null) => {
-    if (!overlay || process.env.TARO_ENV === 'h5') return
-    const points = getOverlayGcj02FramePoints(overlay)
-    if (points.length < 2) return
-    try {
-      const ctx = Taro.createMapContext(MAP_ID)
-      ctx.includePoints({
-        points,
-        padding: [96, 44, 240, 44]
-      })
-    } catch {
-      const [cLat, cLon] = wgs84ToGcj02(overlay.center[0], overlay.center[1])
-      setMapCenter({ latitude: cLat, longitude: cLon })
-      setMapScale(13)
-    }
-  }, [])
+  const frameOverlayOnMap = useCallback(
+    (overlay: RouteMapOverlay | null, deckOpen = true) => {
+      if (!overlay || process.env.TARO_ENV === 'h5') return
+      const points = getOverlayGcj02FramePoints(overlay)
+      if (points.length < 2) return
+      markProgrammaticMove(900)
+      try {
+        const ctx = Taro.createMapContext(MAP_ID)
+        ctx.includePoints({
+          points,
+          padding: [96, 44, deckOpen ? 240 : 120, 44]
+        })
+      } catch {
+        const [cLat, cLon] = wgs84ToGcj02(overlay.center[0], overlay.center[1])
+        setMapCenter({ latitude: cLat, longitude: cLon })
+        setMapScale(13)
+      }
+    },
+    [markProgrammaticMove]
+  )
 
   useEffect(() => {
     if (!cards.length) {
@@ -167,7 +178,7 @@ const LiveRiskMapPage: React.FC = () => {
     if (!selectedCard) return
     const existing = selectedCard.mapOverlay || overlayCache[selectedCard.reportId]
     if (existing) {
-      frameOverlayOnMap(existing)
+      frameOverlayOnMap(existing, isDeckExpanded)
       return
     }
     if (!isOpenGeoBackendAvailable()) return
@@ -177,7 +188,7 @@ const LiveRiskMapPage: React.FC = () => {
       .then((ov) => {
         if (cancelled) return
         setOverlayCache((prev) => ({ ...prev, [selectedCard.reportId]: ov }))
-        frameOverlayOnMap(ov)
+        frameOverlayOnMap(ov, isDeckExpanded)
       })
       .catch((err) => {
         console.warn('[LiveMap] failed to load map overlay', {
@@ -189,6 +200,7 @@ const LiveRiskMapPage: React.FC = () => {
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCard, overlayCache, frameOverlayOnMap])
 
   const loadReports = useCallback(async (latWgs?: number | null, lonWgs?: number | null) => {
@@ -321,6 +333,7 @@ const LiveRiskMapPage: React.FC = () => {
         setLocationState('locked')
         if (moveCamera || !hasAutoCenteredOnGpsRef.current) {
           hasAutoCenteredOnGpsRef.current = true
+          markProgrammaticMove(900)
           setMapCenter({ latitude: res.latitude, longitude: res.longitude })
           setMapScale(12)
         }
@@ -332,7 +345,7 @@ const LiveRiskMapPage: React.FC = () => {
         await loadReports()
       }
     },
-    [loadReports, startForegroundTracking]
+    [loadReports, markProgrammaticMove, startForegroundTracking]
   )
 
   useEffect(() => {
@@ -437,12 +450,58 @@ const LiveRiskMapPage: React.FC = () => {
   }, [userLoc, activeOverlay])
 
   const handleMarkerTap = useCallback((e: { detail: { markerId: number } }) => {
+    lastMarkerTapAtRef.current = Date.now()
     const rid = markerToReportRef.current[e.detail.markerId]
     if (rid) {
       setSelectedReportId(rid)
+      setIsDeckExpanded(true)
       setScrollIntoCardId(`card-${rid}`)
     }
   }, [])
+
+  const handleMapTap = useCallback(() => {
+    if (Date.now() - lastMarkerTapAtRef.current < 300) return
+    setIsDeckExpanded(false)
+  }, [])
+
+  const handleRegionChange = useCallback(
+    (e: {
+      type?: string
+      causedBy?: string
+      detail?: { type?: string; causedBy?: string }
+    }) => {
+      const phase = e.detail?.type || e.type
+      const causedBy = e.detail?.causedBy || e.causedBy
+      if (causedBy === 'update') return
+      if (Date.now() < programmaticMoveUntilRef.current) return
+      const isUserMove =
+        (phase === 'begin' && causedBy === 'gesture') ||
+        (phase === 'end' && (causedBy === 'drag' || causedBy === 'scale'))
+      if (isUserMove) {
+        setIsDeckExpanded(false)
+      }
+    },
+    []
+  )
+
+  const handleSelectCard = useCallback(
+    (card: NearbyReportCardItem) => {
+      if (card.reportId === selectedReportId) {
+        const ov = card.mapOverlay || overlayCache[card.reportId] || null
+        frameOverlayOnMap(ov, true)
+        return
+      }
+      setSelectedReportId(card.reportId)
+    },
+    [selectedReportId, overlayCache, frameOverlayOnMap]
+  )
+
+  const handleExpandDeck = useCallback(() => {
+    setIsDeckExpanded(true)
+    if (selectedCard) {
+      setScrollIntoCardId(`card-${selectedCard.reportId}`)
+    }
+  }, [selectedCard])
 
   const handleLocateButton = useCallback(async () => {
     if (locationState === 'denied' && process.env.TARO_ENV !== 'h5') {
@@ -457,6 +516,7 @@ const LiveRiskMapPage: React.FC = () => {
       }
     }
     if (userLoc && process.env.TARO_ENV !== 'h5') {
+      markProgrammaticMove(900)
       try {
         Taro.createMapContext(MAP_ID).moveToLocation({
           latitude: userLoc.gcjLat,
@@ -469,7 +529,7 @@ const LiveRiskMapPage: React.FC = () => {
       return
     }
     await locateAndRefresh(true)
-  }, [locationState, userLoc, locateAndRefresh, loadReports])
+  }, [locationState, userLoc, locateAndRefresh, loadReports, markProgrammaticMove])
 
   const handleOpenFullReport = useCallback(
     async (card: NearbyReportCardItem, e: { stopPropagation?: () => void }) => {
@@ -507,7 +567,7 @@ const LiveRiskMapPage: React.FC = () => {
   const renderH5FallbackMap = () => {
     if (!activeOverlay?.zones?.length) {
       return (
-        <View className={styles.h5MapFallback}>
+        <View className={styles.h5MapFallback} onClick={handleMapTap}>
           <Text className={styles.emptyText}>选择下方路线卡片查看通险颜色叠加</Text>
         </View>
       )
@@ -548,7 +608,7 @@ const LiveRiskMapPage: React.FC = () => {
     )}`
 
     return (
-      <View className={styles.h5MapFallback}>
+      <View className={styles.h5MapFallback} onClick={handleMapTap}>
         <Image className={styles.h5MapSvg} mode='aspectFit' src={svgUri} />
       </View>
     )
@@ -574,7 +634,9 @@ const LiveRiskMapPage: React.FC = () => {
           enableRotate
           polyline={polylines}
           markers={markers}
+          onTap={handleMapTap}
           onMarkerTap={handleMarkerTap}
+          onRegionChange={handleRegionChange}
         />
       )}
 
@@ -604,8 +666,8 @@ const LiveRiskMapPage: React.FC = () => {
         )}
       </View>
 
-      {/* 右侧悬浮地图工具（标准/卫星、定位、全线） */}
-      <View className={styles.mapControls}>
+      {/* 右侧悬浮地图工具（标准/卫星、定位、全线），随卡片收起/展开平滑调整高度 */}
+      <View className={`${styles.mapControls} ${!isDeckExpanded ? styles.mapControlsCompact : ''}`}>
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
           onClick={() => setIsSatellite((prev) => !prev)}
@@ -624,15 +686,31 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
 
         {activeOverlay && (
-          <View className={styles.ctrlBtn} onClick={() => frameOverlayOnMap(activeOverlay)}>
+          <View
+            className={styles.ctrlBtn}
+            onClick={() => frameOverlayOnMap(activeOverlay, isDeckExpanded)}
+          >
             <Text className={styles.ctrlIcon}>⤢</Text>
             <Text className={styles.ctrlLabel}>全线</Text>
           </View>
         )}
       </View>
 
-      {/* 底部横向滑动报告卡片组：严格复用 main 上传页 historyCard 视觉结构 */}
-      <View className={styles.bottomDeck}>
+      {/* 收起态底部缩略胶囊按钮：点击后按钮消失、卡片组从底部平滑升起 */}
+      <View
+        className={`${styles.collapsedPillWrap} ${isDeckExpanded ? styles.collapsedPillHidden : ''}`}
+      >
+        <View className={styles.collapsedPill} onClick={handleExpandDeck}>
+          <View className={styles.collapsedPillDot} />
+          <Text className={styles.collapsedPillText}>
+            附近有 <Text className={styles.collapsedPillCount}>{cards.length}</Text> 个可用报告
+          </Text>
+          <Text className={styles.collapsedPillChevron}>▲</Text>
+        </View>
+      </View>
+
+      {/* 底部横向滑动报告卡片组：严格复用 main 上传页 historyCard 视觉结构；移动或点击地图时向下滑出隐藏 */}
+      <View className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}>
         {cards.length > 0 ? (
           <ScrollView
             scrollX
@@ -650,7 +728,7 @@ const LiveRiskMapPage: React.FC = () => {
                     key={card.reportId}
                     id={`card-${card.reportId}`}
                     className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
-                    onClick={() => setSelectedReportId(card.reportId)}
+                    onClick={() => handleSelectCard(card)}
                   >
                     <Text className={styles.historyDate}>{formatCardTopLine(card)}</Text>
                     <Text className={styles.historyName}>{card.routeName}</Text>
