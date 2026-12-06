@@ -632,16 +632,58 @@ const LiveRiskMapPage: React.FC = () => {
       )
     }
     const [minLon, minLat, maxLon, maxLat] = activeOverlay.bbox
-    const padLon = Math.max(0.004, (maxLon - minLon) * 0.18)
-    const padLat = Math.max(0.004, (maxLat - minLat) * 0.25)
-    const w = Math.max(0.001, maxLon - minLon + padLon * 2)
-    const h = Math.max(0.001, maxLat - minLat + padLat * 2)
+    const lonToMercX = (lon: number) => (lon + 180) / 360
+    const latToMercY = (lat: number) => {
+      const rad = (Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180
+      return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2
+    }
+    const mxMin = lonToMercX(minLon)
+    const mxMax = lonToMercX(maxLon)
+    const myMin = latToMercY(maxLat)
+    const myMax = latToMercY(minLat)
+    const dMx = Math.max(0.00003, mxMax - mxMin)
+    const dMy = Math.max(0.00003, myMax - myMin)
+
+    let zoom = 13
+    for (let z = 15; z >= 10; z -= 1) {
+      const n = 2 ** z
+      if (dMx * n <= 2.2 && dMy * n <= 2.6) {
+        zoom = z
+        break
+      }
+    }
+    const n = 2 ** zoom
+    const cols = 3
+    const rows = 4
+    const centerTileX = (mxMin + mxMax) * 0.5 * n
+    const centerTileY = (myMin + myMax) * 0.5 * n + 0.15
+    const x0 = Math.floor(centerTileX - cols / 2)
+    const y0 = Math.floor(centerTileY - rows / 2)
+    const viewW = cols * 256
+    const viewH = rows * 256
+
     const toXY = (lat: number, lon: number) => [
-      ((lon - (minLon - padLon)) / w) * 360,
-      ((maxLat + padLat - lat) / h) * 520
+      (lonToMercX(lon) * n - x0) * 256,
+      (latToMercY(lat) * n - y0) * 256
     ]
 
-    const bgHex = isSatellite ? '#183129' : '#f3f5f1'
+    const tiles: Array<{ key: string; url: string; leftPct: string; topPct: string }> = []
+    for (let ry = 0; ry < rows; ry += 1) {
+      for (let rx = 0; rx < cols; rx += 1) {
+        const tx = x0 + rx
+        const ty = y0 + ry
+        const url = isSatellite
+          ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${ty}/${tx}`
+          : `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`
+        tiles.push({
+          key: `${zoom}-${tx}-${ty}`,
+          url,
+          leftPct: `${(rx / cols) * 100}%`,
+          topPct: `${(ry / rows) * 100}%`
+        })
+      }
+    }
+
     const linesSvg = activeOverlay.zones
       .map((z) => {
         const ptsStr = z.points
@@ -651,24 +693,40 @@ const LiveRiskMapPage: React.FC = () => {
           })
           .join(' ')
         const stroke = RISK_TONE_HEX[z.tone] || RISK_TONE_HEX.unknown
-        const dash = z.tone === 'unknown' ? ' stroke-dasharray="6 5"' : ''
-        return `<polyline points="${ptsStr}" fill="none" stroke="${stroke}" stroke-width="5"${dash} stroke-linecap="round" stroke-linejoin="round"/>`
+        const dash = z.tone === 'unknown' ? ' stroke-dasharray="10 8"' : ''
+        return `<polyline points="${ptsStr}" fill="none" stroke="${stroke}" stroke-width="10"${dash} stroke-linecap="round" stroke-linejoin="round"/>`
       })
       .join('')
     const markersSvg = activeOverlay.markers
       .map((m) => {
         const [x, y] = toXY(m.lat, m.lon)
         const col = m.kind === 'start' ? '#28483d' : m.kind === 'end' ? '#1d2924' : '#a64b42'
-        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="${col}" stroke="#ffffff" stroke-width="2"/>`
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="${col}" stroke="#ffffff" stroke-width="4"/>`
       })
       .join('')
     const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640"><rect x="0" y="0" width="360" height="640" fill="${bgHex}"/>${linesSvg}${markersSvg}</svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}">${linesSvg}${markersSvg}</svg>`
     )}`
 
     return (
       <View className={styles.h5MapFallback} onClick={handleMapTap}>
-        <Image className={styles.h5MapSvg} mode='aspectFit' src={svgUri} />
+        <View className={styles.h5MapStage}>
+          {tiles.map((tile) => (
+            <Image
+              key={tile.key}
+              className={styles.h5TileImg}
+              src={tile.url}
+              mode='scaleToFill'
+              style={{
+                left: tile.leftPct,
+                top: tile.topPct,
+                width: `${100 / cols}%`,
+                height: `${100 / rows}%`
+              }}
+            />
+          ))}
+          <Image className={styles.h5MapSvg} mode='scaleToFill' src={svgUri} />
+        </View>
       </View>
     )
   }
