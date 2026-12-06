@@ -9,8 +9,24 @@ export const OFFLINE_PUBLIC_MAP_CARDS: NearbyReportCardItem[] = RAW_OFFLINE_PUBL
   (card) => {
     if (!card.fullReport) return card
     const zones = card.fullReport.viewAZones || []
+    const levelByZoneId: Record<string, string> = {}
+    for (const seg of zones) {
+      if (seg.id && seg.road?.level) {
+        levelByZoneId[seg.id] = seg.road.level
+      }
+    }
+    const hydratedOverlay = card.mapOverlay
+      ? {
+          ...card.mapOverlay,
+          zones: card.mapOverlay.zones.map((z) => ({
+            ...z,
+            riskLevel: levelByZoneId[z.zoneId] || z.riskLevel
+          }))
+        }
+      : card.mapOverlay
     return {
       ...card,
+      mapOverlay: hydratedOverlay,
       fullReport: {
         ...card.fullReport,
         fixedDistanceSegments: zones,

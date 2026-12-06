@@ -152,7 +152,7 @@ const buildOfflineFallbackReport = (
   const totalKm = Math.max(0.5, card.distanceKm || 1)
   const ascentM = card.ascentM ?? 0
   const descentM = card.descentM ?? ascentM
-  const overallLabel = card.overallLevel || RISK_TONE_SHORT_LABEL[card.overallTone] || '待核验'
+  const overallLabel = card.overallLevel || RISK_TONE_SHORT_LABEL[card.overallTone] || '状态待核验'
 
   const segments: RouteSegment[] =
     zones.length > 0
@@ -161,12 +161,12 @@ const buildOfflineFallbackReport = (
           const ratio = spanKm / totalKm
           const segAscent = Math.round(ascentM * ratio)
           const segDescent = Math.round(descentM * ratio)
-          const toneLabel = RISK_TONE_SHORT_LABEL[zone.tone] || '待核验'
+          const toneLabel = zone.riskLevel || RISK_TONE_SHORT_LABEL[zone.tone] || '状态待核验'
           const segScore = zone.hazardScore ?? card.overallScore ?? undefined
           const axis = {
             status: 'available' as const,
             score: segScore,
-            level: zone.badge || toneLabel,
+            level: toneLabel,
             tone: zone.tone,
             reasons: [
               zone.anchorTitle
@@ -888,12 +888,29 @@ const LiveRiskMapPage: React.FC = () => {
     return result
   }, [cards, selectedCard, activeOverlay, locationState, userLoc, manualLabel])
 
-  // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked & near/on route)
+  const activeZoneLevelById = useMemo(() => {
+    const zones = selectedCard?.fullReport?.viewAZones
+    if (!zones?.length) return undefined
+    const map: Record<string, string> = {}
+    for (const seg of zones) {
+      if (seg.id && seg.road?.level) {
+        map[seg.id] = seg.road.level
+      }
+    }
+    return map
+  }, [selectedCard])
+
+  // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked/manual & near/on route)
   const liveProximity = useMemo(() => {
     if (!userLoc || !activeOverlay) return null
-    const info = evaluateLiveProximity(userLoc.wgsLat, userLoc.wgsLon, activeOverlay)
+    const info = evaluateLiveProximity(
+      userLoc.wgsLat,
+      userLoc.wgsLon,
+      activeOverlay,
+      activeZoneLevelById
+    )
     return info.status === 'far' ? null : info
-  }, [userLoc, activeOverlay])
+  }, [userLoc, activeOverlay, activeZoneLevelById])
 
   const scrollToCardById = useCallback(
     (reportId: string) => {
@@ -1245,8 +1262,8 @@ const LiveRiskMapPage: React.FC = () => {
         />
       )}
 
-      {/* 居中悬浮比例尺，随底部卡片展开/收起平滑调整高度 */}
-      <View className={`${styles.scaleBarWrap} ${!isDeckExpanded ? styles.scaleBarWrapCompact : ''}`}>
+      {/* 居中悬浮比例尺，固定位置不随底部卡片展开/收起移动 */}
+      <View className={styles.scaleBarWrap}>
         <View className={styles.scaleBarInner}>
           <Text
             className={`${styles.scaleBarLabel} ${isSatellite ? styles.scaleBarLabelLight : ''}`}
@@ -1301,57 +1318,59 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 底部卡片组白底渐变遮罩（卡片展开时柔和托底，收起时平滑消隐） */}
+      {/* 底部卡片组白底渐变遮罩（仅在有报告且卡片展开时柔和托底） */}
       <View
         className={`${styles.bottomGradientMask} ${
-          !isDeckExpanded ? styles.bottomGradientMaskHidden : ''
+          !isDeckExpanded || cards.length === 0 ? styles.bottomGradientMaskHidden : ''
         }`}
       />
 
-      {/* 收起态底部悬浮栏：风险位置提示居中，右侧与定位按钮居中对齐的圆形「▲数量」按钮 */}
-      <View
-        className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
-      >
-        {liveProximity && (
+      {/* 收起态底部悬浮栏：风险位置提示居中，右侧与定位按钮居中对齐的圆形「▲数量」按钮（无报告时不显示） */}
+      {cards.length > 0 && (
+        <View
+          className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
+        >
+          {liveProximity && (
+            <View
+              className={styles.proximityBanner}
+              hoverClass={styles.proximityBannerPressed}
+              hoverStartTime={0}
+              hoverStayTime={40}
+            >
+              <View
+                className={`${styles.proximityTag} ${
+                  liveProximity.riskLabel.startsWith('极高风险')
+                    ? styles.pill_extreme
+                    : styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
+                }`}
+              >
+                <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
+              </View>
+              <View className={styles.proximityCopy}>
+                <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
+                {liveProximity.subline && (
+                  <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
+                )}
+              </View>
+            </View>
+          )}
+
           <View
-            className={styles.proximityBanner}
-            hoverClass={styles.proximityBannerPressed}
+            className={styles.collapsedCountBtn}
+            hoverClass={styles.collapsedCountBtnPressed}
             hoverStartTime={0}
             hoverStayTime={40}
+            onClick={handleExpandDeck}
           >
-            <View
-              className={`${styles.proximityTag} ${
-                liveProximity.riskLabel === '极高风险'
-                  ? styles.pill_extreme
-                  : styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
-              }`}
-            >
-              <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
-            </View>
-            <View className={styles.proximityCopy}>
-              <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
-              {liveProximity.subline && (
-                <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
-              )}
-            </View>
+            <Text className={styles.collapsedCountChevron}>▲</Text>
+            <Text className={styles.collapsedCountNum}>{cards.length}</Text>
           </View>
-        )}
-
-        <View
-          className={styles.collapsedCountBtn}
-          hoverClass={styles.collapsedCountBtnPressed}
-          hoverStartTime={0}
-          hoverStayTime={40}
-          onClick={handleExpandDeck}
-        >
-          <Text className={styles.collapsedCountChevron}>▲</Text>
-          <Text className={styles.collapsedCountNum}>{cards.length}</Text>
         </View>
-      </View>
+      )}
 
-      {/* 底部横向滑动报告卡片组：严格复用 main 上传页 historyCard 视觉结构；移动或点击地图时向下滑出隐藏 */}
-      <View className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}>
-        {cards.length > 0 ? (
+      {/* 底部横向滑动报告卡片组：50km 内无报告时不展示提示面板；移动或点击地图时向下滑出隐藏 */}
+      {cards.length > 0 && (
+        <View className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}>
           <ScrollView
             scrollX
             scrollWithAnimation={animateCardScroll}
@@ -1404,16 +1423,8 @@ const LiveRiskMapPage: React.FC = () => {
               })}
             </View>
           </ScrollView>
-        ) : (
-          <View className={styles.emptyCard} onClick={openManualLocationSheet}>
-            <Text className={styles.emptyText}>
-              {userLoc
-                ? `当前位置 ${DEFAULT_RADIUS_KM} km 内暂无报告 · 点此切换位置`
-                : '附近暂无可用路线报告 · 点此手动指定位置'}
-            </Text>
-          </View>
-        )}
-      </View>
+        </View>
+      )}
 
       {/* 手动指定位置底部弹窗（零额外权限，兼容游客模式 / 模拟器 / 真机 / H5） */}
       {manualSheetMounted && (

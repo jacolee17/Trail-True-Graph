@@ -25,6 +25,23 @@ def _badge_to_tone(badge: str) -> str:
     return "unknown"
 
 
+def _zone_risk_label(z: Dict[str, Any], badge: str, coupled: bool) -> str:
+    if coupled or badge == "🔴🔴":
+        return "极高风险"
+    if badge == "🔴":
+        return "高风险"
+    if badge == "🟠":
+        return "谨慎通行"
+    if badge == "🟡":
+        max_fwd_grade = float(z.get("max_fwd_grade") or z.get("forward_50m_max_pct") or 0.0)
+        if max_fwd_grade >= 35.0 or bool(z.get("cliff_events")) or bool(z.get("osm_cliffs")):
+            return "局部较陡"
+        return "基本可通"
+    if badge == "🟢":
+        return "安全可通"
+    return "状态待核验"
+
+
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     rlat1 = math.radians(lat1)
     rlat2 = math.radians(lat2)
@@ -208,6 +225,7 @@ def build_map_overlay(
         anchor_title = str(z.get("anchor_title") or "")
         hazard_score = z.get("hazard_max")
         coupled = bool(z.get("coupled_danger", False))
+        risk_level = _zone_risk_label(z, badge, coupled)
 
         overlay_zones.append(
             {
@@ -218,6 +236,7 @@ def build_map_overlay(
                 "endKm": round(e_km, 2),
                 "tone": tone,
                 "badge": badge,
+                "riskLevel": risk_level,
                 "hazardScore": round(float(hazard_score), 2) if hazard_score is not None else None,
                 "coupledDanger": coupled,
                 "points": simplified,

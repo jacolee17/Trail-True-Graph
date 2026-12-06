@@ -51,7 +51,7 @@
 }
 
 /* ============================================
-   居中悬浮比例尺（随底部卡片展开/收起平滑调整高度）
+   居中悬浮比例尺（固定位置，不随底部卡片展开/收起移动）
    ============================================ */
 .scaleBarWrap {
   position: absolute;
@@ -62,11 +62,6 @@
   display: flex;
   justify-content: center;
   pointer-events: none;
-  transition: bottom 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.scaleBarWrapCompact {
-  bottom: calc(174rpx + env(safe-area-inset-bottom));
 }
 
 .scaleBarInner {
@@ -552,24 +547,6 @@
 .pill_unknown {
   background: #7e90a6;
   color: $color-text-white;
-}
-
-.emptyCard {
-  margin: 0 $space-lg;
-  min-height: 184rpx;
-  padding: $space-lg;
-  border: 1rpx dashed $color-border;
-  border-radius: $radius-xl;
-  background: $color-bg-card;
-  box-shadow: $shadow-card;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-
-  &:active {
-    opacity: 0.86;
-  }
 }
 
 .emptyText {

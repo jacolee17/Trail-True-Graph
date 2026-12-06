@@ -17,12 +17,27 @@ export const RISK_TONE_HEX: Record<RiskTone, string> = {
 }
 
 export const RISK_TONE_SHORT_LABEL: Record<RiskTone, string> = {
-  safe: '低风险',
-  caution: '中低风险',
-  uncertain: '中高风险',
+  safe: '安全可通',
+  caution: '基本可通',
+  uncertain: '谨慎通行',
   critical: '高风险',
   extreme: '极高风险',
-  unknown: '待核验'
+  unknown: '状态待核验'
+}
+
+export const resolveZoneRiskLabel = (
+  zone: Pick<MapOverlayZone, 'tone' | 'badge' | 'coupledDanger' | 'riskLevel'>,
+  overrideLevel?: string
+): string => {
+  const raw = (overrideLevel || zone.riskLevel || '').trim()
+  if (raw) {
+    if (raw.startsWith('极高风险')) return '极高风险'
+    return raw
+  }
+  if (zone.coupledDanger || zone.badge === '🔴🔴' || zone.tone === 'extreme') {
+    return '极高风险'
+  }
+  return RISK_TONE_SHORT_LABEL[zone.tone] || RISK_TONE_SHORT_LABEL.unknown
 }
 
 const PI = Math.PI
@@ -365,6 +380,7 @@ export const buildLocalMapOverlay = (
       endKm: Number(seg.endKm.toFixed(2)),
       tone,
       badge: seg.hazardBadge,
+      riskLevel: seg.road.level || undefined,
       hazardScore: seg.hazardScore ?? seg.terrain.score ?? null,
       coupledDanger: Boolean(seg.coupledDanger),
       points: simplified
@@ -521,7 +537,8 @@ export interface LiveProximityStatus {
 export const evaluateLiveProximity = (
   userLatWgs84: number,
   userLonWgs84: number,
-  overlay: RouteMapOverlay
+  overlay: RouteMapOverlay,
+  zoneLevelById?: Record<string, string>
 ): LiveProximityStatus => {
   const distStartKm = haversineKm(userLatWgs84, userLonWgs84, overlay.startPoint[0], overlay.startPoint[1])
   const cosLat = Math.cos((userLatWgs84 * PI) / 180)
@@ -584,7 +601,14 @@ export const evaluateLiveProximity = (
   }
 
   // Look ahead up to 5 km for a critical / uncertain risk zone
-  let upcomingDanger: (LiveProximityStatus['upcomingDanger'] & { coupledDanger?: boolean }) | undefined
+  let upcomingDanger:
+    | (LiveProximityStatus['upcomingDanger'] & {
+        zoneId?: string
+        badge?: string
+        riskLevel?: string
+        coupledDanger?: boolean
+      })
+    | undefined
   if (bestDistM <= 800) {
     for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
       const nextZ = overlay.zones[j]
@@ -597,9 +621,12 @@ export const evaluateLiveProximity = (
         nextZ.coupledDanger
       ) {
         upcomingDanger = {
+          zoneId: nextZ.zoneId,
           distanceAheadKm: Number(aheadKm.toFixed(2)),
           label: nextZ.label,
           tone: nextZ.tone,
+          badge: nextZ.badge,
+          riskLevel: nextZ.riskLevel,
           anchorTitle: nextZ.anchorTitle,
           coupledDanger: Boolean(nextZ.coupledDanger)
         }
@@ -609,11 +636,12 @@ export const evaluateLiveProximity = (
   }
 
   const roundedM = Math.round(bestDistM)
-  const toneLabel = curZone.coupledDanger ? '极高风险' : RISK_TONE_SHORT_LABEL[curZone.tone]
+  const toneLabel = resolveZoneRiskLabel(curZone, zoneLevelById?.[curZone.zoneId])
   const upcomingLabel = upcomingDanger
-    ? upcomingDanger.coupledDanger
-      ? '极高风险'
-      : RISK_TONE_SHORT_LABEL[upcomingDanger.tone]
+    ? resolveZoneRiskLabel(
+        upcomingDanger,
+        upcomingDanger.zoneId ? zoneLevelById?.[upcomingDanger.zoneId] : undefined
+      )
     : ''
 
   if (bestDistM <= 80) {

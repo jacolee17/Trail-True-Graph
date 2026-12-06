@@ -144,6 +144,7 @@ export interface MapOverlayZone {
   endKm: number
   tone: RiskTone
   badge?: string
+  riskLevel?: string
   hazardScore?: number | null
   coupledDanger?: boolean
   points: Array<[number, number]>
