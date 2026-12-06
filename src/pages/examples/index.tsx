@@ -714,8 +714,8 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 右侧悬浮地图工具（纯 Icon：地图类型切换、定位、全线），随卡片收起/展开平滑调整高度 */}
-      <View className={`${styles.mapControls} ${!isDeckExpanded ? styles.mapControlsCompact : ''}`}>
+      {/* 右侧悬浮地图工具（纯 Icon：地图类型切换、定位、全线），固定位置不随卡片收起/展开移动 */}
+      <View className={styles.mapControls}>
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
           onClick={() => setIsSatellite((prev) => !prev)}
