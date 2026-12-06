@@ -3,7 +3,6 @@ import { Image, Map as WeappMap, ScrollView, Text, View } from '@tarojs/componen
 import type { MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
 import cardPinIcon from '@/assets/map/card-pin.png'
-import cardReportActiveIcon from '@/assets/map/card-report-active.png'
 import cardReportIcon from '@/assets/map/card-report.png'
 import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
 import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
@@ -1037,9 +1036,7 @@ const LiveRiskMapPage: React.FC = () => {
                         </View>
                       </View>
                       <View
-                        className={`${styles.reportJumpBtn} ${
-                          isActive ? styles.reportJumpBtnActive : ''
-                        }`}
+                        className={styles.reportJumpBtn}
                         hoverClass={styles.reportJumpBtnPressed}
                         hoverStartTime={0}
                         hoverStayTime={40}
@@ -1048,7 +1045,7 @@ const LiveRiskMapPage: React.FC = () => {
                       >
                         <Image
                           className={styles.reportJumpIcon}
-                          src={isActive ? cardReportActiveIcon : cardReportIcon}
+                          src={cardReportIcon}
                           mode='aspectFit'
                         />
                       </View>

@@ -493,7 +493,7 @@
   width: $button-height-md;
   height: $button-height-md;
   border: 1rpx solid #d2dfd6;
-  border-radius: $radius-lg;
+  border-radius: $radius-round;
   background: #e6efe9;
   box-sizing: border-box;
   transform: scale(1);
@@ -504,15 +504,6 @@
     transform: scale(1.1);
     box-shadow: 0 6rpx 20rpx rgba(40, 72, 61, 0.22);
     transition: transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 150ms ease;
-  }
-}
-
-.reportJumpBtnActive {
-  border-color: $color-primary;
-  background: $color-primary;
-
-  &:active {
-    background: $color-primary-dark;
   }
 }
 
