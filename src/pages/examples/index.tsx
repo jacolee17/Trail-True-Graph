@@ -1036,7 +1036,9 @@ const LiveRiskMapPage: React.FC = () => {
                         </View>
                       </View>
                       <View
-                        className={styles.reportJumpBtn}
+                        className={`${styles.reportJumpBtn} ${
+                          isActive ? styles.reportJumpBtnActive : ''
+                        }`}
                         hoverClass={styles.reportJumpBtnPressed}
                         hoverStartTime={0}
                         hoverStayTime={40}
