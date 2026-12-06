@@ -30,7 +30,7 @@
 }
 
 /* ============================================
-   顶部轻浮层：仅保留克制的通险图例与 Phase 2 临近提醒
+   顶部轻浮层：仅保留 Phase 2 实时临近提醒
    严格对齐 main 规范（黄金分割间距/字号，零 flex+gap）
    ============================================ */
 .topOverlay {
@@ -42,54 +42,11 @@
   pointer-events: none;
 }
 
-.legendRow {
-  display: flex;
-  align-items: center;
-}
-
-.legendPill {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  height: 54rpx;
-  padding: 0 22rpx;
-  border-radius: $radius-round;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1rpx solid $color-border;
-  box-shadow: $shadow-card;
-  box-sizing: border-box;
-}
-
-.legendItem {
-  display: flex;
-  align-items: center;
-  margin-right: 18rpx;
-
-  &:last-child {
-    margin-right: 0;
-  }
-}
-
-.legendDot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  margin-right: 8rpx;
-}
-
-.legendText {
-  font-size: 22rpx;
-  font-weight: $font-weight-medium;
-  color: $color-text-secondary;
-  line-height: 1.2;
-}
-
 .proximityBanner {
   pointer-events: auto;
   display: inline-flex;
   flex-direction: column;
   max-width: 100%;
-  margin-top: $space-sm;
   padding: 14rpx 20rpx;
   border-radius: $radius-xl;
   background: rgba(255, 255, 255, 0.96);
@@ -134,6 +91,55 @@
   font-size: 22rpx;
   color: $color-text-tertiary;
   line-height: 1.4;
+}
+
+/* ============================================
+   居中悬浮比例尺（随底部卡片展开/收起平滑调整高度）
+   ============================================ */
+.scaleBarWrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 344rpx;
+  z-index: 18;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: bottom 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scaleBarWrapCompact {
+  bottom: 176rpx;
+}
+
+.scaleBarInner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scaleBarLabel {
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+  color: rgba(29, 41, 36, 0.62);
+  line-height: 1.1;
+  margin-bottom: 6rpx;
+}
+
+.scaleBarLabelLight {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.scaleBarTick {
+  height: 10rpx;
+  border-left: 3rpx solid rgba(29, 41, 36, 0.56);
+  border-bottom: 3rpx solid rgba(29, 41, 36, 0.56);
+  border-right: 3rpx solid rgba(29, 41, 36, 0.56);
+  box-sizing: border-box;
+}
+
+.scaleBarTickLight {
+  border-color: rgba(255, 255, 255, 0.78);
 }
 
 /* ============================================
@@ -271,12 +277,12 @@
   pointer-events: none;
 }
 
-.collapsedPillDot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  background: $color-primary;
-  margin-right: 14rpx;
+.collapsedPillChevron {
+  margin-right: 12rpx;
+  font-size: 20rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+  line-height: 1;
   flex-shrink: 0;
 }
 
@@ -289,14 +295,6 @@
 
 .collapsedPillCount {
   color: $color-primary;
-}
-
-.collapsedPillChevron {
-  margin-left: 12rpx;
-  font-size: 20rpx;
-  font-weight: $font-weight-semibold;
-  color: $color-primary;
-  line-height: 1;
 }
 
 .cardScroll {

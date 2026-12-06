@@ -49,12 +49,23 @@ interface UserGpsLocation {
   wgsLon: number
 }
 
-const LEGEND_ITEMS: Array<{ tone: RiskTone; label: string }> = [
-  { tone: 'critical', label: '高危' },
-  { tone: 'caution', label: '注意' },
-  { tone: 'safe', label: '可控' },
-  { tone: 'unknown', label: '待核验' }
-]
+const SCALE_STEPS_M = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
+
+const computeScaleBar = (zoom: number, latDeg: number): { label: string; widthRpx: number } => {
+  const metersPerPx =
+    (156543.03392 * Math.max(0.2, Math.cos((latDeg * Math.PI) / 180))) / Math.pow(2, zoom)
+  const targetMeters = metersPerPx * 64
+  let chosen = SCALE_STEPS_M[SCALE_STEPS_M.length - 1]
+  for (const step of SCALE_STEPS_M) {
+    if (step >= targetMeters * 0.72) {
+      chosen = step
+      break
+    }
+  }
+  const widthPx = Math.max(36, Math.min(92, Math.round(chosen / Math.max(0.01, metersPerPx))))
+  const label = chosen >= 1000 ? `${chosen / 1000} km` : `${chosen} m`
+  return { label, widthRpx: widthPx * 2 }
+}
 
 const formatShortDate = (ts?: number): string => {
   if (!ts) return '实测'
@@ -93,6 +104,8 @@ const LiveRiskMapPage: React.FC = () => {
 
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER_GCJ02)
   const [mapScale, setMapScale] = useState(12)
+  const [liveScaleZoom, setLiveScaleZoom] = useState(12)
+  const [liveScaleLat, setLiveScaleLat] = useState(DEFAULT_CENTER_GCJ02.latitude)
   const [isSatellite, setIsSatellite] = useState(false)
   const [locationState, setLocationState] = useState<LocationState>('locating')
   const [userLoc, setUserLoc] = useState<UserGpsLocation | null>(null)
@@ -464,6 +477,34 @@ const LiveRiskMapPage: React.FC = () => {
     setIsDeckExpanded(false)
   }, [])
 
+  const syncLiveScaleBar = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    try {
+      const ctx = Taro.createMapContext(MAP_ID)
+      ctx.getScale({
+        success: (res) => {
+          if (typeof res?.scale === 'number' && Number.isFinite(res.scale)) {
+            setLiveScaleZoom(res.scale)
+          }
+        }
+      })
+      ctx.getCenterLocation({
+        success: (res) => {
+          if (typeof res?.latitude === 'number' && Number.isFinite(res.latitude)) {
+            setLiveScaleLat(res.latitude)
+          }
+        }
+      })
+    } catch {
+      // ignore if map context not yet mounted
+    }
+  }, [])
+
+  const scaleBar = useMemo(
+    () => computeScaleBar(liveScaleZoom, liveScaleLat),
+    [liveScaleZoom, liveScaleLat]
+  )
+
   const handleRegionChange = useCallback(
     (e: {
       type?: string
@@ -472,6 +513,9 @@ const LiveRiskMapPage: React.FC = () => {
     }) => {
       const phase = e.detail?.type || e.type
       const causedBy = e.detail?.causedBy || e.causedBy
+      if (phase === 'end') {
+        syncLiveScaleBar()
+      }
       if (causedBy === 'update') return
       if (Date.now() < programmaticMoveUntilRef.current) return
       const isUserMove =
@@ -481,7 +525,7 @@ const LiveRiskMapPage: React.FC = () => {
         setIsDeckExpanded(false)
       }
     },
-    []
+    [syncLiveScaleBar]
   )
 
   const handleSelectCard = useCallback(
@@ -628,7 +672,7 @@ const LiveRiskMapPage: React.FC = () => {
           showLocation={locationState === 'locked'}
           enableSatellite={isSatellite}
           showCompass
-          showScale
+          showScale={false}
           enableZoom
           enableScroll
           enableRotate
@@ -640,23 +684,9 @@ const LiveRiskMapPage: React.FC = () => {
         />
       )}
 
-      {/* 顶部仅保留极简通险色图例与 Phase 2 实时临近提醒（已移除顶部 GPS/tab 与搜索此区域按钮） */}
-      <View className={styles.topOverlay}>
-        <View className={styles.legendRow}>
-          <View className={styles.legendPill}>
-            {LEGEND_ITEMS.map((item) => (
-              <View key={item.tone} className={styles.legendItem}>
-                <View
-                  className={styles.legendDot}
-                  style={{ backgroundColor: RISK_TONE_HEX[item.tone] }}
-                />
-                <Text className={styles.legendText}>{item.label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {liveProximity && (
+      {/* 顶部仅在定位临近轨迹时展示 Phase 2 实时临近提示（已移除顶部风险图例） */}
+      {liveProximity && (
+        <View className={styles.topOverlay}>
           <View className={styles.proximityBanner}>
             <View className={styles.proximityMainRow}>
               <View
@@ -672,7 +702,22 @@ const LiveRiskMapPage: React.FC = () => {
               <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
             )}
           </View>
-        )}
+        </View>
+      )}
+
+      {/* 居中悬浮比例尺，随底部卡片展开/收起平滑调整高度 */}
+      <View className={`${styles.scaleBarWrap} ${!isDeckExpanded ? styles.scaleBarWrapCompact : ''}`}>
+        <View className={styles.scaleBarInner}>
+          <Text
+            className={`${styles.scaleBarLabel} ${isSatellite ? styles.scaleBarLabelLight : ''}`}
+          >
+            {scaleBar.label}
+          </Text>
+          <View
+            className={`${styles.scaleBarTick} ${isSatellite ? styles.scaleBarTickLight : ''}`}
+            style={{ width: `${scaleBar.widthRpx}rpx` }}
+          />
+        </View>
       </View>
 
       {/* 右侧悬浮地图工具（标准/卫星、定位、全线），随卡片收起/展开平滑调整高度 */}
@@ -710,11 +755,10 @@ const LiveRiskMapPage: React.FC = () => {
         className={`${styles.collapsedPillWrap} ${isDeckExpanded ? styles.collapsedPillHidden : ''}`}
       >
         <View className={styles.collapsedPill} onClick={handleExpandDeck}>
-          <View className={styles.collapsedPillDot} />
+          <Text className={styles.collapsedPillChevron}>▲</Text>
           <Text className={styles.collapsedPillText}>
             附近有 <Text className={styles.collapsedPillCount}>{cards.length}</Text> 个可用报告
           </Text>
-          <Text className={styles.collapsedPillChevron}>▲</Text>
         </View>
       </View>
 
