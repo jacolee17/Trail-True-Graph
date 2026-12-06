@@ -100,7 +100,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 344rpx;
+  bottom: 300rpx;
   z-index: 18;
   display: flex;
   justify-content: center;
@@ -149,7 +149,7 @@
 .mapControls {
   position: absolute;
   right: $space-lg;
-  bottom: 312rpx;
+  bottom: 268rpx;
   z-index: 23;
   display: flex;
   flex-direction: column;
@@ -204,7 +204,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(340rpx + env(safe-area-inset-bottom));
+  height: calc(290rpx + env(safe-area-inset-bottom));
   z-index: 22;
   pointer-events: none;
   background: linear-gradient(
@@ -341,21 +341,12 @@
   box-shadow: $shadow-card-hover;
 }
 
-.historyDate,
 .historyName,
 .historyMeta {
   display: block;
 }
 
-.historyDate {
-  color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1.4;
-  @include text-ellipsis;
-}
-
 .historyName {
-  margin-top: $space-sm;
   color: $color-text-primary;
   font-size: $type-sm;
   font-weight: $font-weight-semibold;
@@ -381,7 +372,7 @@
 .historyResult {
   display: inline-flex;
   align-items: center;
-  max-width: 240rpx;
+  max-width: 220rpx;
   height: $space-lg;
   padding: 0 $space-sm;
   border-radius: $radius-md;
@@ -395,10 +386,9 @@
   @include text-ellipsis;
 }
 
-.detailLink {
-  color: $color-primary;
+.historyDistance {
+  color: $color-text-tertiary;
   font-size: $type-sm;
-  font-weight: $font-weight-semibold;
   line-height: 1.4;
   flex-shrink: 0;
   margin-left: $space-sm;

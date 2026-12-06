@@ -71,15 +71,6 @@ const computeScaleBar = (zoom: number, latDeg: number): { label: string; widthRp
   return { label, widthRpx: widthPx * 2 }
 }
 
-const formatShortDate = (ts?: number): string => {
-  if (!ts) return '实测'
-  const d = new Date(ts)
-  if (Number.isNaN(d.getTime())) return '实测'
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${mm}/${dd}`
-}
-
 const resolvePillClassKey = (card: NearbyReportCardItem): string => {
   if (card.overallTone === 'critical' && (card.overallScore ?? 0) >= 8) {
     return 'pill_extreme'
@@ -95,12 +86,11 @@ const formatCardMeta = (card: NearbyReportCardItem): string => {
   return distPart
 }
 
-const formatCardTopLine = (card: NearbyReportCardItem): string => {
-  const sourceLabel = card.source === 'local' ? formatShortDate(card.generatedAt) : '实测库'
+const formatCardTrackDistance = (card: NearbyReportCardItem): string => {
   if (card.distanceToTrackKm !== undefined && card.distanceToTrackKm !== null) {
-    return `距轨迹 ${formatDistanceShort(card.distanceToTrackKm)} · ${sourceLabel}`
+    return `距轨迹 ${formatDistanceShort(card.distanceToTrackKm)}`
   }
-  return sourceLabel
+  return ''
 }
 
 const LiveRiskMapPage: React.FC = () => {
@@ -532,16 +522,49 @@ const LiveRiskMapPage: React.FC = () => {
     [syncLiveScaleBar]
   )
 
+  const handleOpenFullReport = useCallback(
+    async (card: NearbyReportCardItem) => {
+      if (openingReportId) return
+
+      if (card.fullReport) {
+        setReport(card.fullReport)
+        await Taro.navigateTo({ url: '/pages/report/index' })
+        return
+      }
+
+      if (isOpenGeoBackendAvailable()) {
+        setOpeningReportId(card.reportId)
+        Taro.showLoading({ title: '读取报告中…' })
+        try {
+          const full = await fetchMiniappReportById(card.reportId)
+          setReport(full)
+          await Taro.navigateTo({ url: '/pages/report/index' })
+          return
+        } catch (err) {
+          console.warn('[LiveMap] failed to fetch full report', err)
+          Taro.showToast({ title: '读取完整报告失败，请稍后重试', icon: 'none' })
+          return
+        } finally {
+          Taro.hideLoading()
+          setOpeningReportId('')
+        }
+      }
+
+      setReport(sampleReport)
+      await Taro.navigateTo({ url: '/pages/report/index' })
+    },
+    [openingReportId, setReport]
+  )
+
   const handleSelectCard = useCallback(
     (card: NearbyReportCardItem) => {
       if (card.reportId === selectedReportId) {
-        const ov = card.mapOverlay || overlayCache[card.reportId] || null
-        frameOverlayOnMap(ov, true)
+        handleOpenFullReport(card)
         return
       }
       setSelectedReportId(card.reportId)
     },
-    [selectedReportId, overlayCache, frameOverlayOnMap]
+    [selectedReportId, handleOpenFullReport]
   )
 
   const handleExpandDeck = useCallback(() => {
@@ -578,39 +601,6 @@ const LiveRiskMapPage: React.FC = () => {
     }
     await locateAndRefresh(true)
   }, [locationState, userLoc, locateAndRefresh, loadReports, markProgrammaticMove])
-
-  const handleOpenFullReport = useCallback(
-    async (card: NearbyReportCardItem, e: { stopPropagation?: () => void }) => {
-      if (e?.stopPropagation) e.stopPropagation()
-      if (openingReportId) return
-
-      if (card.fullReport) {
-        setReport(card.fullReport)
-        await Taro.navigateTo({ url: '/pages/report/index' })
-        return
-      }
-
-      if (isOpenGeoBackendAvailable()) {
-        setOpeningReportId(card.reportId)
-        try {
-          const full = await fetchMiniappReportById(card.reportId)
-          setReport(full)
-          await Taro.navigateTo({ url: '/pages/report/index' })
-          return
-        } catch (err) {
-          console.warn('[LiveMap] failed to fetch full report', err)
-          Taro.showToast({ title: '读取完整报告失败，请稍后重试', icon: 'none' })
-          return
-        } finally {
-          setOpeningReportId('')
-        }
-      }
-
-      setReport(sampleReport)
-      await Taro.navigateTo({ url: '/pages/report/index' })
-    },
-    [openingReportId, setReport]
-  )
 
   const renderH5FallbackMap = () => {
     if (!activeOverlay?.zones?.length) {
@@ -784,6 +774,7 @@ const LiveRiskMapPage: React.FC = () => {
               {cards.map((card) => {
                 const isActive = selectedCard?.reportId === card.reportId
                 const pillKey = resolvePillClassKey(card)
+                const distLabel = formatCardTrackDistance(card)
                 return (
                   <View
                     key={card.reportId}
@@ -791,7 +782,6 @@ const LiveRiskMapPage: React.FC = () => {
                     className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
                     onClick={() => handleSelectCard(card)}
                   >
-                    <Text className={styles.historyDate}>{formatCardTopLine(card)}</Text>
                     <Text className={styles.historyName}>{card.routeName}</Text>
                     <Text className={styles.historyMeta}>{formatCardMeta(card)}</Text>
                     <View className={styles.historyFooter}>
@@ -802,12 +792,7 @@ const LiveRiskMapPage: React.FC = () => {
                       >
                         <Text className={styles.historyResultText}>{card.overallLevel}</Text>
                       </View>
-                      <Text
-                        className={styles.detailLink}
-                        onClick={(ev) => handleOpenFullReport(card, ev)}
-                      >
-                        {openingReportId === card.reportId ? '打开中…' : '详情 ›'}
-                      </Text>
+                      {distLabel && <Text className={styles.historyDistance}>{distLabel}</Text>}
                     </View>
                   </View>
                 )
