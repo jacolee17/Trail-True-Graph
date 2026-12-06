@@ -200,13 +200,13 @@
   bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 26;
   min-height: $button-height-md;
-  padding: 0 164rpx;
+  padding: 0 146rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   pointer-events: none;
-  transform: translate3d(0, 0, 0);
+  transform: none;
   opacity: 1;
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
 }
@@ -227,9 +227,15 @@
   min-height: $button-height-md;
   padding: $space-sm $space-md;
   border-radius: $radius-xl;
-  background: $color-bg-card;
-  border: 1rpx solid $color-border;
-  box-shadow: $shadow-float;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.8) 0%,
+    rgba(243, 245, 241, 0.6) 100%
+  );
+  backdrop-filter: blur(24rpx) saturate(140%);
+  -webkit-backdrop-filter: blur(24rpx) saturate(140%);
+  border: 1rpx solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 4rpx 20rpx rgba(29, 41, 36, 0.08);
   box-sizing: border-box;
 }
 
@@ -275,27 +281,28 @@
   max-width: 100%;
   margin-top: 4rpx;
   font-size: $font-size-xs;
-  color: $color-text-tertiary;
+  color: $color-text-secondary;
   line-height: 1.35;
   @include text-ellipsis;
 }
 
 .collapsedCountBtn {
   position: absolute;
-  right: $space-lg;
+  right: calc(#{$space-lg} + #{$button-height-md} / 2);
   top: 50%;
-  transform: translateY(-50%);
+  transform: translate(50%, -50%);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  min-width: $button-height-md;
   height: $button-height-md;
-  padding: 0 $space-md;
-  border-radius: $radius-button;
+  padding: 0 $space-sm;
+  border-radius: $radius-xl;
   background: $color-bg-card;
   border: 1rpx solid $color-border;
-  box-shadow: $shadow-float;
+  box-shadow: $shadow-card;
   box-sizing: border-box;
   transition: background-color $transition-fast, opacity $transition-fast;
 
