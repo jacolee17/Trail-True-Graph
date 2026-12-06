@@ -1,7 +1,9 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
 import type { HistoryReportEntry, TimelineGroup } from '@/services/historyStorage'
 import styles from './index.module.scss'
+
+const EXIT_ANIMATION_MS = 260
 
 interface HistoryTimelineSheetProps {
   visible: boolean
@@ -16,13 +18,49 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   onClose,
   onSelectReport
 }) => {
-  if (!visible) return null
+  const [mounted, setMounted] = useState(visible)
+  const [closing, setClosing] = useState(false)
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+
+    if (visible) {
+      setClosing(false)
+      setMounted(true)
+    } else if (mounted) {
+      setClosing(true)
+      closeTimerRef.current = setTimeout(() => {
+        setMounted(false)
+        setClosing(false)
+        closeTimerRef.current = null
+      }, EXIT_ANIMATION_MS)
+    }
+
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current)
+        closeTimerRef.current = null
+      }
+    }
+  }, [visible, mounted])
+
+  if (!mounted) return null
 
   return (
-    <View className={styles.overlay} catchMove>
-      <View className={styles.scrim} onClick={onClose} />
+    <View
+      className={`${styles.overlay} ${closing ? styles.overlayClosing : ''}`}
+      catchMove
+    >
+      <View
+        className={`${styles.scrim} ${closing ? styles.scrimClosing : ''}`}
+        onClick={closing ? undefined : onClose}
+      />
 
-      <View className={styles.sheet}>
+      <View className={`${styles.sheet} ${closing ? styles.sheetClosing : ''}`}>
         <View className={styles.grabBar} />
 
         <View className={styles.sheetHead}>
@@ -30,7 +68,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
             <Text className={styles.sheetTitle}>时间线</Text>
             <Text className={styles.sheetSubtitle}>仅保留近 3 个月报告</Text>
           </View>
-          <View className={styles.closeBtn} onClick={onClose}>
+          <View className={styles.closeBtn} onClick={closing ? undefined : onClose}>
             <Text className={styles.closeBtnText}>×</Text>
           </View>
         </View>
