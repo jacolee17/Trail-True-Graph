@@ -6,7 +6,10 @@ import { saveAnalyzedReportToHistory } from '@/services/reportHistory'
 interface ReportState {
   report: RiskReport
   selectedSegmentId: string
+  pendingOpenReport: boolean
   setReport: (report: RiskReport) => void
+  queueOpenReport: (report: RiskReport) => void
+  consumePendingOpenReport: () => boolean
   selectSegment: (segmentId: string) => void
   getSelectedSegment: () => RouteSegment
 }
@@ -15,6 +18,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
   report: sampleReport,
   selectedSegmentId:
     sampleReport.viewAZones?.[0]?.id ?? sampleReport.fixedDistanceSegments[0]?.id ?? '',
+  pendingOpenReport: false,
   setReport: (report) => {
     console.info('[ReportStore] report updated', {
       reportId: report.id,
@@ -31,6 +35,15 @@ export const useReportStore = create<ReportState>((set, get) => ({
         report.riskSegments[0]?.id ??
         ''
     })
+  },
+  queueOpenReport: (report) => {
+    get().setReport(report)
+    set({ pendingOpenReport: true })
+  },
+  consumePendingOpenReport: () => {
+    if (!get().pendingOpenReport) return false
+    set({ pendingOpenReport: false })
+    return true
   },
   selectSegment: (selectedSegmentId) => {
     console.info('[ReportStore] segment selected', { selectedSegmentId })

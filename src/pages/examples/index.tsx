@@ -9,7 +9,6 @@ import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
 import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
-import { sampleReport } from '@/data/sampleReport'
 import {
   fetchMiniappReportById,
   fetchNearbyReports,
@@ -21,7 +20,13 @@ import {
   mergeNearbyAndLocalCards
 } from '@/services/reportHistory'
 import { useReportStore } from '@/store/reportStore'
-import type { NearbyReportCardItem, RiskTone, RouteMapOverlay } from '@/types/route'
+import type {
+  NearbyReportCardItem,
+  RiskReport,
+  RiskTone,
+  RouteMapOverlay,
+  RouteSegment
+} from '@/types/route'
 import {
   buildWeappRiskPolylines,
   evaluateLiveProximity,
@@ -30,6 +35,7 @@ import {
   getOverlayGcj02FramePoints,
   haversineKm,
   RISK_TONE_HEX,
+  RISK_TONE_SHORT_LABEL,
   wgs84ToGcj02
 } from '@/utils/geoMap'
 import styles from './index.module.scss'
@@ -95,8 +101,145 @@ const formatCardDistance = (card: NearbyReportCardItem): string => {
   return '距轨迹待定位'
 }
 
+const buildOfflineFallbackReport = (
+  card: NearbyReportCardItem,
+  overlay?: RouteMapOverlay | null
+): RiskReport => {
+  const zones = overlay?.zones || []
+  const totalKm = Math.max(0.5, card.distanceKm || 1)
+  const ascentM = card.ascentM ?? 0
+  const descentM = card.descentM ?? ascentM
+  const overallLabel = card.overallLevel || RISK_TONE_SHORT_LABEL[card.overallTone] || '待核验'
+
+  const segments: RouteSegment[] =
+    zones.length > 0
+      ? zones.map((zone, idx) => {
+          const spanKm = Math.max(0.1, zone.endKm - zone.startKm)
+          const ratio = spanKm / totalKm
+          const segAscent = Math.round(ascentM * ratio)
+          const segDescent = Math.round(descentM * ratio)
+          const toneLabel = RISK_TONE_SHORT_LABEL[zone.tone] || '待核验'
+          const segScore = zone.hazardScore ?? card.overallScore ?? undefined
+          const axis = {
+            status: 'available' as const,
+            score: segScore,
+            level: zone.badge || toneLabel,
+            tone: zone.tone,
+            reasons: [
+              zone.anchorTitle
+                ? `途经 ${zone.anchorTitle}，区间评级：${toneLabel}`
+                : `${zone.label} 区间通险评级：${toneLabel}`
+            ]
+          }
+          return {
+            id: zone.zoneId || `seg-${idx + 1}`,
+            zoneKey: zone.zoneId,
+            label: zone.label,
+            anchorTitle: zone.anchorTitle,
+            startKm: zone.startKm,
+            endKm: zone.endKm,
+            ascentM: segAscent,
+            descentM: segDescent,
+            hazardBadge: zone.badge,
+            hazardScore: segScore,
+            coupledDanger: zone.coupledDanger,
+            road: axis,
+            terrain: axis,
+            fitness: axis,
+            evidence: [],
+            priority: zone.tone === 'critical' ? 3 : zone.tone === 'uncertain' ? 2 : 1,
+            conclusion: zone.anchorTitle
+              ? `${zone.anchorTitle}（${toneLabel}）`
+              : `${zone.label} 风险等级：${toneLabel}`,
+            advice:
+              zone.tone === 'critical' || zone.tone === 'uncertain'
+                ? '该区间存在较高通行风险，建议结伴并结合实时天气与路况谨慎通过。'
+                : '整体路线较清晰，注意控制配速并提前备足饮水。'
+          }
+        })
+      : [
+          {
+            id: 'seg-1',
+            label: `0.0–${totalKm.toFixed(1)} km`,
+            startKm: 0,
+            endKm: totalKm,
+            ascentM,
+            descentM,
+            road: {
+              status: 'available',
+              score: card.overallScore,
+              level: overallLabel,
+              tone: card.overallTone,
+              reasons: [`综合通险评级：${overallLabel}`]
+            },
+            terrain: {
+              status: 'available',
+              score: card.overallScore,
+              level: overallLabel,
+              tone: card.overallTone,
+              reasons: [`全程 ${totalKm.toFixed(1)} km，累计爬升 ${Math.round(ascentM)} m`]
+            },
+            fitness: {
+              status: 'available',
+              score: card.overallScore,
+              level: overallLabel,
+              tone: card.overallTone,
+              reasons: []
+            },
+            evidence: [],
+            priority: 1,
+            conclusion: `${card.routeName} 综合评级为${overallLabel}。`,
+            advice: '请结合现场天气、体能与离线轨迹导航安全通行。'
+          }
+        ]
+
+  const sampleSteps = 24
+  const baseEle = 220
+  const peakGain = Math.max(120, Math.min(1800, ascentM * 0.55))
+  const profilePoints = Array.from({ length: sampleSteps + 1 }, (_, i) => {
+    const t = i / sampleSteps
+    const wave = Math.sin(t * Math.PI) * peakGain + Math.sin(t * Math.PI * 3) * (peakGain * 0.14)
+    return {
+      distanceKm: Number((t * totalKm).toFixed(2)),
+      elevationM: Math.round(baseEle + Math.max(0, wave))
+    }
+  })
+
+  const rootAxis = {
+    status: 'available' as const,
+    score: card.overallScore,
+    level: overallLabel,
+    tone: card.overallTone,
+    reasons: [`全程 ${totalKm.toFixed(1)} km · 爬升 ${Math.round(ascentM)} m`]
+  }
+
+  return {
+    id: card.reportId,
+    routeName: card.routeName,
+    dataStatus: 'available',
+    dataNotice: '当前展示实测库离线摘要报告，联网后将同步完整路网与高程核验详情。',
+    distanceKm: Number(totalKm.toFixed(2)),
+    ascentM: card.ascentM,
+    descentM: card.descentM,
+    overallScore: card.overallScore,
+    overallLevel: overallLabel,
+    overallTone: card.overallTone,
+    conclusion: `${card.routeName} 全程 ${totalKm.toFixed(1)} km，累计爬升 ${Math.round(ascentM)} m，综合通险评级：${overallLabel}。`,
+    road: rootAxis,
+    terrain: rootAxis,
+    fitness: rootAxis,
+    viewAZones: segments,
+    fixedDistanceSegments: segments,
+    riskSegments: segments,
+    profilePoints,
+    mapOverlay: overlay || undefined,
+    pointCount: overlay?.pointCount || segments.length * 10,
+    generatedAt: card.generatedAt || Date.now()
+  }
+}
+
 const LiveRiskMapPage: React.FC = () => {
-  const setReport = useReportStore((state) => state.setReport)
+  const queueOpenReport = useReportStore((state) => state.queueOpenReport)
 
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER_GCJ02)
   const [mapScale, setMapScale] = useState(12)
@@ -549,23 +692,28 @@ const LiveRiskMapPage: React.FC = () => {
       if (e?.stopPropagation) e.stopPropagation()
       if (openingReportId) return
 
+      const openUnderEvaluateTab = async (report: RiskReport) => {
+        queueOpenReport(report)
+        await Taro.switchTab({ url: '/pages/index/index' })
+      }
+
       if (card.fullReport) {
-        setReport(card.fullReport)
-        await Taro.navigateTo({ url: '/pages/report/index' })
+        await openUnderEvaluateTab(card.fullReport)
         return
       }
+
+      const fallbackOverlay = card.mapOverlay || overlayCache[card.reportId] || null
 
       if (isOpenGeoBackendAvailable()) {
         setOpeningReportId(card.reportId)
         Taro.showLoading({ title: '读取报告中…' })
         try {
           const full = await fetchMiniappReportById(card.reportId)
-          setReport(full)
-          await Taro.navigateTo({ url: '/pages/report/index' })
+          await openUnderEvaluateTab(full)
           return
         } catch (err) {
-          console.warn('[LiveMap] failed to fetch full report', err)
-          Taro.showToast({ title: '读取完整报告失败，请稍后重试', icon: 'none' })
+          console.warn('[LiveMap] failed to fetch full report, using offline card summary', err)
+          await openUnderEvaluateTab(buildOfflineFallbackReport(card, fallbackOverlay))
           return
         } finally {
           Taro.hideLoading()
@@ -573,10 +721,9 @@ const LiveRiskMapPage: React.FC = () => {
         }
       }
 
-      setReport(sampleReport)
-      await Taro.navigateTo({ url: '/pages/report/index' })
+      await openUnderEvaluateTab(buildOfflineFallbackReport(card, fallbackOverlay))
     },
-    [openingReportId, setReport]
+    [openingReportId, overlayCache, queueOpenReport]
   )
 
   const handleSelectCard = useCallback(

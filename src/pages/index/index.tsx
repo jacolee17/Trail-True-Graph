@@ -86,10 +86,22 @@ const IndexPage: React.FC = () => {
   const [importErrorOpen, setImportErrorOpen] = useState(false)
   const [historyItems, setHistoryItems] = useState<HistoryRouteItem[]>(() => buildHistoryItems())
   const setReport = useReportStore((state) => state.setReport)
+  const consumePendingOpenReport = useReportStore((state) => state.consumePendingOpenReport)
+
+  const openQueuedReportIfAny = useCallback(() => {
+    if (consumePendingOpenReport()) {
+      Taro.navigateTo({ url: '/pages/report/index' })
+    }
+  }, [consumePendingOpenReport])
 
   useDidShow(() => {
     setHistoryItems(buildHistoryItems())
+    openQueuedReportIfAny()
   })
+
+  useEffect(() => {
+    openQueuedReportIfAny()
+  }, [openQueuedReportIfAny])
 
   const isModalOpen = analyzingRoute !== null || externalJobId !== null || importErrorOpen
 
