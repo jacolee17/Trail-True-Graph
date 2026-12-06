@@ -671,10 +671,7 @@ export const evaluateLiveProximity = (
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
       upcomingDanger,
-      headline: `偏离轨迹 ${roundedM} m · 最近 ${curZone.label}`,
-      subline: upcomingDanger
-        ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 为${upcomingLabel}段`
-        : undefined
+      headline: `偏离轨迹${roundedM}米`
     }
   }
 
