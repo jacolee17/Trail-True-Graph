@@ -31,7 +31,7 @@
 
 /* ============================================
    顶部轻浮层：仅保留 Phase 2 实时临近提醒
-   严格对齐 main 规范（黄金分割间距/字号，零 flex+gap）
+   严格对齐 origin/main 黄金分割间距/字号/色板体系（零 flex+gap）
    ============================================ */
 .topOverlay {
   position: absolute;
@@ -47,9 +47,9 @@
   display: inline-flex;
   flex-direction: column;
   max-width: 100%;
-  padding: 14rpx 20rpx;
+  padding: $space-sm $space-md;
   border-radius: $radius-xl;
-  background: rgba(255, 255, 255, 0.96);
+  background: $color-bg-card;
   border: 1rpx solid $color-border;
   box-shadow: $shadow-card;
   box-sizing: border-box;
@@ -64,16 +64,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 38rpx;
-  padding: 0 14rpx;
+  height: $space-lg;
+  padding: 0 $space-sm;
   border-radius: $radius-md;
-  margin-right: 14rpx;
+  margin-right: $space-sm;
   flex-shrink: 0;
   box-sizing: border-box;
 }
 
 .proximityTagText {
-  font-size: 22rpx;
+  font-size: $type-sm;
   font-weight: $font-weight-semibold;
   line-height: 1;
 }
@@ -87,8 +87,8 @@
 
 .proximitySubline {
   display: block;
-  margin-top: 8rpx;
-  font-size: 22rpx;
+  margin-top: $space-sm;
+  font-size: $type-sm;
   color: $color-text-tertiary;
   line-height: 1.4;
 }
@@ -109,7 +109,7 @@
 }
 
 .scaleBarWrapCompact {
-  bottom: 176rpx;
+  bottom: 174rpx;
 }
 
 .scaleBarInner {
@@ -120,36 +120,36 @@
 
 .scaleBarLabel {
   font-size: 20rpx;
-  font-weight: $font-weight-semibold;
-  color: rgba(29, 41, 36, 0.62);
-  line-height: 1.1;
+  font-weight: $font-weight-medium;
+  color: $color-text-secondary;
+  line-height: 1.2;
   margin-bottom: 6rpx;
 }
 
 .scaleBarLabelLight {
-  color: rgba(255, 255, 255, 0.82);
+  color: $color-text-white;
 }
 
 .scaleBarTick {
   height: 10rpx;
-  border-left: 3rpx solid rgba(29, 41, 36, 0.56);
-  border-bottom: 3rpx solid rgba(29, 41, 36, 0.56);
-  border-right: 3rpx solid rgba(29, 41, 36, 0.56);
+  border-left: 3rpx solid $color-text-secondary;
+  border-bottom: 3rpx solid $color-text-secondary;
+  border-right: 3rpx solid $color-text-secondary;
   box-sizing: border-box;
 }
 
 .scaleBarTickLight {
-  border-color: rgba(255, 255, 255, 0.78);
+  border-color: $color-text-white;
 }
 
 /* ============================================
    右侧悬浮地图工具（纯 Icon：地图类型切换、定位、全线）
-   对齐 main 卡片与浅绿激活规范
+   对齐 origin/main 按钮尺寸（$button-height-md）与浅绿激活规范
    ============================================ */
 .mapControls {
   position: absolute;
   right: $space-lg;
-  bottom: 268rpx;
+  bottom: 274rpx;
   z-index: 23;
   display: flex;
   flex-direction: column;
@@ -162,10 +162,10 @@
 }
 
 .ctrlBtn {
-  width: 76rpx;
-  height: 76rpx;
+  width: $button-height-md;
+  height: $button-height-md;
   border-radius: $radius-xl;
-  background: rgba(255, 255, 255, 0.95);
+  background: $color-bg-card;
   border: 1rpx solid $color-border;
   box-shadow: $shadow-card;
   display: flex;
@@ -180,24 +180,28 @@
   }
 
   &:active {
-    opacity: 0.85;
+    background: $color-bg-hover;
   }
 }
 
 .ctrlBtnActive {
   background: #e6efe9;
   border-color: #d2dfd6;
+
+  &:active {
+    background: #dce8e0;
+  }
 }
 
 .ctrlIconImg {
-  width: 40rpx;
-  height: 40rpx;
+  width: 44rpx;
+  height: 44rpx;
   display: block;
 }
 
 /* ============================================
    底部横向滑动报告卡片组、白色渐变遮罩与缩略展开按钮
-   严格复用 main 上传页 historyCard 规范（408rpx / 26rpx / 20rpx / $type-sm）
+   严格复用 origin/main 上传页 historyCard 规范（408rpx / $space-md / $radius-xl / $type-sm）
    ============================================ */
 .bottomGradientMask {
   position: absolute;
@@ -221,7 +225,7 @@
 
 .bottomGradientMaskHidden {
   opacity: 0;
-  transform: translate3d(0, 40rpx, 0);
+  transform: translate3d(0, $space-lg, 0);
 }
 
 .bottomDeck {
@@ -245,7 +249,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(#{$space-lg} + env(safe-area-inset-bottom));
+  bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 26;
   display: flex;
   justify-content: center;
@@ -265,17 +269,17 @@
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  height: 76rpx;
+  height: $button-height-md;
   padding: 0 $space-lg;
   border-radius: $radius-round;
-  background: rgba(255, 255, 255, 0.96);
+  background: $color-bg-card;
   border: 1rpx solid $color-border;
-  box-shadow: $shadow-card-hover;
+  box-shadow: $shadow-float;
   box-sizing: border-box;
-  transition: opacity $transition-fast;
+  transition: background-color $transition-fast, opacity $transition-fast;
 
   &:active {
-    opacity: 0.85;
+    background: $color-bg-hover;
   }
 }
 
@@ -284,7 +288,7 @@
 }
 
 .collapsedPillChevron {
-  margin-right: 12rpx;
+  margin-right: $space-sm;
   font-size: 20rpx;
   font-weight: $font-weight-semibold;
   color: $color-primary;
@@ -310,7 +314,7 @@
 
 .cardTrack {
   display: inline-flex;
-  padding: 6rpx $space-lg $space-sm $space-lg;
+  padding: 4rpx $space-lg $space-sm $space-lg;
 }
 
 .historyCard {
@@ -332,7 +336,7 @@
   }
 
   &:active {
-    opacity: 0.88;
+    opacity: 0.85;
   }
 }
 
@@ -423,11 +427,12 @@
 
 .emptyCard {
   margin: 0 $space-lg;
-  min-height: 168rpx;
-  padding: $space-md $space-lg;
+  min-height: 196rpx;
+  padding: $space-lg;
   border: 1rpx dashed $color-border;
   border-radius: $radius-xl;
-  background: rgba(255, 255, 255, 0.92);
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
   display: flex;
   align-items: center;
   justify-content: center;

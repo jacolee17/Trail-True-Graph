@@ -620,7 +620,7 @@ const LiveRiskMapPage: React.FC = () => {
       ((maxLat + padLat - lat) / h) * 520
     ]
 
-    const bgHex = isSatellite ? '#1f2b25' : '#e8efe9'
+    const bgHex = isSatellite ? '#183129' : '#f3f5f1'
     const linesSvg = activeOverlay.zones
       .map((z) => {
         const ptsStr = z.points
