@@ -109,7 +109,7 @@ const LiveRiskMapPage: React.FC = () => {
   const [selectedReportId, setSelectedReportId] = useState<string>('')
   const [overlayCache, setOverlayCache] = useState<Record<string, RouteMapOverlay>>({})
   const [openingReportId, setOpeningReportId] = useState<string>('')
-  const [scrollIntoCardId, setScrollIntoCardId] = useState<string>('')
+  const [cardScrollLeft, setCardScrollLeft] = useState<number>(0)
   const [isDeckExpanded, setIsDeckExpanded] = useState(true)
 
   const trackingActiveRef = useRef(false)
@@ -456,15 +456,35 @@ const LiveRiskMapPage: React.FC = () => {
     return info.status === 'far' ? null : info
   }, [userLoc, activeOverlay])
 
-  const handleMarkerTap = useCallback((e: { detail: { markerId: number } }) => {
-    lastMarkerTapAtRef.current = Date.now()
-    const rid = markerToReportRef.current[e.detail.markerId]
-    if (rid) {
-      setSelectedReportId(rid)
-      setIsDeckExpanded(true)
-      setScrollIntoCardId(`card-${rid}`)
-    }
-  }, [])
+  const scrollToCardById = useCallback(
+    (reportId: string) => {
+      const idx = cards.findIndex((c) => c.reportId === reportId)
+      if (idx < 0) return
+      let windowWidth = 375
+      try {
+        const sys = Taro.getSystemInfoSync()
+        if (sys?.windowWidth) windowWidth = sys.windowWidth
+      } catch {
+        // fallback to 375px reference width
+      }
+      const stridePx = ((408 + 26) * windowWidth) / 750
+      setCardScrollLeft(Math.max(0, Math.round(idx * stridePx)))
+    },
+    [cards]
+  )
+
+  const handleMarkerTap = useCallback(
+    (e: { detail: { markerId: number } }) => {
+      lastMarkerTapAtRef.current = Date.now()
+      const rid = markerToReportRef.current[e.detail.markerId]
+      if (rid) {
+        setSelectedReportId(rid)
+        setIsDeckExpanded(true)
+        scrollToCardById(rid)
+      }
+    },
+    [scrollToCardById]
+  )
 
   const handleMapTap = useCallback(() => {
     if (Date.now() - lastMarkerTapAtRef.current < 300) return
@@ -570,9 +590,9 @@ const LiveRiskMapPage: React.FC = () => {
   const handleExpandDeck = useCallback(() => {
     setIsDeckExpanded(true)
     if (selectedCard) {
-      setScrollIntoCardId(`card-${selectedCard.reportId}`)
+      scrollToCardById(selectedCard.reportId)
     }
-  }, [selectedCard])
+  }, [selectedCard, scrollToCardById])
 
   const handleLocateButton = useCallback(async () => {
     if (locationState === 'denied' && process.env.TARO_ENV !== 'h5') {
@@ -762,7 +782,7 @@ const LiveRiskMapPage: React.FC = () => {
           <ScrollView
             scrollX
             scrollWithAnimation
-            scrollIntoView={scrollIntoCardId}
+            scrollLeft={cardScrollLeft}
             className={styles.cardScroll}
             showScrollbar={false}
           >
