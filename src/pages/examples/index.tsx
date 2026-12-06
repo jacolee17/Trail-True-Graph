@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
 import type { MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
+import cardPinIcon from '@/assets/map/card-pin.png'
+import cardReportActiveIcon from '@/assets/map/card-report-active.png'
+import cardReportIcon from '@/assets/map/card-report.png'
 import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
 import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
@@ -70,11 +73,11 @@ const computeScaleBar = (zoom: number, latDeg: number): { label: string; widthRp
   return { label, widthRpx: widthPx * 2 }
 }
 
-const resolvePillClassKey = (card: NearbyReportCardItem): string => {
+const resolveCardRiskDotColor = (card: NearbyReportCardItem): string => {
   if (card.overallTone === 'critical' && (card.overallScore ?? 0) >= 8) {
-    return 'pill_extreme'
+    return '#d92626'
   }
-  return `pill_${card.overallTone}`
+  return RISK_TONE_HEX[card.overallTone] || RISK_TONE_HEX.unknown
 }
 
 const formatCardMeta = (card: NearbyReportCardItem): string => {
@@ -85,11 +88,11 @@ const formatCardMeta = (card: NearbyReportCardItem): string => {
   return distPart
 }
 
-const formatCardRiskBadge = (card: NearbyReportCardItem): string => {
+const formatCardDistance = (card: NearbyReportCardItem): string => {
   if (card.distanceToTrackKm !== undefined && card.distanceToTrackKm !== null) {
-    return `${card.overallLevel} · 距 ${formatDistanceShort(card.distanceToTrackKm)}`
+    return `距 ${formatDistanceShort(card.distanceToTrackKm)}`
   }
-  return card.overallLevel
+  return '距轨迹待定位'
 }
 
 const LiveRiskMapPage: React.FC = () => {
@@ -844,7 +847,6 @@ const LiveRiskMapPage: React.FC = () => {
             <View className={styles.cardTrack}>
               {cards.map((card) => {
                 const isActive = selectedCard?.reportId === card.reportId
-                const pillKey = resolvePillClassKey(card)
                 return (
                   <View
                     key={card.reportId}
@@ -852,21 +854,32 @@ const LiveRiskMapPage: React.FC = () => {
                     className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
                     onClick={() => handleSelectCard(card)}
                   >
-                    <Text className={styles.historyName}>{card.routeName}</Text>
-                    <Text className={styles.historyMeta}>{formatCardMeta(card)}</Text>
-                    <View className={styles.historyFooter}>
+                    <View className={styles.historyTitleRow}>
                       <View
-                        className={`${styles.historyResult} ${
-                          styles[pillKey] || styles.pill_unknown
-                        }`}
-                      >
-                        <Text className={styles.historyResultText}>{formatCardRiskBadge(card)}</Text>
+                        className={styles.riskDot}
+                        style={{ backgroundColor: resolveCardRiskDotColor(card) }}
+                      />
+                      <Text className={styles.historyName}>{card.routeName}</Text>
+                    </View>
+                    <View className={styles.historyBody}>
+                      <View className={styles.historyInfo}>
+                        <Text className={styles.historyMeta}>{formatCardMeta(card)}</Text>
+                        <View className={styles.historyDistRow}>
+                          <Image className={styles.distPinIcon} src={cardPinIcon} mode='aspectFit' />
+                          <Text className={styles.historyDistText}>{formatCardDistance(card)}</Text>
+                        </View>
                       </View>
                       <View
-                        className={styles.reportJumpBtn}
+                        className={`${styles.reportJumpBtn} ${
+                          isActive ? styles.reportJumpBtnActive : ''
+                        }`}
                         onClick={(ev) => handleOpenFullReport(card, ev)}
                       >
-                        <Text className={styles.reportJumpBtnText}>报告</Text>
+                        <Image
+                          className={styles.reportJumpIcon}
+                          src={isActive ? cardReportActiveIcon : cardReportIcon}
+                          mode='aspectFit'
+                        />
                       </View>
                     </View>
                   </View>
