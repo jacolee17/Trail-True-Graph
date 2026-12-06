@@ -254,6 +254,7 @@ const LiveRiskMapPage: React.FC = () => {
   const [overlayCache, setOverlayCache] = useState<Record<string, RouteMapOverlay>>({})
   const [openingReportId, setOpeningReportId] = useState<string>('')
   const [cardScrollLeft, setCardScrollLeft] = useState<number>(0)
+  const [animateCardScroll, setAnimateCardScroll] = useState<boolean>(false)
   const [isDeckExpanded, setIsDeckExpanded] = useState(true)
 
   const trackingActiveRef = useRef(false)
@@ -623,15 +624,22 @@ const LiveRiskMapPage: React.FC = () => {
       const rid = markerToReportRef.current[e.detail.markerId]
       if (rid) {
         setSelectedReportId(rid)
-        setIsDeckExpanded(true)
-        scrollToCardById(rid)
+        if (!isDeckExpanded) {
+          setAnimateCardScroll(false)
+          scrollToCardById(rid)
+          setIsDeckExpanded(true)
+        } else {
+          setAnimateCardScroll(true)
+          scrollToCardById(rid)
+        }
       }
     },
-    [scrollToCardById]
+    [isDeckExpanded, scrollToCardById]
   )
 
   const handleMapTap = useCallback(() => {
     if (Date.now() - lastMarkerTapAtRef.current < 300) return
+    setAnimateCardScroll(false)
     setIsDeckExpanded(false)
   }, [])
 
@@ -680,6 +688,7 @@ const LiveRiskMapPage: React.FC = () => {
         (phase === 'begin' && causedBy === 'gesture') ||
         (phase === 'end' && (causedBy === 'drag' || causedBy === 'scale'))
       if (isUserMove) {
+        setAnimateCardScroll(false)
         setIsDeckExpanded(false)
       }
     },
@@ -739,10 +748,7 @@ const LiveRiskMapPage: React.FC = () => {
 
   const handleExpandDeck = useCallback(() => {
     setIsDeckExpanded(true)
-    if (selectedCard) {
-      scrollToCardById(selectedCard.reportId)
-    }
-  }, [selectedCard, scrollToCardById])
+  }, [])
 
   const handleLocateButton = useCallback(async () => {
     if (locationState === 'denied' && process.env.TARO_ENV !== 'h5') {
@@ -1005,7 +1011,7 @@ const LiveRiskMapPage: React.FC = () => {
         {cards.length > 0 ? (
           <ScrollView
             scrollX
-            scrollWithAnimation
+            scrollWithAnimation={animateCardScroll}
             scrollLeft={cardScrollLeft}
             className={styles.cardScroll}
             showScrollbar={false}
