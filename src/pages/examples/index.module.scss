@@ -99,9 +99,11 @@
 }
 
 /* ============================================
-   右侧悬浮地图工具（纯 Icon 圆形按钮：地图类型切换、定位）
-   对齐 origin/main 按钮尺寸（$button-height-md）与浅绿激活规范
+   右侧悬浮地图工具（纯 Icon 圆形按钮：图层切换、手动定位、定位）
+   与收起态右下角「▲数量」按钮统一使用 $map-ctrl-size（100rpx）保持居中对齐
    ============================================ */
+$map-ctrl-size: 100rpx;
+
 .mapControls {
   position: absolute;
   right: $space-lg;
@@ -113,8 +115,8 @@
 }
 
 .ctrlBtn {
-  width: $button-height-md;
-  height: $button-height-md;
+  width: $map-ctrl-size;
+  height: $map-ctrl-size;
   border-radius: $radius-round;
   background: $color-bg-card;
   border: 1rpx solid $color-border;
@@ -122,7 +124,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: $space-sm;
+  margin-top: 20rpx;
   box-sizing: border-box;
   transform: scale(1);
   transition: transform 420ms cubic-bezier(0.22, 1.85, 0.36, 1), box-shadow 300ms ease, background-color $transition-fast, border-color $transition-fast;
@@ -154,8 +156,8 @@
 }
 
 .ctrlIconImg {
-  width: 44rpx;
-  height: 44rpx;
+  width: 54rpx;
+  height: 54rpx;
   display: block;
 }
 
@@ -211,8 +213,8 @@
   right: 0;
   bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 26;
-  min-height: $button-height-md;
-  padding: 0 146rpx;
+  min-height: $map-ctrl-size;
+  padding: 0 162rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -315,7 +317,7 @@
 
 .collapsedCountBtn {
   position: absolute;
-  right: calc(#{$space-lg} + #{$button-height-md} / 2);
+  right: calc(#{$space-lg} + #{$map-ctrl-size} / 2);
   top: 50%;
   transform: translate(50%, -50%) scale(1);
   z-index: 2;
@@ -324,9 +326,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  min-width: $button-height-md;
-  height: $button-height-md;
-  padding: 0 $space-sm;
+  min-width: $map-ctrl-size;
+  height: $map-ctrl-size;
+  padding: 0 20rpx;
   border-radius: $radius-round;
   background: $color-bg-card;
   border: 1rpx solid $color-border;
@@ -353,15 +355,15 @@
 }
 
 .collapsedCountChevron {
-  margin-right: 4rpx;
-  font-size: 20rpx;
+  margin-right: 6rpx;
+  font-size: 24rpx;
   font-weight: $font-weight-semibold;
   color: $color-primary;
   line-height: 1;
 }
 
 .collapsedCountNum {
-  font-size: $type-sm;
+  font-size: 30rpx;
   font-weight: $font-weight-semibold;
   color: $color-primary;
   line-height: 1;
