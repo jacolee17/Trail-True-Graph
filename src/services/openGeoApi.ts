@@ -1,5 +1,10 @@
 import Taro from '@tarojs/taro'
-import type { CompactRoutePayload, RiskReport } from '@/types/route'
+import type {
+  CompactRoutePayload,
+  NearbyReportCardItem,
+  RiskReport,
+  RouteMapOverlay
+} from '@/types/route'
 import { prepareGzipJsonUpload } from '@/utils/gzipUpload'
 
 const wait = (ms: number): Promise<void> =>
@@ -176,3 +181,103 @@ export const analyzeRouteWithOpenGeo = async (
     },
     onProgress
   )
+
+export interface NearbyReportsApiResponse {
+  items: NearbyReportCardItem[]
+  matchedCount: number
+  totalIndexed: number
+  radiusKm: number
+  fallback?: 'nearest' | 'catalog' | null
+}
+
+const overlayMemoryCache = new Map<string, RouteMapOverlay>()
+
+export const fetchNearbyReports = async (params: {
+  lat?: number | null
+  lon?: number | null
+  radiusKm?: number
+  limit?: number
+  bbox?: [number, number, number, number] | null
+  includeOverlay?: boolean
+}): Promise<NearbyReportsApiResponse> => {
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl) {
+    throw new Error('未配置 Open-Geo 后端地址')
+  }
+
+  const queryParts: string[] = []
+  if (typeof params.lat === 'number' && Number.isFinite(params.lat)) {
+    queryParts.push(`lat=${encodeURIComponent(params.lat.toFixed(6))}`)
+  }
+  if (typeof params.lon === 'number' && Number.isFinite(params.lon)) {
+    queryParts.push(`lon=${encodeURIComponent(params.lon.toFixed(6))}`)
+  }
+  if (params.radiusKm) {
+    queryParts.push(`radius_km=${encodeURIComponent(String(params.radiusKm))}`)
+  }
+  if (params.limit) {
+    queryParts.push(`limit=${encodeURIComponent(String(params.limit))}`)
+  }
+  if (params.bbox && params.bbox.length === 4) {
+    queryParts.push(`bbox=${encodeURIComponent(params.bbox.map((v) => v.toFixed(6)).join(','))}`)
+  }
+  if (params.includeOverlay) {
+    queryParts.push('include_overlay=1')
+  }
+
+  const qs = queryParts.length ? `?${queryParts.join('&')}` : ''
+  const res = await Taro.request({
+    url: `${baseUrl}/api/reports/nearby${qs}`,
+    method: 'GET',
+    timeout: 12000
+  })
+  if (res.statusCode < 200 || res.statusCode >= 300 || !Array.isArray(res.data?.items)) {
+    throw new Error(res.data?.error?.message || '获取附近路线报告失败')
+  }
+
+  const data = res.data as NearbyReportsApiResponse
+  for (const item of data.items) {
+    if (item.mapOverlay) {
+      overlayMemoryCache.set(item.reportId, item.mapOverlay)
+    }
+  }
+  return data
+}
+
+export const fetchReportMapOverlay = async (reportId: string): Promise<RouteMapOverlay> => {
+  const cached = overlayMemoryCache.get(reportId)
+  if (cached) return cached
+
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl) {
+    throw new Error('未配置 Open-Geo 后端地址')
+  }
+
+  const res = await Taro.request({
+    url: `${baseUrl}/api/reports/${encodeURIComponent(reportId)}/map-overlay`,
+    method: 'GET',
+    timeout: 12000
+  })
+  if (res.statusCode < 200 || res.statusCode >= 300 || !Array.isArray(res.data?.zones)) {
+    throw new Error(res.data?.error?.message || '读取路线地图叠加层失败')
+  }
+  const overlay = res.data as RouteMapOverlay
+  overlayMemoryCache.set(reportId, overlay)
+  return overlay
+}
+
+export const fetchMiniappReportById = async (reportId: string): Promise<RiskReport> => {
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl) {
+    throw new Error('未配置 Open-Geo 后端地址')
+  }
+  const res = await Taro.request({
+    url: `${baseUrl}/api/reports/${encodeURIComponent(reportId)}?format=miniapp`,
+    method: 'GET',
+    timeout: 15000
+  })
+  if (res.statusCode < 200 || res.statusCode >= 300 || !res.data?.routeName) {
+    throw new Error(res.data?.error?.message || '读取路线完整报告失败')
+  }
+  return res.data as RiskReport
+}

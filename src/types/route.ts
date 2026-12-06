@@ -129,10 +129,79 @@ export interface RiskReport {
   fixedDistanceSegments: RouteSegment[]
   riskSegments: RouteSegment[]
   profilePoints?: ProfilePoint[]
+  mapOverlay?: RouteMapOverlay
   webEvidenceItems?: WebEvidenceSummaryItem[]
   geoSummary?: GeoSummary
   pointCount: number
   generatedAt: number
+}
+
+export interface MapOverlayZone {
+  zoneId: string
+  label: string
+  anchorTitle?: string
+  startKm: number
+  endKm: number
+  tone: RiskTone
+  badge?: string
+  hazardScore?: number | null
+  coupledDanger?: boolean
+  points: Array<[number, number]>
+}
+
+export interface MapOverlayMarker {
+  id: string
+  kind: 'start' | 'end' | 'hazard'
+  label: string
+  tone: RiskTone
+  lat: number
+  lon: number
+  km?: number
+  badge?: string
+}
+
+export interface RouteMapOverlay {
+  schema: 'map-overlay/1.0'
+  coordSystem: 'wgs84'
+  /** [minLon, minLat, maxLon, maxLat] */
+  bbox: [number, number, number, number]
+  startPoint: [number, number]
+  endPoint: [number, number]
+  center: [number, number]
+  pointCount: number
+  zones: MapOverlayZone[]
+  markers: MapOverlayMarker[]
+}
+
+export interface ZoneColorBarItem {
+  startKm: number
+  endKm: number
+  tone: RiskTone
+}
+
+export interface NearbyReportCardItem {
+  reportId: string
+  source: 'public' | 'local'
+  routeName: string
+  identifiedName?: string | null
+  distanceKm: number
+  ascentM?: number
+  descentM?: number
+  overallScore?: number
+  overallBadge?: string
+  overallLevel: string
+  overallTone: RiskTone
+  topHazardSummary: string
+  zoneColorBar?: ZoneColorBarItem[]
+  bbox: [number, number, number, number]
+  startPoint: [number, number]
+  endPoint: [number, number]
+  center: [number, number]
+  distanceToTrackKm?: number | null
+  distanceToStartKm?: number | null
+  generatedAt: number
+  mapOverlay?: RouteMapOverlay
+  fullReport?: RiskReport
 }
 
 export interface CompactRouteProvenance {

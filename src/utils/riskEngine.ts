@@ -8,6 +8,7 @@ import type {
   SegmentMetrics
 } from '@/types/route'
 import type { RouteAnalysis } from '@/utils/routeAnalyzer'
+import { buildLocalMapOverlay } from '@/utils/geoMap'
 
 const unknownAxis = (label: string): RiskAxis => ({
   status: 'unknown',
@@ -114,6 +115,7 @@ export const buildImportedReport = (route: ParsedRoute, analysis: RouteAnalysis)
     fixedDistanceSegments: segments,
     riskSegments: [...segments].sort((a, b) => b.priority - a.priority),
     profilePoints: analysis.profilePoints,
+    mapOverlay: buildLocalMapOverlay(route, segments),
     pointCount: route.points.length,
     generatedAt: Date.now()
   }

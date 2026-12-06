@@ -32,5 +32,11 @@ export default defineAppConfig({
         selectedIconPath: 'assets/tabbar/examples-selected.png'
       }
     ]
-  }
+  },
+  permission: {
+    'scope.userLocation': {
+      desc: '用于获取您的实时位置，发现附近户外路线并在地图上叠加通险风险'
+    }
+  },
+  requiredPrivateInfos: ['getLocation', 'startLocationUpdate', 'onLocationChange']
 })

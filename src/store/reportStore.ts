@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { RiskReport, RouteSegment } from '@/types/route'
 import { sampleReport } from '@/data/sampleReport'
+import { saveAnalyzedReportToHistory } from '@/services/reportHistory'
 
 interface ReportState {
   report: RiskReport
@@ -19,6 +20,9 @@ export const useReportStore = create<ReportState>((set, get) => ({
       reportId: report.id,
       dataStatus: report.dataStatus
     })
+    if (report.dataStatus !== 'sample' && report.mapOverlay?.zones?.length) {
+      saveAnalyzedReportToHistory(report)
+    }
     set({
       report,
       selectedSegmentId:

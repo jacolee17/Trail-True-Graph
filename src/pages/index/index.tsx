@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
-import Taro, { useRouter } from '@tarojs/taro'
+import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import {
   canPickLocalOsFileNatively,
@@ -9,6 +9,7 @@ import {
   type ImportedRouteFile
 } from '@/services/routeImport'
 import { isWebViewUploadEnabled } from '@/services/openGeoApi'
+import { getLocalHistoryReports } from '@/services/reportHistory'
 import type { RiskReport } from '@/types/route'
 import { sampleReport } from '@/data/sampleReport'
 import { useReportStore } from '@/store/reportStore'
@@ -21,9 +22,10 @@ interface HistoryRouteItem {
   meta: string
   result: string
   tone: 'critical' | 'caution' | 'safe'
+  report?: RiskReport
 }
 
-const HISTORY_ITEMS: HistoryRouteItem[] = [
+const DEFAULT_HISTORY_ITEMS: HistoryRouteItem[] = [
   {
     id: 'matianling',
     date: '08/16',
@@ -50,13 +52,44 @@ const HISTORY_ITEMS: HistoryRouteItem[] = [
   }
 ]
 
+const formatShortDate = (ts: number): string => {
+  const d = new Date(ts || Date.now())
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${mm}/${dd}`
+}
+
+const mapToneToHistoryPill = (tone: RiskReport['overallTone']): 'critical' | 'caution' | 'safe' => {
+  if (tone === 'critical' || tone === 'uncertain') return 'critical'
+  if (tone === 'safe') return 'safe'
+  return 'caution'
+}
+
+const buildHistoryItems = (): HistoryRouteItem[] => {
+  const locals = getLocalHistoryReports().map((rpt): HistoryRouteItem => ({
+    id: rpt.id,
+    date: formatShortDate(rpt.generatedAt),
+    name: rpt.routeName,
+    meta: `${rpt.distanceKm.toFixed(1)} km${rpt.ascentM !== undefined ? ` · 爬升 ${Math.round(rpt.ascentM)} m` : ''}`,
+    result: rpt.overallScore !== undefined ? `通险 ${rpt.overallScore}` : rpt.overallLevel.slice(0, 6),
+    tone: mapToneToHistoryPill(rpt.overallTone),
+    report: rpt
+  }))
+  return [...locals, ...DEFAULT_HISTORY_ITEMS].slice(0, 8)
+}
+
 const IndexPage: React.FC = () => {
   const router = useRouter()
   const [isImporting, setIsImporting] = useState(false)
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
   const [externalJobId, setExternalJobId] = useState<string | null>(null)
   const [importErrorOpen, setImportErrorOpen] = useState(false)
+  const [historyItems, setHistoryItems] = useState<HistoryRouteItem[]>(() => buildHistoryItems())
   const setReport = useReportStore((state) => state.setReport)
+
+  useDidShow(() => {
+    setHistoryItems(buildHistoryItems())
+  })
 
   const isModalOpen = analyzingRoute !== null || externalJobId !== null || importErrorOpen
 
@@ -139,6 +172,7 @@ const IndexPage: React.FC = () => {
   const handleCompleteAnalysis = useCallback(
     async (report: RiskReport) => {
       setReport(report)
+      setHistoryItems(buildHistoryItems())
       setAnalyzingRoute(null)
       setExternalJobId(null)
       setImportErrorOpen(false)
@@ -147,8 +181,8 @@ const IndexPage: React.FC = () => {
     [setReport]
   )
 
-  const handleOpenHistory = async () => {
-    setReport(sampleReport)
+  const handleOpenHistory = async (item: HistoryRouteItem) => {
+    setReport(item.report || sampleReport)
     await Taro.navigateTo({ url: '/pages/report/index' })
   }
 
@@ -213,11 +247,11 @@ const IndexPage: React.FC = () => {
 
           <ScrollView scrollX className={styles.historyScroll} showScrollbar={false}>
             <View className={styles.historyTrack}>
-              {HISTORY_ITEMS.map((item) => (
+              {historyItems.map((item) => (
                 <View
                   key={item.id}
                   className={styles.historyCard}
-                  onClick={handleOpenHistory}
+                  onClick={() => handleOpenHistory(item)}
                 >
                   <Text className={styles.historyDate}>{item.date}</Text>
                   <Text className={styles.historyName}>{item.name}</Text>
