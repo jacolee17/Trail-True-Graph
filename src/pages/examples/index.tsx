@@ -739,23 +739,21 @@ const LiveRiskMapPage: React.FC = () => {
         }`}
       />
 
-      {/* 收起态底部悬浮栏：左侧临近提示，右侧右对齐「▲ · 数量」按钮（与上方 3 枚地图控件严格右对齐） */}
+      {/* 收起态底部悬浮栏：风险位置提示居中，右侧右对齐「▲·数量」按钮 */}
       <View
         className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
       >
         {liveProximity && (
-          <View className={styles.collapsedDockLeft}>
-            <View className={styles.proximityBanner}>
-              <View className={styles.proximityMainRow}>
-                <View
-                  className={`${styles.proximityTag} ${
-                    styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
-                  }`}
-                >
-                  <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
-                </View>
-                <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
-              </View>
+          <View className={styles.proximityBanner}>
+            <View
+              className={`${styles.proximityTag} ${
+                styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
+              }`}
+            >
+              <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
+            </View>
+            <View className={styles.proximityCopy}>
+              <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
               {liveProximity.subline && (
                 <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
               )}

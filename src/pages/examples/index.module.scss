@@ -80,7 +80,7 @@
 }
 
 /* ============================================
-   右侧悬浮地图工具（纯 Icon：地图类型切换、定位、全线）
+   右侧悬浮地图工具（纯 Icon：地图类型切换、定位）
    对齐 origin/main 按钮尺寸（$button-height-md）与浅绿激活规范
    ============================================ */
 .mapControls {
@@ -183,10 +183,11 @@
   right: 0;
   bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 26;
-  padding: 0 $space-lg;
+  min-height: $button-height-md;
+  padding: 0 164rpx;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   box-sizing: border-box;
   pointer-events: none;
   transform: translate3d(0, 0, 0);
@@ -200,43 +201,28 @@
   pointer-events: none;
 }
 
-.collapsedDockLeft {
-  flex: 1;
-  min-width: 0;
-  margin-right: $space-sm;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  pointer-events: none;
-}
-
 .proximityBanner {
   pointer-events: auto;
   display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
+  flex-direction: row;
+  align-items: center;
   max-width: 100%;
   min-width: 0;
   min-height: $button-height-md;
   padding: $space-sm $space-md;
-  border-radius: $radius-button;
+  border-radius: $radius-xl;
   background: $color-bg-card;
   border: 1rpx solid $color-border;
   box-shadow: $shadow-float;
   box-sizing: border-box;
 }
 
-.proximityMainRow {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
 .proximityTag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: $space-lg;
+  align-self: stretch;
+  min-height: $space-lg;
   padding: 0 $space-sm;
   border-radius: $radius-md;
   margin-right: $space-sm;
@@ -250,7 +236,17 @@
   line-height: 1;
 }
 
+.proximityCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+}
+
 .proximityHeadline {
+  display: block;
+  max-width: 100%;
   font-size: $type-sm;
   font-weight: $font-weight-semibold;
   color: $color-text-primary;
@@ -260,14 +256,19 @@
 
 .proximitySubline {
   display: block;
-  margin-top: $space-sm;
-  font-size: $type-sm;
+  max-width: 100%;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
   color: $color-text-tertiary;
-  line-height: 1.4;
+  line-height: 1.35;
   @include text-ellipsis;
 }
 
 .collapsedCountBtn {
+  position: absolute;
+  right: $space-lg;
+  top: 50%;
+  transform: translateY(-50%);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -300,7 +301,7 @@
 }
 
 .collapsedCountSep {
-  margin: 0 8rpx;
+  margin: 0;
   font-size: $type-sm;
   font-weight: $font-weight-semibold;
   color: $color-text-tertiary;
