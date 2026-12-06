@@ -16,10 +16,10 @@ export const RISK_TONE_HEX: Record<RiskTone, string> = {
 }
 
 export const RISK_TONE_SHORT_LABEL: Record<RiskTone, string> = {
-  safe: '可控',
-  caution: '注意',
-  uncertain: '高风险',
-  critical: '高危',
+  safe: '低风险',
+  caution: '中低风险',
+  uncertain: '中高风险',
+  critical: '高风险',
   unknown: '待核验'
 }
 
@@ -562,7 +562,7 @@ export const evaluateLiveProximity = (
   }
 
   // Look ahead up to 5 km for a critical / uncertain risk zone
-  let upcomingDanger: LiveProximityStatus['upcomingDanger']
+  let upcomingDanger: (LiveProximityStatus['upcomingDanger'] & { coupledDanger?: boolean }) | undefined
   if (bestDistM <= 800) {
     for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
       const nextZ = overlay.zones[j]
@@ -573,7 +573,8 @@ export const evaluateLiveProximity = (
           distanceAheadKm: Number(aheadKm.toFixed(2)),
           label: nextZ.label,
           tone: nextZ.tone,
-          anchorTitle: nextZ.anchorTitle
+          anchorTitle: nextZ.anchorTitle,
+          coupledDanger: Boolean(nextZ.coupledDanger)
         }
         break
       }
@@ -581,12 +582,17 @@ export const evaluateLiveProximity = (
   }
 
   const roundedM = Math.round(bestDistM)
-  const toneLabel = RISK_TONE_SHORT_LABEL[curZone.tone]
+  const toneLabel = curZone.coupledDanger ? '极高风险' : RISK_TONE_SHORT_LABEL[curZone.tone]
+  const upcomingLabel = upcomingDanger
+    ? upcomingDanger.coupledDanger
+      ? '极高风险'
+      : RISK_TONE_SHORT_LABEL[upcomingDanger.tone]
+    : ''
 
   if (bestDistM <= 80) {
     const headline = `当前在 ${curZone.label}`
     const subline = upcomingDanger
-      ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 进入${RISK_TONE_SHORT_LABEL[upcomingDanger.tone]}段`
+      ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 进入${upcomingLabel}段`
       : undefined
     return {
       status: 'on_track',
@@ -612,7 +618,7 @@ export const evaluateLiveProximity = (
       upcomingDanger,
       headline: `偏离轨迹 ${roundedM} m · 最近 ${curZone.label}`,
       subline: upcomingDanger
-        ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 为${RISK_TONE_SHORT_LABEL[upcomingDanger.tone]}段`
+        ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 为${upcomingLabel}段`
         : undefined
     }
   }

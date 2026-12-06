@@ -931,6 +931,9 @@ const LiveRiskMapPage: React.FC = () => {
       <View className={styles.mapControls}>
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
+          hoverClass={styles.ctrlBtnPressed}
+          hoverStartTime={0}
+          hoverStayTime={40}
           onClick={() => setIsSatellite((prev) => !prev)}
         >
           <Image
@@ -940,7 +943,13 @@ const LiveRiskMapPage: React.FC = () => {
           />
         </View>
 
-        <View className={styles.ctrlBtn} onClick={handleLocateButton}>
+        <View
+          className={styles.ctrlBtn}
+          hoverClass={styles.ctrlBtnPressed}
+          hoverStartTime={0}
+          hoverStayTime={40}
+          onClick={handleLocateButton}
+        >
           <Image className={styles.ctrlIconImg} src={ctrlLocateIcon} mode='aspectFit' />
         </View>
       </View>
@@ -957,7 +966,12 @@ const LiveRiskMapPage: React.FC = () => {
         className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
       >
         {liveProximity && (
-          <View className={styles.proximityBanner}>
+          <View
+            className={styles.proximityBanner}
+            hoverClass={styles.proximityBannerPressed}
+            hoverStartTime={0}
+            hoverStayTime={40}
+          >
             <View
               className={`${styles.proximityTag} ${
                 styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
@@ -974,7 +988,13 @@ const LiveRiskMapPage: React.FC = () => {
           </View>
         )}
 
-        <View className={styles.collapsedCountBtn} onClick={handleExpandDeck}>
+        <View
+          className={styles.collapsedCountBtn}
+          hoverClass={styles.collapsedCountBtnPressed}
+          hoverStartTime={0}
+          hoverStayTime={40}
+          onClick={handleExpandDeck}
+        >
           <Text className={styles.collapsedCountChevron}>▲</Text>
           <Text className={styles.collapsedCountSep}>·</Text>
           <Text className={styles.collapsedCountNum}>{cards.length}</Text>
@@ -1020,6 +1040,10 @@ const LiveRiskMapPage: React.FC = () => {
                         className={`${styles.reportJumpBtn} ${
                           isActive ? styles.reportJumpBtnActive : ''
                         }`}
+                        hoverClass={styles.reportJumpBtnPressed}
+                        hoverStartTime={0}
+                        hoverStayTime={40}
+                        hoverStopPropagation
                         onClick={(ev) => handleOpenFullReport(card, ev)}
                       >
                         <Image
