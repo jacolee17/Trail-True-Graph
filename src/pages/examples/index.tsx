@@ -657,8 +657,17 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
 
         {liveProximity && (
-          <View className={`${styles.proximityBanner} ${styles[`prox_${liveProximity.tone}`]}`}>
-            <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
+          <View className={styles.proximityBanner}>
+            <View className={styles.proximityMainRow}>
+              <View
+                className={`${styles.proximityTag} ${
+                  styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
+                }`}
+              >
+                <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
+              </View>
+              <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
+            </View>
             {liveProximity.subline && (
               <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
             )}

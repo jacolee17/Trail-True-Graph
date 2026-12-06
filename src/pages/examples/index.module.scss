@@ -86,38 +86,42 @@
 
 .proximityBanner {
   pointer-events: auto;
+  display: inline-flex;
+  flex-direction: column;
+  max-width: 100%;
   margin-top: $space-sm;
-  padding: 16rpx 22rpx;
+  padding: 14rpx 20rpx;
   border-radius: $radius-xl;
   background: rgba(255, 255, 255, 0.96);
   border: 1rpx solid $color-border;
-  border-left-width: 6rpx;
   box-shadow: $shadow-card;
   box-sizing: border-box;
 }
 
-.prox_safe {
-  border-left-color: $color-success;
+.proximityMainRow {
+  display: flex;
+  align-items: center;
 }
 
-.prox_caution {
-  border-left-color: $color-warning;
+.proximityTag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38rpx;
+  padding: 0 14rpx;
+  border-radius: $radius-md;
+  margin-right: 14rpx;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.prox_uncertain {
-  border-left-color: $color-risk-high;
-}
-
-.prox_critical {
-  border-left-color: $color-error;
-}
-
-.prox_unknown {
-  border-left-color: $color-risk-unknown;
+.proximityTagText {
+  font-size: 22rpx;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
 }
 
 .proximityHeadline {
-  display: block;
   font-size: $type-sm;
   font-weight: $font-weight-semibold;
   color: $color-text-primary;
@@ -126,7 +130,7 @@
 
 .proximitySubline {
   display: block;
-  margin-top: 4rpx;
+  margin-top: 8rpx;
   font-size: 22rpx;
   color: $color-text-tertiary;
   line-height: 1.4;

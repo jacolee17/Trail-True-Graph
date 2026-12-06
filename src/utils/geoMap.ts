@@ -470,6 +470,7 @@ export const getOverlayGcj02FramePoints = (
 export interface LiveProximityStatus {
   status: 'on_track' | 'off_track' | 'nearby' | 'far'
   tone: RiskTone
+  riskLabel: string
   distanceToTrackM: number
   distanceToStartKm: number
   currentZone?: {
@@ -545,6 +546,7 @@ export const evaluateLiveProximity = (
     return {
       status: 'far',
       tone: 'unknown',
+      riskLabel: RISK_TONE_SHORT_LABEL.unknown,
       distanceToTrackM: Math.round(distStartKm * 1000),
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       headline: `距路线起点 ${formatDistanceShort(distStartKm)}`
@@ -582,13 +584,14 @@ export const evaluateLiveProximity = (
   const toneLabel = RISK_TONE_SHORT_LABEL[curZone.tone]
 
   if (bestDistM <= 80) {
-    const headline = `当前在 ${curZone.label}（${toneLabel}）`
+    const headline = `当前在 ${curZone.label}`
     const subline = upcomingDanger
       ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 进入${RISK_TONE_SHORT_LABEL[upcomingDanger.tone]}段`
-      : `贴合轨迹（偏差 ${roundedM} m）`
+      : undefined
     return {
       status: 'on_track',
       tone: curZone.tone,
+      riskLabel: toneLabel,
       distanceToTrackM: roundedM,
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
@@ -601,12 +604,13 @@ export const evaluateLiveProximity = (
   if (bestDistM <= 800) {
     return {
       status: 'off_track',
-      tone: curZone.tone === 'critical' ? 'critical' : 'caution',
+      tone: curZone.tone,
+      riskLabel: toneLabel,
       distanceToTrackM: roundedM,
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
       upcomingDanger,
-      headline: `偏离轨迹 ${roundedM} m · 最近 ${curZone.label}（${toneLabel}）`,
+      headline: `偏离轨迹 ${roundedM} m · 最近 ${curZone.label}`,
       subline: upcomingDanger
         ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 为${RISK_TONE_SHORT_LABEL[upcomingDanger.tone]}段`
         : undefined
@@ -617,21 +621,22 @@ export const evaluateLiveProximity = (
     return {
       status: 'nearby',
       tone: curZone.tone,
+      riskLabel: toneLabel,
       distanceToTrackM: roundedM,
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
-      headline: `距最近轨迹 ${formatDistanceShort(bestDistM / 1000)} · 距起点 ${formatDistanceShort(distStartKm)}`,
-      subline: `最近路段：${curZone.label}（${toneLabel}）`
+      headline: `距最近轨迹 ${formatDistanceShort(bestDistM / 1000)} · ${curZone.label}`,
+      subline: `距起点 ${formatDistanceShort(distStartKm)}`
     }
   }
 
   return {
     status: 'far',
     tone: curZone.tone,
+    riskLabel: toneLabel,
     distanceToTrackM: roundedM,
     distanceToStartKm: Number(distStartKm.toFixed(2)),
     currentZone: curZoneInfo,
-    headline: `距路线起点 ${formatDistanceShort(distStartKm)}`,
-    subline: '当前不在路线附近，可预览全程通险分布'
+    headline: `距路线起点 ${formatDistanceShort(distStartKm)}`
   }
 }
