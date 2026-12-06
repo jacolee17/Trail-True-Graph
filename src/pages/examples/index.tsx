@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
 import type { MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
+import ctrlFitIcon from '@/assets/map/ctrl-fit.png'
+import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
+import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
+import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
 import { sampleReport } from '@/data/sampleReport'
 import {
@@ -720,23 +724,21 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 右侧悬浮地图工具（标准/卫星、定位、全线），随卡片收起/展开平滑调整高度 */}
+      {/* 右侧悬浮地图工具（纯 Icon：地图类型切换、定位、全线），随卡片收起/展开平滑调整高度 */}
       <View className={`${styles.mapControls} ${!isDeckExpanded ? styles.mapControlsCompact : ''}`}>
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
           onClick={() => setIsSatellite((prev) => !prev)}
         >
-          <Text className={`${styles.ctrlIcon} ${isSatellite ? styles.ctrlIconActive : ''}`}>
-            {isSatellite ? '卫' : '图'}
-          </Text>
-          <Text className={`${styles.ctrlLabel} ${isSatellite ? styles.ctrlLabelActive : ''}`}>
-            {isSatellite ? '卫星' : '标准'}
-          </Text>
+          <Image
+            className={styles.ctrlIconImg}
+            src={isSatellite ? ctrlLayersActiveIcon : ctrlLayersIcon}
+            mode='aspectFit'
+          />
         </View>
 
         <View className={styles.ctrlBtn} onClick={handleLocateButton}>
-          <Text className={styles.ctrlIcon}>◎</Text>
-          <Text className={styles.ctrlLabel}>定位</Text>
+          <Image className={styles.ctrlIconImg} src={ctrlLocateIcon} mode='aspectFit' />
         </View>
 
         {activeOverlay && (
@@ -744,11 +746,17 @@ const LiveRiskMapPage: React.FC = () => {
             className={styles.ctrlBtn}
             onClick={() => frameOverlayOnMap(activeOverlay, isDeckExpanded)}
           >
-            <Text className={styles.ctrlIcon}>⤢</Text>
-            <Text className={styles.ctrlLabel}>全线</Text>
+            <Image className={styles.ctrlIconImg} src={ctrlFitIcon} mode='aspectFit' />
           </View>
         )}
       </View>
+
+      {/* 底部卡片组白底渐变遮罩（卡片展开时柔和托底，收起时平滑消隐） */}
+      <View
+        className={`${styles.bottomGradientMask} ${
+          !isDeckExpanded ? styles.bottomGradientMaskHidden : ''
+        }`}
+      />
 
       {/* 收起态底部缩略胶囊按钮：点击后按钮消失、卡片组从底部平滑升起 */}
       <View

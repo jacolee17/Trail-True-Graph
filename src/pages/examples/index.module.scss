@@ -143,14 +143,14 @@
 }
 
 /* ============================================
-   右侧悬浮地图工具（标准/卫星、定位、全线）
+   右侧悬浮地图工具（纯 Icon：地图类型切换、定位、全线）
    对齐 main 卡片与浅绿激活规范
    ============================================ */
 .mapControls {
   position: absolute;
   right: $space-lg;
-  bottom: 300rpx;
-  z-index: 20;
+  bottom: 312rpx;
+  z-index: 23;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -162,19 +162,18 @@
 }
 
 .ctrlBtn {
-  width: 82rpx;
-  height: 82rpx;
+  width: 76rpx;
+  height: 76rpx;
   border-radius: $radius-xl;
   background: rgba(255, 255, 255, 0.95);
   border: 1rpx solid $color-border;
   box-shadow: $shadow-card;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   margin-top: $space-sm;
   box-sizing: border-box;
-  transition: opacity $transition-fast, background-color $transition-fast;
+  transition: opacity $transition-fast, background-color $transition-fast, border-color $transition-fast;
 
   &:first-child {
     margin-top: 0;
@@ -190,34 +189,41 @@
   border-color: #d2dfd6;
 }
 
-.ctrlIcon {
-  font-size: 26rpx;
-  line-height: 1.1;
-  color: $color-text-primary;
-}
-
-.ctrlIconActive {
-  color: $color-primary;
-  font-weight: $font-weight-semibold;
-}
-
-.ctrlLabel {
-  margin-top: 4rpx;
-  font-size: 18rpx;
-  font-weight: $font-weight-medium;
-  color: $color-text-tertiary;
-  line-height: 1.1;
-}
-
-.ctrlLabelActive {
-  color: $color-primary;
-  font-weight: $font-weight-semibold;
+.ctrlIconImg {
+  width: 40rpx;
+  height: 40rpx;
+  display: block;
 }
 
 /* ============================================
-   底部横向滑动报告卡片组与缩略展开按钮
+   底部横向滑动报告卡片组、白色渐变遮罩与缩略展开按钮
    严格复用 main 上传页 historyCard 规范（408rpx / 26rpx / 20rpx / $type-sm）
    ============================================ */
+.bottomGradientMask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(340rpx + env(safe-area-inset-bottom));
+  z-index: 22;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.78) 48%,
+    rgba(255, 255, 255, 0.28) 78%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bottomGradientMaskHidden {
+  opacity: 0;
+  transform: translate3d(0, 40rpx, 0);
+}
+
 .bottomDeck {
   position: absolute;
   left: 0;
