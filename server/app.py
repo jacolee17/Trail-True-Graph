@@ -55,6 +55,7 @@ from track_library import TrackLibrary
 from geo_risk import (
     CANDIDATE_CONFIG as OPEN_GEO_CONFIG,
     MAX_COMPACT_ROUTE_POINTS,
+    ReportGeoIndex,
     build_backend_report as build_open_geo_backend_report,
     compact_route_to_gpx,
     run_open_geo_pipeline,
@@ -80,6 +81,7 @@ TRACK_LIBRARY_ROOT = RUNTIME / "track-library"
 SEARCH_CACHE_ROOT = RUNTIME / "search-cache"
 GEO_CACHE_ROOT = RUNTIME / "geo-cache"
 WEB_EVIDENCE_ROOT = ROOT / "server" / "web_evidence"
+PUBLIC_REPORTS_SEED = ROOT / "server" / "public_reports_seed.json"
 EXAMPLES = ROOT / "server" / "examples"
 HOST = os.environ.get("TRAIL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TRAIL_PORT", "4180"))
@@ -118,6 +120,11 @@ AGY = AgyOpenAIClient()
 GEMINI = GeminiClient()
 TRACK_LIBRARY = TrackLibrary(TRACK_LIBRARY_ROOT)
 SEARCH_CACHE = EvidenceSearchCache(SEARCH_CACHE_ROOT)
+REPORT_GEO_INDEX = ReportGeoIndex(
+    REPORTS,
+    RUNTIME / "reports_geo_index.json",
+    PUBLIC_REPORTS_SEED,
+)
 MODEL_PROVIDERS = {
     "open-geo-v7": OPEN_GEO,
     "open-geo": OPEN_GEO,
@@ -545,6 +552,7 @@ def _process_open_geo_job(
     _set_job(job_id, "report_building")
     report["provenance"]["generated_at"] = _now()
     _write_json(REPORTS / (report_id + ".json"), report)
+    REPORT_GEO_INDEX.upsert_report(report, source="public")
     warning = None
     if not pipeline["validity"]["osm_valid"] or not pipeline["validity"]["dem_valid"]:
         warning = "部分外部地理图层不可用，已使用可用图层完成评估"
@@ -1514,6 +1522,60 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             else:
                 self._json(response)
             return
+        if path == "/api/reports/nearby":
+            qs = parse_qs(parsed.query)
+
+            def _opt_float(key: str) -> Optional[float]:
+                raw = (qs.get(key, [""])[0] or "").strip()
+                if not raw:
+                    return None
+                try:
+                    val = float(raw)
+                except ValueError:
+                    return None
+                return val
+
+            lat = _opt_float("lat")
+            lon = _opt_float("lon")
+            radius_km = _opt_float("radius_km") or 50.0
+            raw_limit = (qs.get("limit", ["15"])[0] or "15").strip()
+            try:
+                limit = int(raw_limit)
+            except ValueError:
+                limit = 15
+            include_overlay = (qs.get("include_overlay", [""])[0] or "").strip().lower() in {
+                "1",
+                "true",
+                "yes",
+            }
+            bbox_raw = (qs.get("bbox", [""])[0] or "").strip()
+            bbox = None
+            if bbox_raw:
+                parts = bbox_raw.split(",")
+                if len(parts) == 4:
+                    try:
+                        bbox = [float(p) for p in parts]
+                    except ValueError:
+                        bbox = None
+
+            result = REPORT_GEO_INDEX.query_nearby(
+                lat=lat,
+                lon=lon,
+                radius_km=radius_km,
+                limit=limit,
+                bbox=bbox,
+                include_overlay=include_overlay,
+            )
+            self._json(result)
+            return
+        if path.startswith("/api/reports/") and path.endswith("/map-overlay"):
+            report_id = path.removeprefix("/api/reports/").removesuffix("/map-overlay").strip("/")
+            overlay = REPORT_GEO_INDEX.get_map_overlay(report_id)
+            if overlay is None:
+                self._error(HTTPStatus.NOT_FOUND, "MAP_OVERLAY_NOT_FOUND", "路线地图叠加层不存在")
+            else:
+                self._json(overlay)
+            return
         if path.startswith("/api/reports/"):
             report_id = path.rsplit("/", 1)[-1]
             report_path = (
@@ -1521,10 +1583,15 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 if report_id == "example"
                 else REPORTS / (report_id + ".json")
             )
-            if not report_path.exists():
+            seed_report = REPORT_GEO_INDEX.get_seed_report(report_id)
+            if not report_path.exists() and seed_report is None:
                 self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
             else:
-                report = json.loads(report_path.read_text(encoding="utf-8"))
+                report = (
+                    json.loads(report_path.read_text(encoding="utf-8"))
+                    if report_path.exists()
+                    else deepcopy(seed_report)
+                )
                 prepared = _prepare_report_for_delivery(report)
                 if prepared["integrity"]["status"] != "passed":
                     self._error(
