@@ -979,7 +979,9 @@ const LiveRiskMapPage: React.FC = () => {
           >
             <View
               className={`${styles.proximityTag} ${
-                styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
+                liveProximity.riskLabel === '极高风险'
+                  ? styles.pill_extreme
+                  : styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
               }`}
             >
               <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>

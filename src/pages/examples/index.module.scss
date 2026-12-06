@@ -531,15 +531,15 @@
   display: block;
 }
 
-/* 对齐 origin/main 历史卡片风险徽章色板 */
+/* 风险等级标签色板（高风险/极高风险采用高辨识度红底白字） */
 .pill_extreme {
-  background: rgba(122, 28, 28, 0.12);
-  color: $color-risk-extreme;
+  background: #d92626;
+  color: $color-text-white;
 }
 
 .pill_critical {
-  background: rgba(166, 75, 66, 0.11);
-  color: $color-error;
+  background: #f03e3e;
+  color: $color-text-white;
 }
 
 .pill_caution,
