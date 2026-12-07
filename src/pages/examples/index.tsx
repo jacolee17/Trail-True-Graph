@@ -929,12 +929,37 @@ const LiveRiskMapPage: React.FC = () => {
     return buildWeappRiskPolylines(activeOverlay)
   }, [mapTrackMode, activeOverlay, activeProfilePoints, selectedCard?.distanceKm, selectedCard?.ascentM])
 
-  // Unselected nearby route pins + selected route start/end/(hazard OR km milestone) markers + manual location blue dot
+  const activeZoneLevelById = useMemo(() => {
+    const zones = selectedCard?.fullReport?.viewAZones
+    if (!zones?.length) return undefined
+    const map: Record<string, string> = {}
+    for (const seg of zones) {
+      if (seg.id && seg.road?.level) {
+        map[seg.id] = seg.road.level
+      }
+    }
+    return map
+  }, [selectedCard])
+
+  // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked/manual & near/on route)
+  const liveProximity = useMemo(() => {
+    if (!userLoc || !activeOverlay) return null
+    const info = evaluateLiveProximity(
+      userLoc.wgsLat,
+      userLoc.wgsLon,
+      activeOverlay,
+      activeZoneLevelById
+    )
+    return info.status === 'far' ? null : info
+  }, [userLoc, activeOverlay, activeZoneLevelById])
+
+  // Unselected nearby route pins + selected route start/end/(hazard OR km milestone) markers + user location & high-risk transition tag
   const markers = useMemo(() => {
     const result: NonNullable<MapProps['markers']> = []
     const idMap: Record<number, string> = {}
     let nextId = 1
     const isEleMode = mapTrackMode === 'elevation'
+    const riskTransition = !isEleMode ? liveProximity?.highRiskTransition : undefined
 
     for (const card of cards) {
       if (selectedCard && card.reportId === selectedCard.reportId) continue
@@ -1044,17 +1069,45 @@ const LiveRiskMapPage: React.FC = () => {
       }
     }
 
+    const buildRiskTransitionCallout = (anchorY: number) =>
+      riskTransition
+        ? {
+            content: riskTransition.label,
+            color: '#ffffff',
+            fontSize: 12,
+            borderRadius: 10,
+            borderWidth: 1.5,
+            borderColor: '#ffffff',
+            bgColor:
+              riskTransition.action === 'enter'
+                ? riskTransition.targetTone === 'extreme'
+                  ? RISK_TONE_HEX.extreme
+                  : RISK_TONE_HEX.critical
+                : '#28483d',
+            padding: 7,
+            display: 'ALWAYS' as const,
+            textAlign: 'center' as const,
+            anchorX: 0,
+            anchorY
+          }
+        : undefined
+
     if (locationState === 'manual' && userLoc) {
+      const transitionCallout = buildRiskTransitionCallout(-2)
       result.push({
-        id: nextId++,
+        id: transitionCallout
+          ? riskTransition!.action === 'enter'
+            ? 90002
+            : 90003
+          : 90001,
         latitude: Number(userLoc.gcjLat.toFixed(6)),
         longitude: Number(userLoc.gcjLon.toFixed(6)),
         iconPath: USER_MANUAL_PIN_ICON,
         width: 30,
         height: 30,
         anchor: { x: 0.5, y: 0.5 },
-        zIndex: 30,
-        callout: {
+        zIndex: 35,
+        callout: transitionCallout || {
           content: manualLabel ? `手动定位 · ${manualLabel}` : '手动指定位置',
           color: '#ffffff',
           fontSize: 11,
@@ -1069,12 +1122,28 @@ const LiveRiskMapPage: React.FC = () => {
           anchorY: 0
         }
       })
+    } else if (locationState === 'locked' && userLoc && riskTransition) {
+      const transitionCallout = buildRiskTransitionCallout(-12)
+      if (transitionCallout) {
+        result.push({
+          id: riskTransition.action === 'enter' ? 90004 : 90005,
+          latitude: Number(userLoc.gcjLat.toFixed(6)),
+          longitude: Number(userLoc.gcjLon.toFixed(6)),
+          iconPath: '/assets/map/pin-km-anchor.png',
+          width: 2,
+          height: 2,
+          anchor: { x: 0.5, y: 0.5 },
+          zIndex: 35,
+          callout: transitionCallout
+        })
+      }
     }
 
     markerToReportRef.current = idMap
     return result
   }, [
     mapTrackMode,
+    liveProximity,
     cards,
     selectedCard,
     activeOverlay,
@@ -1084,30 +1153,6 @@ const LiveRiskMapPage: React.FC = () => {
     userLoc,
     manualLabel
   ])
-
-  const activeZoneLevelById = useMemo(() => {
-    const zones = selectedCard?.fullReport?.viewAZones
-    if (!zones?.length) return undefined
-    const map: Record<string, string> = {}
-    for (const seg of zones) {
-      if (seg.id && seg.road?.level) {
-        map[seg.id] = seg.road.level
-      }
-    }
-    return map
-  }, [selectedCard])
-
-  // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked/manual & near/on route)
-  const liveProximity = useMemo(() => {
-    if (!userLoc || !activeOverlay) return null
-    const info = evaluateLiveProximity(
-      userLoc.wgsLat,
-      userLoc.wgsLon,
-      activeOverlay,
-      activeZoneLevelById
-    )
-    return info.status === 'far' ? null : info
-  }, [userLoc, activeOverlay, activeZoneLevelById])
 
   const scrollToCardById = useCallback(
     (reportId: string) => {
@@ -1455,7 +1500,24 @@ const LiveRiskMapPage: React.FC = () => {
     const userDotSvg = userLoc
       ? (() => {
           const [ux, uy] = toXY(userLoc.wgsLat, userLoc.wgsLon)
-          return `<circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="26" fill="rgba(37,99,235,0.22)"/><circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="4"/>`
+          const transition = !isEleMode ? liveProximity?.highRiskTransition : undefined
+          const bubbleSvg = transition
+            ? (() => {
+                const bg =
+                  transition.action === 'enter'
+                    ? transition.targetTone === 'extreme'
+                      ? RISK_TONE_HEX.extreme
+                      : RISK_TONE_HEX.critical
+                    : '#28483d'
+                const w = Math.max(196, transition.label.length * 18 + 34)
+                const h = 44
+                const bx = ux - w * 0.5
+                const by = uy - 24 - h - 10
+                const tipY = by + h + 9
+                return `<g><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${w}" height="${h}" rx="14" fill="${bg}" stroke="#ffffff" stroke-width="3"/><polygon points="${(ux - 8).toFixed(1)},${(by + h - 1).toFixed(1)} ${(ux + 8).toFixed(1)},${(by + h - 1).toFixed(1)} ${ux.toFixed(1)},${tipY.toFixed(1)}" fill="${bg}"/><text x="${ux.toFixed(1)}" y="${(by + 28).toFixed(1)}" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff" font-family="system-ui, sans-serif">${transition.label}</text></g>`
+              })()
+            : ''
+          return `<circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="26" fill="rgba(37,99,235,0.22)"/><circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="4"/>${bubbleSvg}`
         })()
       : ''
     const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(

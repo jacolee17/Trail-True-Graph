@@ -41,6 +41,28 @@ export const resolveZoneRiskLabel = (
   return RISK_TONE_SHORT_LABEL[zone.tone] || RISK_TONE_SHORT_LABEL.unknown
 }
 
+export const isHighRiskOrAboveZone = (
+  zone: Pick<MapOverlayZone, 'tone' | 'badge' | 'coupledDanger' | 'riskLevel'>,
+  overrideLevel?: string
+): boolean => {
+  if (
+    zone.tone === 'critical' ||
+    zone.tone === 'extreme' ||
+    zone.coupledDanger ||
+    zone.badge === '🔴🔴'
+  ) {
+    return true
+  }
+  return resolveZoneRiskLabel(zone, overrideLevel).includes('高风险')
+}
+
+const formatTransitionKm = (km: number): string => {
+  const clamped = Math.max(0.1, km)
+  return String(Number(clamped.toFixed(1)))
+}
+
+const HIGH_RISK_APPROACH_KM = 5.0
+
 const PI = Math.PI
 const SEMI_MAJOR_A = 6378245.0
 const EE = 0.00669342162296594323
@@ -506,6 +528,13 @@ export const getOverlayGcj02FramePoints = (
   return pts
 }
 
+export interface HighRiskTransition {
+  action: 'enter' | 'leave'
+  distanceKm: number
+  targetTone: RiskTone
+  label: string
+}
+
 export interface LiveProximityStatus {
   status: 'on_track' | 'off_track' | 'nearby' | 'far'
   tone: RiskTone
@@ -525,6 +554,7 @@ export interface LiveProximityStatus {
     tone: RiskTone
     anchorTitle?: string
   }
+  highRiskTransition?: HighRiskTransition
   headline: string
   subline?: string
 }
@@ -536,6 +566,7 @@ export interface LiveProximityStatus {
  *  - On-track risk zone status (<= 80m)
  *  - Off-track drift alert (80m..800m)
  *  - Upcoming critical/uncertain zone ahead along route (within 5 km)
+ *  - High-risk-or-above entry (<= 5 km ahead) and contiguous exit distance
  */
 export const evaluateLiveProximity = (
   userLatWgs84: number,
@@ -613,6 +644,8 @@ export const evaluateLiveProximity = (
         coupledDanger?: boolean
       })
     | undefined
+  let highRiskTransition: HighRiskTransition | undefined
+
   if (bestDistM <= 800) {
     for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
       const nextZ = overlay.zones[j]
@@ -635,6 +668,49 @@ export const evaluateLiveProximity = (
           coupledDanger: Boolean(nextZ.coupledDanger)
         }
         break
+      }
+    }
+
+    const curIsHighRisk = isHighRiskOrAboveZone(curZone, zoneLevelById?.[curZone.zoneId])
+    if (curIsHighRisk) {
+      let exitEndKm = curZone.endKm
+      for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
+        const nextZ = overlay.zones[j]
+        if (isHighRiskOrAboveZone(nextZ, zoneLevelById?.[nextZ.zoneId])) {
+          exitEndKm = Math.max(exitEndKm, nextZ.endKm)
+        } else {
+          break
+        }
+      }
+      const remainingKm = Math.max(0, exitEndKm - bestProjectedKm)
+      if (remainingKm > 0.02) {
+        highRiskTransition = {
+          action: 'leave',
+          distanceKm: Number(remainingKm.toFixed(2)),
+          targetTone:
+            curZone.coupledDanger || curZone.badge === '🔴🔴' || curZone.tone === 'extreme'
+              ? 'extreme'
+              : curZone.tone,
+          label: `${formatTransitionKm(remainingKm)}km后离开高风险段`
+        }
+      }
+    } else {
+      for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
+        const nextZ = overlay.zones[j]
+        const aheadKm = Math.max(0, nextZ.startKm - bestProjectedKm)
+        if (aheadKm > HIGH_RISK_APPROACH_KM) break
+        if (isHighRiskOrAboveZone(nextZ, zoneLevelById?.[nextZ.zoneId])) {
+          highRiskTransition = {
+            action: 'enter',
+            distanceKm: Number(aheadKm.toFixed(2)),
+            targetTone:
+              nextZ.coupledDanger || nextZ.badge === '🔴🔴' || nextZ.tone === 'extreme'
+                ? 'extreme'
+                : nextZ.tone,
+            label: `${formatTransitionKm(aheadKm)}km后进入高风险段`
+          }
+          break
+        }
       }
     }
   }
@@ -663,6 +739,7 @@ export const evaluateLiveProximity = (
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
       upcomingDanger,
+      highRiskTransition,
       headline,
       subline
     }
@@ -678,6 +755,7 @@ export const evaluateLiveProximity = (
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
       upcomingDanger,
+      highRiskTransition,
       headline: `偏离轨迹${roundedM}米`
     }
   }
