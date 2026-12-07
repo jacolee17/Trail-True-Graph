@@ -121,6 +121,13 @@ $map-ctrl-size: 100rpx;
   align-items: center;
 }
 
+.mapControlsBlocked .ctrlBtn {
+  &:active {
+    transform: scale(1);
+    box-shadow: 0 8rpx 26rpx rgba(29, 41, 36, 0.18), 0 2rpx 8rpx rgba(29, 41, 36, 0.1);
+  }
+}
+
 .ctrlBtn {
   width: $map-ctrl-size;
   height: $map-ctrl-size;
@@ -170,21 +177,22 @@ $map-ctrl-size: 100rpx;
 
 /* ============================================
    底部横向滑动报告卡片组、白色渐变遮罩与收起态居中悬浮组合
-   严格复用 origin/main 黄金分割间距与上传页 historyCard 规范（零 flex+gap）
+   严格复用全局黄金分割字号（$type-sm / $type-md）与三级间距规范（零 flex+gap）
    ============================================ */
 .bottomGradientMask {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(290rpx + env(safe-area-inset-bottom));
-  z-index: 22;
+  height: calc(560rpx + env(safe-area-inset-bottom));
+  z-index: 24;
   pointer-events: none;
   background: linear-gradient(
     to top,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(255, 255, 255, 0.78) 48%,
-    rgba(255, 255, 255, 0.28) 78%,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(255, 255, 255, 0.92) 40%,
+    rgba(255, 255, 255, 0.64) 68%,
+    rgba(255, 255, 255, 0.24) 86%,
     rgba(255, 255, 255, 0) 100%
   );
   opacity: 1;
@@ -555,17 +563,17 @@ $map-ctrl-size: 100rpx;
 
 .cardTrack {
   display: inline-flex;
-  padding: 4rpx $space-lg $space-sm $space-lg;
+  padding: 8rpx $space-lg $space-sm $space-lg;
 }
 
 .historyCard {
-  width: 408rpx;
+  width: 560rpx;
   margin-right: $space-md;
-  padding: $space-md;
+  padding: $space-lg;
   border: 1rpx solid $color-border;
-  border-radius: $radius-xl;
+  border-radius: 28rpx;
   background: $color-bg-card;
-  box-shadow: $shadow-card;
+  box-shadow: 0 8rpx 26rpx rgba(29, 41, 36, 0.1), 0 2rpx 8rpx rgba(29, 41, 36, 0.05);
   overflow: hidden;
   flex-shrink: 0;
   box-sizing: border-box;
@@ -584,7 +592,7 @@ $map-ctrl-size: 100rpx;
 .historyCardActive {
   border-color: transparent;
   background: $color-bg-soft;
-  box-shadow: $shadow-card-hover;
+  box-shadow: 0 10rpx 30rpx rgba(29, 41, 36, 0.14), 0 2rpx 10rpx rgba(29, 41, 36, 0.06);
 }
 
 .historyTitleRow {
@@ -595,10 +603,10 @@ $map-ctrl-size: 100rpx;
 }
 
 .riskDot {
-  width: $space-sm;
-  height: $space-sm;
+  width: 20rpx;
+  height: 20rpx;
   border-radius: $radius-round;
-  margin-right: 12rpx;
+  margin-right: $space-sm;
   flex-shrink: 0;
 }
 
@@ -607,14 +615,14 @@ $map-ctrl-size: 100rpx;
   min-width: 0;
   display: block;
   color: $color-text-primary;
-  font-size: $type-sm;
+  font-size: $type-md;
   font-weight: $font-weight-semibold;
-  line-height: 1.4;
+  line-height: 1.35;
   @include text-ellipsis;
 }
 
 .historyBody {
-  margin-top: $space-sm;
+  margin-top: $space-md;
   display: flex;
   flex-direction: row;
   align-items: flex-end;
@@ -627,20 +635,20 @@ $map-ctrl-size: 100rpx;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin-right: $space-sm;
+  margin-right: $space-md;
 }
 
 .historyMeta {
   display: block;
   max-width: 100%;
   color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1.4;
+  font-size: $font-size-md;
+  line-height: 1.45;
   @include text-ellipsis;
 }
 
 .historyDistRow {
-  margin-top: 10rpx;
+  margin-top: $space-sm;
   max-width: 100%;
   display: flex;
   flex-direction: row;
@@ -648,9 +656,9 @@ $map-ctrl-size: 100rpx;
 }
 
 .distPinIcon {
-  width: $type-sm;
-  height: $type-sm;
-  margin-right: 8rpx;
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 10rpx;
   flex-shrink: 0;
   display: block;
 }
@@ -659,9 +667,9 @@ $map-ctrl-size: 100rpx;
   display: block;
   min-width: 0;
   color: $color-text-secondary;
-  font-size: $type-sm;
+  font-size: $font-size-md;
   font-weight: $font-weight-medium;
-  line-height: 1.4;
+  line-height: 1.45;
   @include text-ellipsis;
 }
 
@@ -670,8 +678,8 @@ $map-ctrl-size: 100rpx;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: $button-height-md;
-  height: $button-height-md;
+  width: $button-height-lg;
+  height: $button-height-lg;
   border: 1rpx solid #d2dfd6;
   border-radius: $radius-round;
   background: $color-bg-card;
@@ -694,8 +702,8 @@ $map-ctrl-size: 100rpx;
 }
 
 .reportJumpIcon {
-  width: 40rpx;
-  height: 40rpx;
+  width: 48rpx;
+  height: 48rpx;
   display: block;
 }
 

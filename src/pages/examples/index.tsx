@@ -1220,7 +1220,7 @@ const LiveRiskMapPage: React.FC = () => {
       } catch {
         // fallback to 375px reference width
       }
-      const stridePx = ((408 + 26) * windowWidth) / 750
+      const stridePx = ((560 + 26) * windowWidth) / 750
       setCardScrollLeft(Math.max(0, Math.round(idx * stridePx)))
     },
     [cards]
@@ -1251,6 +1251,20 @@ const LiveRiskMapPage: React.FC = () => {
     setAnimateCardScroll(false)
     setIsDeckExpanded(false)
   }, [])
+
+  const isCardDeckVisible = isDeckExpanded && cards.length > 0
+
+  const handleRightControlTap = useCallback(
+    (action: () => void) => {
+      if (isCardDeckVisible) {
+        setAnimateCardScroll(false)
+        setIsDeckExpanded(false)
+        return
+      }
+      action()
+    },
+    [isCardDeckVisible]
+  )
 
   const scaleBar = useMemo(
     () => computeScaleBar(liveScaleZoom, liveScaleLat),
@@ -1669,14 +1683,16 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 右侧悬浮地图工具（纯 Icon：图层切换、手动指定位置、定位），固定位置不随卡片收起/展开移动 */}
-      <View className={styles.mapControls}>
+      {/* 右侧悬浮地图工具（纯 Icon：图层切换、手动指定位置、定位）；卡片组展开时禁止触发功能，点按先收起卡片组 */}
+      <View
+        className={`${styles.mapControls} ${isCardDeckVisible ? styles.mapControlsBlocked : ''}`}
+      >
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
-          hoverClass={styles.ctrlBtnPressed}
+          hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={() => setIsSatellite((prev) => !prev)}
+          onClick={() => handleRightControlTap(() => setIsSatellite((prev) => !prev))}
         >
           <Image
             className={styles.ctrlIconImg}
@@ -1687,10 +1703,10 @@ const LiveRiskMapPage: React.FC = () => {
 
         <View
           className={`${styles.ctrlBtn} ${locationState === 'manual' ? styles.ctrlBtnActive : ''}`}
-          hoverClass={styles.ctrlBtnPressed}
+          hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={openManualLocationSheet}
+          onClick={() => handleRightControlTap(openManualLocationSheet)}
         >
           <Image
             className={styles.ctrlIconImg}
@@ -1701,10 +1717,10 @@ const LiveRiskMapPage: React.FC = () => {
 
         <View
           className={styles.ctrlBtn}
-          hoverClass={styles.ctrlBtnPressed}
+          hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={handleLocateButton}
+          onClick={() => handleRightControlTap(handleLocateButton)}
         >
           <Image className={styles.ctrlIconImg} src={ctrlLocateIcon} mode='aspectFit' />
         </View>
