@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, ScrollView, Text, View } from '@tarojs/components'
-import Taro, { useDidShow, useRouter } from '@tarojs/taro'
+import Taro, { useDidHide, useDidShow, useRouter, useTabItemTap } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
 import {
@@ -110,6 +110,14 @@ const IndexPage: React.FC = () => {
     setHistoryItems(loadHistoryEntries())
     syncTabBarVisibility(!isAnalyzingModalOpen, false)
     openQueuedReportIfAny()
+  })
+
+  useDidHide(() => {
+    setTimelineOpen(false)
+  })
+
+  useTabItemTap(() => {
+    setTimelineOpen(false)
   })
 
   const handleImport = async (source: 'wechat' | 'file') => {

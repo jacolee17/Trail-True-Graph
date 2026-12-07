@@ -9,30 +9,12 @@
   }
 }
 
-@keyframes scrimFadeOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
 @keyframes sheetSlideUp {
   from {
-    transform: translateY(100%);
+    transform: translate3d(0, 100%, 0);
   }
   to {
-    transform: translateY(0);
-  }
-}
-
-@keyframes sheetSlideDown {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(100%);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -56,12 +38,26 @@
   right: 0;
   bottom: 0;
   left: 0;
+  z-index: 1;
   background: rgba(23, 26, 24, 0.34);
+  opacity: 1;
+  transition: opacity 0.22s ease;
+}
+
+.scrimEntering {
   animation: scrimFadeIn 0.22s ease-out both;
+  transition: none;
+}
+
+.scrimDragging {
+  animation: none;
+  transition: none;
 }
 
 .scrimClosing {
-  animation: scrimFadeOut 0.24s ease-in forwards;
+  animation: none;
+  opacity: 0;
+  transition: opacity 0.22s ease-in;
 }
 
 .sheet {
@@ -69,26 +65,52 @@
   right: 0;
   bottom: 0;
   left: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  height: 86vh;
-  max-height: 88vh;
+  height: 82vh;
+  max-height: 84vh;
   border-radius: 32rpx 32rpx 0 0;
   background: $color-bg-page;
   box-shadow: 0 -12rpx 40rpx rgba(23, 26, 24, 0.16);
   padding-bottom: $space-sm;
   box-sizing: border-box;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.sheetEntering {
   animation: sheetSlideUp 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: none;
+}
+
+.sheetDragging {
+  animation: none;
+  transition: none;
 }
 
 .sheetClosing {
-  animation: sheetSlideDown 0.24s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: none;
+  transform: translate3d(0, 100%, 0);
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dragHeader {
+  flex-shrink: 0;
+}
+
+.grabBarWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18rpx 0 10rpx;
+  flex-shrink: 0;
 }
 
 .grabBar {
-  width: 68rpx;
+  width: 72rpx;
   height: 8rpx;
-  margin: 16rpx auto 8rpx;
   border-radius: $radius-round;
   background: $color-border;
   flex-shrink: 0;
@@ -141,7 +163,7 @@
 .sheetBody {
   width: 100%;
   flex: 1;
-  height: calc(86vh - 140rpx);
+  height: calc(82vh - 144rpx);
   box-sizing: border-box;
 }
 

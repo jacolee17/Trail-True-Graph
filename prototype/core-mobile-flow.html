@@ -1109,8 +1109,8 @@
     .timeline-layer.open .timeline-scrim { opacity: 1; }
 
     .timeline-sheet {
-      height: 86%;
-      max-height: 88%;
+      height: 82%;
+      max-height: 84%;
       position: absolute;
       right: 0;
       bottom: 0;
@@ -1126,6 +1126,11 @@
 
     .timeline-layer.open .timeline-sheet { transform: translateY(0); }
 
+    .timeline-layer.dragging .timeline-sheet,
+    .timeline-layer.dragging .timeline-scrim {
+      transition: none;
+    }
+
     .timeline-grab {
       width: 34px;
       height: 4px;
@@ -1133,6 +1138,7 @@
       border-radius: 99px;
       background: var(--line);
       flex: 0 0 auto;
+      touch-action: none;
     }
 
     .timeline-head {
@@ -1142,6 +1148,7 @@
       padding: var(--space-1) var(--space-3) var(--space-2);
       border-bottom: 1px solid var(--line);
       flex: 0 0 auto;
+      touch-action: none;
     }
 
     .timeline-title-group {
@@ -4308,6 +4315,77 @@
       historyAllBtn.addEventListener("click", openTimelineSheet);
       timelineScrim.addEventListener("click", closeTimelineSheet);
       timelineClose.addEventListener("click", closeTimelineSheet);
+      const timelineSheetEl = timelineLayer.querySelector(".timeline-sheet");
+      let timelineDrag = null;
+      const resetTimelineDragStyles = () => {
+        timelineLayer.classList.remove("dragging");
+        timelineSheetEl.style.transform = "";
+        timelineScrim.style.opacity = "";
+      };
+      const originalCloseTimelineSheet = closeTimelineSheet;
+      const finishTimelineDrag = (cancelled) => {
+        if (!timelineDrag) return;
+        const drag = timelineDrag;
+        timelineDrag = null;
+        if (!drag.active) return;
+        const now = Date.now();
+        const oldest = drag.samples[0];
+        const velocity = oldest ? (drag.lastY - oldest.y) / Math.max(16, now - oldest.t) : 0;
+        const shouldClose = !cancelled && (drag.offsetY >= 96 || (drag.offsetY >= 36 && velocity >= 0.45));
+        timelineLayer.classList.remove("dragging");
+        timelineSheetEl.style.transform = "";
+        timelineScrim.style.opacity = "";
+        if (shouldClose) originalCloseTimelineSheet();
+      };
+      timelineSheetEl.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || !timelineLayer.classList.contains("open")) return;
+        if (event.target.closest(".timeline-close")) return;
+        const fromHeader = Boolean(event.target.closest(".timeline-grab, .timeline-head"));
+        if (!fromHeader && timelineBody.scrollTop > 4) return;
+        timelineDrag = {
+          pointerId: event.pointerId,
+          fromHeader,
+          startX: event.clientX,
+          startY: event.clientY,
+          anchorY: event.clientY,
+          lastY: event.clientY,
+          offsetY: 0,
+          active: false,
+          rejected: false,
+          samples: [{ y: event.clientY, t: Date.now() }]
+        };
+      });
+      timelineSheetEl.addEventListener("pointermove", (event) => {
+        if (!timelineDrag || timelineDrag.rejected || event.pointerId !== timelineDrag.pointerId) return;
+        const dx = event.clientX - timelineDrag.startX;
+        const dy = event.clientY - timelineDrag.startY;
+        if (!timelineDrag.active) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (dy <= 0 || Math.abs(dx) * 1.1 >= dy || (!timelineDrag.fromHeader && timelineBody.scrollTop > 4)) {
+            timelineDrag.rejected = true;
+            return;
+          }
+          timelineDrag.active = true;
+          timelineDrag.anchorY = event.clientY;
+          timelineLayer.classList.add("dragging");
+          try { timelineSheetEl.setPointerCapture(event.pointerId); } catch {}
+        }
+        const offsetY = Math.max(0, Math.round(event.clientY - timelineDrag.anchorY));
+        const now = Date.now();
+        timelineDrag.offsetY = offsetY;
+        timelineDrag.lastY = event.clientY;
+        timelineDrag.samples.push({ y: event.clientY, t: now });
+        while (timelineDrag.samples.length > 2 && timelineDrag.samples[0].t < now - 120) {
+          timelineDrag.samples.shift();
+        }
+        timelineSheetEl.style.transform = `translate3d(0, ${offsetY}px, 0)`;
+        timelineScrim.style.opacity = String(Math.max(0.05, 1 - Math.min(1, offsetY / 340) * 0.9));
+      });
+      timelineSheetEl.addEventListener("pointerup", () => finishTimelineDrag(false));
+      timelineSheetEl.addEventListener("pointercancel", () => {
+        resetTimelineDragStyles();
+        finishTimelineDrag(true);
+      });
       renderProtoHistory();
 
       libraryImport.addEventListener("click", () => libraryFileInput.click());
