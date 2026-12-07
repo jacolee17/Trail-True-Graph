@@ -1729,8 +1729,7 @@ const LiveRiskMapPage: React.FC = () => {
                 ? 'extreme'
                 : liveProximity.tone
               const activeThumbToneClass = styles[`thumb_${toneKey}`] || styles.thumb_unknown
-              const inactiveRiskTextClass =
-                styles[`riskText_${toneKey}`] || styles.riskText_unknown
+              const riskTextToneClass = styles[`riskText_${toneKey}`] || styles.riskText_unknown
               return (
                 <View
                   className={`${styles.proximityBanner} ${
@@ -1742,8 +1741,8 @@ const LiveRiskMapPage: React.FC = () => {
                 >
                   <View className={styles.proximityTabTrack}>
                     <View
-                      className={`${styles.proximityTabThumb} ${
-                        isRiskActive ? activeThumbToneClass : styles.proximityTabThumbKm
+                      className={`${styles.proximityTabThumb} ${activeThumbToneClass} ${
+                        isRiskActive ? '' : styles.proximityTabThumbKm
                       }`}
                     />
                     <View
@@ -1751,8 +1750,8 @@ const LiveRiskMapPage: React.FC = () => {
                       onClick={() => handleSwitchTrackMode('risk')}
                     >
                       <Text
-                        className={`${styles.proximityTabText} ${
-                          isRiskActive ? styles.proximityTabTextActive : inactiveRiskTextClass
+                        className={`${styles.proximityTabText} ${riskTextToneClass} ${
+                          isRiskActive ? '' : styles.proximityTabTextIdle
                         }`}
                       >
                         {liveProximity.riskLabel}
@@ -1774,7 +1773,7 @@ const LiveRiskMapPage: React.FC = () => {
                         className={`${styles.proximityTabText} ${styles.proximityKmText} ${
                           isRiskActive
                             ? styles.proximityKmTextIdle
-                            : styles.proximityTabTextActive
+                            : styles.proximityKmTextActive
                         }`}
                       >
                         {`${liveProximity.projectedKm.toFixed(1)} km`}

@@ -374,17 +374,17 @@ $map-ctrl-size: 100rpx;
   left: 0;
   width: 50%;
   border-radius: $radius-round;
+  border: 1rpx solid transparent;
+  box-sizing: border-box;
   pointer-events: none;
   z-index: 1;
   transform: translate3d(0, 0, 0);
-  box-shadow: 0 6rpx 20rpx rgba(20, 34, 28, 0.24), inset 0 2rpx 1rpx rgba(255, 255, 255, 0.38);
-  transition: transform 300ms cubic-bezier(0.32, 0.94, 0.36, 1.03), background 220ms ease, box-shadow 220ms ease;
+  box-shadow: 0 4rpx 14rpx rgba(29, 41, 36, 0.1), inset 0 2rpx 1rpx rgba(255, 255, 255, 0.72);
+  transition: transform 300ms cubic-bezier(0.32, 0.94, 0.36, 1.03), background 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
 }
 
 .proximityTabThumbKm {
   transform: translate3d(100%, 0, 0);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #1d2924;
-  box-shadow: 0 6rpx 20rpx rgba(20, 34, 28, 0.28), inset 0 2rpx 1rpx rgba(255, 255, 255, 0.2);
 }
 
 .proximityTabBtn {
@@ -406,12 +406,11 @@ $map-ctrl-size: 100rpx;
   letter-spacing: 0.01em;
   line-height: 1;
   white-space: nowrap;
-  transition: color 200ms ease;
+  transition: color 200ms ease, opacity 200ms ease;
 }
 
-.proximityTabTextActive {
-  color: $color-text-white;
-  text-shadow: none;
+.proximityTabTextIdle {
+  opacity: 0.72;
 }
 
 @keyframes liveDotPulse {
@@ -485,9 +484,14 @@ $map-ctrl-size: 100rpx;
   font-variant-numeric: tabular-nums;
 }
 
-.proximityKmTextIdle {
+.proximityKmTextActive {
   color: $color-text-primary;
-  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.48);
+  text-shadow: none;
+}
+
+.proximityKmTextIdle {
+  color: $color-text-secondary;
+  text-shadow: none;
 }
 
 .collapsedCountBtn {
@@ -695,60 +699,53 @@ $map-ctrl-size: 100rpx;
   display: block;
 }
 
-/* 风险 Tab 选中态胶囊滑块色板（顶部叠加柔和镜面高光） */
+/* 风险 Tab 选中态胶囊滑块色板（与上传页历史卡片风险徽章低饱和浅底色亮度保持一致） */
 .thumb_extreme {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #d92626;
+  background: #ecdada;
+  border-color: rgba(122, 28, 28, 0.16);
 }
 
 .thumb_critical {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #f03e3e;
+  background: #f2e2e0;
+  border-color: rgba(166, 75, 66, 0.16);
 }
 
+.thumb_caution,
 .thumb_uncertain {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #f76321;
-}
-
-.thumb_caution {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #e69b00;
+  background: #f4ecdc;
+  border-color: rgba(181, 139, 60, 0.2);
 }
 
 .thumb_safe {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #14b875;
+  background: #e4eee8;
+  border-color: rgba(77, 125, 102, 0.2);
 }
 
 .thumb_unknown {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #7e90a6;
+  background: $color-bg-soft;
+  border-color: #d2dcd5;
 }
 
-/* 风险 Tab 未选中态文字色板（磨砂玻璃底上以高对比文字颜色代表所属风险） */
+/* 风险 Tab 文字色板（与上传页风险徽章深色低饱和文字色保持一致） */
 .riskText_extreme {
-  color: #c92020;
-  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
+  color: $color-risk-extreme;
 }
 
 .riskText_critical {
-  color: #d62828;
-  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
+  color: $color-error;
 }
 
+.riskText_caution,
 .riskText_uncertain {
-  color: #d64908;
-  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
-}
-
-.riskText_caution {
-  color: #b36b00;
-  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
+  color: #826227;
 }
 
 .riskText_safe {
-  color: #0d8a55;
-  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
+  color: $color-success;
 }
 
 .riskText_unknown {
-  color: #506278;
-  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
+  color: $color-text-secondary;
 }
 
 .emptyText {
