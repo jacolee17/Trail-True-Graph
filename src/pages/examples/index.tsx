@@ -1314,6 +1314,19 @@ const LiveRiskMapPage: React.FC = () => {
     [scheduleScaleSync, startScalePolling, stopScalePolling, updateLiveScale]
   )
 
+  const handleSwitchTrackMode = useCallback(
+    (nextMode: MapTrackMode) => {
+      if (nextMode === mapTrackMode) return
+      setMapTrackMode(nextMode)
+      Taro.showToast({
+        title: nextMode === 'elevation' ? '显示公里和海拔' : '显示通行风险',
+        icon: 'none',
+        duration: 1500
+      })
+    },
+    [mapTrackMode]
+  )
+
   const handleOpenFullReport = useCallback(
     async (card: NearbyReportCardItem, e?: { stopPropagation?: () => void }) => {
       if (e?.stopPropagation) e.stopPropagation()
@@ -1734,7 +1747,7 @@ const LiveRiskMapPage: React.FC = () => {
                     />
                     <View
                       className={styles.proximityTabBtn}
-                      onClick={() => setMapTrackMode('risk')}
+                      onClick={() => handleSwitchTrackMode('risk')}
                     >
                       <Text
                         className={`${styles.proximityTabText} ${
@@ -1746,7 +1759,7 @@ const LiveRiskMapPage: React.FC = () => {
                     </View>
                     <View
                       className={styles.proximityTabBtn}
-                      onClick={() => setMapTrackMode('elevation')}
+                      onClick={() => handleSwitchTrackMode('elevation')}
                     >
                       <View className={styles.proximityLiveDotWrap}>
                         {isNetworkOnline && <View className={styles.proximityLiveHalo} />}
