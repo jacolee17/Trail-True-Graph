@@ -238,7 +238,7 @@ $map-ctrl-size: 100rpx;
   pointer-events: none;
 }
 
-/* iOS Liquid Glass 胶囊切换 Tab：高通透 48px 光学模糊 + 定向菲涅尔高光边棱 */
+/* iOS Liquid Glass 胶囊切换 Tab：高可读磨砂玻璃底板 + 定向菲涅尔高光边棱 */
 .proximityBanner {
   position: relative;
   isolation: isolate;
@@ -252,17 +252,17 @@ $map-ctrl-size: 100rpx;
   border: 0;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(255, 255, 255, 0.1) 50%,
-    rgba(255, 255, 255, 0.16) 100%
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(255, 255, 255, 0.83) 100%
   );
-  backdrop-filter: blur(48px) saturate(210%) contrast(1.03) brightness(1.05);
-  -webkit-backdrop-filter: blur(48px) saturate(210%) contrast(1.03) brightness(1.05);
+  backdrop-filter: blur(28px) saturate(180%) contrast(1.02) brightness(1.03);
+  -webkit-backdrop-filter: blur(28px) saturate(180%) contrast(1.02) brightness(1.03);
   box-shadow:
-    0 0 0 1rpx rgba(20, 34, 28, 0.08),
-    0 20rpx 56rpx rgba(20, 34, 28, 0.16),
-    0 4rpx 16rpx rgba(20, 34, 28, 0.07),
-    inset 0 2rpx 2rpx rgba(255, 255, 255, 0.58),
+    0 0 0 1rpx rgba(20, 34, 28, 0.1),
+    0 20rpx 56rpx rgba(20, 34, 28, 0.18),
+    0 4rpx 16rpx rgba(20, 34, 28, 0.08),
+    inset 0 2rpx 2rpx rgba(255, 255, 255, 0.86),
     inset 0 -2rpx 4rpx rgba(20, 34, 28, 0.06);
   box-sizing: border-box;
   transform: scale(1);
@@ -276,11 +276,11 @@ $map-ctrl-size: 100rpx;
     padding: 2rpx;
     background: linear-gradient(
       142deg,
-      rgba(255, 255, 255, 0.94) 0%,
-      rgba(255, 255, 255, 0.36) 22%,
-      rgba(255, 255, 255, 0.08) 48%,
-      rgba(255, 255, 255, 0.2) 72%,
-      rgba(255, 255, 255, 0.74) 100%
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(255, 255, 255, 0.5) 24%,
+      rgba(255, 255, 255, 0.2) 50%,
+      rgba(255, 255, 255, 0.4) 74%,
+      rgba(255, 255, 255, 0.84) 100%
     );
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
@@ -300,8 +300,8 @@ $map-ctrl-size: 100rpx;
     border-radius: 9999rpx 9999rpx 60% 60%;
     background: linear-gradient(
       180deg,
-      rgba(255, 255, 255, 0.22) 0%,
-      rgba(255, 255, 255, 0.03) 68%,
+      rgba(255, 255, 255, 0.36) 0%,
+      rgba(255, 255, 255, 0.06) 68%,
       rgba(255, 255, 255, 0) 100%
     );
     pointer-events: none;
@@ -311,10 +311,10 @@ $map-ctrl-size: 100rpx;
   &:active {
     transform: scale(1.06);
     box-shadow:
-      0 0 0 1rpx rgba(20, 34, 28, 0.1),
+      0 0 0 1rpx rgba(20, 34, 28, 0.12),
       0 28rpx 68rpx rgba(20, 34, 28, 0.22),
       0 8rpx 24rpx rgba(20, 34, 28, 0.12),
-      inset 0 2rpx 3rpx rgba(255, 255, 255, 0.78);
+      inset 0 2rpx 3rpx rgba(255, 255, 255, 0.92);
     transition: transform 160ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 160ms ease;
   }
 }
@@ -322,27 +322,27 @@ $map-ctrl-size: 100rpx;
 .proximityBannerSat {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.26) 0%,
-    rgba(255, 255, 255, 0.11) 50%,
-    rgba(255, 255, 255, 0.18) 100%
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(255, 255, 255, 0.82) 50%,
+    rgba(255, 255, 255, 0.86) 100%
   );
-  backdrop-filter: blur(48px) saturate(210%) contrast(1.04) brightness(1.1);
-  -webkit-backdrop-filter: blur(48px) saturate(210%) contrast(1.04) brightness(1.1);
+  backdrop-filter: blur(28px) saturate(180%) contrast(1.02) brightness(1.04);
+  -webkit-backdrop-filter: blur(28px) saturate(180%) contrast(1.02) brightness(1.04);
   box-shadow:
-    0 0 0 1rpx rgba(255, 255, 255, 0.14),
+    0 0 0 1rpx rgba(255, 255, 255, 0.22),
     0 24rpx 64rpx rgba(0, 0, 0, 0.34),
     0 6rpx 20rpx rgba(0, 0, 0, 0.18),
-    inset 0 2rpx 2rpx rgba(255, 255, 255, 0.48),
-    inset 0 -2rpx 4rpx rgba(0, 0, 0, 0.16);
+    inset 0 2rpx 2rpx rgba(255, 255, 255, 0.88),
+    inset 0 -2rpx 4rpx rgba(0, 0, 0, 0.1);
 
   &::before {
     background: linear-gradient(
       142deg,
-      rgba(255, 255, 255, 0.9) 0%,
-      rgba(255, 255, 255, 0.34) 24%,
-      rgba(255, 255, 255, 0.08) 50%,
-      rgba(255, 255, 255, 0.22) 74%,
-      rgba(255, 255, 255, 0.72) 100%
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(255, 255, 255, 0.48) 24%,
+      rgba(255, 255, 255, 0.2) 50%,
+      rgba(255, 255, 255, 0.4) 74%,
+      rgba(255, 255, 255, 0.82) 100%
     );
   }
 }
@@ -661,35 +661,35 @@ $map-ctrl-size: 100rpx;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #7e90a6;
 }
 
-/* 风险 Tab 未选中态文字色板（半透玻璃底上以文字颜色代表所属风险） */
+/* 风险 Tab 未选中态文字色板（磨砂玻璃底上以高对比文字颜色代表所属风险） */
 .riskText_extreme {
-  color: #d92626;
-  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+  color: #c92020;
+  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
 }
 
 .riskText_critical {
-  color: #e03131;
-  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+  color: #d62828;
+  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
 }
 
 .riskText_uncertain {
-  color: #e85912;
-  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+  color: #d64908;
+  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
 }
 
 .riskText_caution {
-  color: #cf8600;
-  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+  color: #b36b00;
+  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
 }
 
 .riskText_safe {
-  color: #109e63;
-  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+  color: #0d8a55;
+  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
 }
 
 .riskText_unknown {
-  color: #6c7e94;
-  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+  color: #506278;
+  text-shadow: 0 1rpx 2rpx rgba(255, 255, 255, 0.6);
 }
 
 .emptyText {
