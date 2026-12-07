@@ -57,7 +57,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(146rpx + env(safe-area-inset-bottom));
+  bottom: calc(152rpx + env(safe-area-inset-bottom));
   z-index: 18;
   display: flex;
   justify-content: center;
@@ -221,7 +221,7 @@ $map-ctrl-size: 100rpx;
   bottom: calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 26;
   min-height: $map-ctrl-size;
-  padding: 0 162rpx;
+  padding: 0 150rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -238,88 +238,197 @@ $map-ctrl-size: 100rpx;
   pointer-events: none;
 }
 
+/* iOS Liquid Glass 胶囊切换 Tab：高通透 48px 光学模糊 + 定向菲涅尔高光边棱 */
 .proximityBanner {
+  position: relative;
+  isolation: isolate;
   pointer-events: auto;
   display: inline-flex;
-  flex-direction: row;
-  align-items: stretch;
-  max-width: 100%;
-  min-width: 0;
-  min-height: $button-height-md;
-  padding: 0;
-  border-radius: $radius-xl;
-  background: $color-bg-card;
-  box-shadow: 0 8rpx 28rpx rgba(29, 41, 36, 0.18), 0 2rpx 8rpx rgba(29, 41, 36, 0.1);
-  overflow: hidden;
+  align-items: center;
+  width: 436rpx;
+  height: $map-ctrl-size;
+  padding: 8rpx;
+  border-radius: $radius-round;
+  border: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  backdrop-filter: blur(48px) saturate(210%) contrast(1.03) brightness(1.05);
+  -webkit-backdrop-filter: blur(48px) saturate(210%) contrast(1.03) brightness(1.05);
+  box-shadow:
+    0 0 0 1rpx rgba(20, 34, 28, 0.08),
+    0 20rpx 56rpx rgba(20, 34, 28, 0.16),
+    0 4rpx 16rpx rgba(20, 34, 28, 0.07),
+    inset 0 2rpx 2rpx rgba(255, 255, 255, 0.58),
+    inset 0 -2rpx 4rpx rgba(20, 34, 28, 0.06);
   box-sizing: border-box;
   transform: scale(1);
   transition: transform 420ms cubic-bezier(0.22, 1.85, 0.36, 1), box-shadow 300ms ease;
 
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 2rpx;
+    background: linear-gradient(
+      142deg,
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(255, 255, 255, 0.36) 22%,
+      rgba(255, 255, 255, 0.08) 48%,
+      rgba(255, 255, 255, 0.2) 72%,
+      rgba(255, 255, 255, 0.74) 100%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2rpx;
+    left: 4rpx;
+    right: 4rpx;
+    height: 44%;
+    border-radius: 9999rpx 9999rpx 60% 60%;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.03) 68%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
   &:active {
     transform: scale(1.06);
-    box-shadow: 0 12rpx 34rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12);
+    box-shadow:
+      0 0 0 1rpx rgba(20, 34, 28, 0.1),
+      0 28rpx 68rpx rgba(20, 34, 28, 0.22),
+      0 8rpx 24rpx rgba(20, 34, 28, 0.12),
+      inset 0 2rpx 3rpx rgba(255, 255, 255, 0.78);
     transition: transform 160ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 160ms ease;
+  }
+}
+
+.proximityBannerSat {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.18) 100%
+  );
+  backdrop-filter: blur(48px) saturate(210%) contrast(1.04) brightness(1.1);
+  -webkit-backdrop-filter: blur(48px) saturate(210%) contrast(1.04) brightness(1.1);
+  box-shadow:
+    0 0 0 1rpx rgba(255, 255, 255, 0.14),
+    0 24rpx 64rpx rgba(0, 0, 0, 0.34),
+    0 6rpx 20rpx rgba(0, 0, 0, 0.18),
+    inset 0 2rpx 2rpx rgba(255, 255, 255, 0.48),
+    inset 0 -2rpx 4rpx rgba(0, 0, 0, 0.16);
+
+  &::before {
+    background: linear-gradient(
+      142deg,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(255, 255, 255, 0.34) 24%,
+      rgba(255, 255, 255, 0.08) 50%,
+      rgba(255, 255, 255, 0.22) 74%,
+      rgba(255, 255, 255, 0.72) 100%
+    );
   }
 }
 
 .proximityBannerPressed {
   transform: scale(1.06);
-  box-shadow: 0 12rpx 34rpx rgba(29, 41, 36, 0.22), 0 4rpx 12rpx rgba(29, 41, 36, 0.12);
+  box-shadow:
+    0 0 0 1rpx rgba(20, 34, 28, 0.1),
+    0 28rpx 68rpx rgba(20, 34, 28, 0.22),
+    0 8rpx 24rpx rgba(20, 34, 28, 0.12),
+    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.78);
   transition: transform 160ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 160ms ease;
 }
 
-.proximityTag {
+.proximityTabTrack {
   position: relative;
   z-index: 1;
-  display: inline-flex;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.proximityTabThumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  border-radius: $radius-round;
+  pointer-events: none;
+  z-index: 1;
+  transform: translate3d(0, 0, 0);
+  box-shadow: 0 6rpx 20rpx rgba(20, 34, 28, 0.24), inset 0 2rpx 1rpx rgba(255, 255, 255, 0.38);
+  transition: transform 300ms cubic-bezier(0.32, 0.94, 0.36, 1.03), background 220ms ease, box-shadow 220ms ease;
+}
+
+.proximityTabThumbKm {
+  transform: translate3d(100%, 0, 0);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #1d2924;
+  box-shadow: 0 6rpx 20rpx rgba(20, 34, 28, 0.28), inset 0 2rpx 1rpx rgba(255, 255, 255, 0.2);
+}
+
+.proximityTabBtn {
+  position: relative;
+  z-index: 2;
+  width: 50%;
+  height: 100%;
+  border-radius: $radius-round;
+  display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  align-self: stretch;
-  padding: $space-sm 22rpx;
-  box-shadow: 4rpx 0 12rpx rgba(29, 41, 36, 0.18);
-  flex-shrink: 0;
   box-sizing: border-box;
 }
 
-.proximityTagText {
-  font-size: $type-sm;
+.proximityTabText {
+  font-size: 30rpx;
   font-weight: $font-weight-semibold;
+  letter-spacing: 0.01em;
   line-height: 1;
   white-space: nowrap;
+  transition: color 200ms ease;
 }
 
-.proximityCopy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-width: 0;
-  padding: $space-sm $space-md;
-  background: $color-bg-card;
-  border: 1rpx solid $color-border;
-  border-left: 0;
-  border-radius: 0 $radius-xl $radius-xl 0;
-  box-sizing: border-box;
+.proximityTabTextActive {
+  color: $color-text-white;
+  text-shadow: none;
 }
 
-.proximityHeadline {
+.proximityPinIcon {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 8rpx;
+  flex-shrink: 0;
   display: block;
-  max-width: 100%;
-  font-size: $type-sm;
-  font-weight: $font-weight-semibold;
+}
+
+.proximityKmText {
+  font-variant-numeric: tabular-nums;
+}
+
+.proximityKmTextIdle {
   color: $color-text-primary;
-  line-height: 1.4;
-  @include text-ellipsis;
-}
-
-.proximitySubline {
-  display: block;
-  max-width: 100%;
-  margin-top: 4rpx;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-  line-height: 1.35;
-  @include text-ellipsis;
+  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.48);
 }
 
 .collapsedCountBtn {
@@ -527,35 +636,60 @@ $map-ctrl-size: 100rpx;
   display: block;
 }
 
-/* 风险等级标签色板（全等级统一实心醒目风险底色 + 白色文字，对齐地图轨迹色系） */
-.pill_extreme {
-  background: #d92626;
-  color: $color-text-white;
+/* 风险 Tab 选中态胶囊滑块色板（顶部叠加柔和镜面高光） */
+.thumb_extreme {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #d92626;
 }
 
-.pill_critical {
-  background: #f03e3e;
-  color: $color-text-white;
+.thumb_critical {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #f03e3e;
 }
 
-.pill_uncertain {
-  background: #f76321;
-  color: $color-text-white;
+.thumb_uncertain {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #f76321;
 }
 
-.pill_caution {
-  background: #e69b00;
-  color: $color-text-white;
+.thumb_caution {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #e69b00;
 }
 
-.pill_safe {
-  background: #14b875;
-  color: $color-text-white;
+.thumb_safe {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #14b875;
 }
 
-.pill_unknown {
-  background: #7e90a6;
-  color: $color-text-white;
+.thumb_unknown {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 56%), #7e90a6;
+}
+
+/* 风险 Tab 未选中态文字色板（半透玻璃底上以文字颜色代表所属风险） */
+.riskText_extreme {
+  color: #d92626;
+  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+}
+
+.riskText_critical {
+  color: #e03131;
+  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+}
+
+.riskText_uncertain {
+  color: #e85912;
+  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+}
+
+.riskText_caution {
+  color: #cf8600;
+  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+}
+
+.riskText_safe {
+  color: #109e63;
+  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
+}
+
+.riskText_unknown {
+  color: #6c7e94;
+  text-shadow: 0 2rpx 4rpx rgba(255, 255, 255, 0.55);
 }
 
 .emptyText {

@@ -2,6 +2,7 @@ import type {
   MapOverlayMarker,
   MapOverlayZone,
   ParsedRoute,
+  ProfilePoint,
   RiskTone,
   RouteMapOverlay,
   RouteSegment
@@ -509,6 +510,7 @@ export interface LiveProximityStatus {
   status: 'on_track' | 'off_track' | 'nearby' | 'far'
   tone: RiskTone
   riskLabel: string
+  projectedKm: number
   distanceToTrackM: number
   distanceToStartKm: number
   currentZone?: {
@@ -530,6 +532,7 @@ export interface LiveProximityStatus {
 /**
  * Phase 2: Real-time GPS x Risk-Zone awareness (pure local math, 0 network calls).
  * Projects live user position onto the selected track overlay to detect:
+ *  - Exact projected cumulative route km along track
  *  - On-track risk zone status (<= 80m)
  *  - Off-track drift alert (80m..800m)
  *  - Upcoming critical/uncertain zone ahead along route (within 5 km)
@@ -586,6 +589,7 @@ export const evaluateLiveProximity = (
       status: 'far',
       tone: 'unknown',
       riskLabel: RISK_TONE_SHORT_LABEL.unknown,
+      projectedKm: 0,
       distanceToTrackM: Math.round(distStartKm * 1000),
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       headline: `距路线起点 ${formatDistanceShort(distStartKm)}`
@@ -636,6 +640,7 @@ export const evaluateLiveProximity = (
   }
 
   const roundedM = Math.round(bestDistM)
+  const projectedKm = Number(bestProjectedKm.toFixed(2))
   const toneLabel = resolveZoneRiskLabel(curZone, zoneLevelById?.[curZone.zoneId])
   const upcomingLabel = upcomingDanger
     ? resolveZoneRiskLabel(
@@ -653,6 +658,7 @@ export const evaluateLiveProximity = (
       status: 'on_track',
       tone: curZone.tone,
       riskLabel: toneLabel,
+      projectedKm,
       distanceToTrackM: roundedM,
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
@@ -667,6 +673,7 @@ export const evaluateLiveProximity = (
       status: 'off_track',
       tone: curZone.tone,
       riskLabel: toneLabel,
+      projectedKm,
       distanceToTrackM: roundedM,
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
@@ -680,6 +687,7 @@ export const evaluateLiveProximity = (
       status: 'nearby',
       tone: curZone.tone,
       riskLabel: toneLabel,
+      projectedKm,
       distanceToTrackM: roundedM,
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
@@ -692,9 +700,360 @@ export const evaluateLiveProximity = (
     status: 'far',
     tone: curZone.tone,
     riskLabel: toneLabel,
+    projectedKm,
     distanceToTrackM: roundedM,
     distanceToStartKm: Number(distStartKm.toFixed(2)),
     currentZone: curZoneInfo,
     headline: `距路线起点 ${formatDistanceShort(distStartKm)}`
   }
+}
+
+const ELE_COLOR_STOPS: Array<[number, [number, number, number]]> = [
+  [0.0, [20, 184, 117]],
+  [0.3, [118, 206, 48]],
+  [0.55, [245, 178, 12]],
+  [0.78, [249, 106, 26]],
+  [1.0, [224, 32, 38]]
+]
+
+const toHexByte = (v: number): string =>
+  Math.max(0, Math.min(255, Math.round(v)))
+    .toString(16)
+    .padStart(2, '0')
+
+/**
+ * Smooth 5-stop elevation color ramp: lowest elevation -> vivid green (#14b875),
+ * highest elevation -> vivid red (#e02026).
+ */
+export const interpolateElevationHex = (norm: number): string => {
+  const t = Math.max(0, Math.min(1, Number.isFinite(norm) ? norm : 0.5))
+  for (let i = 0; i < ELE_COLOR_STOPS.length - 1; i += 1) {
+    const [t0, c0] = ELE_COLOR_STOPS[i]
+    const [t1, c1] = ELE_COLOR_STOPS[i + 1]
+    if (t >= t0 && t <= t1) {
+      const u = (t - t0) / Math.max(1e-6, t1 - t0)
+      const r = c0[0] + (c1[0] - c0[0]) * u
+      const g = c0[1] + (c1[1] - c0[1]) * u
+      const b = c0[2] + (c1[2] - c0[2]) * u
+      return `#${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}`
+    }
+  }
+  return '#e02026'
+}
+
+export interface RouteElevationVertex {
+  lat: number
+  lon: number
+  km: number
+  elevationM: number
+  norm: number
+}
+
+export interface RouteElevationChain {
+  vertices: RouteElevationVertex[]
+  eleMin: number
+  eleMax: number
+  totalKm: number
+}
+
+const sampleElevationFromProfile = (
+  points: Array<{ distanceKm: number; elevationM: number }>,
+  km: number
+): number => {
+  if (!points.length) return 0
+  if (km <= points[0].distanceKm) return points[0].elevationM
+  const last = points[points.length - 1]
+  if (km >= last.distanceKm) return last.elevationM
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i]
+    const b = points[i + 1]
+    if (km >= a.distanceKm && km <= b.distanceKm) {
+      const u = (km - a.distanceKm) / Math.max(1e-6, b.distanceKm - a.distanceKm)
+      return a.elevationM + (b.elevationM - a.elevationM) * u
+    }
+  }
+  return last.elevationM
+}
+
+/**
+ * Map a route's DEM elevation profile onto its WGS-84 track vertices, subdividing long edges
+ * so elevation gradient transitions stay smooth even across sparse overview zones.
+ */
+export const buildRouteElevationChain = (
+  overlay?: RouteMapOverlay | null,
+  profilePoints?: ProfilePoint[] | null,
+  fallbackDistanceKm?: number,
+  fallbackAscentM?: number
+): RouteElevationChain | null => {
+  if (!overlay?.zones?.length) return null
+
+  const validProfile: Array<{ distanceKm: number; elevationM: number }> = (profilePoints || [])
+    .filter(
+      (pt): pt is { distanceKm: number; elevationM: number } =>
+        typeof pt.distanceKm === 'number' &&
+        Number.isFinite(pt.distanceKm) &&
+        typeof pt.elevationM === 'number' &&
+        Number.isFinite(pt.elevationM)
+    )
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+
+  let zoneMaxKm = 0
+  for (const z of overlay.zones) {
+    if (z.endKm > zoneMaxKm) zoneMaxKm = z.endKm
+  }
+  const totalKm = Math.max(0.5, zoneMaxKm, fallbackDistanceKm || 0)
+
+  const profile =
+    validProfile.length >= 2
+      ? validProfile
+      : [
+          { distanceKm: 0, elevationM: 200 },
+          { distanceKm: totalKm * 0.5, elevationM: 200 + Math.max(120, fallbackAscentM || 500) },
+          { distanceKm: totalKm, elevationM: 200 }
+        ]
+
+  let eleMin = Infinity
+  let eleMax = -Infinity
+  for (const p of profile) {
+    if (p.elevationM < eleMin) eleMin = p.elevationM
+    if (p.elevationM > eleMax) eleMax = p.elevationM
+  }
+  const eleSpan = Math.max(1, eleMax - eleMin)
+
+  const vertices: RouteElevationVertex[] = []
+  for (const zone of overlay.zones) {
+    const pts = zone.points || []
+    if (pts.length < 2) continue
+    let geoTotal = 0
+    const segLens: number[] = []
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const d = haversineKm(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])
+      segLens.push(d)
+      geoTotal += d
+    }
+    const zSpan = Math.max(0, zone.endKm - zone.startKm)
+    let acc = 0
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const km0 = zone.startKm + (geoTotal > 1e-6 ? (acc / geoTotal) * zSpan : 0)
+      const km1 = zone.startKm + (geoTotal > 1e-6 ? ((acc + segLens[i]) / geoTotal) * zSpan : zSpan)
+      acc += segLens[i]
+      const [lat0, lon0] = pts[i]
+      const [lat1, lon1] = pts[i + 1]
+      const subSteps = Math.max(1, Math.min(8, Math.ceil((km1 - km0) / 0.35)))
+      for (let s = 0; s < subSteps; s += 1) {
+        const u = s / subSteps
+        const km = km0 + (km1 - km0) * u
+        if (vertices.length && Math.abs(vertices[vertices.length - 1].km - km) < 1e-4) continue
+        const elevationM = sampleElevationFromProfile(profile, km)
+        vertices.push({
+          lat: lat0 + (lat1 - lat0) * u,
+          lon: lon0 + (lon1 - lon0) * u,
+          km,
+          elevationM,
+          norm: (elevationM - eleMin) / eleSpan
+        })
+      }
+      if (i === pts.length - 2) {
+        const elevationM = sampleElevationFromProfile(profile, km1)
+        vertices.push({
+          lat: lat1,
+          lon: lon1,
+          km: km1,
+          elevationM,
+          norm: (elevationM - eleMin) / eleSpan
+        })
+      }
+    }
+  }
+
+  if (vertices.length < 2) return null
+  return { vertices, eleMin, eleMax, totalKm }
+}
+
+/**
+ * Convert a route's real DEM elevation profile into WeChat <Map> GCJ-02 green-to-red polylines
+ * with soft dark shadow underlays. Adjacent segments in the same 24-step elevation color bucket
+ * are coalesced into contiguous polylines to stay smooth and lightweight on iOS/Android Map views.
+ */
+export const buildWeappElevationPolylines = (
+  overlay?: RouteMapOverlay | null,
+  profilePoints?: ProfilePoint[] | null,
+  fallbackDistanceKm?: number,
+  fallbackAscentM?: number
+): WeappMapPolyline[] => {
+  const chain = buildRouteElevationChain(overlay, profilePoints, fallbackDistanceKm, fallbackAscentM)
+  if (!chain) return []
+
+  const gcjVertices = chain.vertices.map((v) => {
+    const [gLat, gLon] = wgs84ToGcj02(v.lat, v.lon)
+    return {
+      latitude: Number(gLat.toFixed(6)),
+      longitude: Number(gLon.toFixed(6)),
+      norm: v.norm
+    }
+  })
+
+  const fullPath = gcjVertices.map(({ latitude, longitude }) => ({ latitude, longitude }))
+  const outerShadow: WeappMapPolyline = {
+    points: fullPath,
+    color: '#14221c1F',
+    width: 11,
+    level: 'abovelabels'
+  }
+  const innerShadow: WeappMapPolyline = {
+    points: fullPath,
+    color: '#14221c38',
+    width: 8,
+    level: 'abovelabels'
+  }
+
+  const BUCKETS = 24
+  const strokes: WeappMapPolyline[] = []
+  let activeColor = ''
+  let activePoints: Array<{ latitude: number; longitude: number }> = []
+
+  for (let i = 0; i < gcjVertices.length - 1; i += 1) {
+    const a = gcjVertices[i]
+    const b = gcjVertices[i + 1]
+    const midNorm = (a.norm + b.norm) * 0.5
+    const bucketNorm = Math.round(midNorm * BUCKETS) / BUCKETS
+    const segColor = interpolateElevationHex(bucketNorm)
+    if (segColor === activeColor && activePoints.length > 0) {
+      activePoints.push({ latitude: b.latitude, longitude: b.longitude })
+    } else {
+      if (activePoints.length >= 2) {
+        strokes.push({
+          points: activePoints,
+          color: activeColor,
+          width: 5,
+          level: 'abovelabels'
+        })
+      }
+      activeColor = segColor
+      activePoints = [
+        { latitude: a.latitude, longitude: a.longitude },
+        { latitude: b.latitude, longitude: b.longitude }
+      ]
+    }
+  }
+  if (activePoints.length >= 2) {
+    strokes.push({
+      points: activePoints,
+      color: activeColor,
+      width: 5,
+      level: 'abovelabels'
+    })
+  }
+
+  return [outerShadow, innerShadow, ...strokes]
+}
+
+export interface KmMilestonePoint {
+  km: number
+  label: string
+  lat: number
+  lon: number
+  gcjLat: number
+  gcjLon: number
+  elevationM: number
+  colorHex: string
+}
+
+const interpolateVertexAtKm = (
+  vertices: RouteElevationVertex[],
+  targetKm: number
+): RouteElevationVertex | null => {
+  for (let i = 0; i < vertices.length - 1; i += 1) {
+    const a = vertices[i]
+    const b = vertices[i + 1]
+    if (targetKm >= a.km && targetKm <= b.km) {
+      const u = (targetKm - a.km) / Math.max(1e-6, b.km - a.km)
+      return {
+        lat: a.lat + (b.lat - a.lat) * u,
+        lon: a.lon + (b.lon - a.lon) * u,
+        km: targetKm,
+        elevationM: a.elevationM + (b.elevationM - a.elevationM) * u,
+        norm: a.norm + (b.norm - a.norm) * u
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Compute zoom-aware, collision-free kilometer milestone points along the active route
+ * for map rendering when the Km / Elevation tab is active.
+ */
+export const buildKmMilestones = (
+  overlay?: RouteMapOverlay | null,
+  profilePoints?: ProfilePoint[] | null,
+  fallbackDistanceKm?: number,
+  zoom = 12,
+  fallbackAscentM?: number,
+  userLatWgs84?: number | null,
+  userLonWgs84?: number | null
+): KmMilestonePoint[] => {
+  const chain = buildRouteElevationChain(overlay, profilePoints, fallbackDistanceKm, fallbackAscentM)
+  if (!chain || !overlay) return []
+
+  const totalKm = chain.totalKm
+  const centerLat = overlay.center?.[0] ?? chain.vertices[0].lat
+  const metersPerPx =
+    (156543.03392 * Math.max(0.2, Math.cos((centerLat * PI) / 180))) /
+    Math.pow(2, Math.max(8, Math.min(18, zoom)))
+  const pxPerKm = 1000 / Math.max(0.05, metersPerPx)
+
+  const candidateSteps = totalKm <= 12 ? [1, 2, 3, 5] : totalKm <= 22 ? [1, 2, 4, 5] : [1, 2, 5, 10]
+  let kmStep = candidateSteps[candidateSteps.length - 1]
+  for (const s of candidateSteps) {
+    if (s * pxPerKm >= 34) {
+      kmStep = s
+      break
+    }
+  }
+
+  // Convert screen clearance pixels to geodesic km threshold at current map zoom
+  const minClearanceKm = (34 * metersPerPx) / 1000
+  const markerClearanceKm = (30 * metersPerPx) / 1000
+  const obstacles: Array<[number, number]> = [overlay.startPoint, overlay.endPoint]
+  if (typeof userLatWgs84 === 'number' && typeof userLonWgs84 === 'number') {
+    obstacles.push([userLatWgs84, userLonWgs84])
+  }
+
+  const placed: KmMilestonePoint[] = []
+  for (let km = kmStep; km <= totalKm - kmStep * 0.3; km += kmStep) {
+    const pt = interpolateVertexAtKm(chain.vertices, km)
+    if (!pt) continue
+
+    let collides = false
+    for (const [oLat, oLon] of obstacles) {
+      if (haversineKm(pt.lat, pt.lon, oLat, oLon) < markerClearanceKm) {
+        collides = true
+        break
+      }
+    }
+    if (!collides) {
+      for (const prev of placed) {
+        if (haversineKm(pt.lat, pt.lon, prev.lat, prev.lon) < minClearanceKm) {
+          collides = true
+          break
+        }
+      }
+    }
+    if (collides) continue
+
+    const [gLat, gLon] = wgs84ToGcj02(pt.lat, pt.lon)
+    placed.push({
+      km,
+      label: `${km}km`,
+      lat: pt.lat,
+      lon: pt.lon,
+      gcjLat: Number(gLat.toFixed(6)),
+      gcjLon: Number(gLon.toFixed(6)),
+      elevationM: Math.round(pt.elevationM),
+      colorHex: interpolateElevationHex(pt.norm)
+    })
+  }
+
+  return placed
 }
