@@ -482,15 +482,15 @@ export const buildWeappRiskPolylines = (overlay?: RouteMapOverlay | null): Weapp
     const isDotted = zone.tone === 'unknown'
     outerShadows.push({
       points: gcjPoints,
-      color: '#14221c1F',
-      width: 11,
+      color: '#14221c0D',
+      width: 9,
       dottedLine: isDotted,
       level: 'abovelabels'
     })
     innerShadows.push({
       points: gcjPoints,
-      color: '#14221c38',
-      width: 8,
+      color: '#14221c1A',
+      width: 7,
       dottedLine: isDotted,
       level: 'abovelabels'
     })
@@ -974,14 +974,14 @@ export const buildWeappElevationPolylines = (
   const fullPath = gcjVertices.map(({ latitude, longitude }) => ({ latitude, longitude }))
   const outerShadow: WeappMapPolyline = {
     points: fullPath,
-    color: '#14221c1F',
-    width: 11,
+    color: '#14221c0D',
+    width: 9,
     level: 'abovelabels'
   }
   const innerShadow: WeappMapPolyline = {
     points: fullPath,
-    color: '#14221c38',
-    width: 8,
+    color: '#14221c1A',
+    width: 7,
     level: 'abovelabels'
   }
 

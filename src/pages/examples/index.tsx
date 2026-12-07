@@ -1521,7 +1521,7 @@ const LiveRiskMapPage: React.FC = () => {
         })()
       : ''
     const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}"><defs><filter id="trackShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#14221c" flood-opacity="0.34"/></filter></defs><g filter="url(#trackShadow)">${linesSvg}</g>${kmMilestonesSvg}${markersSvg}${userDotSvg}</svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}"><defs><filter id="trackShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#14221c" flood-opacity="0.16"/></filter></defs><g filter="url(#trackShadow)">${linesSvg}</g>${kmMilestonesSvg}${markersSvg}${userDotSvg}</svg>`
     )}`
 
     return (
