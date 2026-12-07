@@ -7,6 +7,8 @@ import cardReportIcon from '@/assets/map/card-report.png'
 import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
 import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
+import tabPinDarkIcon from '@/assets/map/tab-pin-dark.png'
+import tabPinWhiteIcon from '@/assets/map/tab-pin-white.png'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
 import {
   fetchMiniappReportById,
@@ -27,12 +29,16 @@ import type {
   RouteSegment
 } from '@/types/route'
 import {
+  buildKmMilestones,
+  buildRouteElevationChain,
+  buildWeappElevationPolylines,
   buildWeappRiskPolylines,
   evaluateLiveProximity,
   formatDistanceShort,
   gcj02ToWgs84,
   getOverlayGcj02FramePoints,
   haversineKm,
+  interpolateElevationHex,
   RISK_TONE_HEX,
   RISK_TONE_SHORT_LABEL,
   wgs84ToGcj02
@@ -52,6 +58,7 @@ const TONE_PIN_ICON: Record<RiskTone, string> = {
 }
 
 type LocationState = 'locating' | 'locked' | 'denied' | 'manual'
+type MapTrackMode = 'risk' | 'elevation'
 
 interface UserGpsLocation {
   gcjLat: number
@@ -245,6 +252,7 @@ const LiveRiskMapPage: React.FC = () => {
   const [liveScaleZoom, setLiveScaleZoom] = useState(12)
   const [liveScaleLat, setLiveScaleLat] = useState(DEFAULT_CENTER_GCJ02.latitude)
   const [isSatellite, setIsSatellite] = useState(false)
+  const [mapTrackMode, setMapTrackMode] = useState<MapTrackMode>('risk')
   const [locationState, setLocationState] = useState<LocationState>('locating')
   const [userLoc, setUserLoc] = useState<UserGpsLocation | null>(null)
 
@@ -518,14 +526,27 @@ const LiveRiskMapPage: React.FC = () => {
     stopForegroundTracking()
   })
 
-  // Risk-colored GCJ-02 polylines with soft dark drop shadow
-  const polylines = useMemo(() => buildWeappRiskPolylines(activeOverlay), [activeOverlay])
+  const activeProfilePoints = selectedCard?.fullReport?.profilePoints
 
-  // Unselected nearby route pins + selected route start/end/hazard markers
+  // Risk-colored OR real DEM elevation-gradient GCJ-02 polylines with soft dark drop shadow
+  const polylines = useMemo(() => {
+    if (mapTrackMode === 'elevation') {
+      return buildWeappElevationPolylines(
+        activeOverlay,
+        activeProfilePoints,
+        selectedCard?.distanceKm,
+        selectedCard?.ascentM
+      )
+    }
+    return buildWeappRiskPolylines(activeOverlay)
+  }, [mapTrackMode, activeOverlay, activeProfilePoints, selectedCard?.distanceKm, selectedCard?.ascentM])
+
+  // Unselected nearby route pins + selected route start/end/(hazard OR km milestone) markers
   const markers = useMemo(() => {
     const result: NonNullable<MapProps['markers']> = []
     const idMap: Record<number, string> = {}
     let nextId = 1
+    const isEleMode = mapTrackMode === 'elevation'
 
     for (const card of cards) {
       if (selectedCard && card.reportId === selectedCard.reportId) continue
@@ -559,6 +580,7 @@ const LiveRiskMapPage: React.FC = () => {
 
     if (activeOverlay?.markers?.length) {
       for (const m of activeOverlay.markers) {
+        if (isEleMode && m.kind === 'hazard') continue
         const [gLat, gLon] = wgs84ToGcj02(m.lat, m.lon)
         const id = nextId++
         const iconPath =
@@ -590,9 +612,55 @@ const LiveRiskMapPage: React.FC = () => {
       }
     }
 
+    if (isEleMode && activeOverlay) {
+      const milestones = buildKmMilestones(
+        activeOverlay,
+        activeProfilePoints,
+        selectedCard?.distanceKm,
+        liveScaleZoom,
+        selectedCard?.ascentM,
+        userLoc?.wgsLat,
+        userLoc?.wgsLon
+      )
+      for (const kmPt of milestones) {
+        const id = nextId++
+        result.push({
+          id,
+          latitude: kmPt.gcjLat,
+          longitude: kmPt.gcjLon,
+          iconPath: '/assets/map/pin-km-anchor.png',
+          width: 2,
+          height: 2,
+          anchor: { x: 0.5, y: 0.5 },
+          zIndex: 12,
+          label: {
+            content: kmPt.label,
+            color: '#1d2924',
+            fontSize: 10,
+            bgColor: '#ffffffF5',
+            borderColor: kmPt.colorHex,
+            borderWidth: 1.5,
+            borderRadius: 9,
+            padding: 4,
+            anchorX: kmPt.label.length >= 4 ? -18 : -14,
+            anchorY: -10
+          }
+        })
+      }
+    }
+
     markerToReportRef.current = idMap
     return result
-  }, [cards, selectedCard, activeOverlay])
+  }, [
+    mapTrackMode,
+    cards,
+    selectedCard,
+    activeOverlay,
+    activeProfilePoints,
+    liveScaleZoom,
+    userLoc?.wgsLat,
+    userLoc?.wgsLon
+  ])
 
   // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked & near/on route)
   const liveProximity = useMemo(() => {
@@ -839,20 +907,65 @@ const LiveRiskMapPage: React.FC = () => {
       }
     }
 
-    const linesSvg = activeOverlay.zones
-      .map((z) => {
-        const ptsStr = z.points
-          .map(([lat, lon]) => {
-            const [x, y] = toXY(lat, lon)
-            return `${x.toFixed(1)},${y.toFixed(1)}`
+    const isEleMode = mapTrackMode === 'elevation'
+    const eleChain = isEleMode
+      ? buildRouteElevationChain(
+          activeOverlay,
+          activeProfilePoints,
+          selectedCard?.distanceKm,
+          selectedCard?.ascentM
+        )
+      : null
+
+    const linesSvg =
+      isEleMode && eleChain
+        ? eleChain.vertices
+            .slice(0, -1)
+            .map((a, idx) => {
+              const b = eleChain.vertices[idx + 1]
+              const [x0, y0] = toXY(a.lat, a.lon)
+              const [x1, y1] = toXY(b.lat, b.lon)
+              const stroke = interpolateElevationHex((a.norm + b.norm) * 0.5)
+              return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${stroke}" stroke-width="10" stroke-linecap="round"/>`
+            })
+            .join('')
+        : activeOverlay.zones
+            .map((z) => {
+              const ptsStr = z.points
+                .map(([lat, lon]) => {
+                  const [x, y] = toXY(lat, lon)
+                  return `${x.toFixed(1)},${y.toFixed(1)}`
+                })
+                .join(' ')
+              const stroke = RISK_TONE_HEX[z.tone] || RISK_TONE_HEX.unknown
+              const dash = z.tone === 'unknown' ? ' stroke-dasharray="10 8"' : ''
+              return `<polyline points="${ptsStr}" fill="none" stroke="${stroke}" stroke-width="10"${dash} stroke-linecap="round" stroke-linejoin="round"/>`
+            })
+            .join('')
+
+    const kmMilestonesSvg = isEleMode
+      ? buildKmMilestones(
+          activeOverlay,
+          activeProfilePoints,
+          selectedCard?.distanceKm,
+          zoom,
+          selectedCard?.ascentM,
+          userLoc?.wgsLat,
+          userLoc?.wgsLon
+        )
+          .map((kmPt) => {
+            const [x, y] = toXY(kmPt.lat, kmPt.lon)
+            const w = kmPt.label.length >= 4 ? 64 : 54
+            const h = 34
+            const rx = x - w * 0.5
+            const ry = y - h * 0.5
+            return `<g><rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${w}" height="${h}" rx="17" fill="#ffffff" fill-opacity="0.96" stroke="${kmPt.colorHex}" stroke-width="3"/><text x="${x.toFixed(1)}" y="${(y + 6).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="700" fill="#1d2924" font-family="system-ui, sans-serif">${kmPt.label}</text></g>`
           })
-          .join(' ')
-        const stroke = RISK_TONE_HEX[z.tone] || RISK_TONE_HEX.unknown
-        const dash = z.tone === 'unknown' ? ' stroke-dasharray="10 8"' : ''
-        return `<polyline points="${ptsStr}" fill="none" stroke="${stroke}" stroke-width="10"${dash} stroke-linecap="round" stroke-linejoin="round"/>`
-      })
-      .join('')
+          .join('')
+      : ''
+
     const markersSvg = activeOverlay.markers
+      .filter((m) => !(isEleMode && m.kind === 'hazard'))
       .map((m) => {
         const [x, y] = toXY(m.lat, m.lon)
         const col =
@@ -865,7 +978,7 @@ const LiveRiskMapPage: React.FC = () => {
       })
       .join('')
     const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}"><defs><filter id="trackShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#14221c" flood-opacity="0.34"/></filter></defs><g filter="url(#trackShadow)">${linesSvg}</g>${markersSvg}</svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}"><defs><filter id="trackShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#14221c" flood-opacity="0.34"/></filter></defs><g filter="url(#trackShadow)">${linesSvg}</g>${kmMilestonesSvg}${markersSvg}</svg>`
     )}`
 
     return (
@@ -966,34 +1079,63 @@ const LiveRiskMapPage: React.FC = () => {
         }`}
       />
 
-      {/* 收起态底部悬浮栏：风险位置提示居中，右侧与定位按钮居中对齐的圆形「▲数量」按钮 */}
+      {/* 收起态底部悬浮栏：居中 Liquid Glass iOS 胶囊切换 Tab（风险 / 当前公里数），右侧纯白圆形「▲数量」按钮 */}
       <View
         className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
       >
-        {liveProximity && (
-          <View
-            className={styles.proximityBanner}
-            hoverClass={styles.proximityBannerPressed}
-            hoverStartTime={0}
-            hoverStayTime={40}
-          >
+        {liveProximity && (() => {
+          const isRiskActive = mapTrackMode === 'risk'
+          const toneKey = liveProximity.riskLabel === '极高风险' ? 'extreme' : liveProximity.tone
+          const activeThumbToneClass = styles[`thumb_${toneKey}`] || styles.thumb_unknown
+          const inactiveRiskTextClass = styles[`riskText_${toneKey}`] || styles.riskText_unknown
+          return (
             <View
-              className={`${styles.proximityTag} ${
-                liveProximity.riskLabel === '极高风险'
-                  ? styles.pill_extreme
-                  : styles[`pill_${liveProximity.tone}`] || styles.pill_unknown
+              className={`${styles.proximityBanner} ${
+                isSatellite ? styles.proximityBannerSat : ''
               }`}
+              hoverClass={styles.proximityBannerPressed}
+              hoverStartTime={0}
+              hoverStayTime={40}
             >
-              <Text className={styles.proximityTagText}>{liveProximity.riskLabel}</Text>
+              <View className={styles.proximityTabTrack}>
+                <View
+                  className={`${styles.proximityTabThumb} ${
+                    isRiskActive ? activeThumbToneClass : styles.proximityTabThumbKm
+                  }`}
+                />
+                <View
+                  className={styles.proximityTabBtn}
+                  onClick={() => setMapTrackMode('risk')}
+                >
+                  <Text
+                    className={`${styles.proximityTabText} ${
+                      isRiskActive ? styles.proximityTabTextActive : inactiveRiskTextClass
+                    }`}
+                  >
+                    {liveProximity.riskLabel}
+                  </Text>
+                </View>
+                <View
+                  className={styles.proximityTabBtn}
+                  onClick={() => setMapTrackMode('elevation')}
+                >
+                  <Image
+                    className={styles.proximityPinIcon}
+                    src={isRiskActive ? tabPinDarkIcon : tabPinWhiteIcon}
+                    mode='aspectFit'
+                  />
+                  <Text
+                    className={`${styles.proximityTabText} ${styles.proximityKmText} ${
+                      isRiskActive ? styles.proximityKmTextIdle : styles.proximityTabTextActive
+                    }`}
+                  >
+                    {`${liveProximity.projectedKm.toFixed(1)} km`}
+                  </Text>
+                </View>
+              </View>
             </View>
-            <View className={styles.proximityCopy}>
-              <Text className={styles.proximityHeadline}>{liveProximity.headline}</Text>
-              {liveProximity.subline && (
-                <Text className={styles.proximitySubline}>{liveProximity.subline}</Text>
-              )}
-            </View>
-          </View>
-        )}
+          )
+        })()}
 
         <View
           className={styles.collapsedCountBtn}
