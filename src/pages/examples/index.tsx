@@ -355,8 +355,12 @@ const LiveRiskMapPage: React.FC = () => {
   const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scalePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const scalePollStopRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scaleWatchdogTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const scaleSettleTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
   const lastUpdatedSyncAtRef = useRef(0)
+  const mapWidthPxRef = useRef(0)
+  const lastRegionZoomRef = useRef<number | null>(null)
+  const lastGetScaleRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (manualCloseTimerRef.current) {
@@ -395,28 +399,103 @@ const LiveRiskMapPage: React.FC = () => {
     }
   }, [])
 
+  const getMapViewportWidthPx = useCallback((): number => {
+    if (mapWidthPxRef.current > 0) return mapWidthPxRef.current
+    try {
+      const sys = Taro.getSystemInfoSync()
+      if (sys?.windowWidth && sys.windowWidth > 0) {
+        mapWidthPxRef.current = sys.windowWidth
+        return sys.windowWidth
+      }
+    } catch {
+      // fallback to standard 375 logical px
+    }
+    mapWidthPxRef.current = 375
+    return 375
+  }, [])
+
   const syncLiveScaleBar = useCallback(() => {
     if (process.env.TARO_ENV === 'h5') return
     try {
       const ctx = Taro.createMapContext(MAP_ID)
+      const viewportWidthPx = getMapViewportWidthPx()
+      let regionUpdatedThisTick = false
+
+      if (typeof ctx.getRegion === 'function') {
+        ctx.getRegion({
+          success: (res) => {
+            const ne = res?.northeast
+            const sw = res?.southwest
+            if (
+              ne &&
+              sw &&
+              typeof ne.latitude === 'number' &&
+              typeof sw.latitude === 'number' &&
+              typeof ne.longitude === 'number' &&
+              typeof sw.longitude === 'number'
+            ) {
+              const midLat = (ne.latitude + sw.latitude) * 0.5
+              const lonSpanDeg =
+                ne.longitude >= sw.longitude
+                  ? ne.longitude - sw.longitude
+                  : ne.longitude + 360 - sw.longitude
+              if (lonSpanDeg > 1e-6 && lonSpanDeg < 360) {
+                const regionZoom = Math.log2((viewportWidthPx * 360) / (256 * lonSpanDeg))
+                if (Number.isFinite(regionZoom) && regionZoom >= 3 && regionZoom <= 22) {
+                  const prevRegionZoom = lastRegionZoomRef.current
+                  if (prevRegionZoom === null || Math.abs(regionZoom - prevRegionZoom) > 0.02) {
+                    regionUpdatedThisTick = true
+                    lastRegionZoomRef.current = regionZoom
+                    updateLiveScale(regionZoom, midLat)
+                  } else {
+                    updateLiveScale(undefined, midLat)
+                  }
+                  return
+                }
+              }
+              updateLiveScale(undefined, midLat)
+            }
+          }
+        })
+      }
+
       ctx.getScale({
         success: (res) => {
-          if (typeof res?.scale === 'number' && Number.isFinite(res.scale)) {
-            updateLiveScale(res.scale, undefined)
+          const gs = res?.scale
+          if (typeof gs === 'number' && Number.isFinite(gs) && gs >= 3 && gs <= 22) {
+            const prevGetScale = lastGetScaleRef.current
+            lastGetScaleRef.current = gs
+            if (prevGetScale === null) {
+              if (lastRegionZoomRef.current === null) {
+                updateLiveScale(gs, undefined)
+              }
+            } else if (!regionUpdatedThisTick && Math.abs(gs - prevGetScale) > 0.02) {
+              const delta = gs - prevGetScale
+              if (lastRegionZoomRef.current !== null) {
+                const calibrated = Math.max(3, Math.min(22, lastRegionZoomRef.current + delta))
+                lastRegionZoomRef.current = calibrated
+                updateLiveScale(calibrated, undefined)
+              } else {
+                updateLiveScale(gs, undefined)
+              }
+            }
           }
         }
       })
-      ctx.getCenterLocation({
-        success: (res) => {
-          if (typeof res?.latitude === 'number' && Number.isFinite(res.latitude)) {
-            updateLiveScale(undefined, res.latitude)
+
+      if (lastRegionZoomRef.current === null) {
+        ctx.getCenterLocation({
+          success: (res) => {
+            if (typeof res?.latitude === 'number' && Number.isFinite(res.latitude)) {
+              updateLiveScale(undefined, res.latitude)
+            }
           }
-        }
-      })
+        })
+      }
     } catch {
       // ignore if map context not yet mounted
     }
-  }, [updateLiveScale])
+  }, [getMapViewportWidthPx, updateLiveScale])
 
   const stopScalePolling = useCallback(() => {
     if (scalePollTimerRef.current) {
@@ -428,6 +507,21 @@ const LiveRiskMapPage: React.FC = () => {
       scalePollStopRef.current = null
     }
   }, [])
+
+  const stopScaleWatchdog = useCallback(() => {
+    if (scaleWatchdogTimerRef.current) {
+      clearInterval(scaleWatchdogTimerRef.current)
+      scaleWatchdogTimerRef.current = null
+    }
+  }, [])
+
+  const startScaleWatchdog = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    if (scaleWatchdogTimerRef.current) return
+    scaleWatchdogTimerRef.current = setInterval(() => {
+      syncLiveScaleBar()
+    }, 260)
+  }, [syncLiveScaleBar])
 
   const clearScaleSettleTimers = useCallback(() => {
     for (const t of scaleSettleTimersRef.current) {
@@ -442,7 +536,7 @@ const LiveRiskMapPage: React.FC = () => {
     syncLiveScaleBar()
     scalePollTimerRef.current = setInterval(() => {
       syncLiveScaleBar()
-    }, 100)
+    }, 80)
     scalePollStopRef.current = setTimeout(() => {
       stopScalePolling()
     }, 5000)
@@ -452,17 +546,28 @@ const LiveRiskMapPage: React.FC = () => {
     if (process.env.TARO_ENV === 'h5') return
     clearScaleSettleTimers()
     syncLiveScaleBar()
-    const t1 = setTimeout(() => syncLiveScaleBar(), 140)
-    const t2 = setTimeout(() => syncLiveScaleBar(), 420)
-    scaleSettleTimersRef.current = [t1, t2]
+    const t1 = setTimeout(() => syncLiveScaleBar(), 80)
+    const t2 = setTimeout(() => syncLiveScaleBar(), 220)
+    const t3 = setTimeout(() => syncLiveScaleBar(), 480)
+    const t4 = setTimeout(() => syncLiveScaleBar(), 880)
+    scaleSettleTimersRef.current = [t1, t2, t3, t4]
   }, [clearScaleSettleTimers, syncLiveScaleBar])
 
   const handleMapUpdated = useCallback(() => {
     const now = Date.now()
-    if (now - lastUpdatedSyncAtRef.current < 100) return
+    if (now - lastUpdatedSyncAtRef.current < 80) return
     lastUpdatedSyncAtRef.current = now
     syncLiveScaleBar()
   }, [syncLiveScaleBar])
+
+  const handleMapTouchStart = useCallback(() => {
+    startScalePolling()
+  }, [startScalePolling])
+
+  const handleMapTouchEnd = useCallback(() => {
+    stopScalePolling()
+    scheduleScaleSync()
+  }, [scheduleScaleSync, stopScalePolling])
 
   const merged = useMemo(
     () =>
@@ -941,23 +1046,28 @@ const LiveRiskMapPage: React.FC = () => {
   useEffect(() => {
     locateAndRefresh(true)
     scheduleScaleSync()
+    startScaleWatchdog()
     return () => {
       stopForegroundTracking()
       stopScalePolling()
+      stopScaleWatchdog()
       clearScaleSettleTimers()
     }
   }, [
     clearScaleSettleTimers,
     locateAndRefresh,
     scheduleScaleSync,
+    startScaleWatchdog,
     stopForegroundTracking,
-    stopScalePolling
+    stopScalePolling,
+    stopScaleWatchdog
   ])
 
   useDidShow(() => {
     syncNetworkStatus()
     setLocalCards(getLocalHistoryMapCards())
     scheduleScaleSync()
+    startScaleWatchdog()
     if (locationState === 'locked') {
       startForegroundTracking()
     }
@@ -966,6 +1076,7 @@ const LiveRiskMapPage: React.FC = () => {
   useDidHide(() => {
     stopForegroundTracking()
     stopScalePolling()
+    stopScaleWatchdog()
     clearScaleSettleTimers()
   })
 
@@ -1007,6 +1118,8 @@ const LiveRiskMapPage: React.FC = () => {
     )
     return info.status === 'far' ? null : info
   }, [userLoc, activeOverlay, activeZoneLevelById])
+
+  const kmZoomForMarkers = mapTrackMode === 'elevation' ? Math.round(liveScaleZoom * 2) / 2 : 0
 
   // Unselected nearby route pins + selected route start/end/(hazard OR km milestone) markers + user location & high-risk transition tag
   const markers = useMemo(() => {
@@ -1091,7 +1204,7 @@ const LiveRiskMapPage: React.FC = () => {
         activeOverlay,
         activeProfilePoints,
         selectedCard?.distanceKm,
-        liveScaleZoom,
+        kmZoomForMarkers || 12,
         selectedCard?.ascentM,
         userLoc?.wgsLat,
         userLoc?.wgsLon
@@ -1203,7 +1316,7 @@ const LiveRiskMapPage: React.FC = () => {
     selectedCard,
     activeOverlay,
     activeProfilePoints,
-    liveScaleZoom,
+    kmZoomForMarkers,
     locationState,
     userLoc,
     manualLabel
@@ -1306,6 +1419,9 @@ const LiveRiskMapPage: React.FC = () => {
             : undefined
 
       if (rawScale !== undefined || rawLat !== undefined) {
+        if (rawScale !== undefined) {
+          lastGetScaleRef.current = rawScale
+        }
         updateLiveScale(rawScale, rawLat)
       }
 
@@ -1659,6 +1775,9 @@ const LiveRiskMapPage: React.FC = () => {
           onTap={handleMapTap}
           onMarkerTap={handleMarkerTap}
           onRegionChange={handleRegionChange}
+          onTouchStart={handleMapTouchStart}
+          onTouchEnd={handleMapTouchEnd}
+          onTouchCancel={handleMapTouchEnd}
           onUpdated={handleMapUpdated}
           onError={() => {}}
         />
