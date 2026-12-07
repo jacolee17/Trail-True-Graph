@@ -9,8 +9,6 @@ import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
 import ctrlPinActiveIcon from '@/assets/map/ctrl-pin-active.png'
 import ctrlPinIcon from '@/assets/map/ctrl-pin.png'
-import tabPinDarkIcon from '@/assets/map/tab-pin-dark.png'
-import tabPinWhiteIcon from '@/assets/map/tab-pin-white.png'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
 import {
   fetchMiniappReportById,
@@ -319,6 +317,12 @@ const LiveRiskMapPage: React.FC = () => {
   const [liveScaleLat, setLiveScaleLat] = useState(DEFAULT_CENTER_GCJ02.latitude)
   const [isSatellite, setIsSatellite] = useState(false)
   const [mapTrackMode, setMapTrackMode] = useState<MapTrackMode>('risk')
+  const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(() => {
+    if (process.env.TARO_ENV === 'h5' && typeof navigator !== 'undefined') {
+      return navigator.onLine !== false
+    }
+    return true
+  })
   const [locationState, setLocationState] = useState<LocationState>('locating')
   const [userLoc, setUserLoc] = useState<UserGpsLocation | null>(null)
   const [manualLabel, setManualLabel] = useState<string>('')
@@ -884,6 +888,55 @@ const LiveRiskMapPage: React.FC = () => {
     })
   }, [loadReports, stopForegroundTracking])
 
+  const syncNetworkStatus = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') {
+      if (typeof navigator !== 'undefined') {
+        setIsNetworkOnline(navigator.onLine !== false)
+      }
+      return
+    }
+    try {
+      Taro.getNetworkType({
+        success: (res) => {
+          setIsNetworkOnline(res?.networkType !== 'none')
+        },
+        fail: () => {}
+      })
+    } catch {
+      // ignore unsupported environment
+    }
+  }, [])
+
+  useEffect(() => {
+    syncNetworkStatus()
+    if (process.env.TARO_ENV === 'h5' && typeof window !== 'undefined') {
+      const handleOnline = () => setIsNetworkOnline(true)
+      const handleOffline = () => setIsNetworkOnline(false)
+      window.addEventListener('online', handleOnline)
+      window.addEventListener('offline', handleOffline)
+      return () => {
+        window.removeEventListener('online', handleOnline)
+        window.removeEventListener('offline', handleOffline)
+      }
+    }
+    const handleNetworkChange: Taro.onNetworkStatusChange.Callback = (res) => {
+      const online = Boolean(res?.isConnected) && res?.networkType !== 'none'
+      setIsNetworkOnline(online)
+    }
+    try {
+      Taro.onNetworkStatusChange?.(handleNetworkChange)
+    } catch {
+      // ignore unsupported environment
+    }
+    return () => {
+      try {
+        Taro.offNetworkStatusChange?.(handleNetworkChange)
+      } catch {
+        // ignore unsupported environment
+      }
+    }
+  }, [syncNetworkStatus])
+
   useEffect(() => {
     locateAndRefresh(true)
     scheduleScaleSync()
@@ -901,6 +954,7 @@ const LiveRiskMapPage: React.FC = () => {
   ])
 
   useDidShow(() => {
+    syncNetworkStatus()
     setLocalCards(getLocalHistoryMapCards())
     scheduleScaleSync()
     if (locationState === 'locked') {
@@ -1694,11 +1748,14 @@ const LiveRiskMapPage: React.FC = () => {
                       className={styles.proximityTabBtn}
                       onClick={() => setMapTrackMode('elevation')}
                     >
-                      <Image
-                        className={styles.proximityPinIcon}
-                        src={isRiskActive ? tabPinDarkIcon : tabPinWhiteIcon}
-                        mode='aspectFit'
-                      />
+                      <View className={styles.proximityLiveDotWrap}>
+                        {isNetworkOnline && <View className={styles.proximityLiveHalo} />}
+                        <View
+                          className={`${styles.proximityLiveDot} ${
+                            isNetworkOnline ? '' : styles.proximityLiveDotOffline
+                          }`}
+                        />
+                      </View>
                       <Text
                         className={`${styles.proximityTabText} ${styles.proximityKmText} ${
                           isRiskActive

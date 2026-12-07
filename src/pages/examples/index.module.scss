@@ -414,12 +414,71 @@ $map-ctrl-size: 100rpx;
   text-shadow: none;
 }
 
-.proximityPinIcon {
-  width: 28rpx;
-  height: 28rpx;
-  margin-right: 8rpx;
+@keyframes liveDotPulse {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes liveDotBlink {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(0.86);
+  }
+}
+
+.proximityLiveDotWrap {
+  position: relative;
+  width: 22rpx;
+  height: 22rpx;
+  margin-right: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  display: block;
+}
+
+.proximityLiveHalo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: $radius-round;
+  background: rgba(20, 196, 125, 0.38);
+  animation: liveDotPulse 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+  pointer-events: none;
+}
+
+.proximityLiveDot {
+  position: relative;
+  z-index: 1;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: $radius-round;
+  background: #14c47d;
+  box-shadow: 0 0 8rpx rgba(20, 196, 125, 0.55);
+  animation: liveDotBlink 1.8s ease-in-out infinite;
+}
+
+.proximityLiveDotOffline {
+  background: #8e9b97;
+  box-shadow: none;
+  animation: none;
 }
 
 .proximityKmText {
