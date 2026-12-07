@@ -9,6 +9,7 @@ import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
 import ctrlPinActiveIcon from '@/assets/map/ctrl-pin-active.png'
 import ctrlPinIcon from '@/assets/map/ctrl-pin.png'
+import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
 import {
   fetchMiniappReportById,
@@ -1800,58 +1801,57 @@ const LiveRiskMapPage: React.FC = () => {
       {/* 底部横向滑动报告卡片组：50km 内无报告时不展示提示面板；移动或点击地图时向下滑出隐藏 */}
       {cards.length > 0 && (
         <View className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}>
-          <ScrollView
-            scrollX
+          <BounceHorizontalScroll
+            className={styles.cardScroll}
+            trackClassName={styles.cardTrack}
             scrollWithAnimation={animateCardScroll}
             scrollLeft={cardScrollLeft}
-            className={styles.cardScroll}
             showScrollbar={false}
+            measureKey={cards.length}
           >
-            <View className={styles.cardTrack}>
-              {cards.map((card) => {
-                const isActive = selectedCard?.reportId === card.reportId
-                return (
-                  <View
-                    key={card.reportId}
-                    id={`card-${card.reportId}`}
-                    className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
-                    onClick={() => handleSelectCard(card)}
-                  >
-                    <View className={styles.historyTitleRow}>
-                      <View
-                        className={styles.riskDot}
-                        style={{ backgroundColor: resolveCardRiskDotColor(card) }}
-                      />
-                      <Text className={styles.historyName}>{card.routeName}</Text>
+            {cards.map((card) => {
+              const isActive = selectedCard?.reportId === card.reportId
+              return (
+                <View
+                  key={card.reportId}
+                  id={`card-${card.reportId}`}
+                  className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
+                  onClick={() => handleSelectCard(card)}
+                >
+                  <View className={styles.historyTitleRow}>
+                    <View
+                      className={styles.riskDot}
+                      style={{ backgroundColor: resolveCardRiskDotColor(card) }}
+                    />
+                    <Text className={styles.historyName}>{card.routeName}</Text>
+                  </View>
+                  <View className={styles.historyBody}>
+                    <View className={styles.historyInfo}>
+                      <Text className={styles.historyMeta}>{formatCardMeta(card)}</Text>
+                      <View className={styles.historyDistRow}>
+                        <Image className={styles.distPinIcon} src={cardPinIcon} mode='aspectFit' />
+                        <Text className={styles.historyDistText}>{formatCardDistance(card)}</Text>
+                      </View>
                     </View>
-                    <View className={styles.historyBody}>
-                      <View className={styles.historyInfo}>
-                        <Text className={styles.historyMeta}>{formatCardMeta(card)}</Text>
-                        <View className={styles.historyDistRow}>
-                          <Image className={styles.distPinIcon} src={cardPinIcon} mode='aspectFit' />
-                          <Text className={styles.historyDistText}>{formatCardDistance(card)}</Text>
-                        </View>
-                      </View>
-                      <View
-                        className={styles.reportJumpBtn}
-                        hoverClass={styles.reportJumpBtnPressed}
-                        hoverStartTime={0}
-                        hoverStayTime={40}
-                        hoverStopPropagation
-                        onClick={(ev) => handleOpenFullReport(card, ev)}
-                      >
-                        <Image
-                          className={styles.reportJumpIcon}
-                          src={cardReportIcon}
-                          mode='aspectFit'
-                        />
-                      </View>
+                    <View
+                      className={styles.reportJumpBtn}
+                      hoverClass={styles.reportJumpBtnPressed}
+                      hoverStartTime={0}
+                      hoverStayTime={40}
+                      hoverStopPropagation
+                      onClick={(ev) => handleOpenFullReport(card, ev)}
+                    >
+                      <Image
+                        className={styles.reportJumpIcon}
+                        src={cardReportIcon}
+                        mode='aspectFit'
+                      />
                     </View>
                   </View>
-                )
-              })}
-            </View>
-          </ScrollView>
+                </View>
+              )
+            })}
+          </BounceHorizontalScroll>
         </View>
       )}
 

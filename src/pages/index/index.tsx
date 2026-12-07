@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, ScrollView, Text, View } from '@tarojs/components'
+import { Image, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, useRouter, useTabItemTap } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
+import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
 import {
   canPickLocalOsFileNatively,
@@ -286,28 +287,31 @@ const IndexPage: React.FC = () => {
           </View>
 
           {historyItems.length > 0 ? (
-            <ScrollView scrollX className={styles.historyScroll} showScrollbar={false}>
-              <View className={styles.historyTrack}>
-                {historyItems.map((item) => (
+            <BounceHorizontalScroll
+              className={styles.historyScroll}
+              trackClassName={styles.historyTrack}
+              showScrollbar={false}
+              measureKey={historyItems.length}
+            >
+              {historyItems.map((item) => (
+                <View
+                  key={item.id}
+                  className={styles.historyCard}
+                  onClick={() => handleOpenHistory(item)}
+                >
+                  <Text className={styles.historyDate}>{item.date}</Text>
+                  <Text className={styles.historyName}>{item.name}</Text>
+                  <Text className={styles.historyMeta}>{item.meta}</Text>
                   <View
-                    key={item.id}
-                    className={styles.historyCard}
-                    onClick={() => handleOpenHistory(item)}
+                    className={`${styles.historyResult} ${
+                      styles[`pill_${item.tone}`] || styles.pill_unknown
+                    }`}
                   >
-                    <Text className={styles.historyDate}>{item.date}</Text>
-                    <Text className={styles.historyName}>{item.name}</Text>
-                    <Text className={styles.historyMeta}>{item.meta}</Text>
-                    <View
-                      className={`${styles.historyResult} ${
-                        styles[`pill_${item.tone}`] || styles.pill_unknown
-                      }`}
-                    >
-                      <Text className={styles.historyResultText}>{item.result}</Text>
-                    </View>
+                    <Text className={styles.historyResultText}>{item.result}</Text>
                   </View>
-                ))}
-              </View>
-            </ScrollView>
+                </View>
+              ))}
+            </BounceHorizontalScroll>
           ) : (
             <View className={styles.historyEmpty}>
               <Text className={styles.historyEmptyText}>三个月内无历史报告</Text>
