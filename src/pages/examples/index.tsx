@@ -101,11 +101,16 @@ interface UserGpsLocation {
   wgsLon: number
 }
 
-const SCALE_STEPS_M = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
+const SCALE_STEPS_M = [
+  5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000,
+  1000000
+]
 
 const computeScaleBar = (zoom: number, latDeg: number): { label: string; widthRpx: number } => {
+  const safeZoom = Number.isFinite(zoom) ? Math.max(3, Math.min(20, zoom)) : 12
+  const safeLat = Number.isFinite(latDeg) ? Math.max(-85, Math.min(85, latDeg)) : 39.985
   const metersPerPx =
-    (156543.03392 * Math.max(0.2, Math.cos((latDeg * Math.PI) / 180))) / Math.pow(2, zoom)
+    (156543.03392 * Math.max(0.2, Math.cos((safeLat * Math.PI) / 180))) / Math.pow(2, safeZoom)
   const targetMeters = metersPerPx * 64
   let chosen = SCALE_STEPS_M[SCALE_STEPS_M.length - 1]
   for (const step of SCALE_STEPS_M) {
@@ -117,6 +122,16 @@ const computeScaleBar = (zoom: number, latDeg: number): { label: string; widthRp
   const widthPx = Math.max(36, Math.min(92, Math.round(chosen / Math.max(0.01, metersPerPx))))
   const label = chosen >= 1000 ? `${chosen / 1000} km` : `${chosen} m`
   return { label, widthRpx: widthPx * 2 }
+}
+
+const estimateOverlayZoom = (overlay: RouteMapOverlay): number => {
+  const [minLon, minLat, maxLon, maxLat] = overlay.bbox
+  const latRad = (Math.max(-80, Math.min(80, overlay.center[0])) * Math.PI) / 180
+  const spanLonDeg = Math.max(0.002, Math.abs(maxLon - minLon))
+  const spanLatDeg = Math.max(0.002, Math.abs(maxLat - minLat))
+  const zoomLon = Math.log2((360 * 0.72) / spanLonDeg)
+  const zoomLat = Math.log2((180 * Math.max(0.2, Math.cos(latRad)) * 0.65) / spanLatDeg)
+  return Math.max(5, Math.min(16, Math.min(zoomLon, zoomLat)))
 }
 
 const resolveCardRiskDotColor = (card: NearbyReportCardItem): string => {
@@ -325,6 +340,10 @@ const LiveRiskMapPage: React.FC = () => {
   const programmaticMoveUntilRef = useRef(0)
   const lastMarkerTapAtRef = useRef(0)
   const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scalePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const scalePollStopRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scaleSettleTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
+  const lastUpdatedSyncAtRef = useRef(0)
 
   useEffect(() => {
     if (manualCloseTimerRef.current) {
@@ -354,6 +373,84 @@ const LiveRiskMapPage: React.FC = () => {
     programmaticMoveUntilRef.current = Date.now() + durationMs
   }, [])
 
+  const updateLiveScale = useCallback((nextZoom?: number, nextLat?: number) => {
+    if (typeof nextZoom === 'number' && Number.isFinite(nextZoom) && nextZoom >= 3 && nextZoom <= 22) {
+      setLiveScaleZoom((prev) => (Math.abs(prev - nextZoom) > 0.02 ? nextZoom : prev))
+    }
+    if (typeof nextLat === 'number' && Number.isFinite(nextLat) && Math.abs(nextLat) <= 90) {
+      setLiveScaleLat((prev) => (Math.abs(prev - nextLat) > 0.05 ? nextLat : prev))
+    }
+  }, [])
+
+  const syncLiveScaleBar = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    try {
+      const ctx = Taro.createMapContext(MAP_ID)
+      ctx.getScale({
+        success: (res) => {
+          if (typeof res?.scale === 'number' && Number.isFinite(res.scale)) {
+            updateLiveScale(res.scale, undefined)
+          }
+        }
+      })
+      ctx.getCenterLocation({
+        success: (res) => {
+          if (typeof res?.latitude === 'number' && Number.isFinite(res.latitude)) {
+            updateLiveScale(undefined, res.latitude)
+          }
+        }
+      })
+    } catch {
+      // ignore if map context not yet mounted
+    }
+  }, [updateLiveScale])
+
+  const stopScalePolling = useCallback(() => {
+    if (scalePollTimerRef.current) {
+      clearInterval(scalePollTimerRef.current)
+      scalePollTimerRef.current = null
+    }
+    if (scalePollStopRef.current) {
+      clearTimeout(scalePollStopRef.current)
+      scalePollStopRef.current = null
+    }
+  }, [])
+
+  const clearScaleSettleTimers = useCallback(() => {
+    for (const t of scaleSettleTimersRef.current) {
+      clearTimeout(t)
+    }
+    scaleSettleTimersRef.current = []
+  }, [])
+
+  const startScalePolling = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    stopScalePolling()
+    syncLiveScaleBar()
+    scalePollTimerRef.current = setInterval(() => {
+      syncLiveScaleBar()
+    }, 100)
+    scalePollStopRef.current = setTimeout(() => {
+      stopScalePolling()
+    }, 5000)
+  }, [stopScalePolling, syncLiveScaleBar])
+
+  const scheduleScaleSync = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    clearScaleSettleTimers()
+    syncLiveScaleBar()
+    const t1 = setTimeout(() => syncLiveScaleBar(), 140)
+    const t2 = setTimeout(() => syncLiveScaleBar(), 420)
+    scaleSettleTimersRef.current = [t1, t2]
+  }, [clearScaleSettleTimers, syncLiveScaleBar])
+
+  const handleMapUpdated = useCallback(() => {
+    const now = Date.now()
+    if (now - lastUpdatedSyncAtRef.current < 100) return
+    lastUpdatedSyncAtRef.current = now
+    syncLiveScaleBar()
+  }, [syncLiveScaleBar])
+
   const merged = useMemo(
     () =>
       mergeNearbyAndLocalCards(publicCards, localCards, {
@@ -379,7 +476,10 @@ const LiveRiskMapPage: React.FC = () => {
 
   const frameOverlayOnMap = useCallback(
     (overlay: RouteMapOverlay | null, deckOpen = true) => {
-      if (!overlay || process.env.TARO_ENV === 'h5') return
+      if (!overlay) return
+      const estZoom = estimateOverlayZoom(overlay)
+      updateLiveScale(estZoom, overlay.center[0])
+      if (process.env.TARO_ENV === 'h5') return
       const points = getOverlayGcj02FramePoints(overlay)
       if (points.length < 2) return
       markProgrammaticMove(900)
@@ -387,15 +487,20 @@ const LiveRiskMapPage: React.FC = () => {
         const ctx = Taro.createMapContext(MAP_ID)
         ctx.includePoints({
           points,
-          padding: [96, 44, deckOpen ? 240 : 120, 44]
+          padding: [96, 44, deckOpen ? 240 : 120, 44],
+          complete: () => {
+            scheduleScaleSync()
+          }
         })
       } catch {
         const [cLat, cLon] = wgs84ToGcj02(overlay.center[0], overlay.center[1])
         setMapCenter({ latitude: cLat, longitude: cLon })
         setMapScale(13)
+        updateLiveScale(13, cLat)
+        scheduleScaleSync()
       }
     },
-    [markProgrammaticMove]
+    [markProgrammaticMove, scheduleScaleSync, updateLiveScale]
   )
 
   useEffect(() => {
@@ -583,6 +688,8 @@ const LiveRiskMapPage: React.FC = () => {
           markProgrammaticMove(900)
           setMapCenter({ latitude: res.latitude, longitude: res.longitude })
           setMapScale(12)
+          updateLiveScale(12, res.latitude)
+          scheduleScaleSync()
         }
         startForegroundTracking()
         await loadReports(wgsLat, wgsLon)
@@ -594,7 +701,13 @@ const LiveRiskMapPage: React.FC = () => {
         return false
       }
     },
-    [loadReports, markProgrammaticMove, startForegroundTracking]
+    [
+      loadReports,
+      markProgrammaticMove,
+      scheduleScaleSync,
+      startForegroundTracking,
+      updateLiveScale
+    ]
   )
 
   const openManualLocationSheet = useCallback(() => {
@@ -634,6 +747,7 @@ const LiveRiskMapPage: React.FC = () => {
       markProgrammaticMove(900)
       setMapCenter(nextCenter)
       setMapScale(13)
+      updateLiveScale(13, nextCenter.latitude)
       if (process.env.TARO_ENV !== 'h5') {
         try {
           Taro.createMapContext(MAP_ID).moveToLocation(nextCenter)
@@ -641,6 +755,7 @@ const LiveRiskMapPage: React.FC = () => {
           // ignore if map context does not support coordinate args
         }
       }
+      scheduleScaleSync()
 
       await loadReports(wgsLat, wgsLon)
       Taro.showToast({
@@ -649,7 +764,7 @@ const LiveRiskMapPage: React.FC = () => {
         duration: 1800
       })
     },
-    [loadReports, markProgrammaticMove, stopForegroundTracking]
+    [loadReports, markProgrammaticMove, scheduleScaleSync, stopForegroundTracking, updateLiveScale]
   )
 
   const handleUseMapCenter = useCallback(async () => {
@@ -763,13 +878,23 @@ const LiveRiskMapPage: React.FC = () => {
 
   useEffect(() => {
     locateAndRefresh(true)
+    scheduleScaleSync()
     return () => {
       stopForegroundTracking()
+      stopScalePolling()
+      clearScaleSettleTimers()
     }
-  }, [locateAndRefresh, stopForegroundTracking])
+  }, [
+    clearScaleSettleTimers,
+    locateAndRefresh,
+    scheduleScaleSync,
+    stopForegroundTracking,
+    stopScalePolling
+  ])
 
   useDidShow(() => {
     setLocalCards(getLocalHistoryMapCards())
+    scheduleScaleSync()
     if (locationState === 'locked') {
       startForegroundTracking()
     }
@@ -777,6 +902,8 @@ const LiveRiskMapPage: React.FC = () => {
 
   useDidHide(() => {
     stopForegroundTracking()
+    stopScalePolling()
+    clearScaleSettleTimers()
   })
 
   // Risk-colored GCJ-02 polylines with soft dark drop shadow
@@ -955,45 +1082,56 @@ const LiveRiskMapPage: React.FC = () => {
     setIsDeckExpanded(false)
   }, [])
 
-  const syncLiveScaleBar = useCallback(() => {
-    if (process.env.TARO_ENV === 'h5') return
-    try {
-      const ctx = Taro.createMapContext(MAP_ID)
-      ctx.getScale({
-        success: (res) => {
-          if (typeof res?.scale === 'number' && Number.isFinite(res.scale)) {
-            setLiveScaleZoom(res.scale)
-          }
-        }
-      })
-      ctx.getCenterLocation({
-        success: (res) => {
-          if (typeof res?.latitude === 'number' && Number.isFinite(res.latitude)) {
-            setLiveScaleLat(res.latitude)
-          }
-        }
-      })
-    } catch {
-      // ignore if map context not yet mounted
-    }
-  }, [])
-
   const scaleBar = useMemo(
     () => computeScaleBar(liveScaleZoom, liveScaleLat),
     [liveScaleZoom, liveScaleLat]
   )
 
-  const handleRegionChange = useCallback(
-    (e: {
-      type?: string
-      causedBy?: string
-      detail?: { type?: string; causedBy?: string }
-    }) => {
-      const phase = e.detail?.type || e.type
-      const causedBy = e.detail?.causedBy || e.causedBy
-      if (phase === 'end') {
-        syncLiveScaleBar()
+  const handleRegionChange = useCallback<NonNullable<MapProps['onRegionChange']>>(
+    (e) => {
+      const evt = e as unknown as {
+        type?: string
+        causedBy?: string
+        detail?: {
+          type?: string
+          causedBy?: string
+          scale?: number
+          centerLocation?: { latitude?: number; longitude?: number }
+          detail?: {
+            type?: string
+            causedBy?: string
+            scale?: number
+            centerLocation?: { latitude?: number; longitude?: number }
+          }
+        }
       }
+      const inner = evt.detail?.detail || evt.detail
+      const phase = inner?.type || evt.detail?.type || evt.type
+      const causedBy = inner?.causedBy || evt.detail?.causedBy || evt.causedBy
+      const rawScale =
+        typeof inner?.scale === 'number'
+          ? inner.scale
+          : typeof evt.detail?.scale === 'number'
+            ? evt.detail.scale
+            : undefined
+      const rawLat =
+        typeof inner?.centerLocation?.latitude === 'number'
+          ? inner.centerLocation.latitude
+          : typeof evt.detail?.centerLocation?.latitude === 'number'
+            ? evt.detail.centerLocation.latitude
+            : undefined
+
+      if (rawScale !== undefined || rawLat !== undefined) {
+        updateLiveScale(rawScale, rawLat)
+      }
+
+      if (phase === 'begin') {
+        startScalePolling()
+      } else {
+        stopScalePolling()
+        scheduleScaleSync()
+      }
+
       if (causedBy === 'update') return
       if (Date.now() < programmaticMoveUntilRef.current) return
       const isUserMove =
@@ -1004,7 +1142,7 @@ const LiveRiskMapPage: React.FC = () => {
         setIsDeckExpanded(false)
       }
     },
-    [syncLiveScaleBar]
+    [scheduleScaleSync, startScalePolling, stopScalePolling, updateLiveScale]
   )
 
   const handleOpenFullReport = useCallback(
@@ -1074,6 +1212,8 @@ const LiveRiskMapPage: React.FC = () => {
         } catch {
           setMapCenter({ latitude: userLoc.gcjLat, longitude: userLoc.gcjLon })
         }
+        updateLiveScale(undefined, userLoc.gcjLat)
+        scheduleScaleSync()
       }
       await loadReports(userLoc.wgsLat, userLoc.wgsLon)
       return
@@ -1106,7 +1246,9 @@ const LiveRiskMapPage: React.FC = () => {
     locateAndRefresh,
     loadReports,
     markProgrammaticMove,
-    openManualLocationSheet
+    openManualLocationSheet,
+    scheduleScaleSync,
+    updateLiveScale
   ])
 
   const renderH5FallbackMap = () => {
@@ -1258,12 +1400,17 @@ const LiveRiskMapPage: React.FC = () => {
           onTap={handleMapTap}
           onMarkerTap={handleMarkerTap}
           onRegionChange={handleRegionChange}
+          onUpdated={handleMapUpdated}
           onError={() => {}}
         />
       )}
 
-      {/* 居中悬浮比例尺，固定位置不随底部卡片展开/收起移动 */}
-      <View className={styles.scaleBarWrap}>
+      {/* 居中悬浮比例尺，固定在风险标签上方，卡片组展开时原位淡隐不改变位置 */}
+      <View
+        className={`${styles.scaleBarWrap} ${
+          isDeckExpanded && cards.length > 0 ? styles.scaleBarWrapHidden : ''
+        }`}
+      >
         <View className={styles.scaleBarInner}>
           <Text
             className={`${styles.scaleBarLabel} ${isSatellite ? styles.scaleBarLabelLight : ''}`}

@@ -51,17 +51,23 @@
 }
 
 /* ============================================
-   居中悬浮比例尺（固定位置，不随底部卡片展开/收起移动）
+   居中悬浮比例尺（固定在风险标签上方，卡片组展开时原位淡隐不移动）
    ============================================ */
 .scaleBarWrap {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(300rpx + env(safe-area-inset-bottom));
+  bottom: calc(146rpx + env(safe-area-inset-bottom));
   z-index: 18;
   display: flex;
   justify-content: center;
   pointer-events: none;
+  opacity: 1;
+  transition: opacity 200ms ease;
+}
+
+.scaleBarWrapHidden {
+  opacity: 0;
 }
 
 .scaleBarInner {
@@ -91,6 +97,7 @@
   border-right: 3rpx solid $color-text-secondary;
   box-sizing: border-box;
   filter: drop-shadow(0 0 3rpx rgba(255, 255, 255, 0.9));
+  transition: width 120ms ease-out;
 }
 
 .scaleBarTickLight {
