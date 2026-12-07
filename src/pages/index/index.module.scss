@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: $space-lg $space-lg calc(#{$space-lg} + 100rpx + env(safe-area-inset-bottom));
+  padding: $space-lg $space-lg calc(18rpx + 100rpx + env(safe-area-inset-bottom));
   background: $color-bg-page;
   box-sizing: border-box;
 }
@@ -130,7 +130,7 @@
 }
 
 .historySection {
-  margin-top: calc(#{$space-lg} * 2);
+  margin-top: calc(#{$space-lg} * 3);
 }
 
 .historyHead {
@@ -168,13 +168,13 @@
 .historyTrack {
   display: inline-flex;
   padding-right: $space-lg;
-  padding-bottom: $space-sm;
+  padding-bottom: 8rpx;
 }
 
 .historyCard {
   width: 496rpx;
   margin-right: $space-md;
-  padding: 34rpx;
+  padding: 30rpx 34rpx;
   border: 1rpx solid $color-border;
   border-radius: 24rpx;
   background: $color-bg-card;
@@ -214,7 +214,7 @@
 }
 
 .historyMeta {
-  margin-top: $space-sm;
+  margin-top: 14rpx;
   color: $color-text-tertiary;
   font-size: $font-size-md;
   line-height: 1.42;
@@ -243,7 +243,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 238rpx;
+  min-height: 228rpx;
   padding: $space-lg;
   border: 1rpx dashed $color-border;
   border-radius: 24rpx;
