@@ -1,4 +1,5 @@
 import Taro from '@tarojs/taro'
+import { unzipSync } from 'fflate'
 import type { CompactRoutePayload, ParsedRoute } from '@/types/route'
 import {
   cleanAndParseRouteXml,
@@ -78,6 +79,74 @@ const validateSelectedRouteFile = (fileName: string, fileSize?: number): void =>
   }
 }
 
+const toUint8Array = (raw: unknown): Uint8Array | null => {
+  if (!raw || typeof raw !== 'object') return null
+  if (ArrayBuffer.isView(raw)) {
+    return new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+  }
+  const tag = Object.prototype.toString.call(raw)
+  if (
+    raw instanceof ArrayBuffer ||
+    tag === '[object ArrayBuffer]' ||
+    tag === '[object SharedArrayBuffer]' ||
+    typeof (raw as { byteLength?: unknown }).byteLength === 'number'
+  ) {
+    try {
+      return new Uint8Array(raw as ArrayBuffer)
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+const isZipSignature = (bytes: Uint8Array): boolean =>
+  bytes.byteLength >= 4 &&
+  bytes[0] === 0x50 &&
+  bytes[1] === 0x4b &&
+  (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07) &&
+  (bytes[3] === 0x04 || bytes[3] === 0x06 || bytes[3] === 0x08)
+
+const decodeUtf16 = (bytes: Uint8Array, bigEndian: boolean): string => {
+  const start = bytes.byteLength >= 2 && ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)) ? 2 : 0
+  const parts: string[] = []
+  const units: number[] = []
+  for (let i = start; i + 1 < bytes.byteLength; i += 2) {
+    const code = bigEndian ? (bytes[i] << 8) | bytes[i + 1] : bytes[i] | (bytes[i + 1] << 8)
+    units.push(code)
+    if (units.length >= 4096) {
+      parts.push(String.fromCharCode.apply(null, units))
+      units.length = 0
+    }
+  }
+  if (units.length) parts.push(String.fromCharCode.apply(null, units))
+  return parts.join('')
+}
+
+const decodeBinaryRouteContent = (bytes: Uint8Array): { text: string; innerName?: string } => {
+  if (isZipSignature(bytes)) {
+    const entries = unzipSync(bytes)
+    const entryNames = Object.keys(entries)
+    const targetName =
+      entryNames.find((n) => n.toLowerCase().endsWith('.kml')) ||
+      entryNames.find((n) => n.toLowerCase().endsWith('.gpx'))
+    if (!targetName) {
+      throw new Error('压缩包中未找到 KML 或 GPX 轨迹文件')
+    }
+    const innerBytes = entries[targetName]
+    const decoded = decodeBinaryRouteContent(innerBytes)
+    return { text: decoded.text, innerName: targetName }
+  }
+  if (bytes.byteLength >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return { text: decodeUtf16(bytes, false) }
+  }
+  if (bytes.byteLength >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return { text: decodeUtf16(bytes, true) }
+  }
+  const dec = new Utf8ChunkDecoder()
+  return { text: dec.decode(bytes, true) }
+}
+
 /**
  * Reads a WeChat local temp file in 256 KB binary chunks and streams them into
  * the zero-DOM lossless RouteStreamCleaner, keeping peak JS heap low (< 10 MB)
@@ -114,9 +183,9 @@ const streamCleanLocalFile = async (
 
     while (offset < fileSize) {
       const readLength = Math.min(STREAM_CHUNK_BYTES, fileSize - offset)
-      let rawChunk: string | ArrayBuffer
+      let rawChunk: unknown
       try {
-        rawChunk = fs.readFileSync(filePath, undefined, offset, readLength) as ArrayBuffer
+        rawChunk = fs.readFileSync(filePath, undefined, offset, readLength)
       } catch (chunkErr) {
         if (offset === 0) {
           streamedOk = false
@@ -129,16 +198,53 @@ const streamCleanLocalFile = async (
         throw chunkErr
       }
 
-      if (rawChunk instanceof ArrayBuffer) {
-        const textChunk = decoder.decode(new Uint8Array(rawChunk), false)
+      const bytes = toUint8Array(rawChunk)
+      if (bytes) {
+        // Detect ZIP/KMZ or UTF-16 BOM on the first chunk and handle cleanly
+        if (
+          offset === 0 &&
+          (isZipSignature(bytes) ||
+            (bytes.byteLength >= 2 &&
+              ((bytes[0] === 0xff && bytes[1] === 0xfe) ||
+                (bytes[0] === 0xfe && bytes[1] === 0xff))))
+        ) {
+          const fullRaw = bytes.byteLength >= fileSize ? bytes : toUint8Array(fs.readFileSync(filePath))
+          if (!fullRaw) {
+            streamedOk = false
+            break
+          }
+          const { text, innerName } = decodeBinaryRouteContent(fullRaw)
+          const cleaned = cleanAndParseRouteXml(text, innerName || fileName, fileSize)
+          if (onProgress) onProgress(1)
+          return {
+            name: fileName,
+            route: cleaned.route,
+            compactRoute: cleaned.compactRoute,
+            originalSizeBytes: fileSize,
+            cleanedSizeBytes: cleaned.cleanedSizeBytes
+          }
+        }
+
+        if (bytes.byteLength === 0) break
+        const textChunk = decoder.decode(bytes, false)
         cleaner.feed(textChunk)
+        offset += bytes.byteLength
       } else if (typeof rawChunk === 'string') {
+        if (!rawChunk.length) break
         cleaner.feed(rawChunk)
+        offset += readLength
       } else {
+        if (offset === 0) {
+          streamedOk = false
+          console.warn('[RouteImport] unexpected readFileSync chunk type, falling back to utf8 read', {
+            chunkType: typeof rawChunk,
+            tag: Object.prototype.toString.call(rawChunk)
+          })
+          break
+        }
         throw new Error('无法读取轨迹文件数据块')
       }
 
-      offset += readLength
       chunkIndex += 1
       if (onProgress) {
         onProgress(Math.min(0.95, offset / fileSize))
@@ -151,19 +257,30 @@ const streamCleanLocalFile = async (
     if (streamedOk) {
       const trailing = decoder.decode(new Uint8Array(0), true)
       if (trailing) cleaner.feed(trailing)
-      const cleaned = cleaner.finish()
-      if (onProgress) onProgress(1)
-      return {
-        name: fileName,
-        route: cleaned.route,
-        compactRoute: cleaned.compactRoute,
-        originalSizeBytes: fileSize,
-        cleanedSizeBytes: cleaned.cleanedSizeBytes
+      try {
+        const cleaned = cleaner.finish()
+        if (onProgress) onProgress(1)
+        return {
+          name: fileName,
+          route: cleaned.route,
+          compactRoute: cleaned.compactRoute,
+          originalSizeBytes: fileSize,
+          cleanedSizeBytes: cleaned.cleanedSizeBytes
+        }
+      } catch (streamParseErr) {
+        if (fileSize <= 16 * 1024 * 1024) {
+          console.warn(
+            '[RouteImport] streamed parse failed, retrying via full utf8 read',
+            streamParseErr
+          )
+        } else {
+          throw streamParseErr
+        }
       }
     }
   }
 
-  // Fallback for very old runtimes / simulators that do not support (position, length)
+  // Fallback for runtimes / simulators where positional binary readFileSync is unsupported
   const content = fs.readFileSync(filePath, 'utf8') as string
   const cleaned = cleanAndParseRouteXml(content, fileName, fileSize || content.length)
   if (onProgress) onProgress(1)

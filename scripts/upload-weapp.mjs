@@ -51,9 +51,12 @@ const uploadResult = await ci.upload({
   version,
   desc,
   setting: {
-    es6: true,
+    es6: false,
     minify: true,
-    autoPrefixWXSS: true
+    minifyJS: true,
+    minifyWXML: true,
+    minifyWXSS: true,
+    autoPrefixWXSS: false
   },
   onProgressUpdate: (msg) => {
     if (typeof msg === 'string') console.log(msg)

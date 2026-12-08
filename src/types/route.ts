@@ -4,7 +4,7 @@ export type EvidenceType = 'direct' | 'partial' | 'indirect' | 'negative'
 
 export type EvidenceCategory = '记录' | '路况' | '路网'
 
-export type RiskTone = 'safe' | 'caution' | 'uncertain' | 'critical' | 'unknown'
+export type RiskTone = 'safe' | 'caution' | 'uncertain' | 'critical' | 'extreme' | 'unknown'
 
 export interface RoutePoint {
   latitude: number
@@ -144,6 +144,7 @@ export interface MapOverlayZone {
   endKm: number
   tone: RiskTone
   badge?: string
+  riskLevel?: string
   hazardScore?: number | null
   coupledDanger?: boolean
   points: Array<[number, number]>

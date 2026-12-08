@@ -6,8 +6,8 @@ import type {
 } from '@/types/route'
 
 export const MAX_RAW_ROUTE_FILE_BYTES = 50 * 1024 * 1024 // 50 MB raw GPX/KML limit
-export const MAX_CLEANED_ROUTE_POINTS = 150000 // Conservative lossless cap (no silent downsampling)
-export const MAX_COMPACT_UPLOAD_BYTES = 8 * 1024 * 1024 // 8 MB safety ceiling for compact JSON upload
+export const MAX_CLEANED_ROUTE_POINTS = 500000 // Lossless cap for multi-day 1Hz tracks (no silent downsampling)
+export const MAX_COMPACT_UPLOAD_BYTES = 24 * 1024 * 1024 // 24 MB safety ceiling for compact JSON upload
 export const STREAM_CHUNK_BYTES = 256 * 1024 // 256 KB streaming chunk size
 
 const EARTH_RADIUS_M = 6371000
@@ -114,14 +114,25 @@ export class Utf8ChunkDecoder {
       const b0 = bytes[i++]
       if (b0 < 0x80) {
         codeUnits.push(b0)
-      } else if ((b0 & 0xe0) === 0xc0 && i < end) {
+      } else if ((b0 & 0xe0) === 0xc0 && i < end && (bytes[i] & 0xc0) === 0x80) {
         const b1 = bytes[i++]
         codeUnits.push(((b0 & 0x1f) << 6) | (b1 & 0x3f))
-      } else if ((b0 & 0xf0) === 0xe0 && i + 1 < end) {
+      } else if (
+        (b0 & 0xf0) === 0xe0 &&
+        i + 1 < end &&
+        (bytes[i] & 0xc0) === 0x80 &&
+        (bytes[i + 1] & 0xc0) === 0x80
+      ) {
         const b1 = bytes[i++]
         const b2 = bytes[i++]
         codeUnits.push(((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f))
-      } else if ((b0 & 0xf8) === 0xf0 && i + 2 < end) {
+      } else if (
+        (b0 & 0xf8) === 0xf0 &&
+        i + 2 < end &&
+        (bytes[i] & 0xc0) === 0x80 &&
+        (bytes[i + 1] & 0xc0) === 0x80 &&
+        (bytes[i + 2] & 0xc0) === 0x80
+      ) {
         const b1 = bytes[i++]
         const b2 = bytes[i++]
         const b3 = bytes[i++]
@@ -129,6 +140,9 @@ export class Utf8ChunkDecoder {
           (((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f)) -
           0x10000
         codeUnits.push(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff))
+      } else {
+        // Invalid UTF-8 lead/sequence (e.g. GBK/GB18030 Chinese bytes): emit U+FFFD without swallowing ASCII '<'
+        codeUnits.push(0xfffd)
       }
       if (codeUnits.length >= 4096) {
         flushUnits()
@@ -142,6 +156,7 @@ export class Utf8ChunkDecoder {
 export interface CleanedRouteResult {
   route: ParsedRoute
   compactRoute: CompactRoutePayload
+  cleanedSizeBytes: number
 }
 
 const ATTR_LAT_RE = /\blat\s*=\s*["']([^"']+)["']/i
@@ -151,6 +166,16 @@ const TAG_ELE_RE = /<(?:[\w-]+:)?ele\b[^>]*>([^<]+)<\/(?:[\w-]+:)?ele>/i
 const TAG_TIME_RE = /<(?:[\w-]+:)?time\b[^>]*>([^<]+)<\/(?:[\w-]+:)?time>/i
 const TAG_NAME_RE = /<(?:[\w-]+:)?name\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?name>/i
 const TAG_HR_RE = /<(?:[\w-]+:)?hr\b[^>]*>\s*([+-]?\d+(?:\.\d+)?)\s*<\/(?:[\w-]+:)?hr>/i
+
+// Hoisted stateful KML regexes (used with explicit lastIndex to avoid O(N^2) buf.slice copies on 200k+ point KMLs)
+const KML_TAG_RE =
+  /<!\[CDATA\[|<(?:\/)?(?:[\w-]+:)?(Style|StyleMap|description|Placemark|Point|LineString|LinearRing|MultiGeometry|Track|MultiTrack|coordinates|name|coord|when)(?=[\s/>])/gi
+const KML_CLOSE_STYLE_RE = /<\/(?:[\w-]+:)?(?:Style|StyleMap)\s*>/gi
+const KML_CLOSE_DESC_RE = /<\/(?:[\w-]+:)?description\s*>/gi
+const KML_CLOSE_COORDS_RE = /<\/(?:[\w-]+:)?coordinates\s*>/gi
+const KML_CLOSE_NAME_RE = /<\/(?:[\w-]+:)?name\s*>/gi
+const KML_CLOSE_WHEN_RE = /<\/(?:[\w-]+:)?when\s*>/gi
+const KML_CLOSE_COORD_RE = /<\/(?:[\w-]+:)?coord\s*>/gi
 
 /**
  * Lossless streaming GPX/KML cleaner & parser:
@@ -176,11 +201,18 @@ export class RouteStreamCleaner {
 
   // KML streaming state
   private inKmlStyle = false
+  private inKmlDescription = false
+  private inKmlCdata = false
   private inKmlCoords = false
   private kmlCoordIsPoint = false
   private kmlCurrentPlacemarkName = ''
   private kmlInPlacemark = false
   private kmlInPoint = false
+  private kmlTrackWhens: string[] = []
+  private kmlTrackCoordIdx = 0
+  private kmlTrackDeferredPtIdx: number[] = []
+  private kmlTrackDeferredCumM: number[] = []
+  private kmlTrackTrailingWhenIdx = 0
 
   // Geometry outputs (lossless)
   private readonly trkPoints: RoutePoint[] = []
@@ -273,6 +305,43 @@ export class RouteStreamCleaner {
     return out
   }
 
+  private resetKmlTrackState(): void {
+    this.kmlTrackWhens = []
+    this.kmlTrackCoordIdx = 0
+    this.kmlTrackDeferredPtIdx = []
+    this.kmlTrackDeferredCumM = []
+    this.kmlTrackTrailingWhenIdx = 0
+  }
+
+  private recordPointTimestamp(epochSec: number, cumDistM: number): void {
+    this.validTimeCount += 1
+    if (this.minEpochSec === null || epochSec < this.minEpochSec) this.minEpochSec = epochSec
+    if (this.maxEpochSec === null || epochSec > this.maxEpochSec) this.maxEpochSec = epochSec
+
+    if (this.anchorEpochSec === null) {
+      this.anchorEpochSec = epochSec
+      this.anchorCumM = cumDistM
+    } else {
+      const dt = epochSec - this.anchorEpochSec
+      const dd = cumDistM - this.anchorCumM
+      if (dt >= 10.0 || dd >= 50.0) {
+        if (dt > 0 && dt < 600.0) {
+          const spdMs = dd / dt
+          const spdKmh = spdMs * 3.6
+          if (spdMs >= 0.25) {
+            this.movingSec += dt
+            if (this.speedsKmh.length < 200000) this.speedsKmh.push(spdKmh)
+          }
+          if (spdKmh > 25.0 && dd >= 100.0) {
+            this.highSpeedGt25Count += 1
+          }
+        }
+        this.anchorEpochSec = epochSec
+        this.anchorCumM = cumDistM
+      }
+    }
+  }
+
   private pushPoint(
     target: 'trk' | 'rte',
     lat: number,
@@ -280,14 +349,14 @@ export class RouteStreamCleaner {
     ele: number | undefined,
     timeStr?: string,
     hrVal?: number
-  ): void {
+  ): number {
     if (
       !Number.isFinite(lat) ||
       !Number.isFinite(lon) ||
       Math.abs(lat) > 90 ||
       Math.abs(lon) > 180
     ) {
-      return
+      return -1
     }
     const eleNorm = ele !== undefined && Number.isFinite(ele) ? ele : null
 
@@ -311,7 +380,7 @@ export class RouteStreamCleaner {
         eleNorm === this.lastEle
       ) {
         this.duplicateCount += 1
-        return
+        return -1
       }
 
       if (this.trkCompactPts.length >= MAX_CLEANED_ROUTE_POINTS) {
@@ -328,34 +397,10 @@ export class RouteStreamCleaner {
       this.lastEle = eleNorm
 
       if (epochSec !== null) {
-        this.validTimeCount += 1
-        if (this.minEpochSec === null || epochSec < this.minEpochSec) this.minEpochSec = epochSec
-        if (this.maxEpochSec === null || epochSec > this.maxEpochSec) this.maxEpochSec = epochSec
-
-        if (this.anchorEpochSec === null) {
-          this.anchorEpochSec = epochSec
-          this.anchorCumM = this.cumDistM
-        } else {
-          const dt = epochSec - this.anchorEpochSec
-          const dd = this.cumDistM - this.anchorCumM
-          if (dt >= 10.0 || dd >= 50.0) {
-            if (dt > 0 && dt < 600.0) {
-              const spdMs = dd / dt
-              const spdKmh = spdMs * 3.6
-              if (spdMs >= 0.25) {
-                this.movingSec += dt
-                if (this.speedsKmh.length < 200000) this.speedsKmh.push(spdKmh)
-              }
-              if (spdKmh > 25.0 && dd >= 100.0) {
-                this.highSpeedGt25Count += 1
-              }
-            }
-            this.anchorEpochSec = epochSec
-            this.anchorCumM = this.cumDistM
-          }
-        }
+        this.recordPointTimestamp(epochSec, this.cumDistM)
       }
 
+      const ptIdx = this.trkPoints.length
       this.trkCompactPts.push([lat, lon, eleNorm])
       this.trkPoints.push({
         latitude: lat,
@@ -364,10 +409,11 @@ export class RouteStreamCleaner {
         timestamp: epochSec === null ? undefined : Math.round(epochSec * 1000),
         cumulativeDistanceM: 0
       })
+      return ptIdx
     } else {
-      if (this.rteCompactPts.length >= MAX_CLEANED_ROUTE_POINTS) return
+      if (this.rteCompactPts.length >= MAX_CLEANED_ROUTE_POINTS) return -1
       const prev = this.rteCompactPts[this.rteCompactPts.length - 1]
-      if (prev && prev[0] === lat && prev[1] === lon && prev[2] === eleNorm) return
+      if (prev && prev[0] === lat && prev[1] === lon && prev[2] === eleNorm) return -1
       this.rteCompactPts.push([lat, lon, eleNorm])
       this.rtePoints.push({
         latitude: lat,
@@ -375,6 +421,7 @@ export class RouteStreamCleaner {
         elevation: eleNorm === null ? undefined : eleNorm,
         cumulativeDistanceM: 0
       })
+      return -1
     }
   }
 
@@ -498,57 +545,90 @@ export class RouteStreamCleaner {
     }
   }
 
+  private feedKmlCoordinateText(text: string): void {
+    const cleaned = text.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/\s*,\s*/g, ',')
+    const tokens = cleaned.split(/\s+/)
+    for (let i = 0; i < tokens.length; i += 1) {
+      this.parseKmlTuple(tokens[i])
+    }
+  }
+
   private consumeKml(buf: string): void {
     let pos = 0
     while (pos < buf.length) {
+      if (this.inKmlCdata) {
+        const endCdata = buf.indexOf(']]>', pos)
+        if (endCdata === -1) {
+          this.tail = buf.slice(Math.max(pos, buf.length - 4)) + this.tail
+          return
+        }
+        pos = endCdata + 3
+        this.inKmlCdata = false
+        continue
+      }
+
       if (this.inKmlStyle) {
-        const endStyle = buf.slice(pos).search(/<\/(?:[\w-]+:)?(?:Style|StyleMap)\s*>/i)
-        if (endStyle === -1) {
-          // Discard style body, retain only last 24 chars for split closing tag
+        KML_CLOSE_STYLE_RE.lastIndex = pos
+        const sm = KML_CLOSE_STYLE_RE.exec(buf)
+        if (!sm) {
           this.tail = buf.slice(Math.max(pos, buf.length - 24)) + this.tail
           return
         }
-        const closeEnd = buf.indexOf('>', pos + endStyle)
-        pos = closeEnd + 1
+        pos = sm.index + sm[0].length
         this.inKmlStyle = false
         continue
       }
 
+      if (this.inKmlDescription) {
+        KML_CLOSE_DESC_RE.lastIndex = pos
+        const dm = KML_CLOSE_DESC_RE.exec(buf)
+        if (!dm) {
+          this.tail = buf.slice(Math.max(pos, buf.length - 24)) + this.tail
+          return
+        }
+        pos = dm.index + dm[0].length
+        this.inKmlDescription = false
+        continue
+      }
+
       if (this.inKmlCoords) {
-        const endIdx = buf.slice(pos).search(/<\/(?:[\w-]+:)?coordinates\s*>/i)
-        if (endIdx !== -1) {
-          const body = buf.slice(pos, pos + endIdx)
-          body.split(/\s+/).forEach((t) => this.parseKmlTuple(t))
-          const closeEnd = buf.indexOf('>', pos + endIdx)
-          pos = closeEnd + 1
+        KML_CLOSE_COORDS_RE.lastIndex = pos
+        const cm = KML_CLOSE_COORDS_RE.exec(buf)
+        if (cm) {
+          const body = buf.slice(pos, cm.index)
+          this.feedKmlCoordinateText(body)
+          pos = cm.index + cm[0].length
           this.inKmlCoords = false
           this.kmlCoordIsPoint = false
           continue
         }
-        // Stream all complete whitespace-delimited tuples; hold only trailing partial tuple
+        // Stream complete whitespace-delimited tuples; hold trailing fragment (and any comma-spaced tuple)
         const slice = buf.slice(pos)
+        const normalized = slice.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/\s*,\s*/g, ',')
         const lastWs = Math.max(
-          slice.lastIndexOf(' '),
-          slice.lastIndexOf('\n'),
-          slice.lastIndexOf('\r'),
-          slice.lastIndexOf('\t')
+          normalized.lastIndexOf(' '),
+          normalized.lastIndexOf('\n'),
+          normalized.lastIndexOf('\r'),
+          normalized.lastIndexOf('\t')
         )
         if (lastWs !== -1) {
-          slice
-            .slice(0, lastWs)
-            .split(/\s+/)
-            .forEach((t) => this.parseKmlTuple(t))
-          this.tail = slice.slice(lastWs + 1) + this.tail
+          const safeChunk = normalized.slice(0, lastWs)
+          const tailPart = normalized.slice(lastWs + 1)
+          // If safeChunk ends with comma (incomplete comma-separated tuple), keep whole slice in tail
+          if (safeChunk.endsWith(',')) {
+            this.tail = normalized + this.tail
+          } else {
+            this.feedKmlCoordinateText(safeChunk)
+            this.tail = tailPart + this.tail
+          }
         } else {
-          this.tail = slice + this.tail
+          this.tail = normalized + this.tail
         }
         return
       }
 
-      const tagRe =
-        /<(?:\/)?(?:[\w-]+:)?(Style|StyleMap|Placemark|Point|LineString|coordinates|name|coord)(?=[\s/>])/gi
-      tagRe.lastIndex = pos
-      const m = tagRe.exec(buf)
+      KML_TAG_RE.lastIndex = pos
+      const m = KML_TAG_RE.exec(buf)
       if (!m) {
         const rest = buf.slice(pos)
         const lastLt = rest.lastIndexOf('<')
@@ -560,6 +640,18 @@ export class RouteStreamCleaner {
 
       const openIdx = m.index
       const fullStart = m[0]
+
+      if (fullStart === '<![CDATA[') {
+        const endCdata = buf.indexOf(']]>', openIdx + 9)
+        if (endCdata === -1) {
+          this.inKmlCdata = true
+          this.tail = buf.slice(Math.max(openIdx + 9, buf.length - 4)) + this.tail
+          return
+        }
+        pos = endCdata + 3
+        continue
+      }
+
       const isClosing = fullStart.startsWith('</')
       const localName = m[1].toLowerCase()
       const tagEnd = buf.indexOf('>', openIdx)
@@ -568,21 +660,29 @@ export class RouteStreamCleaner {
         return
       }
 
+      const isSelfClosing = !isClosing && buf[tagEnd - 1] === '/'
+      if (isSelfClosing) {
+        pos = tagEnd + 1
+        continue
+      }
+
       if (!isClosing && (localName === 'style' || localName === 'stylemap')) {
         this.inKmlStyle = true
         pos = tagEnd + 1
         continue
       }
 
+      if (!isClosing && localName === 'description') {
+        this.inKmlDescription = true
+        pos = tagEnd + 1
+        continue
+      }
+
       if (localName === 'placemark') {
-        if (!isClosing) {
-          this.kmlInPlacemark = true
-          this.kmlCurrentPlacemarkName = ''
-        } else {
-          this.kmlInPlacemark = false
-          this.kmlCurrentPlacemarkName = ''
-          this.kmlInPoint = false
-        }
+        this.kmlInPlacemark = !isClosing
+        this.kmlCurrentPlacemarkName = ''
+        this.kmlInPoint = false
+        this.resetKmlTrackState()
         pos = tagEnd + 1
         continue
       }
@@ -593,26 +693,91 @@ export class RouteStreamCleaner {
         continue
       }
 
-      if (localName === 'linestring') {
-        if (!isClosing) this.kmlInPoint = false
+      if (
+        localName === 'linestring' ||
+        localName === 'linearring' ||
+        localName === 'multigeometry' ||
+        localName === 'track' ||
+        localName === 'multitrack'
+      ) {
+        if (!isClosing) {
+          this.kmlInPoint = false
+        }
+        if (localName === 'track') {
+          this.resetKmlTrackState()
+        }
         pos = tagEnd + 1
         continue
       }
 
       if (!isClosing && localName === 'name') {
-        const closeRe = /<\/(?:[\w-]+:)?name\s*>/i
-        const cm = closeRe.exec(buf.slice(tagEnd + 1))
+        KML_CLOSE_NAME_RE.lastIndex = tagEnd + 1
+        const cm = KML_CLOSE_NAME_RE.exec(buf)
         if (!cm) {
+          // Guard against corrupted/unclosed <name> swallowing the entire file
+          if (buf.length - openIdx > 4096) {
+            pos = tagEnd + 1
+            continue
+          }
           this.tail = buf.slice(openIdx) + this.tail
           return
         }
-        const text = decodeXmlEntities(buf.slice(tagEnd + 1, tagEnd + 1 + cm.index))
+        const text = decodeXmlEntities(buf.slice(tagEnd + 1, cm.index))
         if (this.kmlInPlacemark) {
           if (!this.kmlCurrentPlacemarkName) this.kmlCurrentPlacemarkName = text
         } else if (!this.trackName) {
           this.trackName = text
         }
-        pos = tagEnd + 1 + cm.index + cm[0].length
+        pos = cm.index + cm[0].length
+        continue
+      }
+
+      if (!isClosing && localName === 'when') {
+        let innerEnd = -1
+        let nextPos = -1
+        const closeLt = buf.indexOf('<', tagEnd + 1)
+        if (closeLt !== -1 && buf[closeLt + 1] === '/') {
+          const closeGt = buf.indexOf('>', closeLt + 2)
+          if (closeGt !== -1) {
+            innerEnd = closeLt
+            nextPos = closeGt + 1
+          }
+        } else if (closeLt !== -1) {
+          KML_CLOSE_WHEN_RE.lastIndex = tagEnd + 1
+          const cm = KML_CLOSE_WHEN_RE.exec(buf)
+          if (cm) {
+            innerEnd = cm.index
+            nextPos = cm.index + cm[0].length
+          }
+        }
+        if (innerEnd === -1) {
+          if (buf.length - openIdx > 256) {
+            pos = tagEnd + 1
+            continue
+          }
+          this.tail = buf.slice(openIdx) + this.tail
+          return
+        }
+        const whenText = buf.slice(tagEnd + 1, innerEnd).trim()
+        if (this.kmlTrackWhens.length === 0 && this.kmlTrackCoordIdx > 0) {
+          // 2bulu TbuluKmlVersion2 order: <gx:coord> tags precede <when> tags
+          const wIdx = this.kmlTrackTrailingWhenIdx
+          this.kmlTrackTrailingWhenIdx += 1
+          if (whenText && wIdx < this.kmlTrackDeferredPtIdx.length) {
+            const ptIdx = this.kmlTrackDeferredPtIdx[wIdx]
+            if (ptIdx >= 0) {
+              const epochMs = Date.parse(whenText)
+              if (Number.isFinite(epochMs)) {
+                const epochSec = epochMs / 1000
+                this.recordPointTimestamp(epochSec, this.kmlTrackDeferredCumM[wIdx])
+                this.trkPoints[ptIdx].timestamp = Math.round(epochSec * 1000)
+              }
+            }
+          }
+        } else if (whenText) {
+          this.kmlTrackWhens.push(whenText)
+        }
+        pos = nextPos
         continue
       }
 
@@ -624,25 +789,51 @@ export class RouteStreamCleaner {
       }
 
       if (!isClosing && localName === 'coord') {
-        const closeRe = /<\/(?:[\w-]+:)?coord\s*>/i
-        const cm = closeRe.exec(buf.slice(tagEnd + 1))
-        if (!cm) {
+        let innerEnd = -1
+        let nextPos = -1
+        const closeLt = buf.indexOf('<', tagEnd + 1)
+        if (closeLt !== -1 && buf[closeLt + 1] === '/') {
+          const closeGt = buf.indexOf('>', closeLt + 2)
+          if (closeGt !== -1) {
+            innerEnd = closeLt
+            nextPos = closeGt + 1
+          }
+        } else if (closeLt !== -1) {
+          KML_CLOSE_COORD_RE.lastIndex = tagEnd + 1
+          const cm = KML_CLOSE_COORD_RE.exec(buf)
+          if (cm) {
+            innerEnd = cm.index
+            nextPos = cm.index + cm[0].length
+          }
+        }
+        if (innerEnd === -1) {
+          if (buf.length - openIdx > 256) {
+            pos = tagEnd + 1
+            continue
+          }
           this.tail = buf.slice(openIdx) + this.tail
           return
         }
-        const parts = buf
-          .slice(tagEnd + 1, tagEnd + 1 + cm.index)
-          .trim()
-          .split(/\s+/)
+        const rawCoord = buf.slice(tagEnd + 1, innerEnd).trim()
+        const parts = rawCoord.includes(',') ? rawCoord.split(/\s*,\s*/) : rawCoord.split(/\s+/)
         if (parts.length >= 2) {
           const lon = toFiniteNumber(parts[0])
           const lat = toFiniteNumber(parts[1])
           const ele = toFiniteNumber(parts[2])
           if (lat !== undefined && lon !== undefined) {
-            this.pushPoint('trk', lat, lon, ele)
+            const whenStr =
+              this.kmlTrackCoordIdx < this.kmlTrackWhens.length
+                ? this.kmlTrackWhens[this.kmlTrackCoordIdx]
+                : undefined
+            this.kmlTrackCoordIdx += 1
+            const ptIdx = this.pushPoint('trk', lat, lon, ele, whenStr)
+            if (this.kmlTrackWhens.length === 0) {
+              this.kmlTrackDeferredPtIdx.push(ptIdx)
+              this.kmlTrackDeferredCumM.push(this.cumDistM)
+            }
           }
         }
-        pos = tagEnd + 1 + cm.index + cm[0].length
+        pos = nextPos
         continue
       }
 
@@ -656,7 +847,7 @@ export class RouteStreamCleaner {
     }
     // Flush any remaining tail in KML coordinates mode
     if (this.inKmlCoords && this.tail.trim()) {
-      this.tail.split(/\s+/).forEach((t) => this.parseKmlTuple(t))
+      this.feedKmlCoordinateText(this.tail)
       this.tail = ''
     }
 
@@ -699,7 +890,9 @@ export class RouteStreamCleaner {
       cleaned_point_count: compactPts.length,
       duplicate_points_removed: useTrk ? this.duplicateCount : 0,
       has_trackpoint_timestamps: hasTimestamps,
-      timestamp_ratio: Number((this.validTimeCount / Math.max(1, points.length)).toFixed(4)),
+      timestamp_ratio: Number(
+        Math.min(1, this.validTimeCount / Math.max(1, points.length)).toFixed(4)
+      ),
       metadata_time: this.metadataTime,
       start_time_utc: startTimeUtc,
       end_time_utc: endTimeUtc,
@@ -719,23 +912,30 @@ export class RouteStreamCleaner {
     const defaultName = fmt === 'kml' ? '导入的 KML 路线' : '导入的 GPX 路线'
     const resolvedName = this.trackName || defaultName
 
+    const compactRoute: CompactRoutePayload = {
+      schema: 'compact-route/1.0',
+      file_name: this.fileName,
+      track_name: resolvedName,
+      track_type: fmt,
+      creator: this.creator,
+      metadata_time: this.metadataTime,
+      original_size_bytes: this.originalSizeBytes,
+      provenance,
+      wpts: this.wpts,
+      pts: compactPts
+    }
+
+    // Approximate serialized compact JSON size without allocating an extra multi-MB string
+    const cleanedSizeBytes =
+      compactPts.length * 36 + this.wpts.length * 72 + 512
+
     return {
       route: {
         name: resolvedName,
         points
       },
-      compactRoute: {
-        schema: 'compact-route/1.0',
-        file_name: this.fileName,
-        track_name: resolvedName,
-        track_type: fmt,
-        creator: this.creator,
-        metadata_time: this.metadataTime,
-        original_size_bytes: this.originalSizeBytes,
-        provenance,
-        wpts: this.wpts,
-        pts: compactPts
-      }
+      compactRoute,
+      cleanedSizeBytes
     }
   }
 }

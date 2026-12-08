@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
+import { Image, Input, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
 import type { MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
 import cardPinIcon from '@/assets/map/card-pin.png'
@@ -7,8 +7,9 @@ import cardReportIcon from '@/assets/map/card-report.png'
 import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
 import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
-import tabPinDarkIcon from '@/assets/map/tab-pin-dark.png'
-import tabPinWhiteIcon from '@/assets/map/tab-pin-white.png'
+import ctrlPinActiveIcon from '@/assets/map/ctrl-pin-active.png'
+import ctrlPinIcon from '@/assets/map/ctrl-pin.png'
+import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
 import {
   fetchMiniappReportById,
@@ -48,12 +49,51 @@ import styles from './index.module.scss'
 const MAP_ID = 'trail-live-map'
 const DEFAULT_RADIUS_KM = 50
 const DEFAULT_CENTER_GCJ02 = { latitude: 39.985, longitude: 116.173 }
+const MANUAL_SHEET_EXIT_MS = 260
+const USER_MANUAL_PIN_ICON = '/assets/map/pin-user.png'
+
+interface ManualLocationPreset {
+  id: string
+  name: string
+  region: string
+  hint: string
+  wgsLat: number
+  wgsLon: number
+}
+
+const MANUAL_LOCATION_PRESETS: ManualLocationPreset[] = [
+  {
+    id: 'xiangshan_start',
+    name: '香山 SN 起点',
+    region: '北京 · 海淀',
+    hint: '轨迹起点 · 距香山路线 0 m',
+    wgsLat: 39.997722,
+    wgsLon: 116.187933
+  },
+  {
+    id: 'matianling_hazard',
+    name: '麻田岭高危段',
+    region: '河北 · 蔚县',
+    hint: '上里罗村无路陡坡 · 触发高危提示',
+    wgsLat: 39.644967,
+    wgsLon: 114.822276
+  },
+  {
+    id: 'yili_start',
+    name: '伊犁托赛线起点',
+    region: '新疆 · 伊犁',
+    hint: '轨迹起点 · 距伊赛牧道 0 m',
+    wgsLat: 44.212172,
+    wgsLon: 81.28767
+  }
+]
 
 const TONE_PIN_ICON: Record<RiskTone, string> = {
   safe: '/assets/map/pin-safe.png',
   caution: '/assets/map/pin-caution.png',
   uncertain: '/assets/map/pin-uncertain.png',
   critical: '/assets/map/pin-critical.png',
+  extreme: '/assets/map/pin-hazard.png',
   unknown: '/assets/map/pin-unknown.png'
 }
 
@@ -67,11 +107,16 @@ interface UserGpsLocation {
   wgsLon: number
 }
 
-const SCALE_STEPS_M = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
+const SCALE_STEPS_M = [
+  5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000,
+  1000000
+]
 
 const computeScaleBar = (zoom: number, latDeg: number): { label: string; widthRpx: number } => {
+  const safeZoom = Number.isFinite(zoom) ? Math.max(3, Math.min(20, zoom)) : 12
+  const safeLat = Number.isFinite(latDeg) ? Math.max(-85, Math.min(85, latDeg)) : 39.985
   const metersPerPx =
-    (156543.03392 * Math.max(0.2, Math.cos((latDeg * Math.PI) / 180))) / Math.pow(2, zoom)
+    (156543.03392 * Math.max(0.2, Math.cos((safeLat * Math.PI) / 180))) / Math.pow(2, safeZoom)
   const targetMeters = metersPerPx * 64
   let chosen = SCALE_STEPS_M[SCALE_STEPS_M.length - 1]
   for (const step of SCALE_STEPS_M) {
@@ -85,8 +130,21 @@ const computeScaleBar = (zoom: number, latDeg: number): { label: string; widthRp
   return { label, widthRpx: widthPx * 2 }
 }
 
+const estimateOverlayZoom = (overlay: RouteMapOverlay): number => {
+  const [minLon, minLat, maxLon, maxLat] = overlay.bbox
+  const latRad = (Math.max(-80, Math.min(80, overlay.center[0])) * Math.PI) / 180
+  const spanLonDeg = Math.max(0.002, Math.abs(maxLon - minLon))
+  const spanLatDeg = Math.max(0.002, Math.abs(maxLat - minLat))
+  const zoomLon = Math.log2((360 * 0.72) / spanLonDeg)
+  const zoomLat = Math.log2((180 * Math.max(0.2, Math.cos(latRad)) * 0.65) / spanLatDeg)
+  return Math.max(5, Math.min(16, Math.min(zoomLon, zoomLat)))
+}
+
 const resolveCardRiskDotColor = (card: NearbyReportCardItem): string => {
-  if (card.overallTone === 'critical' && (card.overallScore ?? 0) >= 8) {
+  if (
+    card.overallTone === 'extreme' ||
+    (card.overallTone === 'critical' && (card.overallScore ?? 0) >= 8)
+  ) {
     return '#d92626'
   }
   return RISK_TONE_HEX[card.overallTone] || RISK_TONE_HEX.unknown
@@ -115,7 +173,7 @@ const buildOfflineFallbackReport = (
   const totalKm = Math.max(0.5, card.distanceKm || 1)
   const ascentM = card.ascentM ?? 0
   const descentM = card.descentM ?? ascentM
-  const overallLabel = card.overallLevel || RISK_TONE_SHORT_LABEL[card.overallTone] || '待核验'
+  const overallLabel = card.overallLevel || RISK_TONE_SHORT_LABEL[card.overallTone] || '状态待核验'
 
   const segments: RouteSegment[] =
     zones.length > 0
@@ -124,12 +182,12 @@ const buildOfflineFallbackReport = (
           const ratio = spanKm / totalKm
           const segAscent = Math.round(ascentM * ratio)
           const segDescent = Math.round(descentM * ratio)
-          const toneLabel = RISK_TONE_SHORT_LABEL[zone.tone] || '待核验'
+          const toneLabel = zone.riskLevel || RISK_TONE_SHORT_LABEL[zone.tone] || '状态待核验'
           const segScore = zone.hazardScore ?? card.overallScore ?? undefined
           const axis = {
             status: 'available' as const,
             score: segScore,
-            level: zone.badge || toneLabel,
+            level: toneLabel,
             tone: zone.tone,
             reasons: [
               zone.anchorTitle
@@ -153,12 +211,19 @@ const buildOfflineFallbackReport = (
             terrain: axis,
             fitness: axis,
             evidence: [],
-            priority: zone.tone === 'critical' ? 3 : zone.tone === 'uncertain' ? 2 : 1,
+            priority:
+              zone.tone === 'extreme' || zone.tone === 'critical'
+                ? 3
+                : zone.tone === 'uncertain'
+                  ? 2
+                  : 1,
             conclusion: zone.anchorTitle
               ? `${zone.anchorTitle}（${toneLabel}）`
               : `${zone.label} 风险等级：${toneLabel}`,
             advice:
-              zone.tone === 'critical' || zone.tone === 'uncertain'
+              zone.tone === 'extreme' ||
+              zone.tone === 'critical' ||
+              zone.tone === 'uncertain'
                 ? '该区间存在较高通行风险，建议结伴并结合实时天气与路况谨慎通过。'
                 : '整体路线较清晰，注意控制配速并提前备足饮水。'
           }
@@ -253,8 +318,20 @@ const LiveRiskMapPage: React.FC = () => {
   const [liveScaleLat, setLiveScaleLat] = useState(DEFAULT_CENTER_GCJ02.latitude)
   const [isSatellite, setIsSatellite] = useState(false)
   const [mapTrackMode, setMapTrackMode] = useState<MapTrackMode>('risk')
+  const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(() => {
+    if (process.env.TARO_ENV === 'h5' && typeof navigator !== 'undefined') {
+      return navigator.onLine !== false
+    }
+    return true
+  })
   const [locationState, setLocationState] = useState<LocationState>('locating')
   const [userLoc, setUserLoc] = useState<UserGpsLocation | null>(null)
+  const [manualLabel, setManualLabel] = useState<string>('')
+  const [manualSheetVisible, setManualSheetVisible] = useState(false)
+  const [manualSheetMounted, setManualSheetMounted] = useState(false)
+  const [manualSheetClosing, setManualSheetClosing] = useState(false)
+  const [manualLatInput, setManualLatInput] = useState('')
+  const [manualLonInput, setManualLonInput] = useState('')
 
   const [publicCards, setPublicCards] = useState<NearbyReportCardItem[]>([])
   const [localCards, setLocalCards] = useState<NearbyReportCardItem[]>([])
@@ -275,10 +352,222 @@ const LiveRiskMapPage: React.FC = () => {
   const hasAutoCenteredOnGpsRef = useRef(false)
   const programmaticMoveUntilRef = useRef(0)
   const lastMarkerTapAtRef = useRef(0)
+  const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scalePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const scalePollStopRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scaleWatchdogTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const scaleSettleTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
+  const lastUpdatedSyncAtRef = useRef(0)
+  const mapWidthPxRef = useRef(0)
+  const lastRegionZoomRef = useRef<number | null>(null)
+  const lastGetScaleRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (manualCloseTimerRef.current) {
+      clearTimeout(manualCloseTimerRef.current)
+      manualCloseTimerRef.current = null
+    }
+    if (manualSheetVisible) {
+      setManualSheetClosing(false)
+      setManualSheetMounted(true)
+    } else if (manualSheetMounted) {
+      setManualSheetClosing(true)
+      manualCloseTimerRef.current = setTimeout(() => {
+        setManualSheetMounted(false)
+        setManualSheetClosing(false)
+        manualCloseTimerRef.current = null
+      }, MANUAL_SHEET_EXIT_MS)
+    }
+    return () => {
+      if (manualCloseTimerRef.current) {
+        clearTimeout(manualCloseTimerRef.current)
+        manualCloseTimerRef.current = null
+      }
+    }
+  }, [manualSheetVisible, manualSheetMounted])
 
   const markProgrammaticMove = useCallback((durationMs = 900) => {
     programmaticMoveUntilRef.current = Date.now() + durationMs
   }, [])
+
+  const updateLiveScale = useCallback((nextZoom?: number, nextLat?: number) => {
+    if (typeof nextZoom === 'number' && Number.isFinite(nextZoom) && nextZoom >= 3 && nextZoom <= 22) {
+      setLiveScaleZoom((prev) => (Math.abs(prev - nextZoom) > 0.02 ? nextZoom : prev))
+    }
+    if (typeof nextLat === 'number' && Number.isFinite(nextLat) && Math.abs(nextLat) <= 90) {
+      setLiveScaleLat((prev) => (Math.abs(prev - nextLat) > 0.05 ? nextLat : prev))
+    }
+  }, [])
+
+  const getMapViewportWidthPx = useCallback((): number => {
+    if (mapWidthPxRef.current > 0) return mapWidthPxRef.current
+    try {
+      const sys = Taro.getSystemInfoSync()
+      if (sys?.windowWidth && sys.windowWidth > 0) {
+        mapWidthPxRef.current = sys.windowWidth
+        return sys.windowWidth
+      }
+    } catch {
+      // fallback to standard 375 logical px
+    }
+    mapWidthPxRef.current = 375
+    return 375
+  }, [])
+
+  const syncLiveScaleBar = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    try {
+      const ctx = Taro.createMapContext(MAP_ID)
+      const viewportWidthPx = getMapViewportWidthPx()
+      let regionUpdatedThisTick = false
+
+      if (typeof ctx.getRegion === 'function') {
+        ctx.getRegion({
+          success: (res) => {
+            const ne = res?.northeast
+            const sw = res?.southwest
+            if (
+              ne &&
+              sw &&
+              typeof ne.latitude === 'number' &&
+              typeof sw.latitude === 'number' &&
+              typeof ne.longitude === 'number' &&
+              typeof sw.longitude === 'number'
+            ) {
+              const midLat = (ne.latitude + sw.latitude) * 0.5
+              const lonSpanDeg =
+                ne.longitude >= sw.longitude
+                  ? ne.longitude - sw.longitude
+                  : ne.longitude + 360 - sw.longitude
+              if (lonSpanDeg > 1e-6 && lonSpanDeg < 360) {
+                const regionZoom = Math.log2((viewportWidthPx * 360) / (256 * lonSpanDeg))
+                if (Number.isFinite(regionZoom) && regionZoom >= 3 && regionZoom <= 22) {
+                  const prevRegionZoom = lastRegionZoomRef.current
+                  if (prevRegionZoom === null || Math.abs(regionZoom - prevRegionZoom) > 0.02) {
+                    regionUpdatedThisTick = true
+                    lastRegionZoomRef.current = regionZoom
+                    updateLiveScale(regionZoom, midLat)
+                  } else {
+                    updateLiveScale(undefined, midLat)
+                  }
+                  return
+                }
+              }
+              updateLiveScale(undefined, midLat)
+            }
+          }
+        })
+      }
+
+      ctx.getScale({
+        success: (res) => {
+          const gs = res?.scale
+          if (typeof gs === 'number' && Number.isFinite(gs) && gs >= 3 && gs <= 22) {
+            const prevGetScale = lastGetScaleRef.current
+            lastGetScaleRef.current = gs
+            if (prevGetScale === null) {
+              if (lastRegionZoomRef.current === null) {
+                updateLiveScale(gs, undefined)
+              }
+            } else if (!regionUpdatedThisTick && Math.abs(gs - prevGetScale) > 0.02) {
+              const delta = gs - prevGetScale
+              if (lastRegionZoomRef.current !== null) {
+                const calibrated = Math.max(3, Math.min(22, lastRegionZoomRef.current + delta))
+                lastRegionZoomRef.current = calibrated
+                updateLiveScale(calibrated, undefined)
+              } else {
+                updateLiveScale(gs, undefined)
+              }
+            }
+          }
+        }
+      })
+
+      if (lastRegionZoomRef.current === null) {
+        ctx.getCenterLocation({
+          success: (res) => {
+            if (typeof res?.latitude === 'number' && Number.isFinite(res.latitude)) {
+              updateLiveScale(undefined, res.latitude)
+            }
+          }
+        })
+      }
+    } catch {
+      // ignore if map context not yet mounted
+    }
+  }, [getMapViewportWidthPx, updateLiveScale])
+
+  const stopScalePolling = useCallback(() => {
+    if (scalePollTimerRef.current) {
+      clearInterval(scalePollTimerRef.current)
+      scalePollTimerRef.current = null
+    }
+    if (scalePollStopRef.current) {
+      clearTimeout(scalePollStopRef.current)
+      scalePollStopRef.current = null
+    }
+  }, [])
+
+  const stopScaleWatchdog = useCallback(() => {
+    if (scaleWatchdogTimerRef.current) {
+      clearInterval(scaleWatchdogTimerRef.current)
+      scaleWatchdogTimerRef.current = null
+    }
+  }, [])
+
+  const startScaleWatchdog = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    if (scaleWatchdogTimerRef.current) return
+    scaleWatchdogTimerRef.current = setInterval(() => {
+      syncLiveScaleBar()
+    }, 260)
+  }, [syncLiveScaleBar])
+
+  const clearScaleSettleTimers = useCallback(() => {
+    for (const t of scaleSettleTimersRef.current) {
+      clearTimeout(t)
+    }
+    scaleSettleTimersRef.current = []
+  }, [])
+
+  const startScalePolling = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    stopScalePolling()
+    syncLiveScaleBar()
+    scalePollTimerRef.current = setInterval(() => {
+      syncLiveScaleBar()
+    }, 80)
+    scalePollStopRef.current = setTimeout(() => {
+      stopScalePolling()
+    }, 5000)
+  }, [stopScalePolling, syncLiveScaleBar])
+
+  const scheduleScaleSync = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') return
+    clearScaleSettleTimers()
+    syncLiveScaleBar()
+    const t1 = setTimeout(() => syncLiveScaleBar(), 80)
+    const t2 = setTimeout(() => syncLiveScaleBar(), 220)
+    const t3 = setTimeout(() => syncLiveScaleBar(), 480)
+    const t4 = setTimeout(() => syncLiveScaleBar(), 880)
+    scaleSettleTimersRef.current = [t1, t2, t3, t4]
+  }, [clearScaleSettleTimers, syncLiveScaleBar])
+
+  const handleMapUpdated = useCallback(() => {
+    const now = Date.now()
+    if (now - lastUpdatedSyncAtRef.current < 80) return
+    lastUpdatedSyncAtRef.current = now
+    syncLiveScaleBar()
+  }, [syncLiveScaleBar])
+
+  const handleMapTouchStart = useCallback(() => {
+    startScalePolling()
+  }, [startScalePolling])
+
+  const handleMapTouchEnd = useCallback(() => {
+    stopScalePolling()
+    scheduleScaleSync()
+  }, [scheduleScaleSync, stopScalePolling])
 
   const merged = useMemo(
     () =>
@@ -305,7 +594,10 @@ const LiveRiskMapPage: React.FC = () => {
 
   const frameOverlayOnMap = useCallback(
     (overlay: RouteMapOverlay | null, deckOpen = true) => {
-      if (!overlay || process.env.TARO_ENV === 'h5') return
+      if (!overlay) return
+      const estZoom = estimateOverlayZoom(overlay)
+      updateLiveScale(estZoom, overlay.center[0])
+      if (process.env.TARO_ENV === 'h5') return
       const points = getOverlayGcj02FramePoints(overlay)
       if (points.length < 2) return
       markProgrammaticMove(900)
@@ -313,15 +605,20 @@ const LiveRiskMapPage: React.FC = () => {
         const ctx = Taro.createMapContext(MAP_ID)
         ctx.includePoints({
           points,
-          padding: [96, 44, deckOpen ? 240 : 120, 44]
+          padding: [96, 44, deckOpen ? 240 : 120, 44],
+          complete: () => {
+            scheduleScaleSync()
+          }
         })
       } catch {
         const [cLat, cLon] = wgs84ToGcj02(overlay.center[0], overlay.center[1])
         setMapCenter({ latitude: cLat, longitude: cLon })
         setMapScale(13)
+        updateLiveScale(13, cLat)
+        scheduleScaleSync()
       }
     },
-    [markProgrammaticMove]
+    [markProgrammaticMove, scheduleScaleSync, updateLiveScale]
   )
 
   useEffect(() => {
@@ -446,41 +743,53 @@ const LiveRiskMapPage: React.FC = () => {
   }, [])
 
   const locateAndRefresh = useCallback(
-    async (moveCamera = true) => {
+    async (moveCamera = true): Promise<boolean> => {
       setLocationState('locating')
 
       if (process.env.TARO_ENV === 'h5') {
         if (typeof navigator !== 'undefined' && navigator.geolocation) {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              const wgsLat = pos.coords.latitude
-              const wgsLon = pos.coords.longitude
-              const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
-              const next = { gcjLat, gcjLon, wgsLat, wgsLon }
-              lastLocRef.current = next
-              setUserLoc(next)
-              setLocationState('locked')
-              if (moveCamera) setMapCenter({ latitude: gcjLat, longitude: gcjLon })
-              loadReports(wgsLat, wgsLon)
-            },
-            () => {
-              setLocationState('manual')
-              loadReports()
-            },
-            { enableHighAccuracy: true, timeout: 6000 }
-          )
-          return
+          return new Promise<boolean>((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                const wgsLat = pos.coords.latitude
+                const wgsLon = pos.coords.longitude
+                const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
+                const next = { gcjLat, gcjLon, wgsLat, wgsLon }
+                lastLocRef.current = next
+                setManualLabel('')
+                setUserLoc(next)
+                setLocationState('locked')
+                if (moveCamera) setMapCenter({ latitude: gcjLat, longitude: gcjLon })
+                loadReports(wgsLat, wgsLon)
+                resolve(true)
+              },
+              () => {
+                setLocationState('denied')
+                loadReports()
+                resolve(false)
+              },
+              { enableHighAccuracy: true, timeout: 6000 }
+            )
+          })
         }
-        setLocationState('manual')
+        setLocationState('denied')
         await loadReports()
-        return
+        return false
       }
 
       try {
-        const res = await Taro.getLocation({
-          type: 'gcj02',
-          isHighAccuracy: true
-        })
+        let res: Taro.getLocation.SuccessCallbackResult
+        try {
+          res = await Taro.getLocation({
+            type: 'gcj02',
+            isHighAccuracy: true,
+            highAccuracyExpireTime: 3500
+          })
+        } catch {
+          res = await Taro.getLocation({
+            type: 'gcj02'
+          })
+        }
         const [wgsLat, wgsLon] = gcj02ToWgs84(res.latitude, res.longitude)
         const next: UserGpsLocation = {
           gcjLat: res.latitude,
@@ -489,6 +798,7 @@ const LiveRiskMapPage: React.FC = () => {
           wgsLon
         }
         lastLocRef.current = next
+        setManualLabel('')
         setUserLoc(next)
         setLocationState('locked')
         if (moveCamera || !hasAutoCenteredOnGpsRef.current) {
@@ -496,27 +806,268 @@ const LiveRiskMapPage: React.FC = () => {
           markProgrammaticMove(900)
           setMapCenter({ latitude: res.latitude, longitude: res.longitude })
           setMapScale(12)
+          updateLiveScale(12, res.latitude)
+          scheduleScaleSync()
         }
         startForegroundTracking()
         await loadReports(wgsLat, wgsLon)
+        return true
       } catch (err) {
         console.warn('[LiveMap] getLocation failed or denied, falling back to catalog mode', err)
         setLocationState('denied')
         await loadReports()
+        return false
       }
     },
-    [loadReports, markProgrammaticMove, startForegroundTracking]
+    [
+      loadReports,
+      markProgrammaticMove,
+      scheduleScaleSync,
+      startForegroundTracking,
+      updateLiveScale
+    ]
   )
+
+  const openManualLocationSheet = useCallback(() => {
+    if (userLoc) {
+      setManualLatInput(userLoc.wgsLat.toFixed(6))
+      setManualLonInput(userLoc.wgsLon.toFixed(6))
+    }
+    setManualSheetVisible(true)
+  }, [userLoc])
+
+  const closeManualLocationSheet = useCallback(() => {
+    setManualSheetVisible(false)
+  }, [])
+
+  const applyManualLocation = useCallback(
+    async (wgsLat: number, wgsLon: number, label = '自定义坐标') => {
+      stopForegroundTracking()
+      const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
+      const next: UserGpsLocation = {
+        gcjLat,
+        gcjLon,
+        wgsLat,
+        wgsLon
+      }
+      lastLocRef.current = next
+      setUserLoc(next)
+      setLocationState('manual')
+      setManualLabel(label)
+      setManualLatInput(wgsLat.toFixed(6))
+      setManualLonInput(wgsLon.toFixed(6))
+      setManualSheetVisible(false)
+
+      const nextCenter = {
+        latitude: Number(gcjLat.toFixed(6)),
+        longitude: Number(gcjLon.toFixed(6))
+      }
+      markProgrammaticMove(900)
+      setMapCenter(nextCenter)
+      setMapScale(13)
+      updateLiveScale(13, nextCenter.latitude)
+      if (process.env.TARO_ENV !== 'h5') {
+        try {
+          Taro.createMapContext(MAP_ID).moveToLocation(nextCenter)
+        } catch {
+          // ignore if map context does not support coordinate args
+        }
+      }
+      scheduleScaleSync()
+
+      await loadReports(wgsLat, wgsLon)
+      Taro.showToast({
+        title: `已定位：${label}`,
+        icon: 'none',
+        duration: 1800
+      })
+    },
+    [loadReports, markProgrammaticMove, scheduleScaleSync, stopForegroundTracking, updateLiveScale]
+  )
+
+  const handleUseMapCenter = useCallback(async () => {
+    if (process.env.TARO_ENV === 'h5') {
+      const [wgsLat, wgsLon] = activeOverlay?.center
+        ? activeOverlay.center
+        : gcj02ToWgs84(mapCenter.latitude, mapCenter.longitude)
+      await applyManualLocation(wgsLat, wgsLon, '地图中心')
+      return
+    }
+
+    const readCenter = () =>
+      new Promise<{ latitude: number; longitude: number }>((resolve) => {
+        try {
+          Taro.createMapContext(MAP_ID).getCenterLocation({
+            success: (res) => {
+              if (
+                typeof res?.latitude === 'number' &&
+                typeof res?.longitude === 'number' &&
+                Number.isFinite(res.latitude) &&
+                Number.isFinite(res.longitude)
+              ) {
+                resolve({ latitude: res.latitude, longitude: res.longitude })
+              } else {
+                resolve(mapCenter)
+              }
+            },
+            fail: () => resolve(mapCenter)
+          })
+        } catch {
+          resolve(mapCenter)
+        }
+      })
+
+    const gcjCenter = await readCenter()
+    const [wgsLat, wgsLon] = gcj02ToWgs84(gcjCenter.latitude, gcjCenter.longitude)
+    await applyManualLocation(wgsLat, wgsLon, '地图中心')
+  }, [activeOverlay, applyManualLocation, mapCenter])
+
+  const handleApplyManualCoords = useCallback(async () => {
+    let rawLat = manualLatInput.trim()
+    let rawLon = manualLonInput.trim()
+
+    if (rawLat && !rawLon && /[,，\s]+/.test(rawLat)) {
+      const parts = rawLat.split(/[,，\s]+/).filter(Boolean)
+      if (parts.length >= 2) {
+        rawLat = parts[0]
+        rawLon = parts[1]
+        setManualLatInput(rawLat)
+        setManualLonInput(rawLon)
+      }
+    }
+
+    const lat = Number(rawLat)
+    const lon = Number(rawLon)
+    if (!rawLat || !rawLon || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      Taro.showToast({ title: '请输入有效的纬度与经度', icon: 'none', duration: 2000 })
+      return
+    }
+    if (Math.abs(lat) > 90 && Math.abs(lon) <= 90) {
+      Taro.showToast({
+        title: '纬度需在 -90~90，请检查是否与经度填反',
+        icon: 'none',
+        duration: 2400
+      })
+      return
+    }
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      Taro.showToast({ title: '经纬度超出范围（纬 -90~90，经 -180~180）', icon: 'none', duration: 2200 })
+      return
+    }
+
+    await applyManualLocation(lat, lon, '自定义坐标')
+  }, [applyManualLocation, manualLatInput, manualLonInput])
+
+  const handleRestoreAutoLocation = useCallback(async () => {
+    setManualSheetVisible(false)
+    setManualLabel('')
+    const ok = await locateAndRefresh(true)
+    if (!ok) {
+      lastLocRef.current = null
+      setUserLoc(null)
+      Taro.showToast({
+        title: '真实定位暂不可用，已切换全部路线',
+        icon: 'none',
+        duration: 2200
+      })
+    } else {
+      Taro.showToast({
+        title: '已恢复实时定位',
+        icon: 'none',
+        duration: 1800
+      })
+    }
+  }, [locateAndRefresh])
+
+  const handleClearManualLocation = useCallback(async () => {
+    stopForegroundTracking()
+    lastLocRef.current = null
+    setUserLoc(null)
+    setManualLabel('')
+    setLocationState('denied')
+    setManualSheetVisible(false)
+    await loadReports()
+    Taro.showToast({
+      title: '已清除定位，展示全部实测路线',
+      icon: 'none',
+      duration: 1800
+    })
+  }, [loadReports, stopForegroundTracking])
+
+  const syncNetworkStatus = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5') {
+      if (typeof navigator !== 'undefined') {
+        setIsNetworkOnline(navigator.onLine !== false)
+      }
+      return
+    }
+    try {
+      Taro.getNetworkType({
+        success: (res) => {
+          setIsNetworkOnline(res?.networkType !== 'none')
+        },
+        fail: () => {}
+      })
+    } catch {
+      // ignore unsupported environment
+    }
+  }, [])
+
+  useEffect(() => {
+    syncNetworkStatus()
+    if (process.env.TARO_ENV === 'h5' && typeof window !== 'undefined') {
+      const handleOnline = () => setIsNetworkOnline(true)
+      const handleOffline = () => setIsNetworkOnline(false)
+      window.addEventListener('online', handleOnline)
+      window.addEventListener('offline', handleOffline)
+      return () => {
+        window.removeEventListener('online', handleOnline)
+        window.removeEventListener('offline', handleOffline)
+      }
+    }
+    const handleNetworkChange: Taro.onNetworkStatusChange.Callback = (res) => {
+      const online = Boolean(res?.isConnected) && res?.networkType !== 'none'
+      setIsNetworkOnline(online)
+    }
+    try {
+      Taro.onNetworkStatusChange?.(handleNetworkChange)
+    } catch {
+      // ignore unsupported environment
+    }
+    return () => {
+      try {
+        Taro.offNetworkStatusChange?.(handleNetworkChange)
+      } catch {
+        // ignore unsupported environment
+      }
+    }
+  }, [syncNetworkStatus])
 
   useEffect(() => {
     locateAndRefresh(true)
+    scheduleScaleSync()
+    startScaleWatchdog()
     return () => {
       stopForegroundTracking()
+      stopScalePolling()
+      stopScaleWatchdog()
+      clearScaleSettleTimers()
     }
-  }, [locateAndRefresh, stopForegroundTracking])
+  }, [
+    clearScaleSettleTimers,
+    locateAndRefresh,
+    scheduleScaleSync,
+    startScaleWatchdog,
+    stopForegroundTracking,
+    stopScalePolling,
+    stopScaleWatchdog
+  ])
 
   useDidShow(() => {
+    syncNetworkStatus()
     setLocalCards(getLocalHistoryMapCards())
+    scheduleScaleSync()
+    startScaleWatchdog()
     if (locationState === 'locked') {
       startForegroundTracking()
     }
@@ -524,6 +1075,9 @@ const LiveRiskMapPage: React.FC = () => {
 
   useDidHide(() => {
     stopForegroundTracking()
+    stopScalePolling()
+    stopScaleWatchdog()
+    clearScaleSettleTimers()
   })
 
   const activeProfilePoints = selectedCard?.fullReport?.profilePoints
@@ -541,12 +1095,39 @@ const LiveRiskMapPage: React.FC = () => {
     return buildWeappRiskPolylines(activeOverlay)
   }, [mapTrackMode, activeOverlay, activeProfilePoints, selectedCard?.distanceKm, selectedCard?.ascentM])
 
-  // Unselected nearby route pins + selected route start/end/(hazard OR km milestone) markers
+  const activeZoneLevelById = useMemo(() => {
+    const zones = selectedCard?.fullReport?.viewAZones
+    if (!zones?.length) return undefined
+    const map: Record<string, string> = {}
+    for (const seg of zones) {
+      if (seg.id && seg.road?.level) {
+        map[seg.id] = seg.road.level
+      }
+    }
+    return map
+  }, [selectedCard])
+
+  // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked/manual & near/on route)
+  const liveProximity = useMemo(() => {
+    if (!userLoc || !activeOverlay) return null
+    const info = evaluateLiveProximity(
+      userLoc.wgsLat,
+      userLoc.wgsLon,
+      activeOverlay,
+      activeZoneLevelById
+    )
+    return info.status === 'far' ? null : info
+  }, [userLoc, activeOverlay, activeZoneLevelById])
+
+  const kmZoomForMarkers = mapTrackMode === 'elevation' ? Math.round(liveScaleZoom * 2) / 2 : 0
+
+  // Unselected nearby route pins + selected route start/end/(hazard OR km milestone) markers + user location & high-risk transition tag
   const markers = useMemo(() => {
     const result: NonNullable<MapProps['markers']> = []
     const idMap: Record<number, string> = {}
     let nextId = 1
     const isEleMode = mapTrackMode === 'elevation'
+    const riskTransition = !isEleMode ? liveProximity?.highRiskTransition : undefined
 
     for (const card of cards) {
       if (selectedCard && card.reportId === selectedCard.reportId) continue
@@ -573,7 +1154,8 @@ const LiveRiskMapPage: React.FC = () => {
           borderRadius: 6,
           padding: 4,
           anchorX: -28,
-          anchorY: 12
+          anchorY: 12,
+          textAlign: 'center'
         }
       })
     }
@@ -604,9 +1186,14 @@ const LiveRiskMapPage: React.FC = () => {
             color: isHazard ? '#ffffff' : '#1d2924',
             fontSize: 11,
             borderRadius: 8,
+            borderWidth: 0,
+            borderColor: 'transparent',
             bgColor: isHazard ? RISK_TONE_HEX.critical : '#ffffff',
             padding: 6,
-            display: isHazard ? 'ALWAYS' : 'BYCLICK'
+            display: isHazard ? 'ALWAYS' : 'BYCLICK',
+            textAlign: 'center',
+            anchorX: 0,
+            anchorY: 0
           }
         })
       }
@@ -617,7 +1204,7 @@ const LiveRiskMapPage: React.FC = () => {
         activeOverlay,
         activeProfilePoints,
         selectedCard?.distanceKm,
-        liveScaleZoom,
+        kmZoomForMarkers || 12,
         selectedCard?.ascentM,
         userLoc?.wgsLat,
         userLoc?.wgsLon
@@ -643,8 +1230,79 @@ const LiveRiskMapPage: React.FC = () => {
             borderRadius: 9,
             padding: 4,
             anchorX: kmPt.label.length >= 4 ? -18 : -14,
-            anchorY: -10
+            anchorY: -10,
+            textAlign: 'center'
           }
+        })
+      }
+    }
+
+    const buildRiskTransitionCallout = (anchorY: number) =>
+      riskTransition
+        ? {
+            content: riskTransition.label,
+            color: '#ffffff',
+            fontSize: 12,
+            borderRadius: 10,
+            borderWidth: 1.5,
+            borderColor: '#ffffff',
+            bgColor:
+              riskTransition.action === 'enter'
+                ? riskTransition.targetTone === 'extreme'
+                  ? RISK_TONE_HEX.extreme
+                  : RISK_TONE_HEX.critical
+                : '#28483d',
+            padding: 7,
+            display: 'ALWAYS' as const,
+            textAlign: 'center' as const,
+            anchorX: 0,
+            anchorY
+          }
+        : undefined
+
+    if (locationState === 'manual' && userLoc) {
+      const transitionCallout = buildRiskTransitionCallout(-2)
+      result.push({
+        id: transitionCallout
+          ? riskTransition!.action === 'enter'
+            ? 90002
+            : 90003
+          : 90001,
+        latitude: Number(userLoc.gcjLat.toFixed(6)),
+        longitude: Number(userLoc.gcjLon.toFixed(6)),
+        iconPath: USER_MANUAL_PIN_ICON,
+        width: 30,
+        height: 30,
+        anchor: { x: 0.5, y: 0.5 },
+        zIndex: 35,
+        callout: transitionCallout || {
+          content: manualLabel ? `手动定位 · ${manualLabel}` : '手动指定位置',
+          color: '#ffffff',
+          fontSize: 11,
+          borderRadius: 8,
+          borderWidth: 0,
+          borderColor: 'transparent',
+          bgColor: '#2563eb',
+          padding: 6,
+          display: 'BYCLICK',
+          textAlign: 'center',
+          anchorX: 0,
+          anchorY: 0
+        }
+      })
+    } else if (locationState === 'locked' && userLoc && riskTransition) {
+      const transitionCallout = buildRiskTransitionCallout(-12)
+      if (transitionCallout) {
+        result.push({
+          id: riskTransition.action === 'enter' ? 90004 : 90005,
+          latitude: Number(userLoc.gcjLat.toFixed(6)),
+          longitude: Number(userLoc.gcjLon.toFixed(6)),
+          iconPath: '/assets/map/pin-km-anchor.png',
+          width: 2,
+          height: 2,
+          anchor: { x: 0.5, y: 0.5 },
+          zIndex: 35,
+          callout: transitionCallout
         })
       }
     }
@@ -653,21 +1311,16 @@ const LiveRiskMapPage: React.FC = () => {
     return result
   }, [
     mapTrackMode,
+    liveProximity,
     cards,
     selectedCard,
     activeOverlay,
     activeProfilePoints,
-    liveScaleZoom,
-    userLoc?.wgsLat,
-    userLoc?.wgsLon
+    kmZoomForMarkers,
+    locationState,
+    userLoc,
+    manualLabel
   ])
-
-  // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked & near/on route)
-  const liveProximity = useMemo(() => {
-    if (!userLoc || !activeOverlay) return null
-    const info = evaluateLiveProximity(userLoc.wgsLat, userLoc.wgsLon, activeOverlay)
-    return info.status === 'far' ? null : info
-  }, [userLoc, activeOverlay])
 
   const scrollToCardById = useCallback(
     (reportId: string) => {
@@ -680,16 +1333,17 @@ const LiveRiskMapPage: React.FC = () => {
       } catch {
         // fallback to 375px reference width
       }
-      const stridePx = ((408 + 26) * windowWidth) / 750
+      const stridePx = ((560 + 26) * windowWidth) / 750
       setCardScrollLeft(Math.max(0, Math.round(idx * stridePx)))
     },
     [cards]
   )
 
-  const handleMarkerTap = useCallback(
-    (e: { detail: { markerId: number } }) => {
+  const handleMarkerTap = useCallback<NonNullable<MapProps['onMarkerTap']>>(
+    (e) => {
       lastMarkerTapAtRef.current = Date.now()
-      const rid = markerToReportRef.current[e.detail.markerId]
+      const markerId = Number(e.detail?.markerId)
+      const rid = Number.isFinite(markerId) ? markerToReportRef.current[markerId] : ''
       if (rid) {
         setSelectedReportId(rid)
         if (!isDeckExpanded) {
@@ -711,45 +1365,73 @@ const LiveRiskMapPage: React.FC = () => {
     setIsDeckExpanded(false)
   }, [])
 
-  const syncLiveScaleBar = useCallback(() => {
-    if (process.env.TARO_ENV === 'h5') return
-    try {
-      const ctx = Taro.createMapContext(MAP_ID)
-      ctx.getScale({
-        success: (res) => {
-          if (typeof res?.scale === 'number' && Number.isFinite(res.scale)) {
-            setLiveScaleZoom(res.scale)
-          }
-        }
-      })
-      ctx.getCenterLocation({
-        success: (res) => {
-          if (typeof res?.latitude === 'number' && Number.isFinite(res.latitude)) {
-            setLiveScaleLat(res.latitude)
-          }
-        }
-      })
-    } catch {
-      // ignore if map context not yet mounted
-    }
-  }, [])
+  const isCardDeckVisible = isDeckExpanded && cards.length > 0
+
+  const handleRightControlTap = useCallback(
+    (action: () => void) => {
+      if (isCardDeckVisible) {
+        setAnimateCardScroll(false)
+        setIsDeckExpanded(false)
+        return
+      }
+      action()
+    },
+    [isCardDeckVisible]
+  )
 
   const scaleBar = useMemo(
     () => computeScaleBar(liveScaleZoom, liveScaleLat),
     [liveScaleZoom, liveScaleLat]
   )
 
-  const handleRegionChange = useCallback(
-    (e: {
-      type?: string
-      causedBy?: string
-      detail?: { type?: string; causedBy?: string }
-    }) => {
-      const phase = e.detail?.type || e.type
-      const causedBy = e.detail?.causedBy || e.causedBy
-      if (phase === 'end') {
-        syncLiveScaleBar()
+  const handleRegionChange = useCallback<NonNullable<MapProps['onRegionChange']>>(
+    (e) => {
+      const evt = e as unknown as {
+        type?: string
+        causedBy?: string
+        detail?: {
+          type?: string
+          causedBy?: string
+          scale?: number
+          centerLocation?: { latitude?: number; longitude?: number }
+          detail?: {
+            type?: string
+            causedBy?: string
+            scale?: number
+            centerLocation?: { latitude?: number; longitude?: number }
+          }
+        }
       }
+      const inner = evt.detail?.detail || evt.detail
+      const phase = inner?.type || evt.detail?.type || evt.type
+      const causedBy = inner?.causedBy || evt.detail?.causedBy || evt.causedBy
+      const rawScale =
+        typeof inner?.scale === 'number'
+          ? inner.scale
+          : typeof evt.detail?.scale === 'number'
+            ? evt.detail.scale
+            : undefined
+      const rawLat =
+        typeof inner?.centerLocation?.latitude === 'number'
+          ? inner.centerLocation.latitude
+          : typeof evt.detail?.centerLocation?.latitude === 'number'
+            ? evt.detail.centerLocation.latitude
+            : undefined
+
+      if (rawScale !== undefined || rawLat !== undefined) {
+        if (rawScale !== undefined) {
+          lastGetScaleRef.current = rawScale
+        }
+        updateLiveScale(rawScale, rawLat)
+      }
+
+      if (phase === 'begin') {
+        startScalePolling()
+      } else {
+        stopScalePolling()
+        scheduleScaleSync()
+      }
+
       if (causedBy === 'update') return
       if (Date.now() < programmaticMoveUntilRef.current) return
       const isUserMove =
@@ -760,7 +1442,20 @@ const LiveRiskMapPage: React.FC = () => {
         setIsDeckExpanded(false)
       }
     },
-    [syncLiveScaleBar]
+    [scheduleScaleSync, startScalePolling, stopScalePolling, updateLiveScale]
+  )
+
+  const handleSwitchTrackMode = useCallback(
+    (nextMode: MapTrackMode) => {
+      if (nextMode === mapTrackMode) return
+      setMapTrackMode(nextMode)
+      Taro.showToast({
+        title: nextMode === 'elevation' ? '显示公里和海拔' : '显示通行风险',
+        icon: 'none',
+        duration: 1500
+      })
+    },
+    [mapTrackMode]
   )
 
   const handleOpenFullReport = useCallback(
@@ -819,32 +1514,55 @@ const LiveRiskMapPage: React.FC = () => {
   }, [])
 
   const handleLocateButton = useCallback(async () => {
+    if (userLoc) {
+      if (process.env.TARO_ENV !== 'h5') {
+        markProgrammaticMove(900)
+        try {
+          Taro.createMapContext(MAP_ID).moveToLocation({
+            latitude: userLoc.gcjLat,
+            longitude: userLoc.gcjLon
+          })
+        } catch {
+          setMapCenter({ latitude: userLoc.gcjLat, longitude: userLoc.gcjLon })
+        }
+        updateLiveScale(undefined, userLoc.gcjLat)
+        scheduleScaleSync()
+      }
+      await loadReports(userLoc.wgsLat, userLoc.wgsLon)
+      return
+    }
+
     if (locationState === 'denied' && process.env.TARO_ENV !== 'h5') {
       try {
         const res = await Taro.openSetting()
         if (res.authSetting?.['scope.userLocation']) {
-          await locateAndRefresh(true)
-          return
+          const ok = await locateAndRefresh(true)
+          if (ok) return
         }
       } catch {
         // fall through to retry
       }
     }
-    if (userLoc && process.env.TARO_ENV !== 'h5') {
-      markProgrammaticMove(900)
-      try {
-        Taro.createMapContext(MAP_ID).moveToLocation({
-          latitude: userLoc.gcjLat,
-          longitude: userLoc.gcjLon
-        })
-      } catch {
-        setMapCenter({ latitude: userLoc.gcjLat, longitude: userLoc.gcjLon })
-      }
-      await loadReports(userLoc.wgsLat, userLoc.wgsLon)
-      return
+
+    const ok = await locateAndRefresh(true)
+    if (!ok) {
+      Taro.showToast({
+        title: '暂无法获取真实定位，可手动指定位置',
+        icon: 'none',
+        duration: 2200
+      })
+      openManualLocationSheet()
     }
-    await locateAndRefresh(true)
-  }, [locationState, userLoc, locateAndRefresh, loadReports, markProgrammaticMove])
+  }, [
+    locationState,
+    userLoc,
+    locateAndRefresh,
+    loadReports,
+    markProgrammaticMove,
+    openManualLocationSheet,
+    scheduleScaleSync,
+    updateLiveScale
+  ])
 
   const renderH5FallbackMap = () => {
     if (!activeOverlay?.zones?.length) {
@@ -977,8 +1695,31 @@ const LiveRiskMapPage: React.FC = () => {
         return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="${col}" stroke="#ffffff" stroke-width="4"/>`
       })
       .join('')
+    const userDotSvg = userLoc
+      ? (() => {
+          const [ux, uy] = toXY(userLoc.wgsLat, userLoc.wgsLon)
+          const transition = !isEleMode ? liveProximity?.highRiskTransition : undefined
+          const bubbleSvg = transition
+            ? (() => {
+                const bg =
+                  transition.action === 'enter'
+                    ? transition.targetTone === 'extreme'
+                      ? RISK_TONE_HEX.extreme
+                      : RISK_TONE_HEX.critical
+                    : '#28483d'
+                const w = Math.max(196, transition.label.length * 18 + 34)
+                const h = 44
+                const bx = ux - w * 0.5
+                const by = uy - 24 - h - 10
+                const tipY = by + h + 9
+                return `<g><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${w}" height="${h}" rx="14" fill="${bg}" stroke="#ffffff" stroke-width="3"/><polygon points="${(ux - 8).toFixed(1)},${(by + h - 1).toFixed(1)} ${(ux + 8).toFixed(1)},${(by + h - 1).toFixed(1)} ${ux.toFixed(1)},${tipY.toFixed(1)}" fill="${bg}"/><text x="${ux.toFixed(1)}" y="${(by + 28).toFixed(1)}" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff" font-family="system-ui, sans-serif">${transition.label}</text></g>`
+              })()
+            : ''
+          return `<circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="26" fill="rgba(37,99,235,0.22)"/><circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="4"/>${bubbleSvg}`
+        })()
+      : ''
     const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}"><defs><filter id="trackShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#14221c" flood-opacity="0.34"/></filter></defs><g filter="url(#trackShadow)">${linesSvg}</g>${kmMilestonesSvg}${markersSvg}</svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewW} ${viewH}"><defs><filter id="trackShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#14221c" flood-opacity="0.16"/></filter></defs><g filter="url(#trackShadow)">${linesSvg}</g>${kmMilestonesSvg}${markersSvg}${userDotSvg}</svg>`
     )}`
 
     return (
@@ -1004,6 +1745,13 @@ const LiveRiskMapPage: React.FC = () => {
     )
   }
 
+  const manualStatusText =
+    locationState === 'manual'
+      ? `当前已手动指定${manualLabel ? ` · ${manualLabel}` : ''}`
+      : locationState === 'locked'
+        ? '当前使用实时 GPS 定位'
+        : '真实定位暂不可用，可手动指定位置'
+
   return (
     <View className={styles.page}>
       {process.env.TARO_ENV === 'h5' ? (
@@ -1027,11 +1775,20 @@ const LiveRiskMapPage: React.FC = () => {
           onTap={handleMapTap}
           onMarkerTap={handleMarkerTap}
           onRegionChange={handleRegionChange}
+          onTouchStart={handleMapTouchStart}
+          onTouchEnd={handleMapTouchEnd}
+          onTouchCancel={handleMapTouchEnd}
+          onUpdated={handleMapUpdated}
+          onError={() => {}}
         />
       )}
 
-      {/* 居中悬浮比例尺，随底部卡片展开/收起平滑调整高度 */}
-      <View className={`${styles.scaleBarWrap} ${!isDeckExpanded ? styles.scaleBarWrapCompact : ''}`}>
+      {/* 居中悬浮比例尺，固定在风险标签上方，卡片组展开时原位淡隐不改变位置 */}
+      <View
+        className={`${styles.scaleBarWrap} ${
+          isDeckExpanded && cards.length > 0 ? styles.scaleBarWrapHidden : ''
+        }`}
+      >
         <View className={styles.scaleBarInner}>
           <Text
             className={`${styles.scaleBarLabel} ${isSatellite ? styles.scaleBarLabelLight : ''}`}
@@ -1045,14 +1802,16 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 右侧悬浮地图工具（纯 Icon：地图类型切换、定位），固定位置不随卡片收起/展开移动 */}
-      <View className={styles.mapControls}>
+      {/* 右侧悬浮地图工具（纯 Icon：图层切换、手动指定位置、定位）；卡片组展开时禁止触发功能，点按先收起卡片组 */}
+      <View
+        className={`${styles.mapControls} ${isCardDeckVisible ? styles.mapControlsBlocked : ''}`}
+      >
         <View
           className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
-          hoverClass={styles.ctrlBtnPressed}
+          hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={() => setIsSatellite((prev) => !prev)}
+          onClick={() => handleRightControlTap(() => setIsSatellite((prev) => !prev))}
         >
           <Image
             className={styles.ctrlIconImg}
@@ -1062,156 +1821,287 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
 
         <View
-          className={styles.ctrlBtn}
-          hoverClass={styles.ctrlBtnPressed}
+          className={`${styles.ctrlBtn} ${locationState === 'manual' ? styles.ctrlBtnActive : ''}`}
+          hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={handleLocateButton}
+          onClick={() => handleRightControlTap(openManualLocationSheet)}
+        >
+          <Image
+            className={styles.ctrlIconImg}
+            src={locationState === 'manual' ? ctrlPinActiveIcon : ctrlPinIcon}
+            mode='aspectFit'
+          />
+        </View>
+
+        <View
+          className={styles.ctrlBtn}
+          hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
+          hoverStartTime={0}
+          hoverStayTime={40}
+          onClick={() => handleRightControlTap(handleLocateButton)}
         >
           <Image className={styles.ctrlIconImg} src={ctrlLocateIcon} mode='aspectFit' />
         </View>
       </View>
 
-      {/* 底部卡片组白底渐变遮罩（卡片展开时柔和托底，收起时平滑消隐） */}
+      {/* 底部卡片组白底渐变遮罩（仅在有报告且卡片展开时柔和托底） */}
       <View
         className={`${styles.bottomGradientMask} ${
-          !isDeckExpanded ? styles.bottomGradientMaskHidden : ''
+          !isDeckExpanded || cards.length === 0 ? styles.bottomGradientMaskHidden : ''
         }`}
       />
 
-      {/* 收起态底部悬浮栏：居中 Liquid Glass iOS 胶囊切换 Tab（风险 / 当前公里数），右侧纯白圆形「▲数量」按钮 */}
-      <View
-        className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
-      >
-        {liveProximity && (() => {
-          const isRiskActive = mapTrackMode === 'risk'
-          const toneKey = liveProximity.riskLabel === '极高风险' ? 'extreme' : liveProximity.tone
-          const activeThumbToneClass = styles[`thumb_${toneKey}`] || styles.thumb_unknown
-          const inactiveRiskTextClass = styles[`riskText_${toneKey}`] || styles.riskText_unknown
-          return (
-            <View
-              className={`${styles.proximityBanner} ${
-                isSatellite ? styles.proximityBannerSat : ''
-              }`}
-              hoverClass={styles.proximityBannerPressed}
-              hoverStartTime={0}
-              hoverStayTime={40}
-            >
-              <View className={styles.proximityTabTrack}>
-                <View
-                  className={`${styles.proximityTabThumb} ${
-                    isRiskActive ? activeThumbToneClass : styles.proximityTabThumbKm
-                  }`}
-                />
-                <View
-                  className={styles.proximityTabBtn}
-                  onClick={() => setMapTrackMode('risk')}
-                >
-                  <Text
-                    className={`${styles.proximityTabText} ${
-                      isRiskActive ? styles.proximityTabTextActive : inactiveRiskTextClass
-                    }`}
-                  >
-                    {liveProximity.riskLabel}
-                  </Text>
-                </View>
-                <View
-                  className={styles.proximityTabBtn}
-                  onClick={() => setMapTrackMode('elevation')}
-                >
-                  <Image
-                    className={styles.proximityPinIcon}
-                    src={isRiskActive ? tabPinDarkIcon : tabPinWhiteIcon}
-                    mode='aspectFit'
-                  />
-                  <Text
-                    className={`${styles.proximityTabText} ${styles.proximityKmText} ${
-                      isRiskActive ? styles.proximityKmTextIdle : styles.proximityTabTextActive
-                    }`}
-                  >
-                    {`${liveProximity.projectedKm.toFixed(1)} km`}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          )
-        })()}
-
+      {/* 收起态底部悬浮栏：居中 Liquid Glass iOS 胶囊切换 Tab（风险 / 当前公里数），右侧纯白圆形「▲数量」按钮（无报告时不显示） */}
+      {cards.length > 0 && (
         <View
-          className={styles.collapsedCountBtn}
-          hoverClass={styles.collapsedCountBtnPressed}
-          hoverStartTime={0}
-          hoverStayTime={40}
-          onClick={handleExpandDeck}
+          className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
         >
-          <Text className={styles.collapsedCountChevron}>▲</Text>
-          <Text className={styles.collapsedCountNum}>{cards.length}</Text>
-        </View>
-      </View>
-
-      {/* 底部横向滑动报告卡片组：严格复用 main 上传页 historyCard 视觉结构；移动或点击地图时向下滑出隐藏 */}
-      <View className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}>
-        {cards.length > 0 ? (
-          <ScrollView
-            scrollX
-            scrollWithAnimation={animateCardScroll}
-            scrollLeft={cardScrollLeft}
-            className={styles.cardScroll}
-            showScrollbar={false}
-          >
-            <View className={styles.cardTrack}>
-              {cards.map((card) => {
-                const isActive = selectedCard?.reportId === card.reportId
-                return (
-                  <View
-                    key={card.reportId}
-                    id={`card-${card.reportId}`}
-                    className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
-                    onClick={() => handleSelectCard(card)}
-                  >
-                    <View className={styles.historyTitleRow}>
-                      <View
-                        className={styles.riskDot}
-                        style={{ backgroundColor: resolveCardRiskDotColor(card) }}
-                      />
-                      <Text className={styles.historyName}>{card.routeName}</Text>
-                    </View>
-                    <View className={styles.historyBody}>
-                      <View className={styles.historyInfo}>
-                        <Text className={styles.historyMeta}>{formatCardMeta(card)}</Text>
-                        <View className={styles.historyDistRow}>
-                          <Image className={styles.distPinIcon} src={cardPinIcon} mode='aspectFit' />
-                          <Text className={styles.historyDistText}>{formatCardDistance(card)}</Text>
-                        </View>
-                      </View>
-                      <View
-                        className={styles.reportJumpBtn}
-                        hoverClass={styles.reportJumpBtnPressed}
-                        hoverStartTime={0}
-                        hoverStayTime={40}
-                        hoverStopPropagation
-                        onClick={(ev) => handleOpenFullReport(card, ev)}
+          {liveProximity &&
+            (() => {
+              const isRiskActive = mapTrackMode === 'risk'
+              const toneKey = liveProximity.riskLabel.startsWith('极高风险')
+                ? 'extreme'
+                : liveProximity.tone
+              const activeThumbToneClass = styles[`thumb_${toneKey}`] || styles.thumb_unknown
+              const riskTextToneClass = styles[`riskText_${toneKey}`] || styles.riskText_unknown
+              return (
+                <View
+                  className={`${styles.proximityBanner} ${
+                    isSatellite ? styles.proximityBannerSat : ''
+                  }`}
+                  hoverClass={styles.proximityBannerPressed}
+                  hoverStartTime={0}
+                  hoverStayTime={40}
+                >
+                  <View className={styles.proximityTabTrack}>
+                    <View
+                      className={`${styles.proximityTabThumb} ${
+                        isRiskActive ? activeThumbToneClass : styles.proximityTabThumbKm
+                      }`}
+                    />
+                    <View
+                      className={styles.proximityTabBtn}
+                      onClick={() => handleSwitchTrackMode('risk')}
+                    >
+                      <Text
+                        className={`${styles.proximityTabText} ${riskTextToneClass} ${
+                          isRiskActive ? '' : styles.proximityTabTextIdle
+                        }`}
                       >
-                        <Image
-                          className={styles.reportJumpIcon}
-                          src={cardReportIcon}
-                          mode='aspectFit'
+                        {liveProximity.riskLabel}
+                      </Text>
+                    </View>
+                    <View
+                      className={styles.proximityTabBtn}
+                      onClick={() => handleSwitchTrackMode('elevation')}
+                    >
+                      <View className={styles.proximityLiveDotWrap}>
+                        {isNetworkOnline && <View className={styles.proximityLiveHalo} />}
+                        <View
+                          className={`${styles.proximityLiveDot} ${
+                            isNetworkOnline ? '' : styles.proximityLiveDotOffline
+                          }`}
                         />
                       </View>
+                      <Text
+                        className={`${styles.proximityTabText} ${styles.proximityKmText} ${
+                          isRiskActive
+                            ? styles.proximityKmTextIdle
+                            : styles.proximityKmTextActive
+                        }`}
+                      >
+                        {`${liveProximity.projectedKm.toFixed(1)} km`}
+                      </Text>
                     </View>
                   </View>
-                )
-              })}
-            </View>
-          </ScrollView>
-        ) : (
-          <View className={styles.emptyCard}>
-            <Text className={styles.emptyText}>
-              {userLoc ? `当前定位 ${DEFAULT_RADIUS_KM} km 内暂无可用报告` : '附近暂无可用路线报告'}
-            </Text>
+                </View>
+              )
+            })()}
+
+          <View
+            className={styles.collapsedCountBtn}
+            hoverClass={styles.collapsedCountBtnPressed}
+            hoverStartTime={0}
+            hoverStayTime={40}
+            onClick={handleExpandDeck}
+          >
+            <Text className={styles.collapsedCountChevron}>▲</Text>
+            <Text className={styles.collapsedCountNum}>{cards.length}</Text>
           </View>
-        )}
-      </View>
+        </View>
+      )}
+
+      {/* 底部横向滑动报告卡片组：50km 内无报告时不展示提示面板；移动或点击地图时向下滑出隐藏 */}
+      {cards.length > 0 && (
+        <View className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}>
+          <BounceHorizontalScroll
+            className={styles.cardScroll}
+            trackClassName={styles.cardTrack}
+            scrollWithAnimation={animateCardScroll}
+            scrollLeft={cardScrollLeft}
+            showScrollbar={false}
+            measureKey={cards.length}
+          >
+            {cards.map((card) => {
+              const isActive = selectedCard?.reportId === card.reportId
+              return (
+                <View
+                  key={card.reportId}
+                  id={`card-${card.reportId}`}
+                  className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
+                  onClick={() => handleSelectCard(card)}
+                >
+                  <View className={styles.historyTitleRow}>
+                    <View
+                      className={styles.riskDot}
+                      style={{ backgroundColor: resolveCardRiskDotColor(card) }}
+                    />
+                    <Text className={styles.historyName}>{card.routeName}</Text>
+                  </View>
+                  <View className={styles.historyBody}>
+                    <View className={styles.historyInfo}>
+                      <Text className={styles.historyMeta}>{formatCardMeta(card)}</Text>
+                      <View className={styles.historyDistRow}>
+                        <Image className={styles.distPinIcon} src={cardPinIcon} mode='aspectFit' />
+                        <Text className={styles.historyDistText}>{formatCardDistance(card)}</Text>
+                      </View>
+                    </View>
+                    <View
+                      className={styles.reportJumpBtn}
+                      hoverClass={styles.reportJumpBtnPressed}
+                      hoverStartTime={0}
+                      hoverStayTime={40}
+                      hoverStopPropagation
+                      onClick={(ev) => handleOpenFullReport(card, ev)}
+                    >
+                      <Image
+                        className={styles.reportJumpIcon}
+                        src={cardReportIcon}
+                        mode='aspectFit'
+                      />
+                    </View>
+                  </View>
+                </View>
+              )
+            })}
+          </BounceHorizontalScroll>
+        </View>
+      )}
+
+      {/* 手动指定位置底部弹窗（零额外权限，兼容游客模式 / 模拟器 / 真机 / H5） */}
+      {manualSheetMounted && (
+        <View
+          className={`${styles.manualOverlay} ${
+            manualSheetClosing ? styles.manualOverlayClosing : ''
+          }`}
+          catchMove
+        >
+          <View
+            className={`${styles.manualScrim} ${
+              manualSheetClosing ? styles.manualScrimClosing : ''
+            }`}
+            onClick={manualSheetClosing ? undefined : closeManualLocationSheet}
+          />
+          <View
+            className={`${styles.manualSheet} ${
+              manualSheetClosing ? styles.manualSheetClosing : ''
+            }`}
+          >
+            <View className={styles.manualGrabBar} />
+
+            <View className={styles.manualHead}>
+              <View className={styles.manualHeadCopy}>
+                <Text className={styles.manualTitle}>手动指定位置</Text>
+                <Text className={styles.manualSubtitle}>{manualStatusText}</Text>
+              </View>
+              <View
+                className={styles.manualCloseBtn}
+                onClick={manualSheetClosing ? undefined : closeManualLocationSheet}
+              >
+                <Text className={styles.manualCloseText}>×</Text>
+              </View>
+            </View>
+
+            <ScrollView scrollY showScrollbar={false} className={styles.manualBody}>
+              <View className={styles.manualContent}>
+                <View className={styles.manualQuickRow}>
+                  <View className={styles.manualPrimaryBtn} onClick={handleUseMapCenter}>
+                    <Text className={styles.manualPrimaryBtnText}>设为当前地图中心</Text>
+                  </View>
+                  <View className={styles.manualSecondaryBtn} onClick={handleRestoreAutoLocation}>
+                    <Text className={styles.manualSecondaryBtnText}>恢复实时定位</Text>
+                  </View>
+                </View>
+
+                <View className={styles.manualSection}>
+                  <Text className={styles.manualSectionLabel}>实测路线快捷位置</Text>
+                  <View className={styles.presetList}>
+                    {MANUAL_LOCATION_PRESETS.map((preset) => {
+                      const isPicked =
+                        locationState === 'manual' && manualLabel === preset.name
+                      return (
+                        <View
+                          key={preset.id}
+                          className={`${styles.presetCard} ${
+                            isPicked ? styles.presetCardActive : ''
+                          }`}
+                          onClick={() =>
+                            applyManualLocation(preset.wgsLat, preset.wgsLon, preset.name)
+                          }
+                        >
+                          <View className={styles.presetTopRow}>
+                            <Text className={styles.presetName}>{preset.name}</Text>
+                            <Text className={styles.presetRegion}>{preset.region}</Text>
+                          </View>
+                          <Text className={styles.presetHint}>{preset.hint}</Text>
+                        </View>
+                      )
+                    })}
+                  </View>
+                </View>
+
+                <View className={styles.manualSection}>
+                  <Text className={styles.manualSectionLabel}>自定义 WGS-84 经纬度</Text>
+                  <View className={styles.coordInputRow}>
+                    <View className={styles.coordField}>
+                      <Text className={styles.coordFieldLabel}>纬度 Lat</Text>
+                      <Input
+                        className={styles.coordInput}
+                        type='text'
+                        value={manualLatInput}
+                        placeholder='如 39.9977'
+                        placeholderClass={styles.coordPlaceholder}
+                        onInput={(e) => setManualLatInput(e.detail.value)}
+                      />
+                    </View>
+                    <View className={styles.coordField}>
+                      <Text className={styles.coordFieldLabel}>经度 Lon</Text>
+                      <Input
+                        className={styles.coordInput}
+                        type='text'
+                        value={manualLonInput}
+                        placeholder='如 116.1879'
+                        placeholderClass={styles.coordPlaceholder}
+                        onInput={(e) => setManualLonInput(e.detail.value)}
+                      />
+                    </View>
+                  </View>
+                  <View className={styles.coordApplyBtn} onClick={handleApplyManualCoords}>
+                    <Text className={styles.coordApplyBtnText}>应用坐标</Text>
+                  </View>
+                </View>
+
+                {locationState === 'manual' && (
+                  <View className={styles.clearLinkWrap} onClick={handleClearManualLocation}>
+                    <Text className={styles.clearLinkText}>清除定位，查看全部实测路线</Text>
+                  </View>
+                )}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      )}
     </View>
   )
 }

@@ -72,6 +72,38 @@ class OpenGeoProvider:
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load_local_dotenv(env_path: Path) -> None:
+    """Load key=value pairs from local .env files without overriding non-empty exported shell vars."""
+    if not env_path.is_file():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            if line.startswith("export "):
+                line = line[7:].strip()
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip()
+            if len(val) >= 2 and ((val[0] == val[-1] == '"') or (val[0] == val[-1] == "'")):
+                val = val[1:-1]
+            if key and not os.environ.get(key, "").strip():
+                os.environ[key] = val
+    except OSError:
+        pass
+
+
+for _candidate_env in (
+    ROOT / ".env.local",
+    ROOT / ".env",
+    ROOT / "server" / ".env.local",
+    ROOT / "server" / ".env",
+):
+    _load_local_dotenv(_candidate_env)
+
 RUNTIME_LOCATION = resolve_runtime_root(ROOT)
 RUNTIME = RUNTIME_LOCATION.path
 UPLOADS = RUNTIME / "uploads"
@@ -86,7 +118,7 @@ EXAMPLES = ROOT / "server" / "examples"
 HOST = os.environ.get("TRAIL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TRAIL_PORT", "4180"))
 AI_MODE = os.environ.get("TRAIL_AI_MODE", "deepseek").strip().lower()
-MAX_BODY_BYTES = 32 * 1024 * 1024
+MAX_BODY_BYTES = 64 * 1024 * 1024
 MAX_AI_LOG_EVENTS = 120
 MAX_AI_LOG_STRING = 12000
 MAX_AI_LOG_PAYLOAD_BYTES = 120000
@@ -513,6 +545,13 @@ def _process_open_geo_job(
             extra += f" mirror={data['mirror_used']}"
         if data.get("decision"):
             extra += f" decision={data['decision']}"
+        if kind == "llm_gate":
+            extra += f" sources={data.get('item_count', 0)}"
+            if data.get("route_traversal_strength"):
+                extra += f" route_traversal={data['route_traversal_strength']}"
+            titles = [t for t in (data.get("source_titles") or []) if t]
+            if titles:
+                extra += " hits=[" + " | ".join(titles[:3]) + "]"
         if data.get("reason") and not valid_flag:
             extra += f" reason={str(data['reason'])[:140]}"
         print(
@@ -1151,7 +1190,7 @@ def _build_miniapp_upload_html() -> str:
 <body>
   <div class="card">
     <h1 class="title">选取手机本地轨迹文件</h1>
-    <p class="desc">支持 GPX / KML 格式（最大 32 MB）。选择后将直接提交至 Open-Geo v7 引擎分析并返回小程序报告页。</p>
+    <p class="desc">支持 GPX / KML 格式（最大 50 MB）。选择后将直接提交至 Open-Geo v7 引擎分析并返回小程序报告页。</p>
     <input id="fileInput" type="file" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,*/*">
     <button id="pickBtn" class="btn" type="button">选择手机文件</button>
     <div id="status" class="status"></div>
@@ -1281,7 +1320,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self._error(
                 HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                 "INVALID_SIZE",
-                "请求为空或超过 32 MB",
+                "请求为空或超过 64 MB",
             )
             return
         raw_body = self.rfile.read(content_length)
@@ -1294,7 +1333,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     self._error(
                         HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                         "INVALID_SIZE",
-                        "解压后请求超过 32 MB",
+                        "解压后请求超过 64 MB",
                     )
                     return
                 raw_body = decompressed
@@ -1463,9 +1502,11 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self._json(
                 {
                     "status": "ok",
+                    "pid": os.getpid(),
                     "ai_mode": AI_MODE,
                     "ai_configured": AI_MODE == "mock"
                     or any(item.configured for item in MODEL_PROVIDERS.values()),
+                    "l1_web_search_enabled": bool(os.environ.get("ARK_API_KEY", "").strip()),
                     "model": MODEL_PROVIDERS[DEFAULT_MODEL_ALIAS].model,
                     "default_model": DEFAULT_MODEL_ALIAS,
                     "runtime": {
@@ -1663,19 +1704,25 @@ def main() -> None:
     TRACK_LIBRARY_ROOT.mkdir(parents=True, exist_ok=True)
     SEARCH_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
     GEO_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
+    ThreadingHTTPServer.allow_reuse_address = True
     server = ThreadingHTTPServer((HOST, PORT), TrailRequestHandler)
-    print("Trail True Graph running at http://{}:{}/".format(HOST, PORT))
     print(
-        "AI mode: {} | default: {} | configured: {} | providers: {}".format(
+        "Trail True Graph running at http://{}:{}/ (pid={})".format(HOST, PORT, os.getpid()),
+        flush=True,
+    )
+    print(
+        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | providers: {}".format(
             AI_MODE,
             DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
             or any(item.configured for item in MODEL_PROVIDERS.values()),
+            bool(os.environ.get("ARK_API_KEY", "").strip()),
             ", ".join(
                 "{}={}".format(alias, MODEL_PROVIDERS[alias].configured)
                 for alias in PUBLIC_MODEL_ALIASES
             ),
-        )
+        ),
+        flush=True,
     )
     server.serve_forever()
 

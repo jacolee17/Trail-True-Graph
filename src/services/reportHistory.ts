@@ -1,54 +1,17 @@
-import Taro from '@tarojs/taro'
 import type { NearbyReportCardItem, RiskReport } from '@/types/route'
+import {
+  loadHistoryEntries,
+  loadHistoryReportById,
+  saveReportToHistory
+} from '@/services/historyStorage'
 import { bboxIntersects, computeOverlayDistancesKm, haversineKm } from '@/utils/geoMap'
-
-const HISTORY_STORAGE_KEY = 'trail_report_history_v1'
-const MAX_HISTORY_ITEMS = 10
-const MAX_STORAGE_BYTES = 450 * 1024 // Stay well under WeChat's 1 MB per-key storage limit
-
-let memoryHistoryCache: RiskReport[] | null = null
-
-const safeReadStorage = (): RiskReport[] => {
-  if (memoryHistoryCache !== null) return memoryHistoryCache
-  try {
-    const raw = Taro.getStorageSync(HISTORY_STORAGE_KEY)
-    if (Array.isArray(raw)) {
-      memoryHistoryCache = raw as RiskReport[]
-      return memoryHistoryCache
-    }
-    if (typeof raw === 'string' && raw.trim()) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) {
-        memoryHistoryCache = parsed as RiskReport[]
-        return memoryHistoryCache
-      }
-    }
-  } catch {
-    // Ignore storage read failures in restricted environments
-  }
-  memoryHistoryCache = []
-  return memoryHistoryCache
-}
-
-const safeWriteStorage = (items: RiskReport[]): void => {
-  let trimmed = items.slice(0, MAX_HISTORY_ITEMS)
-  memoryHistoryCache = trimmed
-  try {
-    let serialized = JSON.stringify(trimmed)
-    while (trimmed.length > 1 && serialized.length > MAX_STORAGE_BYTES) {
-      trimmed = trimmed.slice(0, trimmed.length - 1)
-      serialized = JSON.stringify(trimmed)
-    }
-    memoryHistoryCache = trimmed
-    Taro.setStorageSync(HISTORY_STORAGE_KEY, serialized)
-  } catch (err) {
-    console.warn('[ReportHistory] failed to persist local history', err)
-  }
-}
 
 const extractTopHazardSummary = (report: RiskReport): string => {
   if (report.hardAlerts?.length) return report.hardAlerts[0].slice(0, 64)
-  const topSeg = report.riskSegments?.[0] || report.viewAZones?.[0] || report.fixedDistanceSegments?.[0]
+  const topSeg =
+    report.riskSegments?.[0] ||
+    report.viewAZones?.[0] ||
+    report.fixedDistanceSegments?.[0]
   if (topSeg) {
     const title = topSeg.anchorTitle || topSeg.label
     if (title && topSeg.conclusion) return `${title}：${topSeg.conclusion}`.slice(0, 68)
@@ -59,15 +22,18 @@ const extractTopHazardSummary = (report: RiskReport): string => {
 
 export const saveAnalyzedReportToHistory = (report: RiskReport): void => {
   if (!report?.id || report.dataStatus === 'sample') return
-  const existing = safeReadStorage()
-  const next = [report, ...existing.filter((item) => item.id !== report.id)].slice(
-    0,
-    MAX_HISTORY_ITEMS
-  )
-  safeWriteStorage(next)
+  saveReportToHistory(report)
 }
 
-export const getLocalHistoryReports = (): RiskReport[] => [...safeReadStorage()]
+export const getLocalHistoryReports = (): RiskReport[] => {
+  const entries = loadHistoryEntries()
+  const reports: RiskReport[] = []
+  for (const entry of entries) {
+    const full = loadHistoryReportById(entry.id)
+    if (full) reports.push(full)
+  }
+  return reports
+}
 
 export const reportToNearbyCard = (
   report: RiskReport,
@@ -104,7 +70,7 @@ export const reportToNearbyCard = (
 }
 
 export const getLocalHistoryMapCards = (): NearbyReportCardItem[] => {
-  const reports = safeReadStorage()
+  const reports = getLocalHistoryReports()
   const cards: NearbyReportCardItem[] = []
   for (const rpt of reports) {
     const card = reportToNearbyCard(rpt, 'local')
@@ -128,10 +94,9 @@ export interface MergedNearbyResult {
 }
 
 /**
- * Merges server public/verified report cards with user's locally analyzed reports,
- * deduplicates by reportId (preserving user's local fullReport & marking source='local'),
- * recomputes WGS-84 distance to track, and strictly filters out reports farther than
- * radiusKm (default 50 km) whenever a real-time GPS location or viewport bbox is provided.
+ * Merges server public/verified report cards with user's locally analyzed 3-month reports
+ * (backed by historyStorage), deduplicates by reportId, recomputes WGS-84 distance to track,
+ * and strictly filters out reports farther than radiusKm (default 50 km) whenever GPS/bbox is present.
  */
 export const mergeNearbyAndLocalCards = (
   publicCards: NearbyReportCardItem[],
@@ -199,7 +164,9 @@ export const mergeNearbyAndLocalCards = (
         distStart = d.distanceToStartKm
       } else if (distTrack === null && raw.startPoint?.length === 2) {
         const dStart = Number(
-          haversineKm(effectiveRefLat, effectiveRefLon, raw.startPoint[0], raw.startPoint[1]).toFixed(3)
+          haversineKm(effectiveRefLat, effectiveRefLon, raw.startPoint[0], raw.startPoint[1]).toFixed(
+            3
+          )
         )
         distTrack = dStart
         distStart = distStart ?? dStart

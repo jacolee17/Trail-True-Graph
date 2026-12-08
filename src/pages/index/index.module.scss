@@ -13,13 +13,13 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: $space-lg;
+  padding: $space-lg $space-lg 18rpx;
   background: $color-bg-page;
   box-sizing: border-box;
 }
 
 .hero {
-  margin-bottom: $space-lg;
+  margin-bottom: calc(#{$space-lg} + #{$space-sm});
 }
 
 .title {
@@ -31,81 +31,80 @@
   white-space: pre-line;
 }
 
+.subtitleBlock {
+  margin-top: $space-sm;
+}
+
 .subtitle {
   display: block;
-  margin-top: $space-sm;
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.6;
 }
 
-.sourceCard {
-  padding: $space-lg;
-  border: 1rpx solid $color-border;
-  border-radius: $radius-xl;
-  background: $color-bg-card;
-  box-shadow: $shadow-card;
-}
-
-.uploadHead {
+.formatRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 10rpx;
 }
 
-.uploadTitle {
-  color: $color-text-primary;
-  font-size: $type-md;
-  font-weight: $font-weight-bold;
-  line-height: 1.3;
+.formatLabel {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
 }
 
-.formatPill {
+.formatTag {
   display: inline-flex;
   align-items: center;
-  height: $space-lg;
-  margin-left: $space-sm;
-  padding: 0 $space-sm;
-  border-radius: $radius-md;
-  background: $color-bg-hover;
-  flex-shrink: 0;
+  margin: 0 8rpx;
+  padding: 4rpx 12rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-soft;
 }
 
-.formatPillText {
+.formatTagText {
   display: block;
   color: $color-text-secondary;
   font-size: $type-sm;
   font-weight: $font-weight-medium;
-  line-height: 1;
+  line-height: 1.2;
 }
 
 .uploadActions {
-  margin-top: $space-md;
+  margin-top: 0;
 }
 
-.uploadBtnPrimary,
-.uploadBtnSecondary {
+.uploadBtn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: $space-md;
-  border-radius: $radius-lg;
-  transition: opacity $transition-fast, transform $transition-fast;
+  min-height: 136rpx;
+  margin-bottom: 20rpx;
+  padding: 44rpx 32rpx;
+  border: 1rpx solid #d2dfd6;
+  border-radius: 24rpx;
+  background: #e6efe9;
+  box-shadow: 0 4rpx 14rpx rgba(40, 72, 61, 0.06);
+  box-sizing: border-box;
+  transition: opacity $transition-fast, transform $transition-fast, background-color $transition-fast;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
 
   &:active {
-    opacity: 0.88;
+    background: #dce8e0;
     transform: scale(0.99);
   }
 }
 
-.uploadBtnPrimary {
-  background: $color-primary;
-}
-
-.uploadBtnSecondary {
-  margin-top: $space-sm;
-  border: 1rpx solid $color-border;
-  background: $color-bg-page;
+.uploadBtnIcon {
+  width: 44rpx;
+  height: 44rpx;
+  margin-right: 18rpx;
+  flex-shrink: 0;
 }
 
 .uploadBtnCopy {
@@ -114,53 +113,24 @@
   margin-right: $space-md;
 }
 
-.uploadBtnTitlePrimary,
-.uploadBtnDescPrimary,
-.uploadBtnTitleSecondary,
-.uploadBtnDescSecondary {
+.uploadBtnTitle {
   display: block;
-  font-size: $type-sm;
-  line-height: 1.4;
-}
-
-.uploadBtnTitlePrimary {
-  color: $color-text-white;
-  font-weight: $font-weight-semibold;
-}
-
-.uploadBtnDescPrimary {
-  margin-top: $space-sm;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.uploadBtnArrowPrimary {
-  flex-shrink: 0;
-  color: $color-text-white;
-  font-size: $type-md;
-  font-weight: $font-weight-semibold;
-  line-height: 1;
-}
-
-.uploadBtnTitleSecondary {
   color: $color-text-primary;
+  font-size: $font-size-lg;
   font-weight: $font-weight-semibold;
+  line-height: 1.35;
 }
 
-.uploadBtnDescSecondary {
-  margin-top: $space-sm;
-  color: $color-text-tertiary;
-}
-
-.uploadBtnArrowSecondary {
+.uploadBtnArrow {
   flex-shrink: 0;
   color: $color-primary;
-  font-size: $type-md;
+  font-size: 42rpx;
   font-weight: $font-weight-semibold;
   line-height: 1;
 }
 
 .historySection {
-  margin-top: $space-lg;
+  margin-top: calc(#{$space-lg} * 3);
 }
 
 .historyHead {
@@ -198,15 +168,15 @@
 .historyTrack {
   display: inline-flex;
   padding-right: $space-lg;
-  padding-bottom: $space-sm;
+  padding-bottom: 8rpx;
 }
 
 .historyCard {
-  width: 408rpx;
+  width: 496rpx;
   margin-right: $space-md;
-  padding: $space-md;
+  padding: 30rpx 34rpx;
   border: 1rpx solid $color-border;
-  border-radius: $radius-xl;
+  border-radius: 24rpx;
   background: $color-bg-card;
   box-shadow: $shadow-card;
   overflow: hidden;
@@ -230,39 +200,66 @@
 
 .historyDate {
   color: $color-text-tertiary;
-  font-size: $type-sm;
+  font-size: 26rpx;
   line-height: 1.4;
 }
 
 .historyName {
   margin-top: $space-sm;
   color: $color-text-primary;
-  font-size: $type-sm;
+  font-size: $font-size-lg;
   font-weight: $font-weight-semibold;
-  line-height: 1.4;
+  line-height: 1.38;
   @include text-ellipsis;
 }
 
 .historyMeta {
-  margin-top: $space-sm;
+  margin-top: 14rpx;
   color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1.4;
+  font-size: $font-size-md;
+  line-height: 1.42;
+  @include text-ellipsis;
 }
 
 .historyResult {
   display: inline-flex;
   align-items: center;
-  height: $space-lg;
+  max-width: 100%;
+  height: 48rpx;
   margin-top: $space-md;
-  padding: 0 $space-sm;
-  border-radius: $radius-md;
+  padding: 0 20rpx;
+  border-radius: 14rpx;
+  box-sizing: border-box;
 }
 
 .historyResultText {
-  font-size: $type-sm;
+  font-size: 26rpx;
   font-weight: $font-weight-semibold;
   line-height: 1;
+  @include text-ellipsis;
+}
+
+.historyEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 228rpx;
+  padding: $space-lg;
+  border: 1rpx dashed $color-border;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.42);
+  box-sizing: border-box;
+}
+
+.historyEmptyText {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.5;
+}
+
+.pill_extreme {
+  background: rgba(122, 28, 28, 0.12);
+  color: $color-risk-extreme;
 }
 
 .pill_critical {
@@ -270,7 +267,8 @@
   color: $color-error;
 }
 
-.pill_caution {
+.pill_caution,
+.pill_uncertain {
   background: rgba(181, 139, 60, 0.12);
   color: #826227;
 }
@@ -278,4 +276,9 @@
 .pill_safe {
   background: rgba(77, 125, 102, 0.11);
   color: $color-success;
+}
+
+.pill_unknown {
+  background: $color-bg-soft;
+  color: $color-text-secondary;
 }

@@ -175,7 +175,7 @@ def _extract_xml_route(
                         pm_name = ch.text.strip()
                         break
                 has_line = any(
-                    _local_tag(sub.tag) in {"LineString", "Track"}
+                    _local_tag(sub.tag) in {"LineString", "Track", "LinearRing"}
                     for sub in node.iter()
                 )
                 if has_line:
@@ -183,7 +183,7 @@ def _extract_xml_route(
                         track_name = pm_name
                     for geom in node.iter():
                         gtag = _local_tag(geom.tag)
-                        if gtag not in {"LineString", "Track"}:
+                        if gtag not in {"LineString", "Track", "LinearRing"}:
                             continue
                         whens = [
                             sub.text.strip()
@@ -195,16 +195,21 @@ def _extract_xml_route(
                             stag = _local_tag(sub.tag)
                             if not sub.text or stag not in {"coordinates", "coord"}:
                                 continue
-                            tokens = (
-                                re.split(r"\s+", sub.text.strip())
+                            coord_text = (
+                                re.sub(r"\s*,\s*", ",", sub.text.strip())
                                 if stag == "coordinates"
-                                else [sub.text.strip()]
+                                else sub.text.strip()
+                            )
+                            tokens = (
+                                re.split(r"\s+", coord_text)
+                                if stag == "coordinates"
+                                else [coord_text]
                             )
                             for tok in tokens:
                                 parts = (
                                     tok.split(",")
                                     if stag == "coordinates"
-                                    else tok.split()
+                                    else (re.split(r"\s*,\s*", tok) if "," in tok else tok.split())
                                 )
                                 ts = whens[c_idx] if c_idx < len(whens) else None
                                 c_idx += 1
@@ -620,9 +625,22 @@ def _analyze_parsed_route(
     projected_wpts.sort(key=lambda item: item["km"])
 
     total_km = total_m / 1000.0
-    seg_km = cfg.short_segment_km if total_km < cfg.short_track_threshold_km else cfg.long_segment_km
+    if total_km <= cfg.short_track_threshold_km:
+        seg_km = cfg.short_segment_km
+    elif total_km <= cfg.mid_track_threshold_km:
+        seg_km = cfg.mid_segment_km
+    else:
+        seg_km = cfg.long_segment_km
     seg_m = seg_km * 1000.0
     n_segs = max(1, math.ceil(total_m / seg_m))
+
+    def _fmt_seg_km(val_km: float) -> str:
+        rounded = round(val_km, 2)
+        if abs(rounded - round(rounded)) < 1e-6:
+            return str(int(round(rounded)))
+        if abs(rounded * 10 - round(rounded * 10)) < 1e-6:
+            return f"{rounded:.1f}"
+        return f"{rounded:.2f}"
 
     segments = []
     for k in range(n_segs):
@@ -648,11 +666,7 @@ def _analyze_parsed_route(
         ]
         segments.append({
             "seg_idx": k,
-            "label": (
-                f"{lo/1000.0:.0f}–{hi/1000.0:.2f} km"
-                if hi == total_m and (hi - lo) < seg_m * 0.98
-                else f"{lo/1000.0:.0f}–{hi/1000.0:.0f} km"
-            ),
+            "label": f"{_fmt_seg_km(lo / 1000.0)}–{_fmt_seg_km(hi / 1000.0)} km",
             "start_km": round(lo / 1000.0, 2),
             "end_km": round(hi / 1000.0, 2),
             "length_km": round((hi - lo) / 1000.0, 2),
@@ -740,7 +754,7 @@ def _analyze_parsed_route(
     }
 
 
-MAX_COMPACT_ROUTE_POINTS = 200_000
+MAX_COMPACT_ROUTE_POINTS = 500_000
 
 
 def _validate_compact_route(compact_route: Dict[str, Any]) -> Tuple[str, str, str, Optional[str], str, List[Dict[str, Any]], List[Dict[str, Any]], Optional[Dict[str, Any]], Optional[int]]:

@@ -13,7 +13,7 @@ const wait = (ms: number): Promise<void> =>
   })
 
 const REQUEST_TIMEOUT_MS = 30000
-const MAX_POLL_ATTEMPTS = 150
+const MAX_POLL_ATTEMPTS = 250
 const POLL_INTERVAL_MS = 1200
 
 // 注意：必须直接写 bare `process.env.TARO_APP_*`，禁止加 `typeof process` 或可选链 `?.`，
@@ -36,6 +36,22 @@ export const isOpenGeoBackendAvailable = (): boolean => Boolean(getOpenGeoApiBas
 export const isWebViewUploadEnabled = (): boolean => {
   if (!isOpenGeoBackendAvailable()) return false
   return CONFIGURED_WEBVIEW_UPLOAD !== 'false' && CONFIGURED_WEBVIEW_UPLOAD !== '0'
+}
+
+export const fetchOpenGeoReportById = async (reportId: string): Promise<RiskReport> => {
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl) {
+    throw new Error('未配置 Open-Geo 后端地址')
+  }
+  const reportRes = await Taro.request({
+    url: `${baseUrl}/api/reports/${encodeURIComponent(reportId)}?format=miniapp`,
+    method: 'GET',
+    timeout: REQUEST_TIMEOUT_MS
+  })
+  if (reportRes.statusCode >= 200 && reportRes.statusCode < 300 && reportRes.data?.routeName) {
+    return reportRes.data as RiskReport
+  }
+  throw new Error('读取结构化体检报告失败')
 }
 
 export const pollOpenGeoJob = async (
@@ -64,15 +80,7 @@ export const pollOpenGeoJob = async (
       throw new Error(job.error?.message || 'Open-Geo v7 路线分析失败')
     }
     if (job.status === 'succeeded' && job.report_id) {
-      const reportRes = await Taro.request({
-        url: `${baseUrl}/api/reports/${encodeURIComponent(job.report_id)}?format=miniapp`,
-        method: 'GET',
-        timeout: REQUEST_TIMEOUT_MS
-      })
-      if (reportRes.statusCode >= 200 && reportRes.statusCode < 300 && reportRes.data?.routeName) {
-        return reportRes.data as RiskReport
-      }
-      throw new Error('读取结构化体检报告失败')
+      return fetchOpenGeoReportById(job.report_id)
     }
   }
 
@@ -266,18 +274,4 @@ export const fetchReportMapOverlay = async (reportId: string): Promise<RouteMapO
   return overlay
 }
 
-export const fetchMiniappReportById = async (reportId: string): Promise<RiskReport> => {
-  const baseUrl = getOpenGeoApiBase()
-  if (!baseUrl) {
-    throw new Error('未配置 Open-Geo 后端地址')
-  }
-  const res = await Taro.request({
-    url: `${baseUrl}/api/reports/${encodeURIComponent(reportId)}?format=miniapp`,
-    method: 'GET',
-    timeout: 15000
-  })
-  if (res.statusCode < 200 || res.statusCode >= 300 || !res.data?.routeName) {
-    throw new Error(res.data?.error?.message || '读取路线完整报告失败')
-  }
-  return res.data as RiskReport
-}
+export const fetchMiniappReportById = fetchOpenGeoReportById

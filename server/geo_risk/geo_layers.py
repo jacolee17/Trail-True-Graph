@@ -19,6 +19,8 @@ from .gpx_parser import haversine_m
 
 
 USER_AGENT = "TrailTrueGraph/2.0 (open geospatial outdoor route risk analyzer)"
+OSM_V06_MAP_URL = "https://api.openstreetmap.org/api/0.6/map.json"
+OSM_V06_MAX_TILE_AREA_DEG2 = 0.16
 OVERPASS_MIRRORS = [
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
@@ -260,17 +262,221 @@ def _point_to_seg_dist_sq(px: float, py: float, x1: float, y1: float, x2: float,
     return (px - cx) ** 2 + (py - cy) ** 2
 
 
-def _query_overpass(query: str) -> Tuple[Optional[Dict[str, Any]], str]:
+def _query_overpass(query: str, timeout_s: int = 18, rounds: int = 1) -> Tuple[Optional[Dict[str, Any]], str]:
     data = urllib.parse.urlencode({"data": query}).encode("utf-8")
     errors = []
-    for mirror in OVERPASS_MIRRORS:
-        try:
-            req = urllib.request.Request(mirror, data=data, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                return json.loads(r.read().decode("utf-8")), mirror
-        except Exception as e:
-            errors.append(f"{mirror}: {e}")
+    for round_idx in range(max(1, rounds)):
+        for mirror in OVERPASS_MIRRORS:
+            try:
+                req = urllib.request.Request(mirror, data=data, headers={"User-Agent": USER_AGENT})
+                with urllib.request.urlopen(req, timeout=timeout_s + 3) as r:
+                    raw_text = r.read().decode("utf-8", errors="replace").strip()
+                if not raw_text.startswith("{"):
+                    raise ValueError(f"non-JSON response ({raw_text[:48]!r})")
+                parsed = json.loads(raw_text)
+                if not isinstance(parsed, dict) or "elements" not in parsed:
+                    raise ValueError("missing elements key in Overpass JSON")
+                return parsed, mirror
+            except Exception as e:
+                errors.append(f"{mirror}: {e}")
+        if round_idx + 1 < rounds:
+            time.sleep(1.0)
     return None, "; ".join(errors)
+
+
+def _convert_osm_v06_elements(raw_elements: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Convert OSM v0.6 map.json node/way elements into Overpass `out geom;` compatible elements."""
+    node_coords: Dict[Any, Dict[str, float]] = {}
+    out: List[Dict[str, Any]] = []
+    for el in raw_elements or []:
+        if el.get("type") != "node":
+            continue
+        lat = el.get("lat")
+        lon = el.get("lon")
+        if lat is None or lon is None:
+            continue
+        node_coords[el["id"]] = {"lat": float(lat), "lon": float(lon)}
+        tags = el.get("tags") or {}
+        if (tags.get("name:zh") or tags.get("name")) and (
+            tags.get("natural") in ("peak", "saddle", "cliff", "pass")
+            or tags.get("place") in ("village", "hamlet", "town", "suburb", "locality")
+            or tags.get("tourism") in ("viewpoint", "alpine_hut", "camp_site", "attraction")
+        ):
+            out.append(el)
+
+    for el in raw_elements or []:
+        if el.get("type") != "way":
+            continue
+        tags = el.get("tags") or {}
+        if "highway" in tags or tags.get("waterway") in ("river", "stream", "canal"):
+            geom = [node_coords[nid] for nid in (el.get("nodes") or []) if nid in node_coords]
+            if len(geom) >= 2:
+                out.append({
+                    "type": "way",
+                    "id": el["id"],
+                    "tags": tags,
+                    "geometry": geom,
+                })
+    return out
+
+
+def _fetch_osm_v06_map_elements(
+    s_lat: float,
+    w_lon: float,
+    n_lat: float,
+    e_lon: float,
+    *,
+    track_pts: Optional[List[Tuple[float, float]]] = None,
+    pad: float = 0.012,
+    depth: int = 0,
+) -> Tuple[Optional[List[Dict[str, Any]]], str]:
+    """Fetch OSM highways, waterways & named POIs from official OSM v0.6 /api/0.6/map.json.
+
+    Automatically subdivides tiles exceeding the safe area budget or hitting HTTP 400
+    (>50,000 nodes in dense urban areas), pruning empty quadrants away from the track.
+    """
+    def _subdivide() -> Tuple[Optional[List[Dict[str, Any]]], str]:
+        mlat = (s_lat + n_lat) / 2.0
+        mlon = (w_lon + e_lon) / 2.0
+        quads = [
+            (s_lat, w_lon, mlat, mlon),
+            (s_lat, mlon, mlat, e_lon),
+            (mlat, w_lon, n_lat, mlon),
+            (mlat, mlon, n_lat, e_lon),
+        ]
+        if track_pts:
+            active_quads = [
+                q for q in quads
+                if any(
+                    (q[0] - pad) <= lat <= (q[2] + pad) and (q[1] - pad) <= lon <= (q[3] + pad)
+                    for lat, lon in track_pts
+                )
+            ]
+            if active_quads:
+                quads = active_quads
+        merged: Dict[Tuple[str, Any], Dict[str, Any]] = {}
+        for idx, (qs, qw, qn, qe) in enumerate(quads):
+            if idx > 0:
+                time.sleep(0.15)
+            sub_els, sub_info = _fetch_osm_v06_map_elements(
+                qs, qw, qn, qe, track_pts=track_pts, pad=pad, depth=depth + 1
+            )
+            if sub_els is None:
+                return None, sub_info
+            for el in sub_els:
+                merged[(str(el.get("type") or ""), el.get("id"))] = el
+        return list(merged.values()), "api.openstreetmap.org/api/0.6/map"
+
+    area = max(0.0, n_lat - s_lat) * max(0.0, e_lon - w_lon)
+    if area > OSM_V06_MAX_TILE_AREA_DEG2 and depth < 3:
+        return _subdivide()
+
+    url = f"{OSM_V06_MAP_URL}?bbox={w_lon:.5f},{s_lat:.5f},{e_lon:.5f},{n_lat:.5f}"
+    last_err = ""
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=20) as r:
+                raw_text = r.read().decode("utf-8", errors="replace").strip()
+            if not raw_text.startswith("{"):
+                raise ValueError(f"non-JSON response ({raw_text[:48]!r})")
+            parsed = json.loads(raw_text)
+            if not isinstance(parsed, dict) or "elements" not in parsed:
+                raise ValueError("missing elements key in OSM v0.6 JSON")
+            return _convert_osm_v06_elements(parsed["elements"]), "api.openstreetmap.org/api/0.6/map"
+        except urllib.error.HTTPError as err:
+            if err.code == 400 and depth < 3:
+                return _subdivide()
+            last_err = f"HTTP {err.code}"
+        except Exception as err:
+            last_err = str(err)
+        if attempt == 0:
+            time.sleep(0.4)
+    return None, f"osm_v06: {last_err}"
+
+
+def _build_osm_corridor_bboxes(
+    track: Dict[str, Any],
+    pad: float,
+    max_span_deg: float = 0.18,
+) -> List[Tuple[float, float, float, float]]:
+    """Split large 50–200km track bboxes into compact corridor sub-bboxes to avoid timeouts."""
+    bb = track["summary"]["bbox"]
+    s_lat = bb["min_lat"] - pad
+    n_lat = bb["max_lat"] + pad
+    w_lon = bb["min_lon"] - pad
+    e_lon = bb["max_lon"] + pad
+    if (n_lat - s_lat) <= max_span_deg and (e_lon - w_lon) <= max_span_deg:
+        return [(s_lat, w_lon, n_lat, e_lon)]
+
+    r_lats = (track.get("resampled") or {}).get("lats") or []
+    r_lons = (track.get("resampled") or {}).get("lons") or []
+    if not r_lats or len(r_lats) != len(r_lons):
+        return [(s_lat, w_lon, n_lat, e_lon)]
+
+    boxes: List[Tuple[float, float, float, float]] = []
+    cur_min_lat = cur_max_lat = r_lats[0]
+    cur_min_lon = cur_max_lon = r_lons[0]
+    for lat, lon in zip(r_lats[1:], r_lons[1:]):
+        nmin_lat = min(cur_min_lat, lat)
+        nmax_lat = max(cur_max_lat, lat)
+        nmin_lon = min(cur_min_lon, lon)
+        nmax_lon = max(cur_max_lon, lon)
+        if (nmax_lat - nmin_lat) > max_span_deg or (nmax_lon - nmin_lon) > max_span_deg:
+            boxes.append((cur_min_lat - pad, cur_min_lon - pad, cur_max_lat + pad, cur_max_lon + pad))
+            cur_min_lat = cur_max_lat = lat
+            cur_min_lon = cur_max_lon = lon
+        else:
+            cur_min_lat, cur_max_lat, cur_min_lon, cur_max_lon = nmin_lat, nmax_lat, nmin_lon, nmax_lon
+    boxes.append((cur_min_lat - pad, cur_min_lon - pad, cur_max_lat + pad, cur_max_lon + pad))
+    return boxes
+
+
+def _fetch_osm_bbox_elements(
+    s_lat: float,
+    w_lon: float,
+    n_lat: float,
+    e_lon: float,
+    *,
+    track_pts: Optional[List[Tuple[float, float]]] = None,
+    pad: float = 0.012,
+) -> Tuple[Optional[List[Dict[str, Any]]], str]:
+    # Primary: official OpenStreetMap core v0.6 Map API (1–4s, immune to Overpass mirror outages)
+    v06_els, v06_info = _fetch_osm_v06_map_elements(
+        s_lat, w_lon, n_lat, e_lon, track_pts=track_pts, pad=pad
+    )
+    if v06_els is not None:
+        return v06_els, v06_info
+
+    # Fallback: Overpass mirrors (full -> lightweight query)
+    bbox_str = f"{s_lat:.5f},{w_lon:.5f},{n_lat:.5f},{e_lon:.5f}"
+    full_query = (
+        f"[out:json][timeout:18];("
+        f'way["highway"]({bbox_str});'
+        f'way["waterway"~"river|stream|canal"]({bbox_str});'
+        f'node["natural"~"peak|saddle|cliff|pass"]({bbox_str});'
+        f'node["place"~"village|hamlet|town|suburb|locality"]({bbox_str});'
+        f'node["tourism"~"viewpoint|alpine_hut|camp_site|attraction"]({bbox_str});'
+        f");out geom;"
+    )
+    parsed, mirror = _query_overpass(full_query, timeout_s=18, rounds=1)
+    if parsed is not None:
+        return parsed.get("elements", []), mirror
+
+    lite_query = (
+        f"[out:json][timeout:18];("
+        f'way["highway"]({bbox_str});'
+        f'node["natural"~"peak|saddle|cliff|pass"]({bbox_str});'
+        f'node["place"~"village|hamlet|town"]({bbox_str});'
+        f");out geom;"
+    )
+    parsed_lite, mirror_lite = _query_overpass(lite_query, timeout_s=18, rounds=1)
+    if parsed_lite is not None:
+        return parsed_lite.get("elements", []), f"{mirror_lite} (lite)"
+    return None, f"{v06_info}; overpass: {mirror}; lite: {mirror_lite}"
 
 
 def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) -> Dict[str, Any]:
@@ -287,19 +493,33 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
     mirror_used = "cache"
 
     if raw_osm is None:
-        bbox_str = f"{s_lat:.5f},{w_lon:.5f},{n_lat:.5f},{e_lon:.5f}"
-        query = (
-            f"[out:json][timeout:15];("
-            f'way["highway"]({bbox_str});'
-            f'way["waterway"~"river|stream|canal"]({bbox_str});'
-            f'node["natural"~"peak|saddle|cliff|pass"]({bbox_str});'
-            f'node["place"~"village|hamlet|town|suburb|locality"]({bbox_str});'
-            f'node["tourism"~"viewpoint|alpine_hut|camp_site|attraction"]({bbox_str});'
-            f");out geom;"
-        )
-        raw_osm, mirror_used = _query_overpass(query)
-        if raw_osm is None:
-            return {"valid": False, "reason": mirror_used, "by_segment": {}, "summary": {}}
+        corridor_boxes = _build_osm_corridor_bboxes(track, pad)
+        r_lats = (track.get("resampled") or {}).get("lats") or []
+        r_lons = (track.get("resampled") or {}).get("lons") or []
+        stride = max(1, len(r_lats) // 200) if r_lats else 1
+        sampled_pts = [
+            (float(r_lats[i]), float(r_lons[i]))
+            for i in range(0, len(r_lats), stride)
+        ]
+        if r_lats and sampled_pts and sampled_pts[-1] != (float(r_lats[-1]), float(r_lons[-1])):
+            sampled_pts.append((float(r_lats[-1]), float(r_lons[-1])))
+
+        merged_elements: Dict[Tuple[str, Any], Dict[str, Any]] = {}
+        mirrors: List[str] = []
+        for idx, (bs, bw, bn, be) in enumerate(corridor_boxes):
+            if idx > 0:
+                time.sleep(0.25)
+            tile_els, tile_mirror = _fetch_osm_bbox_elements(
+                bs, bw, bn, be, track_pts=sampled_pts, pad=pad
+            )
+            if tile_els is None:
+                return {"valid": False, "reason": tile_mirror, "by_segment": {}, "summary": {}}
+            mirrors.append(tile_mirror)
+            for el in tile_els:
+                ekey = (str(el.get("type") or ""), el.get("id"))
+                merged_elements[ekey] = el
+        raw_osm = {"elements": list(merged_elements.values())}
+        mirror_used = mirrors[0] if len(set(mirrors)) == 1 else f"{len(corridor_boxes)} tiles ({mirrors[0]})"
         _cache_write(cache_dir, cache_key, raw_osm)
 
     lat0 = (bb["min_lat"] + bb["max_lat"]) / 2.0

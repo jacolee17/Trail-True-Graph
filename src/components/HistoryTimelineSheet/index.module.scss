@@ -1,0 +1,347 @@
+@use '@/styles/variables.scss' as *;
+
+@keyframes scrimFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 80;
+  overflow: hidden;
+}
+
+.overlayClosing {
+  pointer-events: none;
+}
+
+.scrim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  background: rgba(23, 26, 24, 0.34);
+  opacity: 1;
+  transition: opacity 0.22s ease;
+}
+
+.scrimEntering {
+  animation: scrimFadeIn 0.22s ease-out both;
+  transition: none;
+}
+
+.scrimDragging {
+  animation: none;
+  transition: none;
+}
+
+.scrimClosing {
+  animation: none;
+  opacity: 0;
+  transition: opacity 0.22s ease-in;
+}
+
+.sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 82vh;
+  max-height: 84vh;
+  border-radius: 32rpx 32rpx 0 0;
+  background: $color-bg-page;
+  box-shadow: 0 -12rpx 40rpx rgba(23, 26, 24, 0.16);
+  padding-bottom: $space-sm;
+  box-sizing: border-box;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.sheetEntering {
+  animation: sheetSlideUp 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: none;
+}
+
+.sheetDragging {
+  animation: none;
+  transition: none;
+}
+
+.sheetClosing {
+  animation: none;
+  transform: translate3d(0, 100%, 0);
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dragHeader {
+  flex-shrink: 0;
+}
+
+.grabBarWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18rpx 0 10rpx;
+  flex-shrink: 0;
+}
+
+.grabBar {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: $radius-round;
+  background: $color-border;
+  flex-shrink: 0;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $space-sm $space-lg $space-md;
+  border-bottom: 1rpx solid $color-border;
+  flex-shrink: 0;
+}
+
+.sheetTitleGroup {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.sheetTitle {
+  color: $color-text-primary;
+  font-size: 44rpx;
+  font-weight: $font-weight-bold;
+  line-height: 1.3;
+}
+
+.closeBtn {
+  width: 72rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: -12rpx;
+  border-radius: $radius-round;
+  flex-shrink: 0;
+  transition: opacity $transition-fast;
+
+  &:active {
+    opacity: 0.65;
+  }
+}
+
+.closeBtnText {
+  color: $color-text-tertiary;
+  font-size: 44rpx;
+  line-height: 1;
+}
+
+.sheetBody {
+  width: 100%;
+  flex: 1;
+  height: calc(82vh - 156rpx);
+  box-sizing: border-box;
+}
+
+.groupsWrap {
+  padding: $space-md 0 $space-lg;
+}
+
+.groupsList {
+  display: block;
+}
+
+.footerHint {
+  margin-top: $space-lg;
+  padding: 0 $space-lg;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.footerHintText {
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.groupSection {
+  margin-bottom: $space-lg;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 $space-lg 20rpx;
+}
+
+.groupTitleWrap {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.groupDot {
+  width: 16rpx;
+  height: 16rpx;
+  margin-right: 14rpx;
+  border-radius: $radius-round;
+  flex-shrink: 0;
+}
+
+.groupDotCurrent {
+  background: $color-primary;
+}
+
+.groupDotPast {
+  background: $color-text-disabled;
+}
+
+.groupLabel {
+  color: $color-text-primary;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  line-height: 1.35;
+}
+
+.groupCount {
+  color: $color-text-tertiary;
+  font-size: 26rpx;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.groupScroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.groupTrack {
+  display: inline-flex;
+  padding: 4rpx $space-lg $space-sm;
+}
+
+.reportCard {
+  width: 496rpx;
+  margin-right: $space-md;
+  padding: 30rpx 34rpx;
+  border: 1rpx solid $color-border;
+  border-radius: 24rpx;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-sizing: border-box;
+
+  &:last-child {
+    margin-right: 0;
+  }
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.cardDate,
+.cardName,
+.cardMeta {
+  display: block;
+}
+
+.cardDate {
+  color: $color-text-tertiary;
+  font-size: 26rpx;
+  line-height: 1.4;
+}
+
+.cardName {
+  margin-top: $space-sm;
+  color: $color-text-primary;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  line-height: 1.38;
+  @include text-ellipsis;
+}
+
+.cardMeta {
+  margin-top: 14rpx;
+  color: $color-text-tertiary;
+  font-size: $font-size-md;
+  line-height: 1.42;
+  @include text-ellipsis;
+}
+
+.cardResult {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 48rpx;
+  margin-top: $space-md;
+  padding: 0 20rpx;
+  border-radius: 14rpx;
+  box-sizing: border-box;
+}
+
+.cardResultText {
+  font-size: 26rpx;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
+  @include text-ellipsis;
+}
+
+.pill_extreme {
+  background: rgba(122, 28, 28, 0.12);
+  color: $color-risk-extreme;
+}
+
+.pill_critical {
+  background: rgba(166, 75, 66, 0.11);
+  color: $color-error;
+}
+
+.pill_caution,
+.pill_uncertain {
+  background: rgba(181, 139, 60, 0.12);
+  color: #826227;
+}
+
+.pill_safe {
+  background: rgba(77, 125, 102, 0.11);
+  color: $color-success;
+}
+
+.pill_unknown {
+  background: $color-bg-soft;
+  color: $color-text-secondary;
+}

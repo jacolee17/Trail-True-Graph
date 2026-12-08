@@ -36,59 +36,82 @@ SYSTEM_PROMPT_EXTRACT = """你是户外路线通行证据结构化抽取器。�
 
 硬性规则：
 1. 严禁使用外部记忆脑补年份、通行记录或路况；若 `sources` 中没有明确对应某 `zone_id` 地标/里程的证据，该段必须返回 `corroboration: "none"` 且 `record_fact`、`condition_fact` 为 `null`。
-2. 严禁“邻近经典线外推”：若来源仅记录了邻近的常规短线/经典主线（例如总里程明显短于该争议段所在里程，或未明确提及该段 `anchors` 中的具体村落/垭口/营地），**绝不允许给 `"strong"`**，最多给 `"medium"`（区域旁证）或 `"weak"`；若仅是景区短途/无关支线，给 `"weak"` 或 `"none"`。
-3. `corroboration` 枚举定义：
-   - "strong"：近 3 年（>= current_year - 2）有明确完整走通记录，且来源明确提及该争议段的具体地标与走向。
-   - "medium"：近 3 年有同区域走通或局部经过记录，可旁证存在可通行路径。
-   - "weak"：仅有超过 3 年的旧记录、仅覆盖邻近主线未及该段、信息模糊或存在争议。
+2. 严禁“邻近经典线外推”：若来源仅记录了邻近的常规短线/经典主线（例如总里程明显短于目标路线或争议段所在里程，或未明确提及该段 `anchors` 中的具体村落/垭口/营地），**绝不允许给 `"strong"`**，最多给 `"medium"`（区域旁证）或 `"weak"`；若仅是景区短途/无关支线，给 `"weak"` 或 `"none"`。
+3. 整线通穿记录（`route_traversal`）：当两步路、六只脚或公开穿越记录明确对应**同一条完整路线**（路线名吻合，或 `start_anchor`/`end_anchor` 起终点吻合，且记录里程与 `route_skeleton.distance_km` 接近，约 0.7×–1.65×）时，可填写 `route_traversal`（`corroboration` 最高填 `"medium"`，并如实填写 `matched_distance_km` 与 `source_ids`）；若来源仅覆盖明显更短的支线/常规短线，不得外推为整线 `"medium"`，应填 `"weak"` 或 `null`。
+4. `corroboration` 枚举定义：
+   - "strong"：近 3 年（>= current_year - 2）有明确完整走通记录，且来源明确提及该争议段的具体地标与走向（仅用于分段 `zones`）。
+   - "medium"：近 3 年有同路线全程走通、同区域走通或局部经过记录，可旁证存在可通行路径。
+   - "weak"：仅有超过 3 年的旧记录、仅覆盖邻近短线未及该段、信息模糊或存在争议。
    - "none"：无对应证据，或仅有封山/管控通告而无实地通行证据。
-4. `record_fact` 和 `condition_fact` 只回答“路是否有”与“路能否走通”，每条不超过 28 个汉字，禁止写体能、装备、天气、景色、劝退或建议。不要带“记录：”“路况：”前缀。
-5. 每一条非 `"none"` 的判断必须在 `source_ids` 中列出实际引用的 `sources[].id`。
-6. `route_name` 仅在 `sources` 中出现清晰公认路线名时填写（<=18字），否则填 `null`。
+5. `record_fact` 和 `condition_fact` 只回答“路是否有”与“路能否走通”，每条不超过 30 个汉字，禁止写体能、装备、天气、景色、劝退或建议。不要带“记录：”“路况：”前缀；若来源明确来自两步路或六只脚，可在 `record_fact` 中自然写明平台与年份。
+6. 每一条非 `"none"` 的判断必须在 `source_ids` 中列出实际引用的 `sources[].id`。
+7. `route_name` 仅在 `sources` 中出现清晰公认路线名时填写（<=18字），否则填 `null`。
 
 输出 JSON 结构：
 {
   "route_name": "路线简称或null",
+  "route_traversal": {
+    "corroboration": "medium|weak|none",
+    "latest_year": 2025,
+    "matched_distance_km": 130,
+    "record_fact": "不超过30字或null",
+    "condition_fact": "不超过30字或null",
+    "source_ids": ["src_1"]
+  },
   "zones": [
     {
       "zone_id": "zone-1",
       "corroboration": "strong|medium|weak|none",
       "latest_year": 2025,
-      "record_fact": "不超过28字或null",
-      "condition_fact": "不超过28字或null",
+      "record_fact": "不超过30字或null",
+      "condition_fact": "不超过30字或null",
       "source_ids": ["src_1"]
     }
   ]
 }"""
 
-SYSTEM_PROMPT_SEARCH_AND_EXTRACT = """你是户外路线通行证据联网核实与结构化抽取器。请仅针对输入 JSON 中 `disputed_zones` 列出的争议段，优先将各争议段 `anchors` 中的具体地标/村落/营地名与“两步路”“六只脚”“轨迹”“穿越”等实测关键词组合进行精准联网搜索（最多 2 次检索，严禁使用 `site:2bulu.com`、`site:foooooot.com` 等站内限定符），严格输出一个 JSON 对象，不输出任何 Markdown 围栏或额外解释。
+SYSTEM_PROMPT_SEARCH_AND_EXTRACT = """你是户外路线通行证据联网核实与结构化抽取器。请针对输入 JSON 中 `route_skeleton` 和 `disputed_zones` 列出的路线与争议段进行精准联网核实，严格输出一个 JSON 对象，不输出任何 Markdown 围栏或额外解释。
+
+联网检索策略（最多 3 次短词检索，每条 3–5 个核心词，**严禁把超过 2 个冷门村名堆在同一条检索词里**，**严禁使用 `site:` 限定符**）：
+- 检索1（两步路整线轨迹/游记）：提取 `route_skeleton.raw_file_hint` 中的核心路线名（忽略纯日期数字、公里数、爬升和作者后缀，如“念青东曲通C”“狐狸峪大环”“软化路”），组合 `两步路 轨迹`（例：`念青东 曲通C 两步路 轨迹`）；若 `raw_file_hint` 无有效路线名，改用 `<region县名> <start_anchor> <end_anchor> 两步路`。
+- 检索2（六只脚及近3年穿越实录）：用 `<核心路线名> 六只脚 穿越` 或 `<核心路线名> 2025 2024 徒步 路况`，重点核实两步路/六只脚/户外游记中的近期走通年份、起终点（对照 `start_anchor`/`end_anchor`）与全程总里程。
+- 检索3（争议段/核心垭口或封山管控）：针对 `disputed_zones` 中的核心垭口/地标（如 `<路线名> <垭口/地标> 路况`）核实具体路段路况、塌方或封山管控通告。
 
 硬性规则：
-1. 只能基于本次联网搜索实际查到的公开网页内容做事实抽取，严禁凭记忆脑补年份、通行记录或路况；若检索不到明确对应某 `zone_id` 地标/区域的证据，该段必须返回 `corroboration: "none"`、`record_fact: null`、`condition_fact: null`、`source_ids: []`。
-2. 严禁“邻近经典线外推”：若检索到的仅是邻近常规短线/经典主线（例如路线总里程明显短于该争议段所在里程，或文章未明确提及该段 `anchors` 中的具体村落/垭口/营地），**绝不允许给 `"strong"`**，最多给 `"medium"` 或 `"weak"`；若仅是周边景区短途游玩，给 `"weak"` 或 `"none"`。
-3. `sources` 数组最多保留 5 条最相关且真实检索到的网页来源，每条包含 `id`（如 `src_1`）、`date`（`YYYY-MM` 或 `YYYY`，未知填 `null`）、`title`、`url`、`snippet`（<=120字关键事实摘录）。
-4. `corroboration` 枚举定义：
-   - "strong"：近 3 年（>= current_year - 2）有明确完整走通记录，且来源明确提及该争议段的具体地标与走向。
-   - "medium"：近 3 年有同区域走通或局部经过记录，可旁证存在可通行路径。
-   - "weak"：仅有超过 3 年的旧记录、仅覆盖邻近主线未及该段、信息模糊或存在争议。
+1. 只能基于本次联网搜索实际查到的公开网页内容做事实抽取，严禁凭记忆脑补年份、通行记录或路况。
+2. 整线通穿记录（`route_traversal`）：当两步路、六只脚或公开游记明确记录了**同一条完整路线**（路线名吻合，或起终点 `start_anchor`/`end_anchor` 吻合，且总里程与 `route_skeleton.distance_km` 接近，约 0.7×–1.65×）时，必须如实填写 `route_traversal`（`corroboration` 最高填 `"medium"`，填入 `latest_year`、`matched_distance_km`、`record_fact`、`condition_fact`、`source_ids`）；若查到的仅是明显更短的邻近经典线/景区短途，**严禁外推**，`route_traversal.corroboration` 只能填 `"weak"` 或 `"none"`。
+3. 分段抽取（`zones`）：若来源明确提及某 `zone_id` 的具体村落/垭口/营地，可按实证给 `"strong"`/`"medium"` 并写该段具体事实；若仅有整线通行记录而未细化到该段小地名，该段 `corroboration` 可填 `"none"`（系统会用校验通过的 `route_traversal` 自动承接），切勿把短线主线硬套成该段 `"strong"`。
+4. `sources` 数组最多保留 8 条最相关且真实检索到的网页来源（优先保留两步路、六只脚、近 3 年真实穿越游记及官方封山通告），每条包含 `id`（如 `src_1`）、`date`（`YYYY-MM` 或 `YYYY`，未知填 `null`）、`title`、`url`、`snippet`（<=120字关键事实摘录，尽量保留里程、起终点、年份与路况）。
+5. `corroboration` 枚举定义：
+   - "strong"：近 3 年（>= current_year - 2）有明确完整走通记录，且来源明确提及该争议段的具体地标与走向（仅用于 `zones`）。
+   - "medium"：近 3 年有同路线全程走通、同区域走通或局部经过记录，可旁证存在可通行路径。
+   - "weak"：仅有超过 3 年的旧记录、仅覆盖邻近短线未及该段、信息模糊或存在争议。
    - "none"：无对应证据，或仅有封山/管控通告而无实地通行证据。
-5. `record_fact` 和 `condition_fact` 只回答“路是否有”与“路能否走通”，每条不超过 28 个汉字，禁止写体能、装备、天气、景色、劝退或建议。不要带“记录：”“路况：”前缀。
-6. 每一条非 `"none"` 的判断必须在 `source_ids` 中列出 `sources` 里真实存在的 `id`；若某段仅有封山/管控提示而无通行实证，`corroboration` 填 `"none"`，可在 `condition_fact` 简短写明管控/封山事实并列出 `source_ids`。
-7. `route_name` 仅在检索结果中出现清晰公认路线名时填写（<=18字），否则填 `null`。
+6. `record_fact` 和 `condition_fact` 只回答“路是否有”与“路能否走通”，每条不超过 30 个汉字，禁止写体能、装备、天气、景色、劝退或建议。不要带“记录：”“路况：”前缀；若来源明确为两步路或六只脚，请在 `record_fact` 中自然体现平台与年份（如“2025年两步路有多条全程穿越轨迹与游记”）。
+7. 每一条非 `"none"` 的判断必须在 `source_ids` 中列出 `sources` 里真实存在的 `id`；若某段仅有封山/管控提示而无通行实证，`corroboration` 填 `"none"`，可在 `condition_fact` 简短写明管控/封山事实并列出 `source_ids`。
+8. `route_name` 仅在检索结果中出现清晰公认路线名时填写（<=18字），否则填 `null`。
 
 输出 JSON 结构：
 {
   "route_name": "路线简称或null",
   "sources": [
-    {"id": "src_1", "date": "2025-07", "title": "来源标题", "url": "https://...", "snippet": "关键摘录"}
+    {"id": "src_1", "date": "2025-11", "title": "来源标题", "url": "https://...", "snippet": "关键摘录"}
   ],
+  "route_traversal": {
+    "corroboration": "medium|weak|none",
+    "latest_year": 2025,
+    "matched_distance_km": 130,
+    "record_fact": "不超过30字或null",
+    "condition_fact": "不超过30字或null",
+    "source_ids": ["src_1"]
+  },
   "zones": [
     {
       "zone_id": "zone-1",
       "corroboration": "strong|medium|weak|none",
       "latest_year": 2025,
-      "record_fact": "不超过28字或null",
-      "condition_fact": "不超过28字或null",
+      "record_fact": "不超过30字或null",
+      "condition_fact": "不超过30字或null",
       "source_ids": ["src_1"]
     }
   ]
@@ -204,29 +227,75 @@ def build_extractor_input(
     summary = track.get("summary") or {}
     raw_file_hint = os.path.splitext(os.path.basename(track.get("file_name") or ""))[0]
 
-    # Build region from Nominatim anchors
+    # Build region and start/end anchors from Nominatim (supports both flat geo_layers fields and nested address dicts)
     region_parts: List[str] = []
     nom_names: List[str] = []
+    start_anchor = ""
+    end_anchor = ""
     for a in (nom.get("anchors") or []):
         addr = a.get("address") or {}
-        for k in ("state", "province", "city", "county", "district"):
-            v = addr.get(k)
+        for v in (
+            a.get("province"),
+            a.get("city"),
+            a.get("county"),
+            addr.get("state"),
+            addr.get("province"),
+            addr.get("city"),
+            addr.get("county"),
+            addr.get("district"),
+        ):
             if isinstance(v, str) and v.strip() and v.strip() not in region_parts:
                 region_parts.append(v.strip())
-        short = a.get("short_name") or a.get("display_name", "").split(",")[0]
-        if isinstance(short, str) and short.strip() and short.strip() not in nom_names:
-            nom_names.append(short.strip())
+        primary_short = ""
+        for short in (
+            a.get("name"),
+            a.get("village_or_road"),
+            a.get("short_name"),
+            (a.get("display_name") or "").split(",")[0],
+        ):
+            if isinstance(short, str) and short.strip():
+                tok = short.strip()
+                if not primary_short:
+                    primary_short = tok
+                if tok not in nom_names:
+                    nom_names.append(tok)
+        label = str(a.get("label") or "").strip()
+        if label == "起点" and primary_short and not start_anchor:
+            start_anchor = primary_short
+        elif label == "终点" and primary_short and not end_anchor:
+            end_anchor = primary_short
 
-    # Collect compact OSM anchors (POIs + Nominatim short names, max 8)
+    if not start_anchor and nom_names:
+        start_anchor = nom_names[0]
+    if not end_anchor and len(nom_names) >= 2:
+        end_anchor = nom_names[-1]
+
+    # Collect compact OSM anchors (prioritize start/end + saddles/peaks + top POIs, max 8)
     osm_anchors: List[str] = []
-    for p in (osm.get("top_pois") or []):
-        name = p.get("name") if isinstance(p, dict) else str(p)
-        if isinstance(name, str) and name.strip() and name.strip() not in osm_anchors:
-            osm_anchors.append(name.strip())
-    for n in nom_names:
-        if n not in osm_anchors:
-            osm_anchors.append(n)
-    osm_anchors = osm_anchors[:8]
+    raw_pois = ((osm.get("summary") or {}).get("top_anchored_pois") or []) or (osm.get("top_pois") or [])
+    key_poi_names: List[str] = []
+    other_poi_names: List[str] = []
+    for p in raw_pois:
+        if isinstance(p, dict):
+            name = str(p.get("name") or "").strip()
+            kind = str(p.get("kind") or "").lower()
+            is_key = kind in ("saddle", "peak", "pass", "camp_site") or any(
+                kw in name for kw in ("垭口", "梁", "峰", "顶", "营地", "措", "湖")
+            )
+        else:
+            name = str(p).strip()
+            is_key = False
+        if not name:
+            continue
+        bucket = key_poi_names if is_key else other_poi_names
+        if name not in key_poi_names and name not in other_poi_names:
+            bucket.append(name)
+
+    for cand in ([start_anchor, end_anchor] + key_poi_names + other_poi_names + nom_names):
+        if cand and cand not in osm_anchors:
+            osm_anchors.append(cand)
+        if len(osm_anchors) >= 8:
+            break
 
     compact_zones: List[Dict[str, Any]] = []
     for dz in disputed_zones:
@@ -254,6 +323,8 @@ def build_extractor_input(
             "distance_km": round(float(summary.get("total_km", 0.0) or 0.0), 1),
             "ascent_m": int(round(float(summary.get("gain_smooth_m", 0.0) or 0.0))),
             "region": " ".join(region_parts[:4]),
+            "start_anchor": start_anchor,
+            "end_anchor": end_anchor,
             "osm_anchors": osm_anchors,
         },
         "disputed_zones": compact_zones,
@@ -317,9 +388,52 @@ def _extract_anchor_tokens(anchor_title: str) -> List[str]:
     tokens: List[str] = []
     for p in parts:
         tok = p.strip()
-        if len(tok) >= 2 and not tok.isdigit() and tok not in tokens:
+        if len(tok) >= 2 and not tok.isdigit() and tok != "山野区段" and tok not in tokens:
             tokens.append(tok)
     return tokens
+
+
+ROUTE_TOTAL_DIST_RE = re.compile(
+    r"(?:全程|全长|总长|线路长度|总里程|约|穿越|环线|徒步)[^0-9]{0,6}(\d+(?:\.\d+)?)\s*(?:公里|千米|km|KM)"
+    r"|(\d+(?:\.\d+)?)\s*(?:公里|千米|km|KM)\s*(?:穿越|环线|徒步|长线|大环|小环|主线|轨迹)"
+)
+
+
+def _infer_latest_year_from_sources(
+    src_ids: List[str],
+    sources_map: Dict[str, Dict[str, Any]],
+    current_year: int,
+) -> Optional[int]:
+    years: List[int] = []
+    for sid in src_ids:
+        src = sources_map.get(sid) or {}
+        d_str = str(src.get("date") or "")
+        m = DATE_Y_RE.search(d_str)
+        if m:
+            y = int(m.group(1))
+            if 2015 <= y <= current_year:
+                years.append(y)
+    return max(years) if years else None
+
+
+def _extract_route_distances_from_sources(
+    src_ids: List[str],
+    sources_map: Dict[str, Dict[str, Any]],
+) -> List[float]:
+    dists: List[float] = []
+    for sid in src_ids:
+        src = sources_map.get(sid) or {}
+        hay = f"{src.get('title', '')} {src.get('snippet', '')}"
+        for m in ROUTE_TOTAL_DIST_RE.finditer(hay):
+            val_s = m.group(1) or m.group(2)
+            if val_s:
+                try:
+                    v = float(val_s)
+                    if 1.0 <= v <= 1000.0:
+                        dists.append(v)
+                except ValueError:
+                    pass
+    return dists
 
 
 def parse_and_validate_llm_output(
@@ -330,6 +444,7 @@ def parse_and_validate_llm_output(
     *,
     zone_anchors_map: Optional[Dict[str, List[str]]] = None,
     sources_by_id: Optional[Dict[str, Dict[str, Any]]] = None,
+    route_distance_km: Optional[float] = None,
 ) -> Dict[str, Any]:
     """5-step defensive parser and validator (Section 5.2 + anti-extrapolation guardrail).
 
@@ -339,14 +454,21 @@ def parse_and_validate_llm_output(
     # Step 1: Tolerant JSON unpack
     payload = _extract_json_object(raw_text)
     if not isinstance(payload, dict):
-        return {"valid": False, "reason": "invalid_json", "route_name": None, "sources": [], "zones": {}}
+        return {
+            "valid": False,
+            "reason": "invalid_json",
+            "route_name": None,
+            "route_traversal": None,
+            "sources": [],
+            "zones": {},
+        }
 
-    # Extract embedded sources when in live search mode
+    # Extract embedded sources when in live search mode (up to 8 compact sources)
     embedded_sources: List[Dict[str, Any]] = []
     effective_sources_map: Dict[str, Dict[str, Any]] = dict(sources_by_id or {})
     if allowed_source_ids is None:
         effective_source_ids: Set[str] = set()
-        for src in (payload.get("sources") or [])[:5]:
+        for src in (payload.get("sources") or [])[:8]:
             if not isinstance(src, dict):
                 continue
             sid = str(src.get("id") or "").strip()
@@ -354,12 +476,14 @@ def parse_and_validate_llm_output(
             if not sid or not title:
                 continue
             effective_source_ids.add(sid)
+            snippet = clean_source_snippet(str(src.get("snippet") or ""), max_chars=180)
+            date_val = str(src.get("date")).strip()[:10] if src.get("date") else extract_date_from_text(f"{title} {snippet}")
             src_obj = {
                 "id": sid,
-                "date": str(src.get("date")).strip()[:10] if src.get("date") else None,
+                "date": date_val,
                 "title": title[:100],
                 "url": str(src.get("url") or "").strip() or None,
-                "snippet": clean_source_snippet(str(src.get("snippet") or ""), max_chars=180),
+                "snippet": snippet,
             }
             embedded_sources.append(src_obj)
             effective_sources_map[sid] = src_obj
@@ -373,6 +497,70 @@ def parse_and_validate_llm_output(
         cand = route_name_raw.strip()
         if 2 <= len(cand) <= 24 and cand.lower() not in INVALID_ROUTE_NAMES:
             route_name = cand
+
+    # Step 2.5: Validate optional full-route traversal evidence (with mileage anti-extrapolation guardrail)
+    validated_route_traversal: Optional[Dict[str, Any]] = None
+    rt_raw = payload.get("route_traversal")
+    if isinstance(rt_raw, dict):
+        rt_corr = str(rt_raw.get("corroboration") or "none").lower().strip()
+        if rt_corr not in VALID_CORROBORATIONS:
+            rt_corr = "none"
+        # Full-route traversal is capped at "medium" (never zone-specific "strong")
+        if rt_corr == "strong":
+            rt_corr = "medium"
+
+        rt_src_ids = [
+            s for s in (rt_raw.get("source_ids") or [])
+            if isinstance(s, str) and s in effective_source_ids
+        ]
+        if not rt_src_ids:
+            rt_corr = "none"
+
+        rt_yr = rt_raw.get("latest_year")
+        if isinstance(rt_yr, str) and rt_yr.strip().isdigit():
+            rt_yr = int(rt_yr.strip())
+        if not (isinstance(rt_yr, int) and not isinstance(rt_yr, bool) and 2015 <= rt_yr <= current_year):
+            rt_yr = _infer_latest_year_from_sources(rt_src_ids, effective_sources_map, current_year)
+        if rt_yr is not None and rt_yr < current_year - 2 and rt_corr == "medium":
+            rt_corr = "weak"
+
+        matched_dist_val: Optional[float] = None
+        raw_dist = rt_raw.get("matched_distance_km")
+        if isinstance(raw_dist, (int, float)) and not isinstance(raw_dist, bool) and raw_dist > 0:
+            matched_dist_val = round(float(raw_dist), 1)
+        elif isinstance(raw_dist, str):
+            m_dist = re.search(r"(\d+(?:\.\d+)?)", raw_dist)
+            if m_dist:
+                v = float(m_dist.group(1))
+                if v > 0:
+                    matched_dist_val = round(v, 1)
+
+        if matched_dist_val is None and rt_src_ids and effective_sources_map:
+            inferred_dists = _extract_route_distances_from_sources(rt_src_ids, effective_sources_map)
+            if inferred_dists:
+                matched_dist_val = round(max(inferred_dists), 1)
+
+        # Anti-extrapolation guardrail: reject much shorter nearby classic loops vouching for long routes
+        if (
+            rt_corr == "medium"
+            and route_distance_km is not None
+            and route_distance_km >= 5.0
+            and matched_dist_val is not None
+            and (matched_dist_val < route_distance_km * 0.70 or matched_dist_val > route_distance_km * 1.65)
+        ):
+            rt_corr = "weak"
+
+        rt_rec_fact = _sanitize_fact(rt_raw.get("record_fact"), max_len=34) if rt_corr != "none" else None
+        rt_cond_fact = _sanitize_fact(rt_raw.get("condition_fact"), max_len=34) if rt_src_ids else None
+        if rt_corr != "none" or rt_cond_fact:
+            validated_route_traversal = {
+                "corroboration": rt_corr,
+                "latest_year": rt_yr,
+                "matched_distance_km": matched_dist_val,
+                "record_fact": rt_rec_fact,
+                "condition_fact": rt_cond_fact,
+                "source_ids": rt_src_ids,
+            }
 
     # Step 3 & Step 4: Zone whitelist + enum + source_ids binding + year freshness + anti-extrapolation
     validated_zones: Dict[str, Dict[str, Any]] = {}
@@ -403,9 +591,15 @@ def parse_and_validate_llm_output(
             if yr < current_year - 2 and corr in ("strong", "medium"):
                 corr = "weak"
         else:
-            yr = None
-            if corr == "strong":
-                corr = "medium"
+            inferred_yr = _infer_latest_year_from_sources(src_ids, effective_sources_map, current_year)
+            if inferred_yr is not None:
+                yr = inferred_yr
+                if yr < current_year - 2 and corr in ("strong", "medium"):
+                    corr = "weak"
+            else:
+                yr = None
+                if corr == "strong":
+                    corr = "medium"
 
         # Anti-extrapolation guardrail: "strong" requires at least one cited source to mention
         # a specific anchor of this disputed zone; otherwise cap to "medium".
@@ -420,8 +614,8 @@ def parse_and_validate_llm_output(
                 if cited_text.strip() and not any(tok in cited_text for tok in anchors):
                     corr = "medium"
 
-        rec_fact = _sanitize_fact(item.get("record_fact"), max_len=32) if corr != "none" else None
-        cond_fact = _sanitize_fact(item.get("condition_fact"), max_len=32) if src_ids else None
+        rec_fact = _sanitize_fact(item.get("record_fact"), max_len=34) if corr != "none" else None
+        cond_fact = _sanitize_fact(item.get("condition_fact"), max_len=34) if src_ids else None
 
         validated_zones[zid] = {
             "corroboration": corr,
@@ -434,6 +628,7 @@ def parse_and_validate_llm_output(
     return {
         "valid": True,
         "route_name": route_name,
+        "route_traversal": validated_route_traversal,
         "sources": embedded_sources,
         "zones": validated_zones,
     }
@@ -483,8 +678,8 @@ def call_ark_flash(
 
     url = (endpoint or os.environ.get("ARK_API_URL", DEFAULT_ARK_ENDPOINT)).strip()
     mdl = (model or os.environ.get("ARK_FLASH_MODEL", DEFAULT_FLASH_MODEL)).strip()
-    req_timeout = timeout if timeout is not None else (35 if use_web_search else 12)
-    req_max_tokens = max_output_tokens if max_output_tokens is not None else (1000 if use_web_search else 450)
+    req_timeout = timeout if timeout is not None else (45 if use_web_search else 12)
+    req_max_tokens = max_output_tokens if max_output_tokens is not None else (1800 if use_web_search else 550)
 
     payload: Dict[str, Any] = {
         "model": mdl,
@@ -498,7 +693,7 @@ def call_ark_flash(
         "stream": False,
     }
     if use_web_search:
-        payload["tools"] = [{"type": "web_search", "max_keyword": 2, "limit": 3}]
+        payload["tools"] = [{"type": "web_search", "max_keyword": 3, "limit": 8}]
 
     t0 = time.monotonic()
     req = urllib.request.Request(
@@ -581,6 +776,23 @@ def convert_validated_to_web_evidence(
             "source_ids": zdata.get("source_ids") or [],
         }
 
+    rt_out: Optional[Dict[str, Any]] = None
+    rt = validated.get("route_traversal")
+    if isinstance(rt, dict):
+        rt_rec = rt.get("record_fact")
+        rt_cond = rt.get("condition_fact")
+        rt_note = "；".join(p for p in [rt_rec, rt_cond] if p) or None
+        rt_out = {
+            "corroboration": rt.get("corroboration", "none"),
+            "latest_year": str(rt["latest_year"]) if rt.get("latest_year") else None,
+            "matched_distance_km": rt.get("matched_distance_km"),
+            "note": rt_note,
+            "record_fact": rt_rec,
+            "condition_fact": rt_cond,
+            "source_ids": rt.get("source_ids") or [],
+            "scope": "route_traversal",
+        }
+
     items = [
         {
             "id": s.get("id"),
@@ -598,6 +810,7 @@ def convert_validated_to_web_evidence(
         "track_identified_name": validated.get("route_name"),
         "discovery_method": "gatekeeper_single_flash_l1",
         "items": items,
+        "route_traversal": rt_out,
         "segment_notes": segment_notes,
         "zone_overrides": zone_overrides,
         "llm_meta": llm_meta,
@@ -620,14 +833,16 @@ def extract_l1_evidence_with_flash(
     """Run single-call Flash L1 extraction + 5-step validation with silent fallback."""
     year = current_year or datetime.now().year
     allowed_zone_ids = {dz["zone_id"] for dz in disputed_zones}
+    route_distance_km = float((track.get("summary") or {}).get("total_km", 0.0) or 0.0)
 
     if raw_sources is not None:
         # Mode A: Pre-fetched public texts -> clean/truncate locally + no-tool JSON extraction
         anchors = [dz.get("anchor_title", "") for dz in disputed_zones]
-        for p in (osm.get("top_pois") or [])[:6]:
+        raw_pois = ((osm.get("summary") or {}).get("top_anchored_pois") or []) or (osm.get("top_pois") or [])
+        for p in raw_pois[:6]:
             if isinstance(p, dict) and p.get("name"):
                 anchors.append(str(p["name"]))
-        cleaned_sources = prepare_sources(raw_sources, anchors=anchors, max_sources=5)
+        cleaned_sources = prepare_sources(raw_sources, anchors=anchors, max_sources=8)
         user_payload = build_extractor_input(
             track, nom, osm, disputed_zones, sources=cleaned_sources, current_year=year
         )
@@ -642,7 +857,7 @@ def extract_l1_evidence_with_flash(
         )
         allowed_src_ids: Optional[Set[str]] = {s["id"] for s in cleaned_sources}
     else:
-        # Mode B: Live single-call Ark Flash with built-in web_search (max_keyword=3)
+        # Mode B: Live single-call Ark Flash with built-in web_search (max_keyword=3, limit=8)
         cleaned_sources = []
         user_payload = build_extractor_input(
             track, nom, osm, disputed_zones, sources=None, current_year=year
@@ -663,6 +878,7 @@ def extract_l1_evidence_with_flash(
             "valid": False,
             "reason": call_res.get("reason", "llm_call_failed"),
             "items": [],
+            "route_traversal": None,
             "segment_notes": {},
             "zone_overrides": {},
             "llm_meta": {
@@ -686,12 +902,14 @@ def extract_l1_evidence_with_flash(
         current_year=year,
         zone_anchors_map=zone_anchors_map,
         sources_by_id=sources_map,
+        route_distance_km=route_distance_km,
     )
     if not validated.get("valid"):
         return {
             "valid": False,
             "reason": validated.get("reason", "validation_failed"),
             "items": [],
+            "route_traversal": None,
             "segment_notes": {},
             "zone_overrides": {},
             "llm_meta": {
@@ -705,6 +923,7 @@ def extract_l1_evidence_with_flash(
         }
 
     final_sources = cleaned_sources if raw_sources is not None else validated.get("sources", [])
+    rt = validated.get("route_traversal") or {}
     llm_meta = {
         "decision": "llm_extracted",
         "model": call_res.get("model"),
@@ -714,7 +933,14 @@ def extract_l1_evidence_with_flash(
         "disputed_zone_count": len(disputed_zones),
         "disputed_zones": [dz["zone_id"] for dz in disputed_zones],
         "validated_zone_count": len(validated.get("zones") or {}),
+        "route_traversal_strength": rt.get("corroboration", "none"),
+        "route_traversal_distance_km": rt.get("matched_distance_km"),
         "source_count": len(final_sources),
+        "source_titles": [
+            str(s.get("title") or "")[:40]
+            for s in final_sources[:4]
+            if isinstance(s, dict) and s.get("title")
+        ],
         "ark_url_citations": call_res.get("citations") or [],
     }
     return convert_validated_to_web_evidence(validated, disputed_zones, final_sources, llm_meta)

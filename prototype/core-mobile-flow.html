@@ -603,6 +603,29 @@
       position: relative;
     }
 
+    .hero-format-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: var(--font-body);
+      line-height: 1.5;
+    }
+
+    .hero-format-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #e7ede8;
+      color: var(--ink-2);
+      font-size: var(--font-body);
+      font-weight: 500;
+      line-height: 1.2;
+    }
+
     .hero-mark {
       width: 82px;
       height: 82px;
@@ -622,65 +645,39 @@
       width: 100%;
       position: relative;
       display: block;
-      margin-top: var(--space-3);
-      padding: var(--space-3);
+      margin-top: calc(var(--space-3) + var(--space-1));
+      padding: 0;
       overflow: visible;
-      border: 1px solid var(--line);
-      border-radius: 16px;
+      border: 0;
+      border-radius: 0;
       color: var(--ink);
-      background: #ffffff;
-      box-shadow: var(--shadow-card);
+      background: transparent;
+      box-shadow: none;
       text-align: left;
     }
 
-    .upload-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-1);
-    }
-
-    .upload-title {
-      color: var(--ink);
-      font-size: var(--font-title);
-      font-weight: 700;
-      line-height: 1.3;
-    }
-
-    .format-pill {
-      display: inline-flex;
-      align-items: center;
-      height: 21px;
-      padding: 0 var(--space-1);
-      border-radius: 6px;
-      background: var(--paper-deep);
-      color: var(--ink-2);
-      font-size: var(--font-body);
-      font-weight: 500;
-      line-height: 1;
-      flex-shrink: 0;
-    }
-
     .upload-actions {
-      margin-top: var(--space-2);
+      margin-top: 0;
       display: grid;
-      gap: var(--space-1);
+      gap: 10px;
     }
 
     .upload-action-btn {
       width: 100%;
+      min-height: 68px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: var(--space-2);
+      padding: 22px 16px;
       border-radius: 12px;
+      box-sizing: border-box;
       text-align: left;
       cursor: pointer;
-      transition: opacity .15s ease, transform .15s ease, border-color .15s ease;
+      transition: opacity .15s ease, transform .15s ease, border-color .15s ease, background-color .15s ease;
     }
 
     .upload-action-btn:active {
-      opacity: .88;
+      background: #dce8e0;
       transform: scale(.99);
     }
 
@@ -691,13 +688,22 @@
     }
 
     .upload-action-btn.secondary {
-      border: 1px solid var(--line);
-      background: var(--paper);
+      border: 1px solid #d2dfd6;
+      background: #e6efe9;
       color: var(--ink);
+      box-shadow: 0 2px 7px rgba(40, 72, 61, 0.06);
     }
 
     .upload-action-btn.secondary:hover {
       border-color: var(--forest-2);
+    }
+
+    .upload-action-icon {
+      width: 22px;
+      height: 22px;
+      margin-right: 9px;
+      flex-shrink: 0;
+      display: block;
     }
 
     .upload-action-copy {
@@ -706,19 +712,18 @@
       margin-right: var(--space-2);
     }
 
-    .upload-action-title,
+    .upload-action-title {
+      display: block;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
     .upload-action-desc {
       display: block;
+      margin-top: var(--space-1);
       font-size: var(--font-body);
       line-height: 1.4;
-    }
-
-    .upload-action-title {
-      font-weight: 600;
-    }
-
-    .upload-action-desc {
-      margin-top: var(--space-1);
     }
 
     .upload-action-btn.primary .upload-action-desc {
@@ -730,7 +735,7 @@
     }
 
     .upload-action-arrow {
-      font-size: var(--font-title);
+      font-size: 21px;
       font-weight: 600;
       line-height: 1;
       flex-shrink: 0;
@@ -905,7 +910,7 @@
     }
 
     .history-section {
-      margin-top: var(--space-3);
+      margin-top: calc(var(--space-3) * 3);
     }
 
     .history-head {
@@ -978,13 +983,13 @@
     .history-scroll::-webkit-scrollbar { display: none; }
 
     .history-card {
-      width: 204px;
-      min-width: 204px;
-      padding: var(--space-2);
+      width: 248px;
+      min-width: 248px;
+      padding: 15px 17px;
       position: relative;
       overflow: hidden;
       border: 1px solid var(--line);
-      border-radius: 16px;
+      border-radius: 12px;
       background: #ffffff;
       box-shadow: var(--shadow-card);
       text-align: left;
@@ -1001,7 +1006,7 @@
     .history-date {
       display: block;
       color: var(--muted);
-      font-size: var(--font-body);
+      font-size: 13px;
       font-weight: 500;
       line-height: 1.4;
       letter-spacing: 0;
@@ -1013,36 +1018,42 @@
       overflow: hidden;
       color: var(--ink);
       font-family: var(--sans);
-      font-size: var(--font-body);
+      font-size: 16px;
       font-weight: 600;
-      line-height: 1.4;
+      line-height: 1.38;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .history-meta {
       display: block;
-      margin-top: var(--space-1);
+      margin-top: 7px;
       color: var(--muted);
-      font-size: var(--font-body);
-      line-height: 1.4;
+      font-size: 14px;
+      line-height: 1.42;
     }
 
     .history-result {
       display: inline-flex;
       align-items: center;
-      height: 21px;
+      height: 24px;
       margin-top: var(--space-2);
-      padding: 0 var(--space-1);
-      border-radius: 6px;
+      padding: 0 10px;
+      border-radius: 7px;
       color: var(--danger);
       background: var(--danger-pale);
-      font-size: var(--font-body);
+      font-size: 13px;
       font-weight: 600;
       line-height: 1;
     }
 
-    .history-card.caution .history-result {
+    .history-card.extreme .history-result {
+      color: #7a1c1c;
+      background: rgba(122, 28, 28, 0.12);
+    }
+
+    .history-card.caution .history-result,
+    .history-card.uncertain .history-result {
       color: #826227;
       background: var(--amber-pale);
     }
@@ -1051,6 +1062,185 @@
       color: var(--safe);
       background: var(--forest-pale);
     }
+
+    .history-card.unknown .history-result {
+      color: var(--ink-2);
+      background: #e7ede8;
+    }
+
+    .history-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 98px;
+      padding: var(--space-3);
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.42);
+      color: var(--muted);
+      font-size: var(--font-body);
+      line-height: 1.5;
+    }
+
+    .timeline-layer {
+      position: absolute;
+      z-index: 42;
+      inset: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: visibility 0s linear .26s;
+    }
+
+    .timeline-layer.open {
+      visibility: visible;
+      pointer-events: auto;
+      transition-delay: 0s;
+    }
+
+    .timeline-scrim {
+      position: absolute;
+      inset: 0;
+      border: 0;
+      background: rgba(23, 26, 24, 0.34);
+      opacity: 0;
+      transition: opacity .2s ease;
+    }
+
+    .timeline-layer.open .timeline-scrim { opacity: 1; }
+
+    .timeline-sheet {
+      height: 82%;
+      max-height: 84%;
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px 16px 0 0;
+      background: var(--paper);
+      box-shadow: 0 -10px 30px rgba(23, 26, 24, 0.16);
+      transform: translateY(100%);
+      transition: transform .26s cubic-bezier(.2,.8,.2,1);
+    }
+
+    .timeline-layer.open .timeline-sheet { transform: translateY(0); }
+
+    .timeline-layer.dragging .timeline-sheet,
+    .timeline-layer.dragging .timeline-scrim {
+      transition: none;
+    }
+
+    .timeline-grab {
+      width: 34px;
+      height: 4px;
+      margin: 8px auto 4px;
+      border-radius: 99px;
+      background: var(--line);
+      flex: 0 0 auto;
+      touch-action: none;
+    }
+
+    .timeline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-1) var(--space-3) var(--space-2);
+      border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+      touch-action: none;
+    }
+
+    .timeline-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-1);
+    }
+
+    .timeline-title {
+      color: var(--ink);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .timeline-close {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      color: var(--muted);
+      background: transparent;
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    .timeline-body {
+      overflow-y: auto;
+      padding: var(--space-2) 0 var(--space-3);
+      flex: 1 1 auto;
+    }
+
+    .timeline-group {
+      margin-bottom: var(--space-3);
+    }
+
+    .timeline-group:last-of-type {
+      margin-bottom: 0;
+    }
+
+    .timeline-footer-hint {
+      margin: var(--space-3) var(--space-3) 0;
+      color: var(--muted);
+      font-size: var(--font-body);
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .timeline-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--space-3) 10px;
+    }
+
+    .timeline-group-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .timeline-group-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gray-300, #bdc5c0);
+    }
+
+    .timeline-group-dot.current {
+      background: var(--forest);
+    }
+
+    .timeline-group-count {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .timeline-group-scroll {
+      display: flex;
+      gap: var(--space-2);
+      padding: 2px var(--space-3) var(--space-1);
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .timeline-group-scroll::-webkit-scrollbar { display: none; }
 
     .toast {
       position: absolute;
@@ -1384,15 +1574,57 @@
       box-shadow: 0 16px 36px rgba(23,26,24,.12);
     }
 
+    .decision-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      position: relative;
+      z-index: 1;
+    }
+
     .decision-title {
       display: block;
-      max-width: 280px;
+      flex: 1;
+      min-width: 0;
       position: relative;
       z-index: 1;
       font-family: var(--serif);
       font-size: var(--font-title);
       font-weight: 700;
       line-height: 1.25;
+    }
+
+    .share-trail-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex-shrink: 0;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--forest);
+      font-size: var(--font-body);
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform .15s ease, opacity .15s ease;
+    }
+
+    .share-trail-btn:active {
+      transform: scale(.98);
+      opacity: .88;
+    }
+
+    .share-trail-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: block;
     }
 
     .report-inner .section-block { margin-top: var(--space-4); }
@@ -2176,29 +2408,44 @@
               <path d="M7 82 31 34l16 26 16-39 30 61" fill="none" stroke="#28483d" stroke-width="4"/>
               <path d="M16 82h67" fill="none" stroke="#28483d" stroke-width="3"/>
             </svg>
-            <h1>你的轨迹<br>到底有没有坑</h1>
+            <h1>你的轨迹靠不靠谱？<br>能不能走通？<br>上传路线开始分析</h1>
             <div class="hero-support">
-              <p class="lead">上山前先帮你查一遍：哪里真有路、哪里容易走断、哪段最费腿。</p>
+              <p class="lead">用真实等高线、路网、实走记录分析轨迹有没有坑。</p>
+              <div class="hero-format-row">
+                <span>支持</span>
+                <span class="hero-format-tag">.kml</span>
+                <span>和</span>
+                <span class="hero-format-tag">.gpx</span>
+              </div>
             </div>
           </div>
 
           <div class="source-card">
-            <div class="upload-head">
-              <strong class="upload-title">上传路线开始分析</strong>
-              <span class="format-pill">GPX / KML</span>
-            </div>
             <div class="upload-actions">
-              <button class="upload-action-btn primary" id="upload-from-wechat" type="button">
+              <button class="upload-action-btn secondary" id="upload-from-wechat" type="button">
+                <svg class="upload-action-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M9.6 3.5C5.4 3.5 2 6.38 2 9.95c0 2.02 1.1 3.82 2.83 5l-.72 2.26 2.52-1.26c.92.28 1.92.44 2.97.44 4.2 0 7.6-2.88 7.6-6.44S13.8 3.5 9.6 3.5Z" fill="#28483d"/>
+                  <circle cx="7" cy="8.3" r="0.95" fill="#e6efe9"/>
+                  <circle cx="11.6" cy="8.3" r="0.95" fill="#e6efe9"/>
+                  <path d="M22.4 14.8c0-3.28-3.12-5.9-6.9-5.9s-6.9 2.62-6.9 5.9 3.12 5.9 6.9 5.9c.88 0 1.72-.14 2.5-.4l2.24 1.12-.64-2.02c1.66-1.08 2.8-2.74 2.8-4.6Z" fill="#e6efe9"/>
+                  <path d="M21.8 14.8c0-2.9-2.78-5.25-6.2-5.25s-6.2 2.35-6.2 5.25 2.78 5.25 6.2 5.25c.81 0 1.58-.13 2.29-.36l2.03 1.01-.57-1.82c1.48-.95 2.45-2.42 2.45-4.08Z" fill="#28483d"/>
+                  <circle cx="13.6" cy="14.1" r="0.88" fill="#e6efe9"/>
+                  <circle cx="17.6" cy="14.1" r="0.88" fill="#e6efe9"/>
+                </svg>
                 <span class="upload-action-copy">
-                  <span class="upload-action-title">从微信上传</span>
-                  <span class="upload-action-desc">从微信聊天记录选取轨迹文件</span>
+                  <span class="upload-action-title">从微信聊天记录上传</span>
                 </span>
                 <span class="upload-action-arrow" aria-hidden="true">›</span>
               </button>
               <button class="upload-action-btn secondary" id="upload-from-file" type="button">
+                <svg class="upload-action-icon" viewBox="0 0 24 24" fill="none" stroke="#28483d" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2.8H7.2A2.2 2.2 0 0 0 5 5v14a2.2 2.2 0 0 0 2.2 2.2h9.6A2.2 2.2 0 0 0 19 19V7.8L14 2.8Z"/>
+                  <path d="M13.8 2.8V8h5.2"/>
+                  <path d="M9 12.6h6"/>
+                  <path d="M9 16.2h4"/>
+                </svg>
                 <span class="upload-action-copy">
-                  <span class="upload-action-title">从文件上传</span>
-                  <span class="upload-action-desc">从手机本地文件选取轨迹文件</span>
+                  <span class="upload-action-title">从手机上传</span>
                 </span>
                 <span class="upload-action-arrow" aria-hidden="true">›</span>
               </button>
@@ -2244,29 +2491,11 @@
               <h3>历史查询</h3>
               <div class="history-actions">
                 <button class="history-all" id="library-import" hidden>导入轨迹</button>
-                <button class="history-all" id="history-all">查看全部</button>
+                <button class="history-all" id="history-all" hidden>时间线</button>
               </div>
             </div>
-            <div class="history-scroll" role="group" aria-label="历史路线，可横向滑动浏览" tabindex="0">
-              <button class="history-card" data-history-report="example">
-                <span class="history-date">08/16</span>
-                <strong class="history-name">麻田岭—东甸子梁越野A队</strong>
-                <span class="history-meta">47.8 km · 爬升 2,337 m</span>
-                <span class="history-result">高风险</span>
-              </button>
-              <button class="history-card caution" data-history-report>
-                <span class="history-date">08/09</span>
-                <strong class="history-name">东脊环线</strong>
-                <span class="history-meta">18.4 km · 爬升 1,120 m</span>
-                <span class="history-result">中风险</span>
-              </button>
-              <button class="history-card safe" data-history-report>
-                <span class="history-date">07/28</span>
-                <strong class="history-name">北坡营地线</strong>
-                <span class="history-meta">12.8 km · 爬升 760 m</span>
-                <span class="history-result">低风险</span>
-              </button>
-            </div>
+            <div class="history-scroll" id="history-scroll" role="group" aria-label="历史路线，可横向滑动浏览" tabindex="0" hidden></div>
+            <div class="history-empty" id="history-empty">三个月内无历史报告</div>
           </section>
         </div>
       </section>
@@ -2330,7 +2559,21 @@
           </div>
 
           <article class="decision-panel">
-            <strong class="decision-title" id="decision-title">路线证据待核验</strong>
+            <div class="decision-head">
+              <strong class="decision-title" id="decision-title">路线证据待核验</strong>
+              <button class="share-trail-btn" id="share-trail-btn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M9.6 3.5C5.4 3.5 2 6.38 2 9.95c0 2.02 1.1 3.82 2.83 5l-.72 2.26 2.52-1.26c.92.28 1.92.44 2.97.44 4.2 0 7.6-2.88 7.6-6.44S13.8 3.5 9.6 3.5Z" fill="#28483d"/>
+                  <circle cx="7" cy="8.3" r="0.95" fill="#ffffff"/>
+                  <circle cx="11.6" cy="8.3" r="0.95" fill="#ffffff"/>
+                  <path d="M22.4 14.8c0-3.28-3.12-5.9-6.9-5.9s-6.9 2.62-6.9 5.9 3.12 5.9 6.9 5.9c.88 0 1.72-.14 2.5-.4l2.24 1.12-.64-2.02c1.66-1.08 2.8-2.74 2.8-4.6Z" fill="#ffffff"/>
+                  <path d="M21.8 14.8c0-2.9-2.78-5.25-6.2-5.25s-6.2 2.35-6.2 5.25 2.78 5.25 6.2 5.25c.81 0 1.58-.13 2.29-.36l2.03 1.01-.57-1.82c1.48-.95 2.45-2.42 2.45-4.08Z" fill="#28483d"/>
+                  <circle cx="13.6" cy="14.1" r="0.88" fill="#ffffff"/>
+                  <circle cx="17.6" cy="14.1" r="0.88" fill="#ffffff"/>
+                </svg>
+                <span>分享给徒友</span>
+              </button>
+            </div>
           </article>
 
           <section class="section-block">
@@ -2534,6 +2777,25 @@
           </div>
           <span class="track-evidence-list-label">公开来源</span>
           <div class="track-evidence-records" id="track-evidence-records"></div>
+        </section>
+      </div>
+
+      <div class="timeline-layer" id="history-timeline-layer" aria-hidden="true">
+        <button class="timeline-scrim" id="history-timeline-scrim" type="button" aria-label="关闭时间线"></button>
+        <section
+          class="timeline-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="history-timeline-title"
+        >
+          <div class="timeline-grab" aria-hidden="true"></div>
+          <div class="timeline-head">
+            <div class="timeline-title-group">
+              <strong class="timeline-title" id="history-timeline-title">时间线</strong>
+            </div>
+            <button class="timeline-close" id="history-timeline-close" type="button" aria-label="关闭时间线">×</button>
+          </div>
+          <div class="timeline-body" id="history-timeline-body"></div>
         </section>
       </div>
 
@@ -3697,6 +3959,7 @@
             if (!reportResponse.ok) throw new Error("报告读取失败");
             const report = await reportResponse.json();
             applyReport(report);
+            saveProtoHistory(report, job.report_id);
             const reportUrl = new URL(window.location.href);
             reportUrl.searchParams.set("report", job.report_id);
             window.history.replaceState(null, "", reportUrl);
@@ -3810,11 +4073,321 @@
         }
       });
       document.querySelector("#live-track").addEventListener("click", () => {
-        showToast("手机实时轨迹入口已保留，当前原型暂不申请定位权限");
+        showToast("功能暂未上线");
       });
-      document.querySelector("#history-all").addEventListener("click", () => {
-        showToast("当前展示最近 3 条查询记录");
+      document.querySelector("#share-trail-btn")?.addEventListener("click", async () => {
+        const shareUrl = window.location.href;
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(shareUrl);
+          }
+        } catch {
+          // ignore clipboard permission fallback
+        }
+        showToast("已复制报告链接，可直接发给徒友");
       });
+
+      const PROTO_HISTORY_KEY = "trail_proto_history_v1";
+      const historyAllBtn = document.querySelector("#history-all");
+      const historyEmptyEl = document.querySelector("#history-empty");
+      const timelineLayer = document.querySelector("#history-timeline-layer");
+      const timelineScrim = document.querySelector("#history-timeline-scrim");
+      const timelineClose = document.querySelector("#history-timeline-close");
+      const timelineBody = document.querySelector("#history-timeline-body");
+
+      const getProtoDayStart = (now, dayOffset = 0) =>
+        new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + dayOffset,
+          0,
+          0,
+          0,
+          0
+        ).getTime();
+      const getProtoWeekStart = (now) => {
+        const day = now.getDay();
+        const diffToMonday = day === 0 ? 6 : day - 1;
+        return new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - diffToMonday,
+          0,
+          0,
+          0,
+          0
+        ).getTime();
+      };
+      const getProtoMonthStart = (now, offset) =>
+        new Date(now.getFullYear(), now.getMonth() + offset, 1, 0, 0, 0, 0).getTime();
+      const getProtoMonthNum = (now, offset) =>
+        new Date(now.getFullYear(), now.getMonth() + offset, 1).getMonth() + 1;
+      const formatProtoMonthDay = (ts) => {
+        const d = new Date(ts);
+        return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+      };
+      const loadProtoHistory = (now = new Date()) => {
+        const cutoff = getProtoMonthStart(now, -2);
+        try {
+          const raw = JSON.parse(localStorage.getItem(PROTO_HISTORY_KEY) || "[]");
+          if (!Array.isArray(raw)) return [];
+          const valid = raw
+            .filter((item) => item && typeof item.generatedAt === "number" && item.generatedAt >= cutoff)
+            .sort((a, b) => b.generatedAt - a.generatedAt);
+          if (valid.length !== raw.length) {
+            localStorage.setItem(PROTO_HISTORY_KEY, JSON.stringify(valid));
+          }
+          return valid;
+        } catch {
+          return [];
+        }
+      };
+      const groupProtoHistory = (entries, now = new Date()) => {
+        const todayStart = getProtoDayStart(now, 0);
+        const yesterdayStart = getProtoDayStart(now, -1);
+        const dayBeforeStart = getProtoDayStart(now, -2);
+        const weekStart = getProtoWeekStart(now);
+        const currMonthStart = getProtoMonthStart(now, 0);
+        const prev1Start = getProtoMonthStart(now, -1);
+        const prev2Start = getProtoMonthStart(now, -2);
+        const buckets = {
+          today: [],
+          yesterday: [],
+          day_before: [],
+          this_week: [],
+          month_earlier: [],
+          prev_1: [],
+          prev_2: []
+        };
+        for (const item of entries) {
+          if (item.generatedAt >= todayStart) buckets.today.push(item);
+          else if (item.generatedAt >= yesterdayStart) buckets.yesterday.push(item);
+          else if (item.generatedAt >= dayBeforeStart) buckets.day_before.push(item);
+          else if (item.generatedAt >= weekStart) buckets.this_week.push(item);
+          else if (item.generatedAt >= currMonthStart) buckets.month_earlier.push(item);
+          else if (item.generatedAt >= prev1Start) buckets.prev_1.push(item);
+          else if (item.generatedAt >= prev2Start) buckets.prev_2.push(item);
+        }
+        return [
+          { key: "today", label: "今天", items: buckets.today },
+          { key: "yesterday", label: "昨天", items: buckets.yesterday },
+          { key: "day_before", label: "前天", items: buckets.day_before },
+          { key: "this_week", label: "本周", items: buckets.this_week },
+          { key: "month_earlier", label: "本月较早", items: buckets.month_earlier },
+          { key: "prev_1", label: `${getProtoMonthNum(now, -1)}月`, items: buckets.prev_1 },
+          { key: "prev_2", label: `${getProtoMonthNum(now, -2)}月`, items: buckets.prev_2 }
+        ].filter((group) => group.items.length > 0);
+      };
+      const createProtoHistoryCard = (item, fromTimeline = false) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `history-card${item.tone && item.tone !== "critical" ? ` ${item.tone}` : ""}`;
+        btn.innerHTML = `
+          <span class="history-date">${formatProtoMonthDay(item.generatedAt)}</span>
+          <strong class="history-name"></strong>
+          <span class="history-meta"></span>
+          <span class="history-result"></span>
+        `;
+        btn.querySelector(".history-name").textContent = item.name || "未命名路线";
+        btn.querySelector(".history-meta").textContent = item.meta || "";
+        btn.querySelector(".history-result").textContent = item.result || "待核验";
+        btn.addEventListener("click", async (event) => {
+          if (!fromTimeline && historyDragged) {
+            event.preventDefault();
+            historyDragged = false;
+            return;
+          }
+          if (fromTimeline) closeTimelineSheet();
+          if (item.report) {
+            applyReport(item.report);
+            showScreen("report");
+            return;
+          }
+          if (item.reportId) {
+            try {
+              const response = await fetch(
+                `/api/reports/${encodeURIComponent(item.reportId)}`,
+                { cache: "no-store" }
+              );
+              if (!response.ok) throw new Error("历史报告读取失败");
+              applyReport(await response.json());
+              const reportUrl = new URL(window.location.href);
+              reportUrl.searchParams.set("report", item.reportId);
+              window.history.replaceState(null, "", reportUrl);
+              showScreen("report");
+            } catch (error) {
+              showToast(error.message || "历史报告读取失败");
+            }
+          }
+        });
+        return btn;
+      };
+      const renderProtoHistory = () => {
+        const items = loadProtoHistory();
+        const hasItems = items.length > 0;
+        historyAllBtn.hidden = !hasItems;
+        historyScroll.hidden = !hasItems;
+        historyEmptyEl.hidden = hasItems;
+        historyScroll.innerHTML = "";
+        if (!hasItems) return;
+        items.forEach((item) => historyScroll.appendChild(createProtoHistoryCard(item, false)));
+      };
+      const openTimelineSheet = () => {
+        const items = loadProtoHistory();
+        if (!items.length) {
+          renderProtoHistory();
+          return;
+        }
+        const groups = groupProtoHistory(items);
+        timelineBody.innerHTML = "";
+        groups.forEach((group) => {
+          const section = document.createElement("div");
+          section.className = "timeline-group";
+          section.innerHTML = `
+            <div class="timeline-group-head">
+              <span class="timeline-group-title">
+                <i class="timeline-group-dot${group.key === "today" || group.key === "this_week" ? " current" : ""}" aria-hidden="true"></i>
+                <span></span>
+              </span>
+              <span class="timeline-group-count"></span>
+            </div>
+            <div class="timeline-group-scroll"></div>
+          `;
+          section.querySelector(".timeline-group-title span").textContent = group.label;
+          section.querySelector(".timeline-group-count").textContent = `${group.items.length} 份`;
+          const track = section.querySelector(".timeline-group-scroll");
+          group.items.forEach((item) => track.appendChild(createProtoHistoryCard(item, true)));
+          timelineBody.appendChild(section);
+        });
+        const footerHint = document.createElement("p");
+        footerHint.className = "timeline-footer-hint";
+        footerHint.textContent = "仅保留近 3 个月报告";
+        timelineBody.appendChild(footerHint);
+        timelineLayer.classList.add("open");
+        timelineLayer.setAttribute("aria-hidden", "false");
+      };
+      const closeTimelineSheet = () => {
+        timelineLayer.classList.remove("open");
+        timelineLayer.setAttribute("aria-hidden", "true");
+      };
+      function saveProtoHistory(report, reportId) {
+        const now = Date.now();
+        const route = report?.route || {};
+        const overall = report?.overall || {};
+        const name = route.name || report?.routeName || "未命名路线";
+        const distKm = Number(route.distance_km ?? report?.distanceKm ?? 0);
+        const gainM = Number(route.elevation_gain_m ?? report?.ascentM ?? 0);
+        const levelText =
+          report?.evaluation?.conclusion ||
+          overall.conclusion ||
+          report?.overallLevel ||
+          "待核验";
+        const tone = /极高/.test(levelText)
+          ? "extreme"
+          : /高风险|极高/.test(levelText)
+            ? "critical"
+            : /中风险|谨慎/.test(levelText)
+              ? "caution"
+              : /低风险|可控/.test(levelText)
+                ? "safe"
+                : "unknown";
+        const id = reportId || report?.id || `proto-${now}`;
+        const entry = {
+          id,
+          reportId: reportId || null,
+          name,
+          meta: `${distKm.toFixed(1)} km${gainM ? ` · 爬升 ${Math.round(gainM).toLocaleString("en-US")} m` : ""}`,
+          result: levelText,
+          tone,
+          generatedAt: now,
+          report
+        };
+        const existing = loadProtoHistory().filter((item) => item.id !== id);
+        const next = [entry, ...existing].slice(0, 40);
+        try {
+          localStorage.setItem(PROTO_HISTORY_KEY, JSON.stringify(next));
+        } catch {
+          // ignore quota error
+        }
+        renderProtoHistory();
+      }
+
+      historyAllBtn.addEventListener("click", openTimelineSheet);
+      timelineScrim.addEventListener("click", closeTimelineSheet);
+      timelineClose.addEventListener("click", closeTimelineSheet);
+      const timelineSheetEl = timelineLayer.querySelector(".timeline-sheet");
+      let timelineDrag = null;
+      const resetTimelineDragStyles = () => {
+        timelineLayer.classList.remove("dragging");
+        timelineSheetEl.style.transform = "";
+        timelineScrim.style.opacity = "";
+      };
+      const originalCloseTimelineSheet = closeTimelineSheet;
+      const finishTimelineDrag = (cancelled) => {
+        if (!timelineDrag) return;
+        const drag = timelineDrag;
+        timelineDrag = null;
+        if (!drag.active) return;
+        const now = Date.now();
+        const oldest = drag.samples[0];
+        const velocity = oldest ? (drag.lastY - oldest.y) / Math.max(16, now - oldest.t) : 0;
+        const shouldClose = !cancelled && (drag.offsetY >= 96 || (drag.offsetY >= 36 && velocity >= 0.45));
+        timelineLayer.classList.remove("dragging");
+        timelineSheetEl.style.transform = "";
+        timelineScrim.style.opacity = "";
+        if (shouldClose) originalCloseTimelineSheet();
+      };
+      timelineSheetEl.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || !timelineLayer.classList.contains("open")) return;
+        if (event.target.closest(".timeline-close")) return;
+        const fromHeader = Boolean(event.target.closest(".timeline-grab, .timeline-head"));
+        if (!fromHeader && timelineBody.scrollTop > 4) return;
+        timelineDrag = {
+          pointerId: event.pointerId,
+          fromHeader,
+          startX: event.clientX,
+          startY: event.clientY,
+          anchorY: event.clientY,
+          lastY: event.clientY,
+          offsetY: 0,
+          active: false,
+          rejected: false,
+          samples: [{ y: event.clientY, t: Date.now() }]
+        };
+      });
+      timelineSheetEl.addEventListener("pointermove", (event) => {
+        if (!timelineDrag || timelineDrag.rejected || event.pointerId !== timelineDrag.pointerId) return;
+        const dx = event.clientX - timelineDrag.startX;
+        const dy = event.clientY - timelineDrag.startY;
+        if (!timelineDrag.active) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (dy <= 0 || Math.abs(dx) * 1.1 >= dy || (!timelineDrag.fromHeader && timelineBody.scrollTop > 4)) {
+            timelineDrag.rejected = true;
+            return;
+          }
+          timelineDrag.active = true;
+          timelineDrag.anchorY = event.clientY;
+          timelineLayer.classList.add("dragging");
+          try { timelineSheetEl.setPointerCapture(event.pointerId); } catch {}
+        }
+        const offsetY = Math.max(0, Math.round(event.clientY - timelineDrag.anchorY));
+        const now = Date.now();
+        timelineDrag.offsetY = offsetY;
+        timelineDrag.lastY = event.clientY;
+        timelineDrag.samples.push({ y: event.clientY, t: now });
+        while (timelineDrag.samples.length > 2 && timelineDrag.samples[0].t < now - 120) {
+          timelineDrag.samples.shift();
+        }
+        timelineSheetEl.style.transform = `translate3d(0, ${offsetY}px, 0)`;
+        timelineScrim.style.opacity = String(Math.max(0.05, 1 - Math.min(1, offsetY / 340) * 0.9));
+      });
+      timelineSheetEl.addEventListener("pointerup", () => finishTimelineDrag(false));
+      timelineSheetEl.addEventListener("pointercancel", () => {
+        resetTimelineDragStyles();
+        finishTimelineDrag(true);
+      });
+      renderProtoHistory();
+
       libraryImport.addEventListener("click", () => libraryFileInput.click());
       libraryFileInput.addEventListener("change", async () => {
         const files = [...(libraryFileInput.files || [])];
@@ -3865,33 +4438,6 @@
         historyScroll.scrollBy({
           left: event.key === "ArrowRight" ? 197 : -197,
           behavior: "smooth"
-        });
-      });
-      document.querySelectorAll("[data-history-report]").forEach((card) => {
-        card.addEventListener("click", async (event) => {
-          if (historyDragged) {
-            event.preventDefault();
-            historyDragged = false;
-            return;
-          }
-          const reportId = card.dataset.historyReport;
-          if (reportId) {
-            try {
-              const response = await fetch(
-                `/api/reports/${encodeURIComponent(reportId)}`,
-                { cache: "no-store" }
-              );
-              if (!response.ok) throw new Error("示例报告读取失败");
-              applyReport(await response.json());
-              const reportUrl = new URL(window.location.href);
-              reportUrl.searchParams.set("report", reportId);
-              window.history.replaceState(null, "", reportUrl);
-            } catch (error) {
-              showToast(error.message || "示例报告读取失败");
-              return;
-            }
-          }
-          showScreen("report");
         });
       });
 

@@ -18,16 +18,20 @@
   "segment_notes": {
     "seg_start": {
       "start_km": 0.0,
-      "end_km": 5.0,
+      "end_km": 3.0,
       "corroboration": "medium",
       "latest_year": "2026",
+      "record_fact": "2025–2026年两步路有伊赛/托赛线进山穿越记录",
+      "condition_fact": "巴彦岱进山过渡段，需核实最新进山口管控",
       "note": "巴彦岱进山过渡段，OSM路网贴合仅35%，需核实最新进山口管控"
     },
     "seg_mid": {
-      "start_km": 5.0,
+      "start_km": 3.0,
       "end_km": 40.0,
       "corroboration": "medium",
       "latest_year": "2026",
+      "record_fact": "2025–2026年两步路有多条伊赛/托赛牧道走通记录",
+      "condition_fact": "经典天山牧道主廊道，沿途多处成熟营地",
       "note": "伊赛/托赛牧道主廊道，沿途多个成熟OSM营地，但深山无信号且最远距公路16.1km"
     },
     "seg_pass": {
@@ -35,6 +39,8 @@
       "end_km": 55.76,
       "corroboration": "negative",
       "latest_year": "2026",
+      "record_fact": "夏秋有两步路穿越记录，10月起封山且2026管控趋严",
+      "condition_fact": "高海拔达坂段，10月起大雪封山且2026管控趋严",
       "note": "2730营地—3265m高海拔垭口—赛里木湖下撤段，10月起大雪封山且2026管控趋严（6月轨迹不可直接冬季套用）"
     }
   }

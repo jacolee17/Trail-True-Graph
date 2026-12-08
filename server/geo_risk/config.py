@@ -51,10 +51,13 @@ class EngineConfig:
     osm_trace_min_recent_coverage: float = 0.35
     osm_trace_max_hazard_discount: float = 2.0
 
-    # Segment sizing (unified 5km slicing per spec)
-    short_track_threshold_km: float = 0.0
-    short_segment_km: float = 5.0
-    long_segment_km: float = 5.0
+    # Adaptive atomic scoring grain (fine resolution so risk-zone boundaries track real terrain/road
+    # transitions instead of artificial 5 km multiples; consolidated into hazard zones in scorer.py)
+    short_track_threshold_km: float = 25.0
+    mid_track_threshold_km: float = 60.0
+    short_segment_km: float = 1.0
+    mid_segment_km: float = 1.5
+    long_segment_km: float = 2.5
     fine_unit_m: float = 500.0
 
     # Coupling thresholds

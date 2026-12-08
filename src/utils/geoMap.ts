@@ -13,16 +13,55 @@ export const RISK_TONE_HEX: Record<RiskTone, string> = {
   caution: '#f7b500',
   uncertain: '#ff6b2b',
   critical: '#f03e3e',
+  extreme: '#c81e1e',
   unknown: '#8a9bb0'
 }
 
 export const RISK_TONE_SHORT_LABEL: Record<RiskTone, string> = {
-  safe: '低风险',
-  caution: '中低风险',
-  uncertain: '中高风险',
+  safe: '安全可通',
+  caution: '基本可通',
+  uncertain: '谨慎通行',
   critical: '高风险',
-  unknown: '待核验'
+  extreme: '极高风险',
+  unknown: '状态待核验'
 }
+
+export const resolveZoneRiskLabel = (
+  zone: Pick<MapOverlayZone, 'tone' | 'badge' | 'coupledDanger' | 'riskLevel'>,
+  overrideLevel?: string
+): string => {
+  const raw = (overrideLevel || zone.riskLevel || '').trim()
+  if (raw) {
+    if (raw.startsWith('极高风险')) return '极高风险'
+    return raw
+  }
+  if (zone.coupledDanger || zone.badge === '🔴🔴' || zone.tone === 'extreme') {
+    return '极高风险'
+  }
+  return RISK_TONE_SHORT_LABEL[zone.tone] || RISK_TONE_SHORT_LABEL.unknown
+}
+
+export const isHighRiskOrAboveZone = (
+  zone: Pick<MapOverlayZone, 'tone' | 'badge' | 'coupledDanger' | 'riskLevel'>,
+  overrideLevel?: string
+): boolean => {
+  if (
+    zone.tone === 'critical' ||
+    zone.tone === 'extreme' ||
+    zone.coupledDanger ||
+    zone.badge === '🔴🔴'
+  ) {
+    return true
+  }
+  return resolveZoneRiskLabel(zone, overrideLevel).includes('高风险')
+}
+
+const formatTransitionKm = (km: number): string => {
+  const clamped = Math.max(0.1, km)
+  return String(Number(clamped.toFixed(1)))
+}
+
+const HIGH_RISK_APPROACH_KM = 5.0
 
 const PI = Math.PI
 const SEMI_MAJOR_A = 6378245.0
@@ -260,17 +299,19 @@ export const buildLocalMapOverlay = (
   if (pts.length < 2) return undefined
 
   const cumKm = new Float64Array(pts.length)
-  let minLat = pts[0].lat
-  let maxLat = pts[0].lat
-  let minLon = pts[0].lon
-  let maxLon = pts[0].lon
+  let minLat = pts[0].latitude
+  let maxLat = pts[0].latitude
+  let minLon = pts[0].longitude
+  let maxLon = pts[0].longitude
 
   for (let i = 1; i < pts.length; i += 1) {
-    cumKm[i] = cumKm[i - 1] + haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
-    if (pts[i].lat < minLat) minLat = pts[i].lat
-    if (pts[i].lat > maxLat) maxLat = pts[i].lat
-    if (pts[i].lon < minLon) minLon = pts[i].lon
-    if (pts[i].lon > maxLon) maxLon = pts[i].lon
+    cumKm[i] =
+      cumKm[i - 1] +
+      haversineKm(pts[i - 1].latitude, pts[i - 1].longitude, pts[i].latitude, pts[i].longitude)
+    if (pts[i].latitude < minLat) minLat = pts[i].latitude
+    if (pts[i].latitude > maxLat) maxLat = pts[i].latitude
+    if (pts[i].longitude < minLon) minLon = pts[i].longitude
+    if (pts[i].longitude > maxLon) maxLon = pts[i].longitude
   }
 
   const totalKm = Math.max(0.01, cumKm[pts.length - 1])
@@ -300,8 +341,8 @@ export const buildLocalMapOverlay = (
       kind: 'start',
       label: '起点',
       tone: 'safe',
-      lat: Number(pts[0].lat.toFixed(6)),
-      lon: Number(pts[0].lon.toFixed(6)),
+      lat: Number(pts[0].latitude.toFixed(6)),
+      lon: Number(pts[0].longitude.toFixed(6)),
       km: 0
     },
     {
@@ -309,8 +350,8 @@ export const buildLocalMapOverlay = (
       kind: 'end',
       label: '终点',
       tone: 'safe',
-      lat: Number(pts[pts.length - 1].lat.toFixed(6)),
-      lon: Number(pts[pts.length - 1].lon.toFixed(6)),
+      lat: Number(pts[pts.length - 1].latitude.toFixed(6)),
+      lon: Number(pts[pts.length - 1].longitude.toFixed(6)),
       km: Number(totalKm.toFixed(2))
     }
   ]
@@ -337,7 +378,7 @@ export const buildLocalMapOverlay = (
 
     const rawSlice: Array<[number, number]> = []
     for (let i = startIdx; i <= endIdx; i += 1) {
-      rawSlice.push([pts[i].lat, pts[i].lon])
+      rawSlice.push([pts[i].latitude, pts[i].longitude])
     }
     if (rawSlice.length < 2) continue
 
@@ -362,13 +403,14 @@ export const buildLocalMapOverlay = (
       endKm: Number(seg.endKm.toFixed(2)),
       tone,
       badge: seg.hazardBadge,
+      riskLevel: seg.road.level || undefined,
       hazardScore: seg.hazardScore ?? seg.terrain.score ?? null,
       coupledDanger: Boolean(seg.coupledDanger),
       points: simplified
     })
     totalSimplified += simplified.length
 
-    if ((tone === 'critical' || seg.coupledDanger) && hazardCount < 4) {
+    if ((tone === 'extreme' || tone === 'critical' || seg.coupledDanger) && hazardCount < 4) {
       const mid = simplified[Math.floor(simplified.length / 2)]
       markers.push({
         id: `haz-${sIdx + 1}`,
@@ -393,10 +435,10 @@ export const buildLocalMapOverlay = (
       Number(maxLon.toFixed(6)),
       Number(maxLat.toFixed(6))
     ],
-    startPoint: [Number(pts[0].lat.toFixed(6)), Number(pts[0].lon.toFixed(6))],
+    startPoint: [Number(pts[0].latitude.toFixed(6)), Number(pts[0].longitude.toFixed(6))],
     endPoint: [
-      Number(pts[pts.length - 1].lat.toFixed(6)),
-      Number(pts[pts.length - 1].lon.toFixed(6))
+      Number(pts[pts.length - 1].latitude.toFixed(6)),
+      Number(pts[pts.length - 1].longitude.toFixed(6))
     ],
     center: [
       Number(((minLat + maxLat) * 0.5).toFixed(6)),
@@ -440,15 +482,15 @@ export const buildWeappRiskPolylines = (overlay?: RouteMapOverlay | null): Weapp
     const isDotted = zone.tone === 'unknown'
     outerShadows.push({
       points: gcjPoints,
-      color: '#14221c1F',
-      width: 11,
+      color: '#14221c0D',
+      width: 9,
       dottedLine: isDotted,
       level: 'abovelabels'
     })
     innerShadows.push({
       points: gcjPoints,
-      color: '#14221c38',
-      width: 8,
+      color: '#14221c1A',
+      width: 7,
       dottedLine: isDotted,
       level: 'abovelabels'
     })
@@ -486,6 +528,13 @@ export const getOverlayGcj02FramePoints = (
   return pts
 }
 
+export interface HighRiskTransition {
+  action: 'enter' | 'leave'
+  distanceKm: number
+  targetTone: RiskTone
+  label: string
+}
+
 export interface LiveProximityStatus {
   status: 'on_track' | 'off_track' | 'nearby' | 'far'
   tone: RiskTone
@@ -505,6 +554,7 @@ export interface LiveProximityStatus {
     tone: RiskTone
     anchorTitle?: string
   }
+  highRiskTransition?: HighRiskTransition
   headline: string
   subline?: string
 }
@@ -516,11 +566,13 @@ export interface LiveProximityStatus {
  *  - On-track risk zone status (<= 80m)
  *  - Off-track drift alert (80m..800m)
  *  - Upcoming critical/uncertain zone ahead along route (within 5 km)
+ *  - High-risk-or-above entry (<= 5 km ahead) and contiguous exit distance
  */
 export const evaluateLiveProximity = (
   userLatWgs84: number,
   userLonWgs84: number,
-  overlay: RouteMapOverlay
+  overlay: RouteMapOverlay,
+  zoneLevelById?: Record<string, string>
 ): LiveProximityStatus => {
   const distStartKm = haversineKm(userLatWgs84, userLonWgs84, overlay.startPoint[0], overlay.startPoint[1])
   const cosLat = Math.cos((userLatWgs84 * PI) / 180)
@@ -584,32 +636,93 @@ export const evaluateLiveProximity = (
   }
 
   // Look ahead up to 5 km for a critical / uncertain risk zone
-  let upcomingDanger: (LiveProximityStatus['upcomingDanger'] & { coupledDanger?: boolean }) | undefined
+  let upcomingDanger:
+    | (LiveProximityStatus['upcomingDanger'] & {
+        zoneId?: string
+        badge?: string
+        riskLevel?: string
+        coupledDanger?: boolean
+      })
+    | undefined
+  let highRiskTransition: HighRiskTransition | undefined
+
   if (bestDistM <= 800) {
     for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
       const nextZ = overlay.zones[j]
       const aheadKm = Math.max(0, nextZ.startKm - bestProjectedKm)
       if (aheadKm > 5.0) break
-      if (nextZ.tone === 'critical' || nextZ.tone === 'uncertain' || nextZ.coupledDanger) {
+      if (
+        nextZ.tone === 'extreme' ||
+        nextZ.tone === 'critical' ||
+        nextZ.tone === 'uncertain' ||
+        nextZ.coupledDanger
+      ) {
         upcomingDanger = {
+          zoneId: nextZ.zoneId,
           distanceAheadKm: Number(aheadKm.toFixed(2)),
           label: nextZ.label,
           tone: nextZ.tone,
+          badge: nextZ.badge,
+          riskLevel: nextZ.riskLevel,
           anchorTitle: nextZ.anchorTitle,
           coupledDanger: Boolean(nextZ.coupledDanger)
         }
         break
       }
     }
+
+    const curIsHighRisk = isHighRiskOrAboveZone(curZone, zoneLevelById?.[curZone.zoneId])
+    if (curIsHighRisk) {
+      let exitEndKm = curZone.endKm
+      for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
+        const nextZ = overlay.zones[j]
+        if (isHighRiskOrAboveZone(nextZ, zoneLevelById?.[nextZ.zoneId])) {
+          exitEndKm = Math.max(exitEndKm, nextZ.endKm)
+        } else {
+          break
+        }
+      }
+      const remainingKm = Math.max(0, exitEndKm - bestProjectedKm)
+      if (remainingKm > 0.02) {
+        highRiskTransition = {
+          action: 'leave',
+          distanceKm: Number(remainingKm.toFixed(2)),
+          targetTone:
+            curZone.coupledDanger || curZone.badge === '🔴🔴' || curZone.tone === 'extreme'
+              ? 'extreme'
+              : curZone.tone,
+          label: `${formatTransitionKm(remainingKm)}km后离开高风险段`
+        }
+      }
+    } else {
+      for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
+        const nextZ = overlay.zones[j]
+        const aheadKm = Math.max(0, nextZ.startKm - bestProjectedKm)
+        if (aheadKm > HIGH_RISK_APPROACH_KM) break
+        if (isHighRiskOrAboveZone(nextZ, zoneLevelById?.[nextZ.zoneId])) {
+          highRiskTransition = {
+            action: 'enter',
+            distanceKm: Number(aheadKm.toFixed(2)),
+            targetTone:
+              nextZ.coupledDanger || nextZ.badge === '🔴🔴' || nextZ.tone === 'extreme'
+                ? 'extreme'
+                : nextZ.tone,
+            label: `${formatTransitionKm(aheadKm)}km后进入高风险段`
+          }
+          break
+        }
+      }
+    }
   }
 
   const roundedM = Math.round(bestDistM)
   const projectedKm = Number(bestProjectedKm.toFixed(2))
-  const toneLabel = curZone.coupledDanger ? '极高风险' : RISK_TONE_SHORT_LABEL[curZone.tone]
+  const toneLabel = resolveZoneRiskLabel(curZone, zoneLevelById?.[curZone.zoneId])
   const upcomingLabel = upcomingDanger
-    ? upcomingDanger.coupledDanger
-      ? '极高风险'
-      : RISK_TONE_SHORT_LABEL[upcomingDanger.tone]
+    ? resolveZoneRiskLabel(
+        upcomingDanger,
+        upcomingDanger.zoneId ? zoneLevelById?.[upcomingDanger.zoneId] : undefined
+      )
     : ''
 
   if (bestDistM <= 80) {
@@ -626,6 +739,7 @@ export const evaluateLiveProximity = (
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
       upcomingDanger,
+      highRiskTransition,
       headline,
       subline
     }
@@ -641,10 +755,8 @@ export const evaluateLiveProximity = (
       distanceToStartKm: Number(distStartKm.toFixed(2)),
       currentZone: curZoneInfo,
       upcomingDanger,
-      headline: `偏离轨迹 ${roundedM} m · 最近 ${curZone.label}`,
-      subline: upcomingDanger
-        ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 为${upcomingLabel}段`
-        : undefined
+      highRiskTransition,
+      headline: `偏离轨迹${roundedM}米`
     }
   }
 
@@ -862,14 +974,14 @@ export const buildWeappElevationPolylines = (
   const fullPath = gcjVertices.map(({ latitude, longitude }) => ({ latitude, longitude }))
   const outerShadow: WeappMapPolyline = {
     points: fullPath,
-    color: '#14221c1F',
-    width: 11,
+    color: '#14221c0D',
+    width: 9,
     level: 'abovelabels'
   }
   const innerShadow: WeappMapPolyline = {
     points: fullPath,
-    color: '#14221c38',
-    width: 8,
+    color: '#14221c1A',
+    width: 7,
     level: 'abovelabels'
   }
 

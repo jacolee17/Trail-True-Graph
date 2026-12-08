@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, ScrollView, Text, View } from '@tarojs/components'
+import { Image, ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import classnames from 'classnames'
 import type { ProfilePoint, RiskTone, RouteSegment } from '@/types/route'
@@ -12,6 +12,7 @@ interface ElevationProfileWorkbenchProps {
   viewAZones?: RouteSegment[]
   profilePoints?: ProfilePoint[]
   selectedSegmentId?: string
+  refreshNonce?: number
   onSelectSegment: (segment: RouteSegment) => void
 }
 
@@ -20,6 +21,7 @@ const TONE_COLOR: Record<RiskTone, string> = {
   caution: '#b58b3c',
   uncertain: '#bc6c4d',
   critical: '#a64b42',
+  extreme: '#7a1c1c',
   unknown: '#6d726e'
 }
 
@@ -28,6 +30,7 @@ const TONE_BG: Record<RiskTone, string> = {
   caution: 'rgba(181, 139, 60, 0.09)',
   uncertain: 'rgba(188, 108, 77, 0.10)',
   critical: 'rgba(166, 75, 66, 0.12)',
+  extreme: 'rgba(122, 28, 28, 0.19)',
   unknown: 'rgba(109, 114, 110, 0.08)'
 }
 
@@ -36,66 +39,158 @@ const TONE_BG_ACTIVE: Record<RiskTone, string> = {
   caution: 'rgba(181, 139, 60, 0.19)',
   uncertain: 'rgba(188, 108, 77, 0.20)',
   critical: 'rgba(166, 75, 66, 0.22)',
+  extreme: 'rgba(122, 28, 28, 0.28)',
   unknown: 'rgba(109, 114, 110, 0.16)'
 }
 
-const TRACK_PAD_X = 20
+const TRACK_PAD_X = 22
 const MAIN_HEIGHT = 156
 const MINI_HEIGHT = 48
+const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
-const getPixelRatio = (): number => {
+/** Pure-JS ASCII Base64 encoder (safe on all WeChat Mini Program runtimes without btoa/Buffer). */
+const encodeBase64Ascii = (input: string): string => {
+  let out = ''
+  const len = input.length
+  let i = 0
+  while (i < len) {
+    const c1 = input.charCodeAt(i++) & 0xff
+    if (i === len) {
+      out += B64_CHARS[c1 >> 2] + B64_CHARS[(c1 & 0x3) << 4] + '=='
+      break
+    }
+    const c2 = input.charCodeAt(i++) & 0xff
+    if (i === len) {
+      out +=
+        B64_CHARS[c1 >> 2] +
+        B64_CHARS[((c1 & 0x3) << 4) | (c2 >> 4)] +
+        B64_CHARS[(c2 & 0xf) << 2] +
+        '='
+      break
+    }
+    const c3 = input.charCodeAt(i++) & 0xff
+    out +=
+      B64_CHARS[c1 >> 2] +
+      B64_CHARS[((c1 & 0x3) << 4) | (c2 >> 4)] +
+      B64_CHARS[((c2 & 0xf) << 2) | (c3 >> 6)] +
+      B64_CHARS[c3 & 0x3f]
+  }
+  return out
+}
+
+const svgToDataUri = (svg: string): string =>
+  `data:image/svg+xml;base64,${encodeBase64Ascii(svg)}`
+
+const f1 = (v: number): string => (Math.round(v * 10) / 10).toString()
+
+const getWindowMetrics = (): { pixelRatio: number; windowWidth: number } => {
   try {
     const info =
       typeof (Taro as any).getWindowInfo === 'function'
         ? (Taro as any).getWindowInfo()
         : Taro.getSystemInfoSync()
-    return Math.min(3, info?.pixelRatio || 2)
+    return {
+      pixelRatio: Math.min(3, info?.pixelRatio || 2),
+      windowWidth: info?.windowWidth || 375
+    }
   } catch {
-    return 2
+    return { pixelRatio: 2, windowWidth: 375 }
   }
 }
 
-const resolveCanvasContext = (
-  canvasId: string,
-  fallbackWidth: number,
-  fallbackHeight: number,
-  onReady: (ctx: any, width: number, height: number) => void
-) => {
-  const dpr = getPixelRatio()
-  if (process.env.TARO_ENV === 'h5') {
-    const host = typeof document !== 'undefined' ? document.getElementById(canvasId) : null
-    const canvas = (
-      host && host.tagName === 'CANVAS' ? host : host?.querySelector('canvas')
-    ) as HTMLCanvasElement | null
-    if (!canvas) return
-    const rect = canvas.getBoundingClientRect()
-    const width = Math.max(1, Math.round(rect.width || fallbackWidth))
-    const height = Math.max(1, Math.round(rect.height || fallbackHeight))
-    canvas.width = Math.round(width * dpr)
-    canvas.height = Math.round(height * dpr)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    onReady(ctx, width, height)
-    return
-  }
+const getInitialViewportWidth = (): number => {
+  const { windowWidth } = getWindowMetrics()
+  // Page horizontal padding is 42rpx (~21px) and profileCard expands by -26rpx (~-13px) on each side
+  return Math.max(260, Math.round(windowWidth - 16))
+}
 
-  Taro.createSelectorQuery()
-    .select(`#${canvasId}`)
-    .fields({ node: true, size: true })
-    .exec((res) => {
-      const target = res?.[0]
-      const canvas = target?.node
-      if (!canvas) return
-      const width = Math.max(1, Math.round(target.width || fallbackWidth))
-      const height = Math.max(1, Math.round(target.height || fallbackHeight))
-      canvas.width = Math.round(width * dpr)
-      canvas.height = Math.round(height * dpr)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      ctx.scale(dpr, dpr)
-      onReady(ctx, width, height)
-    })
+const buildEndpointBadgeSvg = (
+  rawX: number,
+  rawY: number,
+  canvasWidth: number,
+  canvasHeight: number,
+  kind: 'start' | 'finish'
+): string => {
+  const r = 12
+  const cx = Math.max(r + 3, Math.min(canvasWidth - r - 3, rawX))
+  const cy = Math.max(r + 3, Math.min(canvasHeight - r - 3, rawY))
+
+  const parts: string[] = [
+    `<circle cx="${f1(cx)}" cy="${f1(cy + 1.5)}" r="13" fill="rgba(29,41,36,0.11)"/>`,
+    `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${r}" fill="#ffffff" stroke="#d4ddd7" stroke-width="1.4"/>`
+  ]
+
+  if (kind === 'start') {
+    const poleX = cx - 3.5
+    const topY = cy - 6
+    const botY = cy + 6
+    parts.push(
+      `<line x1="${f1(poleX)}" y1="${f1(topY)}" x2="${f1(poleX)}" y2="${f1(botY)}" stroke="#28483d" stroke-width="1.6" stroke-linecap="round"/>`,
+      `<polygon points="${f1(poleX + 0.6)},${f1(topY + 0.2)} ${f1(cx + 6)},${f1(topY + 3.4)} ${f1(poleX + 0.6)},${f1(topY + 6.8)}" fill="#c9543f"/>`
+    )
+  } else {
+    const poleX = cx - 4.5
+    const topY = cy - 6
+    const botY = cy + 6
+    const flagX = poleX + 1.2
+    const flagY = topY + 0.4
+    const cols = 3
+    const rows = 2
+    const cellW = 3
+    const cellH = 3.2
+    parts.push(
+      `<line x1="${f1(poleX)}" y1="${f1(topY)}" x2="${f1(poleX)}" y2="${f1(botY)}" stroke="#1d2924" stroke-width="1.6" stroke-linecap="round"/>`
+    )
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const fill = (row + col) % 2 === 0 ? '#1d2924' : '#ffffff'
+        parts.push(
+          `<rect x="${f1(flagX + col * cellW)}" y="${f1(flagY + row * cellH)}" width="${f1(cellW)}" height="${f1(cellH)}" fill="${fill}"/>`
+        )
+      }
+    }
+    parts.push(
+      `<rect x="${f1(flagX)}" y="${f1(flagY)}" width="${f1(cols * cellW)}" height="${f1(rows * cellH)}" fill="none" stroke="#1d2924" stroke-width="0.8"/>`
+    )
+  }
+  return parts.join('')
+}
+
+const buildColoredStrokePaths = (
+  segments: Array<{ x1: number; y1: number; x2: number; y2: number; tone: RiskTone }>,
+  strokeWidth: number
+): string => {
+  if (!segments.length) return ''
+  const out: string[] = []
+  let curTone = segments[0].tone
+  let d = `M${f1(segments[0].x1)} ${f1(segments[0].y1)}L${f1(segments[0].x2)} ${f1(segments[0].y2)}`
+  let lastX = segments[0].x2
+  let lastY = segments[0].y2
+
+  for (let i = 1; i < segments.length; i += 1) {
+    const seg = segments[i]
+    if (seg.tone === curTone) {
+      if (Math.abs(seg.x1 - lastX) < 0.05 && Math.abs(seg.y1 - lastY) < 0.05) {
+        d += `L${f1(seg.x2)} ${f1(seg.y2)}`
+      } else {
+        d += `M${f1(seg.x1)} ${f1(seg.y1)}L${f1(seg.x2)} ${f1(seg.y2)}`
+      }
+    } else {
+      const w = curTone === 'extreme' ? strokeWidth + 0.5 : strokeWidth
+      out.push(
+        `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
+      )
+      curTone = seg.tone
+      d = `M${f1(seg.x1)} ${f1(seg.y1)}L${f1(seg.x2)} ${f1(seg.y2)}`
+    }
+    lastX = seg.x2
+    lastY = seg.y2
+  }
+  const finalW = curTone === 'extreme' ? strokeWidth + 0.5 : strokeWidth
+  out.push(
+    `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}" stroke-width="${finalW}" stroke-linecap="round" stroke-linejoin="round"/>`
+  )
+  return out.join('')
 }
 
 const mergeSegmentsByRisk = (segments: RouteSegment[]): RouteSegment[] => {
@@ -155,6 +250,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   viewAZones,
   profilePoints,
   selectedSegmentId,
+  refreshNonce = 0,
   onSelectSegment
 }) => {
   const riskZones = useMemo(() => {
@@ -200,14 +296,21 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return { min, max, span: Math.max(1, max - min) }
   }, [validPoints])
 
-  const [viewportWidth, setViewportWidth] = useState(340)
+  const initialVpWidth = useMemo(() => getInitialViewportWidth(), [])
+  const initialMiniWidth = Math.max(220, initialVpWidth - 26)
+  const [viewportWidth, setViewportWidth] = useState(initialVpWidth)
+  const [minimapWidth, setMinimapWidth] = useState(initialMiniWidth)
   const [scrollLeft, setScrollLeft] = useState(0)
-  const [windowRatio, setWindowRatio] = useState({ left: 0, width: 0.45 })
+  const [windowRatio, setWindowRatio] = useState(() => ({
+    left: 0,
+    width: Math.min(1, Math.max(0.14, initialVpWidth / Math.max(760, trackWidth)))
+  }))
   const currentScrollLeftRef = useRef(0)
-  const minimapRectRef = useRef<{ left: number; width: number }>({ left: 0, width: 320 })
+  const minimapRectRef = useRef<{ left: number; width: number }>({
+    left: 0,
+    width: initialMiniWidth
+  })
   const instanceId = useRef(`epw-${Math.random().toString(36).slice(2, 8)}`).current
-  const mainCanvasId = `${instanceId}-main`
-  const miniCanvasId = `${instanceId}-mini`
   const viewportId = `${instanceId}-vp`
   const minimapId = `${instanceId}-mm`
 
@@ -254,116 +357,153 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       .exec((res) => {
         const vpRect = res?.[0]
         const mmRect = res?.[1]
-        if (vpRect?.width) {
-          setViewportWidth(vpRect.width)
-          updateWindowRatio(currentScrollLeftRef.current, vpRect.width)
+        if (vpRect?.width && vpRect.width > 0) {
+          const nextVp = Math.round(vpRect.width)
+          setViewportWidth(nextVp)
+          updateWindowRatio(currentScrollLeftRef.current, nextVp)
         }
-        if (mmRect?.width) {
-          minimapRectRef.current = { left: mmRect.left || 0, width: mmRect.width }
+        if (mmRect?.width && mmRect.width > 0) {
+          const nextMm = Math.round(mmRect.width)
+          minimapRectRef.current = { left: mmRect.left || 0, width: nextMm }
+          setMinimapWidth(nextMm)
         }
       })
   }, [minimapId, updateWindowRatio, viewportId])
 
-  const drawMainProfile = useCallback(() => {
-    resolveCanvasContext(mainCanvasId, trackWidth, MAIN_HEIGHT, (ctx, width, height) => {
-      ctx.clearRect(0, 0, width, height)
-      const padTop = 18
-      const curveBottomPad = 10
-      const plotW = Math.max(1, width - TRACK_PAD_X * 2)
-      const plotH = Math.max(1, height - padTop - curveBottomPad)
-      const xOf = (km: number) =>
-        TRACK_PAD_X + (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
-      const yOf = (elev: number) =>
-        hasElevation
-          ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
-          : padTop + plotH * 0.55
+  // Pure-DOM SVG main elevation profile (eliminates native <Canvas> + <ScrollView> same-layer desync on WeApp)
+  const mainSvgUri = useMemo(() => {
+    const width = trackWidth
+    const height = MAIN_HEIGHT
+    const padTop = 18
+    const curveBottomPad = 16
+    const plotW = Math.max(1, width - TRACK_PAD_X * 2)
+    const plotH = Math.max(1, height - padTop - curveBottomPad)
+    const xOf = (km: number) =>
+      TRACK_PAD_X + (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
+    const yOf = (elev: number) =>
+      hasElevation
+        ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
+        : padTop + plotH * 0.55
 
-      const baseLineY = height
+    const layers: string[] = [
+      `<defs>` +
+        `<linearGradient id="epwFill" x1="0" y1="0" x2="0" y2="1">` +
+        `<stop offset="0%" stop-color="#28483d" stop-opacity="0.16"/>` +
+        `<stop offset="100%" stop-color="#28483d" stop-opacity="0.02"/>` +
+        `</linearGradient>` +
+        `<pattern id="epwHazardHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+        `<line x1="0" y1="0" x2="0" y2="8" stroke="#7a1c1c" stroke-opacity="0.18" stroke-width="1.5"/>` +
+        `</pattern>` +
+        `</defs>`
+    ]
 
-      // 1. Risk-zone tint bands + dashed boundary guides (integer-snapped, flush to edges)
-      riskZones.forEach((seg, idx) => {
-        const x1 = Math.round(xOf(seg.startKm))
-        const x2 = Math.round(xOf(seg.endKm))
-        const fillLeft = idx === 0 ? 0 : x1
-        const fillRight = idx === riskZones.length - 1 ? width : x2
-        const active = seg.id === selectedSegment?.id
-        const prevActive = idx > 0 && riskZones[idx - 1].id === selectedSegment?.id
-        ctx.fillStyle = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone]
-        ctx.fillRect(fillLeft, 0, Math.max(1, fillRight - fillLeft), baseLineY)
-
-        if (seg.startKm > 0 && !active && !prevActive) {
-          ctx.save()
-          ctx.strokeStyle = 'rgba(29, 41, 36, 0.14)'
-          ctx.lineWidth = 1
-          ctx.setLineDash([3, 3])
-          ctx.beginPath()
-          ctx.moveTo(x1 + 0.5, 0)
-          ctx.lineTo(x1 + 0.5, baseLineY)
-          ctx.stroke()
-          ctx.restore()
-        }
-      })
-
-      // 2. Terrain area fill (flush to left, right, and bottom edges)
-      const gradient = ctx.createLinearGradient(0, padTop, 0, baseLineY)
-      gradient.addColorStop(0, 'rgba(40, 72, 61, 0.16)')
-      gradient.addColorStop(1, 'rgba(40, 72, 61, 0.02)')
-      const firstPt = validPoints[0]
-      const lastPt = validPoints[validPoints.length - 1]
-      ctx.beginPath()
-      ctx.moveTo(0, yOf(firstPt.elevationM))
-      validPoints.forEach((pt) => {
-        ctx.lineTo(xOf(pt.distanceKm), yOf(pt.elevationM))
-      })
-      ctx.lineTo(width, yOf(lastPt.elevationM))
-      ctx.lineTo(width, baseLineY)
-      ctx.lineTo(0, baseLineY)
-      ctx.closePath()
-      ctx.fillStyle = gradient
-      ctx.fill()
-
-      // 3. Risk-colored elevation stroke (including seamless edge extensions)
-      ctx.lineWidth = 2.8
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      ctx.strokeStyle = TONE_COLOR[segmentToneAtKm(0)]
-      ctx.beginPath()
-      ctx.moveTo(0, yOf(firstPt.elevationM))
-      ctx.lineTo(xOf(firstPt.distanceKm), yOf(firstPt.elevationM))
-      ctx.stroke()
-      for (let i = 1; i < validPoints.length; i += 1) {
-        const prev = validPoints[i - 1]
-        const curr = validPoints[i]
-        const midKm = (prev.distanceKm + curr.distanceKm) / 2
-        ctx.strokeStyle = TONE_COLOR[segmentToneAtKm(midKm)]
-        ctx.beginPath()
-        ctx.moveTo(xOf(prev.distanceKm), yOf(prev.elevationM))
-        ctx.lineTo(xOf(curr.distanceKm), yOf(curr.elevationM))
-        ctx.stroke()
+    // 1. Risk-zone tint bands + dashed boundary guides
+    let activeRect: { left: number; width: number; color: string } | null = null
+    riskZones.forEach((seg, idx) => {
+      const x1 = Math.round(xOf(seg.startKm))
+      const x2 = Math.round(xOf(seg.endKm))
+      const fillLeft = idx === 0 ? 0 : x1
+      const fillRight = idx === riskZones.length - 1 ? width : x2
+      const active = seg.id === selectedSegment?.id
+      const prevActive = idx > 0 && riskZones[idx - 1].id === selectedSegment?.id
+      const fill = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone]
+      const bandW = Math.max(1, fillRight - fillLeft)
+      layers.push(
+        `<rect x="${fillLeft}" y="0" width="${bandW}" height="${height}" fill="${fill}"/>`
+      )
+      if (seg.road.tone === 'extreme' || seg.coupledDanger) {
+        layers.push(
+          `<rect x="${fillLeft}" y="0" width="${bandW}" height="${height}" fill="url(#epwHazardHatch)"/>`
+        )
       }
-      ctx.strokeStyle = TONE_COLOR[segmentToneAtKm(totalKm)]
-      ctx.beginPath()
-      ctx.moveTo(xOf(lastPt.distanceKm), yOf(lastPt.elevationM))
-      ctx.lineTo(width, yOf(lastPt.elevationM))
-      ctx.stroke()
-
-      // 4. Bottom tick marks aligned with risk-zone axis labels below
-      ctx.strokeStyle = 'rgba(29, 41, 36, 0.18)'
-      ctx.lineWidth = 1
-      const tickKms = [0, ...riskZones.map((s) => s.endKm)]
-      tickKms.forEach((km) => {
-        const tx = xOf(km)
-        ctx.beginPath()
-        ctx.moveTo(tx, baseLineY - 5)
-        ctx.lineTo(tx, baseLineY)
-        ctx.stroke()
-      })
+      if (active) {
+        activeRect = {
+          left: fillLeft,
+          width: Math.max(16, fillRight - fillLeft),
+          color: TONE_COLOR[seg.road.tone]
+        }
+      }
+      if (seg.startKm > 0 && !active && !prevActive) {
+        layers.push(
+          `<line x1="${x1 + 0.5}" y1="0" x2="${x1 + 0.5}" y2="${height}" stroke="rgba(29,41,36,0.14)" stroke-width="1" stroke-dasharray="3 3"/>`
+        )
+      }
     })
+
+    // 2. Terrain area fill
+    const firstPt = validPoints[0]
+    const lastPt = validPoints[validPoints.length - 1]
+    const areaParts: string[] = [`M0 ${f1(yOf(firstPt.elevationM))}`]
+    validPoints.forEach((pt) => {
+      areaParts.push(`L${f1(xOf(pt.distanceKm))} ${f1(yOf(pt.elevationM))}`)
+    })
+    areaParts.push(`L${width} ${f1(yOf(lastPt.elevationM))}L${width} ${height}L0 ${height}Z`)
+    layers.push(`<path d="${areaParts.join('')}" fill="url(#epwFill)"/>`)
+
+    // 3. Risk-colored elevation stroke (grouped by tone into compact vector paths)
+    const strokeSegs: Array<{ x1: number; y1: number; x2: number; y2: number; tone: RiskTone }> = [
+      {
+        x1: 0,
+        y1: yOf(firstPt.elevationM),
+        x2: xOf(firstPt.distanceKm),
+        y2: yOf(firstPt.elevationM),
+        tone: segmentToneAtKm(0)
+      }
+    ]
+    for (let i = 1; i < validPoints.length; i += 1) {
+      const prev = validPoints[i - 1]
+      const curr = validPoints[i]
+      const midKm = (prev.distanceKm + curr.distanceKm) / 2
+      strokeSegs.push({
+        x1: xOf(prev.distanceKm),
+        y1: yOf(prev.elevationM),
+        x2: xOf(curr.distanceKm),
+        y2: yOf(curr.elevationM),
+        tone: segmentToneAtKm(midKm)
+      })
+    }
+    strokeSegs.push({
+      x1: xOf(lastPt.distanceKm),
+      y1: yOf(lastPt.elevationM),
+      x2: width,
+      y2: yOf(lastPt.elevationM),
+      tone: segmentToneAtKm(totalKm)
+    })
+    layers.push(buildColoredStrokePaths(strokeSegs, 2.8))
+
+    // 4. Bottom tick marks aligned with risk-zone axis labels
+    const tickKms = [0, ...riskZones.map((s) => s.endKm)]
+    tickKms.forEach((km) => {
+      const tx = f1(xOf(km))
+      layers.push(
+        `<line x1="${tx}" y1="${height - 5}" x2="${tx}" y2="${height}" stroke="rgba(29,41,36,0.18)" stroke-width="1"/>`
+      )
+    })
+
+    // 5. Active segment crisp rounded outline
+    if (activeRect) {
+      const { left, width: rectW, color } = activeRect as {
+        left: number
+        width: number
+        color: string
+      }
+      layers.push(
+        `<rect x="${left + 1}" y="1" width="${Math.max(4, rectW - 2)}" height="${height - 2}" rx="4" ry="4" fill="none" stroke="${color}" stroke-width="2"/>`
+      )
+    }
+
+    // 6. Start & finish flag badges painted LAST so the trail curve never covers them
+    layers.push(
+      buildEndpointBadgeSvg(TRACK_PAD_X, yOf(firstPt.elevationM), width, height, 'start'),
+      buildEndpointBadgeSvg(width - TRACK_PAD_X, yOf(lastPt.elevationM), width, height, 'finish')
+    )
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${layers.join('')}</svg>`
+    return svgToDataUri(svg)
   }, [
     elevationBounds.min,
     elevationBounds.span,
     hasElevation,
-    mainCanvasId,
     riskZones,
     segmentToneAtKm,
     selectedSegment?.id,
@@ -372,69 +512,77 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     validPoints
   ])
 
-  const drawMinimap = useCallback(() => {
-    const miniW = minimapRectRef.current.width || 320
-    resolveCanvasContext(miniCanvasId, miniW, MINI_HEIGHT, (ctx, width, height) => {
-      ctx.clearRect(0, 0, width, height)
-      const padTop = 7
-      const curveBottomPad = 2
-      const plotW = Math.max(1, width)
-      const plotH = Math.max(1, height - padTop - curveBottomPad)
-      const xOf = (km: number) =>
-        (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
-      const yOf = (elev: number) =>
-        hasElevation
-          ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
-          : height * 0.55
+  // Pure-DOM SVG minimap sparkline
+  const miniSvgUri = useMemo(() => {
+    const width = Math.max(160, minimapWidth)
+    const height = MINI_HEIGHT
+    const padTop = 7
+    const curveBottomPad = 2
+    const plotW = Math.max(1, width)
+    const plotH = Math.max(1, height - padTop - curveBottomPad)
+    const xOf = (km: number) => (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
+    const yOf = (elev: number) =>
+      hasElevation
+        ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
+        : height * 0.55
 
-      const gradient = ctx.createLinearGradient(0, padTop, 0, height)
-      gradient.addColorStop(0, 'rgba(40, 72, 61, 0.16)')
-      gradient.addColorStop(1, 'rgba(40, 72, 61, 0.04)')
-      ctx.beginPath()
-      validPoints.forEach((pt, idx) => {
-        const x = xOf(pt.distanceKm)
-        const y = yOf(pt.elevationM)
-        if (idx === 0) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
-      })
-      ctx.lineTo(width, height)
-      ctx.lineTo(0, height)
-      ctx.closePath()
-      ctx.fillStyle = gradient
-      ctx.fill()
-
-      ctx.lineWidth = 2.2
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      for (let i = 1; i < validPoints.length; i += 1) {
-        const prev = validPoints[i - 1]
-        const curr = validPoints[i]
-        const midKm = (prev.distanceKm + curr.distanceKm) / 2
-        ctx.strokeStyle = TONE_COLOR[segmentToneAtKm(midKm)]
-        ctx.beginPath()
-        ctx.moveTo(xOf(prev.distanceKm), yOf(prev.elevationM))
-        ctx.lineTo(xOf(curr.distanceKm), yOf(curr.elevationM))
-        ctx.stroke()
-      }
+    const areaParts: string[] = []
+    validPoints.forEach((pt, idx) => {
+      areaParts.push(`${idx === 0 ? 'M' : 'L'}${f1(xOf(pt.distanceKm))} ${f1(yOf(pt.elevationM))}`)
     })
+    areaParts.push(`L${width} ${height}L0 ${height}Z`)
+
+    const strokeSegs: Array<{ x1: number; y1: number; x2: number; y2: number; tone: RiskTone }> = []
+    for (let i = 1; i < validPoints.length; i += 1) {
+      const prev = validPoints[i - 1]
+      const curr = validPoints[i]
+      const midKm = (prev.distanceKm + curr.distanceKm) / 2
+      strokeSegs.push({
+        x1: xOf(prev.distanceKm),
+        y1: yOf(prev.elevationM),
+        x2: xOf(curr.distanceKm),
+        y2: yOf(curr.elevationM),
+        tone: segmentToneAtKm(midKm)
+      })
+    }
+
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
+      `<defs><linearGradient id="epwMiniFill" x1="0" y1="0" x2="0" y2="1">` +
+      `<stop offset="0%" stop-color="#28483d" stop-opacity="0.16"/>` +
+      `<stop offset="100%" stop-color="#28483d" stop-opacity="0.04"/>` +
+      `</linearGradient></defs>` +
+      `<path d="${areaParts.join('')}" fill="url(#epwMiniFill)"/>` +
+      buildColoredStrokePaths(strokeSegs, 2.2) +
+      `</svg>`
+    return svgToDataUri(svg)
   }, [
     elevationBounds.min,
     elevationBounds.span,
     hasElevation,
-    miniCanvasId,
+    minimapWidth,
     segmentToneAtKm,
     totalKm,
     validPoints
   ])
 
+  const viewportWidthRef = useRef(viewportWidth)
+  viewportWidthRef.current = viewportWidth
+
+  const routeSignature = `${distanceKm}-${riskZones[0]?.id || ''}-${riskZones.length}`
   useEffect(() => {
-    const timer = setTimeout(() => {
-      measureContainers()
-      drawMainProfile()
-      drawMinimap()
-    }, 60)
+    currentScrollLeftRef.current = 0
+    setScrollLeft(0)
+    updateWindowRatio(0, viewportWidthRef.current)
+  }, [routeSignature, updateWindowRatio])
+
+  useEffect(() => {
+    if (typeof Taro.nextTick === 'function') {
+      Taro.nextTick(measureContainers)
+    }
+    const timer = setTimeout(measureContainers, 260)
     return () => clearTimeout(timer)
-  }, [drawMainProfile, drawMinimap, measureContainers])
+  }, [measureContainers, refreshNonce])
 
   const handleScroll = useCallback(
     (event: any) => {
@@ -481,17 +629,31 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
   const plotW = trackWidth - TRACK_PAD_X * 2
   const boundaryTicks = useMemo(() => {
-    const ticks: { km: number; left: number; label: string }[] = [
+    const rawTicks: { km: number; left: number; label: string }[] = [
       { km: 0, left: TRACK_PAD_X, label: '0 km' }
     ]
     riskZones.forEach((seg) => {
-      ticks.push({
+      rawTicks.push({
         km: seg.endKm,
         left: TRACK_PAD_X + (Math.min(totalKm, seg.endKm) / totalKm) * plotW,
         label: `${Number(seg.endKm.toFixed(1))} km`
       })
     })
-    return ticks
+    if (rawTicks.length <= 2) return rawTicks
+
+    // Guard against overlapping X-axis labels when hazard-driven zones are closely spaced
+    const minGapPx = 46
+    const lastTick = rawTicks[rawTicks.length - 1]
+    const visible: { km: number; left: number; label: string }[] = [rawTicks[0]]
+    for (let i = 1; i < rawTicks.length - 1; i += 1) {
+      const candidate = rawTicks[i]
+      const prevKept = visible[visible.length - 1]
+      if (candidate.left - prevKept.left >= minGapPx && lastTick.left - candidate.left >= minGapPx) {
+        visible.push(candidate)
+      }
+    }
+    visible.push(lastTick)
+    return visible
   }, [plotW, riskZones, totalKm])
 
   const metricLine = selectedSegment
@@ -506,16 +668,6 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       ].join(' · ')
     : ''
 
-  const padTop = 18
-  const curveBottomPad = 10
-  const plotH = Math.max(1, MAIN_HEIGHT - padTop - curveBottomPad)
-  const dotYOf = (elev: number) =>
-    hasElevation
-      ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
-      : padTop + plotH * 0.55
-  const startDotY = Number(dotYOf(validPoints[0].elevationM).toFixed(2))
-  const finishDotY = Number(dotYOf(validPoints[validPoints.length - 1].elevationM).toFixed(2))
-
   return (
     <View className={styles.workbench}>
       <View className={styles.profileCard}>
@@ -523,17 +675,14 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           <ScrollView
             className={styles.scroll}
             scrollX
-            enhanced
-            showScrollbar={false}
             scrollLeft={scrollLeft}
             onScroll={handleScroll}
           >
             <View className={styles.track} style={{ width: `${trackWidth}px` }}>
               <View className={styles.canvasWrap} style={{ width: `${trackWidth}px` }}>
-                <Canvas
-                  id={mainCanvasId}
-                  canvasId={mainCanvasId}
-                  type='2d'
+                <Image
+                  src={mainSvgUri}
+                  mode='scaleToFill'
                   className={styles.mainCanvas}
                   style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
                 />
@@ -543,33 +692,18 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                   const segLeft = idx === 0 ? 0 : rawLeft
                   const segRight = idx === riskZones.length - 1 ? trackWidth : rawRight
                   const segW = Math.max(16, segRight - segLeft)
-                  const active = seg.id === selectedSegment?.id
-                  const segColor = TONE_COLOR[seg.road.tone]
                   return (
                     <View
                       key={seg.id}
                       className={styles.hitZone}
                       style={{
                         left: `${segLeft}px`,
-                        width: `${segW}px`,
-                        borderColor: active ? segColor : 'transparent'
+                        width: `${segW}px`
                       }}
                       onClick={() => handleSelectSegment(seg)}
                     />
                   )
                 })}
-              </View>
-              <View
-                className={styles.endpointFlag}
-                style={{ left: `${TRACK_PAD_X}px`, top: `${startDotY}px` }}
-              >
-                <Text className={styles.endpointFlagText}>🚩</Text>
-              </View>
-              <View
-                className={styles.endpointFlag}
-                style={{ left: `${trackWidth - TRACK_PAD_X}px`, top: `${finishDotY}px` }}
-              >
-                <Text className={styles.endpointFlagText}>🏁</Text>
               </View>
               <View className={styles.axis}>
                 {boundaryTicks.map((tick, index) => (
@@ -598,11 +732,11 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           onClick={handleMinimapTouch}
         >
           <View className={styles.minimapArt}>
-            <Canvas
-              id={miniCanvasId}
-              canvasId={miniCanvasId}
-              type='2d'
+            <Image
+              src={miniSvgUri}
+              mode='scaleToFill'
               className={styles.miniCanvas}
+              style={{ width: `${minimapWidth}px`, height: `${MINI_HEIGHT}px` }}
             />
           </View>
           <View
@@ -619,7 +753,16 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         <View className={styles.detailCard}>
           <Text className={styles.detailRange}>{selectedSegment.label}</Text>
           <View className={styles.detailBadgeWrap}>
-            <Text className={classnames(styles.detailBadge, styles[selectedSegment.road.tone])}>
+            <Text
+              className={classnames(
+                styles.detailBadge,
+                styles[
+                  selectedSegment.coupledDanger && selectedSegment.road.tone !== 'extreme'
+                    ? 'extreme'
+                    : selectedSegment.road.tone
+                ]
+              )}
+            >
               {selectedSegment.road.level}
             </Text>
           </View>
