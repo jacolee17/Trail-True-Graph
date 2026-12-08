@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollView, Text, View, type ITouchEvent } from '@tarojs/components'
+import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import type { HistoryReportEntry, TimelineGroup } from '@/services/historyStorage'
 import styles from './index.module.scss'
 
@@ -487,32 +488,31 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                     <Text className={styles.groupCount}>{group.items.length} 份</Text>
                   </View>
 
-                  <ScrollView
-                    scrollX
-                    showScrollbar={false}
+                  <BounceHorizontalScroll
                     className={styles.groupScroll}
+                    trackClassName={styles.groupTrack}
+                    showScrollbar={false}
+                    measureKey={`${group.key}-${group.items.length}`}
                   >
-                    <View className={styles.groupTrack}>
-                      {group.items.map((item) => (
+                    {group.items.map((item) => (
+                      <View
+                        key={item.id}
+                        className={styles.reportCard}
+                        onClick={() => handleSelectReport(item)}
+                      >
+                        <Text className={styles.cardDate}>{item.date}</Text>
+                        <Text className={styles.cardName}>{item.name}</Text>
+                        <Text className={styles.cardMeta}>{item.meta}</Text>
                         <View
-                          key={item.id}
-                          className={styles.reportCard}
-                          onClick={() => handleSelectReport(item)}
+                          className={`${styles.cardResult} ${
+                            styles[`pill_${item.tone}`] || styles.pill_unknown
+                          }`}
                         >
-                          <Text className={styles.cardDate}>{item.date}</Text>
-                          <Text className={styles.cardName}>{item.name}</Text>
-                          <Text className={styles.cardMeta}>{item.meta}</Text>
-                          <View
-                            className={`${styles.cardResult} ${
-                              styles[`pill_${item.tone}`] || styles.pill_unknown
-                            }`}
-                          >
-                            <Text className={styles.cardResultText}>{item.result}</Text>
-                          </View>
+                          <Text className={styles.cardResultText}>{item.result}</Text>
                         </View>
-                      ))}
-                    </View>
-                  </ScrollView>
+                      </View>
+                    ))}
+                  </BounceHorizontalScroll>
                 </View>
               ))}
             </View>
