@@ -388,11 +388,13 @@ $map-ctrl-size: 100rpx;
   z-index: 1;
   transform: translate3d(0, 0, 0);
   box-shadow: 0 4rpx 14rpx rgba(29, 41, 36, 0.1), inset 0 2rpx 1rpx rgba(255, 255, 255, 0.72);
-  transition: transform 300ms cubic-bezier(0.32, 0.94, 0.36, 1.03), background 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  transition: transform 300ms cubic-bezier(0.32, 0.94, 0.36, 1.03), background-color 260ms ease, border-color 260ms ease, box-shadow 220ms ease;
 }
 
 .proximityTabThumbKm {
   transform: translate3d(100%, 0, 0);
+  background-color: #e6e6e6;
+  border-color: rgba(0, 0, 0, 0.08);
 }
 
 .proximityTabBtn {
@@ -709,28 +711,28 @@ $map-ctrl-size: 100rpx;
 
 /* 风险 Tab 选中态胶囊滑块色板（与上传页历史卡片风险徽章低饱和浅底色亮度保持一致） */
 .thumb_extreme {
-  background: #ecdada;
+  background-color: #ecdada;
   border-color: rgba(122, 28, 28, 0.16);
 }
 
 .thumb_critical {
-  background: #f2e2e0;
+  background-color: #f2e2e0;
   border-color: rgba(166, 75, 66, 0.16);
 }
 
 .thumb_caution,
 .thumb_uncertain {
-  background: #f4ecdc;
+  background-color: #f4ecdc;
   border-color: rgba(181, 139, 60, 0.2);
 }
 
 .thumb_safe {
-  background: #e4eee8;
+  background-color: #e4eee8;
   border-color: rgba(77, 125, 102, 0.2);
 }
 
 .thumb_unknown {
-  background: $color-bg-soft;
+  background-color: $color-bg-soft;
   border-color: #d2dcd5;
 }
 

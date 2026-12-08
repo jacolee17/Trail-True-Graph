@@ -1876,8 +1876,8 @@ const LiveRiskMapPage: React.FC = () => {
                 >
                   <View className={styles.proximityTabTrack}>
                     <View
-                      className={`${styles.proximityTabThumb} ${activeThumbToneClass} ${
-                        isRiskActive ? '' : styles.proximityTabThumbKm
+                      className={`${styles.proximityTabThumb} ${
+                        isRiskActive ? activeThumbToneClass : styles.proximityTabThumbKm
                       }`}
                     />
                     <View
