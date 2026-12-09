@@ -196,7 +196,11 @@ const IndexPage: React.FC = () => {
         </View>
 
         <View className={styles.historySection}>
-          <View className={styles.historyHead}>
+          <View
+            className={`${styles.historyHead} ${
+              historyItems.length === 0 ? styles.historyHeadEmpty : ''
+            }`}
+          >
             <Text className={styles.historyTitle}>历史查询</Text>
             {historyItems.length > 0 && (
               <View className={styles.historyActions}>

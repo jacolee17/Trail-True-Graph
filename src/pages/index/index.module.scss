@@ -140,6 +140,10 @@
   margin-bottom: $space-md;
 }
 
+.historyHeadEmpty {
+  margin-bottom: $space-sm;
+}
+
 .historyTitle {
   color: $color-text-primary;
   font-size: $type-md;
@@ -243,20 +247,20 @@
 
 .historyEmpty {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 228rpx;
-  padding: $space-lg;
-  border: 1rpx dashed $color-border;
-  border-radius: 24rpx;
-  background: rgba(255, 255, 255, 0.42);
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-height: 304rpx;
+  padding: 0;
   box-sizing: border-box;
 }
 
 .historyEmptyText {
+  display: block;
   color: $color-text-tertiary;
-  font-size: $type-sm;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-normal;
   line-height: 1.5;
+  text-align: left;
 }
 
 .pill_extreme {
