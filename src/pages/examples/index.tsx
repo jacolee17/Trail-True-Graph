@@ -437,6 +437,15 @@ const LiveRiskMapPage: React.FC = () => {
   const tabSwipeRef = useRef<TabThumbGesture>(createIdleTabThumbGesture())
   const tabTrackWidthRef = useRef(210)
   const tabDragClickUntilRef = useRef(0)
+  const mapTouchRef = useRef<{
+    x: number
+    y: number
+    t: number
+    moved: boolean
+    multi: boolean
+  } | null>(null)
+  const mapTapCollapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isCardDeckVisibleRef = useRef(false)
   const compassResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scalePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -657,14 +666,118 @@ const LiveRiskMapPage: React.FC = () => {
     syncLiveScaleBar()
   }, [syncLiveScaleBar])
 
-  const handleMapTouchStart = useCallback(() => {
-    startScalePolling()
-  }, [startScalePolling])
+  const clearMapTapCollapseTimer = useCallback(() => {
+    if (mapTapCollapseTimerRef.current) {
+      clearTimeout(mapTapCollapseTimerRef.current)
+      mapTapCollapseTimerRef.current = null
+    }
+  }, [])
 
-  const handleMapTouchEnd = useCallback(() => {
+  const collapseDeckForMapTap = useCallback(() => {
+    clearMapTapCollapseTimer()
+    if (deckSnapTimerRef.current) {
+      clearTimeout(deckSnapTimerRef.current)
+      deckSnapTimerRef.current = null
+    }
+    if (!isCardDeckVisibleRef.current) return
+    setDeckTransitionMs(260)
+    setDeckDragging(false)
+    setAnimateCardScroll(false)
+    setIsDeckExpanded(false)
+  }, [clearMapTapCollapseTimer])
+
+  const handleMapTouchStart = useCallback(
+    (e: ITouchEvent) => {
+      clearMapTapCollapseTimer()
+      const touchCount = e?.touches?.length || 0
+      const pt = getDeckTouchPoint(e)
+      const isMulti = touchCount > 1
+      mapTouchRef.current = pt
+        ? { x: pt.x, y: pt.y, t: Date.now(), moved: isMulti, multi: isMulti }
+        : { x: 0, y: 0, t: Date.now(), moved: isMulti, multi: isMulti }
+      if (isMulti) {
+        startScalePolling()
+      }
+    },
+    [clearMapTapCollapseTimer, startScalePolling]
+  )
+
+  const handleMapTouchMove = useCallback(
+    (e: ITouchEvent) => {
+      const state = mapTouchRef.current
+      if (!state) return
+      const touchCount = e?.touches?.length || 0
+      if (touchCount > 1) {
+        if (!state.multi) {
+          state.multi = true
+          state.moved = true
+          startScalePolling()
+        }
+        return
+      }
+      if (state.moved) return
+      const pt = getDeckTouchPoint(e)
+      if (!pt) return
+      if (Math.hypot(pt.x - state.x, pt.y - state.y) > 12) {
+        state.moved = true
+        startScalePolling()
+      }
+    },
+    [startScalePolling]
+  )
+
+  const handleMapTouchEnd = useCallback(
+    (e: ITouchEvent) => {
+      const state = mapTouchRef.current
+      mapTouchRef.current = null
+
+      if (!state || state.moved || state.multi) {
+        stopScalePolling()
+        scheduleScaleSync()
+        return
+      }
+
+      const endPt = getDeckTouchPoint(e)
+      const dist = endPt ? Math.hypot(endPt.x - state.x, endPt.y - state.y) : 0
+      const elapsed = Date.now() - state.t
+      const isCleanTap = dist <= 12 && elapsed <= 350
+
+      if (!isCleanTap) {
+        stopScalePolling()
+        scheduleScaleSync()
+        return
+      }
+
+      if (
+        isCardDeckVisibleRef.current &&
+        !deckInteractingRef.current &&
+        Date.now() >= deckTouchUntilRef.current &&
+        Date.now() - lastMarkerTapAtRef.current >= 300
+      ) {
+        // Bypass WeChat <map enableZoom> ~300ms double-tap wait while giving onMarkerTap 25ms to preempt
+        clearMapTapCollapseTimer()
+        mapTapCollapseTimerRef.current = setTimeout(() => {
+          mapTapCollapseTimerRef.current = null
+          if (
+            Date.now() - lastMarkerTapAtRef.current < 300 ||
+            deckInteractingRef.current ||
+            Date.now() < deckTouchUntilRef.current
+          ) {
+            return
+          }
+          collapseDeckForMapTap()
+        }, 25)
+      }
+    },
+    [clearMapTapCollapseTimer, collapseDeckForMapTap, scheduleScaleSync, stopScalePolling]
+  )
+
+  const handleMapTouchCancel = useCallback(() => {
+    mapTouchRef.current = null
+    clearMapTapCollapseTimer()
     stopScalePolling()
     scheduleScaleSync()
-  }, [scheduleScaleSync, stopScalePolling])
+  }, [clearMapTapCollapseTimer, scheduleScaleSync, stopScalePolling])
 
   const merged = useMemo(
     () =>
@@ -1161,8 +1274,10 @@ const LiveRiskMapPage: React.FC = () => {
         clearTimeout(modeToastTimerRef.current)
         modeToastTimerRef.current = null
       }
+      clearMapTapCollapseTimer()
     }
   }, [
+    clearMapTapCollapseTimer,
     clearScaleSettleTimers,
     locateAndRefresh,
     scheduleScaleSync,
@@ -1187,6 +1302,7 @@ const LiveRiskMapPage: React.FC = () => {
     stopScalePolling()
     stopScaleWatchdog()
     clearScaleSettleTimers()
+    clearMapTapCollapseTimer()
     if (modeToastTimerRef.current) {
       clearTimeout(modeToastTimerRef.current)
       modeToastTimerRef.current = null
@@ -1456,6 +1572,7 @@ const LiveRiskMapPage: React.FC = () => {
   const handleMarkerTap = useCallback<NonNullable<MapProps['onMarkerTap']>>(
     (e) => {
       lastMarkerTapAtRef.current = Date.now()
+      clearMapTapCollapseTimer()
       const markerId = Number(e.detail?.markerId)
       const rid = Number.isFinite(markerId) ? markerToReportRef.current[markerId] : ''
       if (rid) {
@@ -1470,7 +1587,7 @@ const LiveRiskMapPage: React.FC = () => {
         }
       }
     },
-    [isDeckExpanded, scrollToCardById]
+    [clearMapTapCollapseTimer, isDeckExpanded, scrollToCardById]
   )
 
   const clearDeckSnapTimer = useCallback(() => {
@@ -1483,14 +1600,11 @@ const LiveRiskMapPage: React.FC = () => {
   const handleMapTap = useCallback(() => {
     if (Date.now() - lastMarkerTapAtRef.current < 300) return
     if (deckInteractingRef.current || Date.now() < deckTouchUntilRef.current) return
-    clearDeckSnapTimer()
-    setDeckTransitionMs(260)
-    setDeckDragging(false)
-    setAnimateCardScroll(false)
-    setIsDeckExpanded(false)
-  }, [clearDeckSnapTimer])
+    collapseDeckForMapTap()
+  }, [collapseDeckForMapTap])
 
   const isCardDeckVisible = isDeckExpanded && cards.length > 0
+  isCardDeckVisibleRef.current = isCardDeckVisible
 
   const measureDeckHeight = useCallback(() => {
     if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
@@ -2336,8 +2450,9 @@ const LiveRiskMapPage: React.FC = () => {
           onMarkerTap={handleMarkerTap}
           onRegionChange={handleRegionChange}
           onTouchStart={handleMapTouchStart}
+          onTouchMove={handleMapTouchMove}
           onTouchEnd={handleMapTouchEnd}
-          onTouchCancel={handleMapTouchEnd}
+          onTouchCancel={handleMapTouchCancel}
           onUpdated={handleMapUpdated}
           onError={() => {}}
         />
