@@ -53,8 +53,35 @@
   border-bottom: 1PX solid $color-border;
 }
 
+.zoneBand {
+  position: absolute;
+  top: 0;
+  height: 156PX;
+  z-index: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.zoneBandDivider {
+  border-left: 1PX dashed rgba(29, 41, 36, 0.14);
+}
+
 .mainCanvas {
+  position: relative;
+  z-index: 2;
   display: block;
+  pointer-events: none;
+}
+
+.activeOutline {
+  position: absolute;
+  top: 0;
+  height: 156PX;
+  z-index: 3;
+  border: 2PX solid transparent;
+  border-radius: 4PX;
+  background: transparent;
+  box-sizing: border-box;
   pointer-events: none;
 }
 
@@ -62,9 +89,10 @@
   position: absolute;
   top: 0;
   height: 156PX;
-  z-index: 2;
+  z-index: 4;
   background: transparent;
   box-sizing: border-box;
+  touch-action: pan-x pan-y;
 }
 
 .axis {
