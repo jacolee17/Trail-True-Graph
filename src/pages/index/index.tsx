@@ -185,8 +185,19 @@ const IndexPage: React.FC = () => {
     [setReport]
   )
 
+  const historyDragUntilRef = useRef(0)
+
+  const handleHistoryInteractChange = useCallback((interacting: boolean) => {
+    if (interacting) {
+      historyDragUntilRef.current = Date.now() + 600
+    } else {
+      historyDragUntilRef.current = Date.now() + 260
+    }
+  }, [])
+
   const handleOpenHistory = useCallback(
     async (entry: HistoryReportEntry) => {
+      if (Date.now() < historyDragUntilRef.current) return
       const savedReport = loadHistoryReportById(entry.id)
       if (!savedReport) {
         setHistoryItems(loadHistoryEntries())
@@ -222,8 +233,7 @@ const IndexPage: React.FC = () => {
       <View className={styles.page}>
         <View className={styles.hero}>
           <Text className={styles.title}>
-            你的轨迹靠不靠谱？{'\n'}能不能走通？{'\n'}
-            {isImporting ? '正在读取轨迹...' : '上传路线开始分析'}
+            你的轨迹靠不靠谱？{'\n'}能不能走通？{'\n'}上传路线开始分析
           </Text>
           <View className={styles.subtitleBlock}>
             <Text className={styles.subtitle}>
@@ -292,6 +302,7 @@ const IndexPage: React.FC = () => {
               trackClassName={styles.historyTrack}
               showScrollbar={false}
               measureKey={historyItems.length}
+              onInteractChange={handleHistoryInteractChange}
             >
               {historyItems.map((item) => (
                 <View

@@ -77,6 +77,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   const [entering, setEntering] = useState(false)
   const [closing, setClosing] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [horizontalDragging, setHorizontalDragging] = useState(false)
   const [dragOffsetY, setDragOffsetY] = useState(0)
 
   const mountedRef = useRef(visible)
@@ -119,6 +120,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
 
       setClosing(false)
       setDragging(false)
+      setHorizontalDragging(false)
       setDragOffsetY(0)
 
       if (!mountedRef.current) {
@@ -139,6 +141,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
 
       setEntering(false)
       setDragging(false)
+      setHorizontalDragging(false)
       setClosing(true)
 
       closeTimerRef.current = setTimeout(() => {
@@ -147,6 +150,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
         setMounted(false)
         setClosing(false)
         setDragging(false)
+        setHorizontalDragging(false)
         setDragOffsetY(0)
         closeTimerRef.current = null
       }, EXIT_ANIMATION_MS)
@@ -161,6 +165,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
     scrimTouchRef.current = null
     setEntering(false)
     setDragging(false)
+    setHorizontalDragging(false)
     setClosing(true)
     onClose()
   }, [onClose])
@@ -375,6 +380,16 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
     scrollTopRef.current = 0
   }, [])
 
+  const handleHorizontalInteractChange = useCallback(
+    (interacting: boolean) => {
+      setHorizontalDragging(interacting)
+      if (!interacting) {
+        armClickGuard()
+      }
+    },
+    [armClickGuard]
+  )
+
   const handleSelectReport = useCallback(
     (entry: HistoryReportEntry) => {
       if (closingRef.current || wasDraggingRef.current) return
@@ -463,7 +478,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
         </View>
 
         <ScrollView
-          scrollY={!dragging}
+          scrollY={!dragging && !horizontalDragging}
           showScrollbar={false}
           upperThreshold={4}
           onScroll={handleBodyScroll}
@@ -476,13 +491,6 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                 <View key={group.key} className={styles.groupSection}>
                   <View className={styles.groupHead}>
                     <View className={styles.groupTitleWrap}>
-                      <View
-                        className={`${styles.groupDot} ${
-                          group.key === 'today' || group.key === 'this_week'
-                            ? styles.groupDotCurrent
-                            : styles.groupDotPast
-                        }`}
-                      />
                       <Text className={styles.groupLabel}>{group.label}</Text>
                     </View>
                     <Text className={styles.groupCount}>{group.items.length} 份</Text>
@@ -492,7 +500,8 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                     className={styles.groupScroll}
                     trackClassName={styles.groupTrack}
                     showScrollbar={false}
-                    measureKey={`${group.key}-${group.items.length}`}
+                    measureKey={`${visible ? 1 : 0}-${group.key}-${group.items.length}`}
+                    onInteractChange={handleHorizontalInteractChange}
                   >
                     {group.items.map((item) => (
                       <View
