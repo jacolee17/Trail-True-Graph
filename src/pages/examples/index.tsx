@@ -386,6 +386,8 @@ const LiveRiskMapPage: React.FC = () => {
   const [deckDragY, setDeckDragY] = useState(0)
   const [deckHeightPx, setDeckHeightPx] = useState(DECK_DEFAULT_HEIGHT_PX)
   const [deckTransitionMs, setDeckTransitionMs] = useState(300)
+  const [modeToastText, setModeToastText] = useState('')
+  const [modeToastVisible, setModeToastVisible] = useState(false)
 
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
@@ -403,6 +405,7 @@ const LiveRiskMapPage: React.FC = () => {
   const deckSwipeRef = useRef<DeckSwipeGesture>(createIdleDeckSwipe())
   const deckHeightRef = useRef(DECK_DEFAULT_HEIGHT_PX)
   const deckSnapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const modeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const compassResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scalePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -1123,6 +1126,10 @@ const LiveRiskMapPage: React.FC = () => {
         clearTimeout(deckSnapTimerRef.current)
         deckSnapTimerRef.current = null
       }
+      if (modeToastTimerRef.current) {
+        clearTimeout(modeToastTimerRef.current)
+        modeToastTimerRef.current = null
+      }
     }
   }, [
     clearScaleSettleTimers,
@@ -1149,6 +1156,11 @@ const LiveRiskMapPage: React.FC = () => {
     stopScalePolling()
     stopScaleWatchdog()
     clearScaleSettleTimers()
+    if (modeToastTimerRef.current) {
+      clearTimeout(modeToastTimerRef.current)
+      modeToastTimerRef.current = null
+    }
+    setModeToastVisible(false)
   })
 
   const activeProfilePoints = selectedCard?.fullReport?.profilePoints
@@ -1792,11 +1804,16 @@ const LiveRiskMapPage: React.FC = () => {
     (nextMode: MapTrackMode) => {
       if (nextMode === mapTrackMode) return
       setMapTrackMode(nextMode)
-      Taro.showToast({
-        title: nextMode === 'elevation' ? '显示公里和海拔' : '显示通行风险',
-        icon: 'none',
-        duration: 1500
-      })
+      if (modeToastTimerRef.current) {
+        clearTimeout(modeToastTimerRef.current)
+        modeToastTimerRef.current = null
+      }
+      setModeToastText(nextMode === 'elevation' ? '显示公里和海拔' : '显示通行风险')
+      setModeToastVisible(true)
+      modeToastTimerRef.current = setTimeout(() => {
+        setModeToastVisible(false)
+        modeToastTimerRef.current = null
+      }, 1500)
     },
     [mapTrackMode]
   )
@@ -2209,6 +2226,15 @@ const LiveRiskMapPage: React.FC = () => {
           onClick={() => handleRightControlTap(handleLocateButton)}
         >
           <Image className={styles.ctrlIconImg} src={ctrlLocateIcon} mode='aspectFit' />
+        </View>
+      </View>
+
+      {/* 切换风险/公里海拔 Tab 提示：与右侧「定位」按钮同高且垂直/水平居中 */}
+      <View className={styles.modeToastWrap}>
+        <View
+          className={`${styles.modeToast} ${modeToastVisible ? styles.modeToastVisible : ''}`}
+        >
+          <Text className={styles.modeToastText}>{modeToastText}</Text>
         </View>
       </View>
 
