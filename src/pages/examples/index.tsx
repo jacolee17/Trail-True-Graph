@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, Input, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
-import type { MapProps } from '@tarojs/components'
+import type { ITouchEvent, MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
 import cardPinIcon from '@/assets/map/card-pin.png'
 import cardReportIcon from '@/assets/map/card-report.png'
@@ -48,10 +48,48 @@ import {
 import styles from './index.module.scss'
 
 const MAP_ID = 'trail-live-map'
+const DECK_ID = 'live-map-bottom-deck'
 const DEFAULT_RADIUS_KM = 50
 const DEFAULT_CENTER_GCJ02 = { latitude: 39.985, longitude: 116.173 }
 const MANUAL_SHEET_EXIT_MS = 260
 const USER_MANUAL_PIN_ICON = '/assets/map/pin-user.png'
+const DECK_DRAG_SLOP_PX = 5
+const DECK_FLICK_MIN_PX = 32
+const DECK_FLICK_VELOCITY_PX_PER_MS = 0.42
+const DECK_DEFAULT_HEIGHT_PX = 170
+const DECK_VELOCITY_WINDOW_MS = 110
+const DECK_RENDER_THROTTLE_MS = 16
+
+interface DeckSwipeGesture {
+  mode: 'idle' | 'pending' | 'dragging' | 'rejected'
+  startX: number
+  startY: number
+  anchorY: number
+  offsetY: number
+  lastRenderTs: number
+  lastRenderedY: number
+  samples: Array<{ y: number; t: number }>
+}
+
+const createIdleDeckSwipe = (): DeckSwipeGesture => ({
+  mode: 'idle',
+  startX: 0,
+  startY: 0,
+  anchorY: 0,
+  offsetY: 0,
+  lastRenderTs: 0,
+  lastRenderedY: 0,
+  samples: []
+})
+
+const getDeckTouchPoint = (event?: ITouchEvent): { x: number; y: number } | null => {
+  const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+  if (!touch) return null
+  const x = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  const y = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
+  if (typeof x !== 'number' || typeof y !== 'number') return null
+  return { x, y }
+}
 
 interface ManualLocationPreset {
   id: string
@@ -344,6 +382,8 @@ const LiveRiskMapPage: React.FC = () => {
   const [cardScrollLeft, setCardScrollLeft] = useState<number>(0)
   const [animateCardScroll, setAnimateCardScroll] = useState<boolean>(false)
   const [isDeckExpanded, setIsDeckExpanded] = useState(true)
+  const [deckDragging, setDeckDragging] = useState(false)
+  const [deckDragY, setDeckDragY] = useState(0)
 
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
@@ -358,6 +398,8 @@ const LiveRiskMapPage: React.FC = () => {
   const deckInteractingRef = useRef(false)
   const deckTouchUntilRef = useRef(0)
   const deckDragClickUntilRef = useRef(0)
+  const deckSwipeRef = useRef<DeckSwipeGesture>(createIdleDeckSwipe())
+  const deckHeightRef = useRef(DECK_DEFAULT_HEIGHT_PX)
   const compassResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scalePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -1390,6 +1432,48 @@ const LiveRiskMapPage: React.FC = () => {
 
   const isCardDeckVisible = isDeckExpanded && cards.length > 0
 
+  const measureDeckHeight = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
+      const el = document.getElementById(DECK_ID)
+      const h = el?.getBoundingClientRect().height || 0
+      if (h > 40) {
+        deckHeightRef.current = h
+      }
+      return
+    }
+    try {
+      Taro.createSelectorQuery()
+        .select(`#${DECK_ID}`)
+        .boundingClientRect((rect) => {
+          const r = Array.isArray(rect) ? rect[0] : rect
+          if (r && typeof r.height === 'number' && r.height > 40) {
+            deckHeightRef.current = r.height
+          }
+        })
+        .exec()
+    } catch {
+      // ignore selector query errors
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isCardDeckVisible) {
+      deckSwipeRef.current = createIdleDeckSwipe()
+      setDeckDragging(false)
+      setDeckDragY(0)
+      return
+    }
+    deckSwipeRef.current = createIdleDeckSwipe()
+    setDeckDragging(false)
+    setDeckDragY(0)
+    const t1 = setTimeout(measureDeckHeight, 60)
+    const t2 = setTimeout(measureDeckHeight, 280)
+    return () => {
+      clearTimeout(t1)
+      clearTimeout(t2)
+    }
+  }, [isCardDeckVisible, measureDeckHeight])
+
   const handleRightControlTap = useCallback(
     (action: () => void) => {
       if (isCardDeckVisible) {
@@ -1402,27 +1486,146 @@ const LiveRiskMapPage: React.FC = () => {
     [isCardDeckVisible]
   )
 
-  const handleDeckTouchStart = useCallback((e?: { stopPropagation?: () => void }) => {
+  const handleDeckTouchStart = useCallback(
+    (e: ITouchEvent) => {
+      e?.stopPropagation?.()
+      deckInteractingRef.current = true
+      deckTouchUntilRef.current = Date.now() + 800
+      if (!isCardDeckVisible) return
+      if (deckHeightRef.current <= 0) {
+        measureDeckHeight()
+      }
+      const pt = getDeckTouchPoint(e)
+      if (!pt) return
+      const now = Date.now()
+      deckSwipeRef.current = {
+        mode: 'pending',
+        startX: pt.x,
+        startY: pt.y,
+        anchorY: pt.y,
+        offsetY: 0,
+        lastRenderTs: 0,
+        lastRenderedY: 0,
+        samples: [{ y: pt.y, t: now }]
+      }
+    },
+    [isCardDeckVisible, measureDeckHeight]
+  )
+
+  const handleDeckTouchMove = useCallback((e: ITouchEvent) => {
     e?.stopPropagation?.()
     deckInteractingRef.current = true
     deckTouchUntilRef.current = Date.now() + 800
+
+    const g = deckSwipeRef.current
+    if (g.mode === 'idle' || g.mode === 'rejected') return
+
+    const pt = getDeckTouchPoint(e)
+    if (!pt) return
+
+    const dx = pt.x - g.startX
+    const dy = pt.y - g.startY
+
+    if (g.mode === 'pending') {
+      if (Math.abs(dx) < DECK_DRAG_SLOP_PX && Math.abs(dy) < DECK_DRAG_SLOP_PX) {
+        return
+      }
+      // Match BounceHorizontalScroll's 1.08 axis threshold for clean mutual exclusion
+      if (dy <= 0 || dy < Math.abs(dx) * 1.08) {
+        g.mode = 'rejected'
+        return
+      }
+      const lockTs = Date.now()
+      g.mode = 'dragging'
+      g.anchorY = pt.y
+      g.offsetY = 0
+      g.lastRenderedY = 0
+      g.lastRenderTs = 0
+      g.samples = [{ y: pt.y, t: lockTs }]
+      setDeckDragging(true)
+    }
+
+    if (g.mode !== 'dragging') return
+
+    const now = Date.now()
+    const nextOffset = Math.max(0, Math.round(pt.y - g.anchorY))
+    g.offsetY = nextOffset
+    g.samples.push({ y: pt.y, t: now })
+    const cutoff = now - DECK_VELOCITY_WINDOW_MS
+    while (g.samples.length > 2 && g.samples[0].t < cutoff) {
+      g.samples.shift()
+    }
+
+    if (
+      now - g.lastRenderTs >= DECK_RENDER_THROTTLE_MS &&
+      Math.abs(nextOffset - g.lastRenderedY) >= 1
+    ) {
+      g.lastRenderTs = now
+      g.lastRenderedY = nextOffset
+      setDeckDragY(nextOffset)
+    }
   }, [])
 
-  const handleDeckTouchMove = useCallback((e?: { stopPropagation?: () => void }) => {
-    e?.stopPropagation?.()
-    deckInteractingRef.current = true
-    deckTouchUntilRef.current = Date.now() + 800
-  }, [])
-
-  const handleDeckTouchEnd = useCallback((e?: { stopPropagation?: () => void }) => {
+  const finishDeckSwipe = useCallback((e: ITouchEvent, cancelled: boolean) => {
     e?.stopPropagation?.()
     deckInteractingRef.current = false
     deckTouchUntilRef.current = Date.now() + 180
+
+    const g = deckSwipeRef.current
+    deckSwipeRef.current = createIdleDeckSwipe()
+    if (g.mode !== 'dragging') return
+
+    deckDragClickUntilRef.current = Date.now() + 260
+
+    if (cancelled) {
+      setDeckDragging(false)
+      setDeckDragY(0)
+      return
+    }
+
+    const endPt = getDeckTouchPoint(e)
+    const now = Date.now()
+    const finalOffset = endPt ? Math.max(0, Math.round(endPt.y - g.anchorY)) : g.offsetY
+
+    const oldest = g.samples[0]
+    const lastSample = g.samples[g.samples.length - 1]
+    const endY = endPt ? endPt.y : lastSample?.y ?? g.anchorY
+    const velocityY = oldest ? (endY - oldest.y) / Math.max(16, now - oldest.t) : 0
+
+    const deckHeight = Math.max(120, deckHeightRef.current || DECK_DEFAULT_HEIGHT_PX)
+    const halfDeckPx = Math.round(deckHeight * 0.5)
+    const shouldDismiss =
+      finalOffset >= halfDeckPx ||
+      (finalOffset >= DECK_FLICK_MIN_PX && velocityY >= DECK_FLICK_VELOCITY_PX_PER_MS)
+
+    setDeckDragging(false)
+    setDeckDragY(0)
+    if (shouldDismiss) {
+      setAnimateCardScroll(false)
+      setIsDeckExpanded(false)
+    }
   }, [])
+
+  const handleDeckTouchEnd = useCallback(
+    (e: ITouchEvent) => {
+      finishDeckSwipe(e, false)
+    },
+    [finishDeckSwipe]
+  )
+
+  const handleDeckTouchCancel = useCallback(
+    (e: ITouchEvent) => {
+      finishDeckSwipe(e, true)
+    },
+    [finishDeckSwipe]
+  )
 
   const handleDeckInteractChange = useCallback((interacting: boolean) => {
     deckInteractingRef.current = interacting
     if (interacting) {
+      deckSwipeRef.current.mode = 'rejected'
+      setDeckDragging(false)
+      setDeckDragY(0)
       deckTouchUntilRef.current = Date.now() + 800
       deckDragClickUntilRef.current = Date.now() + 800
     } else {
@@ -1939,11 +2142,26 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 底部卡片组白底渐变遮罩（仅在有报告且卡片展开时柔和托底） */}
+      {/* 底部卡片组白底渐变遮罩（仅在有报告且卡片展开时柔和托底；跟随卡片组下滑实时淡出） */}
       <View
         className={`${styles.bottomGradientMask} ${
           !isDeckExpanded || cards.length === 0 ? styles.bottomGradientMaskHidden : ''
-        }`}
+        } ${deckDragging ? styles.bottomGradientMaskDragging : ''}`}
+        style={
+          isCardDeckVisible && (deckDragging || deckDragY > 0)
+            ? {
+                opacity: Number(
+                  Math.max(
+                    0.08,
+                    1 -
+                      Math.min(1, deckDragY / Math.max(120, deckHeightRef.current || DECK_DEFAULT_HEIGHT_PX)) *
+                        0.85
+                  ).toFixed(3)
+                ),
+                transform: `translate3d(0, ${Math.round(deckDragY * 0.45)}px, 0)`
+              }
+            : undefined
+        }
       />
 
       {/* 收起态底部悬浮栏：居中 Liquid Glass iOS 胶囊切换 Tab（风险 / 当前公里数），右侧纯白圆形「▲数量」按钮（无报告时不显示） */}
@@ -2026,16 +2244,24 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       )}
 
-      {/* 底部横向滑动报告卡片组：卡片组区域拦截手势防止误触发地图收起，点击上方地图区域收起 */}
+      {/* 底部横向滑动报告卡片组：左右滑动不收起；向下滑动跟随手指，超过一半或快速下滑即收起，否则回弹归位 */}
       {cards.length > 0 && (
         <View
-          className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}
+          id={DECK_ID}
+          className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''} ${
+            deckDragging ? styles.bottomDeckDragging : ''
+          }`}
+          style={
+            isCardDeckVisible && (deckDragging || deckDragY > 0)
+              ? { transform: `translate3d(0, ${deckDragY}px, 0)` }
+              : undefined
+          }
           catchMove
           onClick={(e) => e.stopPropagation()}
           onTouchStart={handleDeckTouchStart}
           onTouchMove={handleDeckTouchMove}
           onTouchEnd={handleDeckTouchEnd}
-          onTouchCancel={handleDeckTouchEnd}
+          onTouchCancel={handleDeckTouchCancel}
         >
           <BounceHorizontalScroll
             className={styles.cardScroll}
@@ -2043,7 +2269,6 @@ const LiveRiskMapPage: React.FC = () => {
             scrollWithAnimation={animateCardScroll}
             scrollLeft={cardScrollLeft}
             showScrollbar={false}
-            lockParentTouch
             measureKey={`${cards.length}-${isDeckExpanded ? 1 : 0}`}
             onInteractChange={handleDeckInteractChange}
           >
