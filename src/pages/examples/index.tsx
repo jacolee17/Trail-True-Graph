@@ -49,6 +49,7 @@ import styles from './index.module.scss'
 
 const MAP_ID = 'trail-live-map'
 const DECK_ID = 'live-map-bottom-deck'
+const TAB_TRACK_ID = 'live-map-proximity-track'
 const DEFAULT_RADIUS_KM = 50
 const DEFAULT_CENTER_GCJ02 = { latitude: 39.985, longitude: 116.173 }
 const MANUAL_SHEET_EXIT_MS = 260
@@ -59,6 +60,11 @@ const DECK_FLICK_VELOCITY_PX_PER_MS = 0.42
 const DECK_DEFAULT_HEIGHT_PX = 170
 const DECK_VELOCITY_WINDOW_MS = 110
 const DECK_RENDER_THROTTLE_MS = 16
+const TAB_DRAG_SLOP_PX = 6
+const TAB_FLICK_MIN_PX = 14
+const TAB_FLICK_VELOCITY_PX_PER_MS = 0.35
+const TAB_VELOCITY_WINDOW_MS = 110
+const TAB_RENDER_THROTTLE_MS = 16
 
 interface DeckSwipeGesture {
   mode: 'idle' | 'pending' | 'dragging' | 'rejected'
@@ -79,6 +85,26 @@ const createIdleDeckSwipe = (): DeckSwipeGesture => ({
   offsetY: 0,
   lastRenderTs: 0,
   lastRenderedY: 0,
+  samples: []
+})
+
+interface TabThumbGesture {
+  mode: 'idle' | 'pending' | 'dragging'
+  startX: number
+  startProgress: number
+  currentProgress: number
+  lastRenderTs: number
+  lastRenderedProgress: number
+  samples: Array<{ x: number; t: number }>
+}
+
+const createIdleTabThumbGesture = (): TabThumbGesture => ({
+  mode: 'idle',
+  startX: 0,
+  startProgress: 0,
+  currentProgress: 0,
+  lastRenderTs: 0,
+  lastRenderedProgress: 0,
   samples: []
 })
 
@@ -388,6 +414,8 @@ const LiveRiskMapPage: React.FC = () => {
   const [deckTransitionMs, setDeckTransitionMs] = useState(300)
   const [modeToastText, setModeToastText] = useState('')
   const [modeToastVisible, setModeToastVisible] = useState(false)
+  const [tabThumbDragging, setTabThumbDragging] = useState(false)
+  const [tabThumbProgress, setTabThumbProgress] = useState(0)
 
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
@@ -406,6 +434,9 @@ const LiveRiskMapPage: React.FC = () => {
   const deckHeightRef = useRef(DECK_DEFAULT_HEIGHT_PX)
   const deckSnapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const modeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tabSwipeRef = useRef<TabThumbGesture>(createIdleTabThumbGesture())
+  const tabTrackWidthRef = useRef(210)
+  const tabDragClickUntilRef = useRef(0)
   const compassResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scalePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -1818,6 +1849,169 @@ const LiveRiskMapPage: React.FC = () => {
     [mapTrackMode]
   )
 
+  const measureTabTrackWidth = useCallback(() => {
+    const fallbackW = Math.round((420 * getMapViewportWidthPx()) / 750)
+    if (tabTrackWidthRef.current <= 0 && fallbackW > 0) {
+      tabTrackWidthRef.current = fallbackW
+    }
+    if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
+      const el = document.getElementById(TAB_TRACK_ID)
+      const w = el?.getBoundingClientRect().width || 0
+      if (w > 60) {
+        tabTrackWidthRef.current = w
+      }
+      return
+    }
+    try {
+      Taro.createSelectorQuery()
+        .select(`#${TAB_TRACK_ID}`)
+        .boundingClientRect((rect) => {
+          const r = Array.isArray(rect) ? rect[0] : rect
+          if (r && typeof r.width === 'number' && r.width > 60) {
+            tabTrackWidthRef.current = r.width
+          }
+        })
+        .exec()
+    } catch {
+      // fallback width already set
+    }
+  }, [getMapViewportWidthPx])
+
+  const handleTabClick = useCallback(
+    (nextMode: MapTrackMode, e?: { stopPropagation?: () => void }) => {
+      e?.stopPropagation?.()
+      if (Date.now() < tabDragClickUntilRef.current) return
+      handleSwitchTrackMode(nextMode)
+    },
+    [handleSwitchTrackMode]
+  )
+
+  const handleTabTouchStart = useCallback(
+    (e: ITouchEvent) => {
+      e?.stopPropagation?.()
+      measureTabTrackWidth()
+      const pt = getDeckTouchPoint(e)
+      if (!pt) return
+      const startProgress = mapTrackMode === 'elevation' ? 1 : 0
+      const now = Date.now()
+      tabSwipeRef.current = {
+        mode: 'pending',
+        startX: pt.x,
+        startProgress,
+        currentProgress: startProgress,
+        lastRenderTs: 0,
+        lastRenderedProgress: startProgress,
+        samples: [{ x: pt.x, t: now }]
+      }
+    },
+    [mapTrackMode, measureTabTrackWidth]
+  )
+
+  const handleTabTouchMove = useCallback((e: ITouchEvent) => {
+    e?.stopPropagation?.()
+    const g = tabSwipeRef.current
+    if (g.mode === 'idle') return
+
+    const pt = getDeckTouchPoint(e)
+    if (!pt) return
+
+    const dx = pt.x - g.startX
+    if (g.mode === 'pending') {
+      if (Math.abs(dx) < TAB_DRAG_SLOP_PX) return
+      g.mode = 'dragging'
+      g.lastRenderTs = 0
+      setTabThumbDragging(true)
+    }
+
+    const halfW = Math.max(60, tabTrackWidthRef.current * 0.5)
+    const nextProgress = Math.max(0, Math.min(1, g.startProgress + dx / halfW))
+    g.currentProgress = nextProgress
+
+    const now = Date.now()
+    g.samples.push({ x: pt.x, t: now })
+    const cutoff = now - TAB_VELOCITY_WINDOW_MS
+    while (g.samples.length > 2 && g.samples[0].t < cutoff) {
+      g.samples.shift()
+    }
+
+    if (
+      now - g.lastRenderTs >= TAB_RENDER_THROTTLE_MS &&
+      Math.abs(nextProgress - g.lastRenderedProgress) >= 0.005
+    ) {
+      g.lastRenderTs = now
+      g.lastRenderedProgress = nextProgress
+      setTabThumbProgress(nextProgress)
+    }
+  }, [])
+
+  const finishTabSwipe = useCallback(
+    (e: ITouchEvent, cancelled: boolean) => {
+      e?.stopPropagation?.()
+      const g = tabSwipeRef.current
+      tabSwipeRef.current = createIdleTabThumbGesture()
+      if (g.mode !== 'dragging') return
+
+      tabDragClickUntilRef.current = Date.now() + 260
+
+      if (cancelled) {
+        setTabThumbDragging(false)
+        setTabThumbProgress(mapTrackMode === 'elevation' ? 1 : 0)
+        return
+      }
+
+      const endPt = getDeckTouchPoint(e)
+      const halfW = Math.max(60, tabTrackWidthRef.current * 0.5)
+      const finalDx = endPt
+        ? endPt.x - g.startX
+        : (g.currentProgress - g.startProgress) * halfW
+      const finalProgress = Math.max(0, Math.min(1, g.startProgress + finalDx / halfW))
+
+      const now = Date.now()
+      const oldest = g.samples[0]
+      const lastSample = g.samples[g.samples.length - 1]
+      const endX = endPt ? endPt.x : lastSample?.x ?? g.startX
+      const vx = oldest ? (endX - oldest.x) / Math.max(16, now - oldest.t) : 0
+
+      let targetMode: MapTrackMode = g.startProgress >= 0.5 ? 'elevation' : 'risk'
+      if (g.startProgress < 0.5) {
+        if (
+          finalProgress >= 0.45 ||
+          (finalDx >= TAB_FLICK_MIN_PX && vx >= TAB_FLICK_VELOCITY_PX_PER_MS)
+        ) {
+          targetMode = 'elevation'
+        }
+      } else {
+        if (
+          finalProgress <= 0.55 ||
+          (finalDx <= -TAB_FLICK_MIN_PX && vx <= -TAB_FLICK_VELOCITY_PX_PER_MS)
+        ) {
+          targetMode = 'risk'
+        }
+      }
+
+      setTabThumbDragging(false)
+      setTabThumbProgress(targetMode === 'elevation' ? 1 : 0)
+      if (targetMode !== mapTrackMode) {
+        handleSwitchTrackMode(targetMode)
+      }
+    },
+    [handleSwitchTrackMode, mapTrackMode]
+  )
+
+  const handleTabTouchEnd = useCallback(
+    (e: ITouchEvent) => {
+      finishTabSwipe(e, false)
+    },
+    [finishTabSwipe]
+  )
+
+  const handleTabTouchCancel = useCallback(
+    (e: ITouchEvent) => {
+      finishTabSwipe(e, true)
+    },
+    [finishTabSwipe]
+  )
+
   const handleOpenFullReport = useCallback(
     async (card: NearbyReportCardItem, e?: { stopPropagation?: () => void }) => {
       if (e?.stopPropagation) e.stopPropagation()
@@ -2274,7 +2468,12 @@ const LiveRiskMapPage: React.FC = () => {
         >
           {liveProximity &&
             (() => {
-              const isRiskActive = mapTrackMode === 'risk'
+              const displayProgress = tabThumbDragging
+                ? tabThumbProgress
+                : mapTrackMode === 'elevation'
+                  ? 1
+                  : 0
+              const isRiskVisual = displayProgress < 0.5
               const toneKey = liveProximity.riskLabel.startsWith('极高风险')
                 ? 'extreme'
                 : liveProximity.tone
@@ -2288,20 +2487,29 @@ const LiveRiskMapPage: React.FC = () => {
                   hoverClass={styles.proximityBannerPressed}
                   hoverStartTime={0}
                   hoverStayTime={40}
+                  catchMove
+                  onClick={(e) => e.stopPropagation()}
+                  onTouchStart={handleTabTouchStart}
+                  onTouchMove={handleTabTouchMove}
+                  onTouchEnd={handleTabTouchEnd}
+                  onTouchCancel={handleTabTouchCancel}
                 >
-                  <View className={styles.proximityTabTrack}>
+                  <View id={TAB_TRACK_ID} className={styles.proximityTabTrack}>
                     <View
                       className={`${styles.proximityTabThumb} ${
-                        isRiskActive ? activeThumbToneClass : styles.proximityTabThumbKm
-                      }`}
+                        tabThumbDragging ? styles.proximityTabThumbDragging : ''
+                      } ${isRiskVisual ? activeThumbToneClass : styles.proximityTabThumbKm}`}
+                      style={{
+                        transform: `translate3d(${(displayProgress * 100).toFixed(2)}%, 0, 0)`
+                      }}
                     />
                     <View
                       className={styles.proximityTabBtn}
-                      onClick={() => handleSwitchTrackMode('risk')}
+                      onClick={(e) => handleTabClick('risk', e)}
                     >
                       <Text
                         className={`${styles.proximityTabText} ${riskTextToneClass} ${
-                          isRiskActive ? '' : styles.proximityTabTextIdle
+                          isRiskVisual ? '' : styles.proximityTabTextIdle
                         }`}
                       >
                         {liveProximity.riskLabel}
@@ -2309,7 +2517,7 @@ const LiveRiskMapPage: React.FC = () => {
                     </View>
                     <View
                       className={styles.proximityTabBtn}
-                      onClick={() => handleSwitchTrackMode('elevation')}
+                      onClick={(e) => handleTabClick('elevation', e)}
                     >
                       <View className={styles.proximityLiveDotWrap}>
                         {isNetworkOnline && <View className={styles.proximityLiveHalo} />}
@@ -2321,7 +2529,7 @@ const LiveRiskMapPage: React.FC = () => {
                       </View>
                       <Text
                         className={`${styles.proximityTabText} ${styles.proximityKmText} ${
-                          isRiskActive
+                          isRiskVisual
                             ? styles.proximityKmTextIdle
                             : styles.proximityKmTextActive
                         }`}
