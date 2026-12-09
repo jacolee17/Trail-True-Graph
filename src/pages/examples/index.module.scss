@@ -252,6 +252,10 @@ $map-ctrl-size: 100rpx;
   transform: translate3d(0, $space-lg, 0);
 }
 
+.bottomGradientMaskDragging {
+  transition: none;
+}
+
 .bottomDeck {
   position: absolute;
   left: 0;
@@ -262,13 +266,17 @@ $map-ctrl-size: 100rpx;
   transform: translate3d(0, 0, 0);
   opacity: 1;
   box-sizing: border-box;
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
 }
 
 .bottomDeckHidden {
   transform: translate3d(0, 120%, 0);
   opacity: 0;
   pointer-events: none;
+}
+
+.bottomDeckDragging {
+  transition: none;
 }
 
 .collapsedDock {
