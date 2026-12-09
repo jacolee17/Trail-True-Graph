@@ -1,0 +1,36 @@
+services:
+  trail-api:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: trail-true-graph-api
+    restart: unless-stopped
+    # 仅绑定宿主机回环地址，公网统一经由宿主机 Nginx HTTPS（443）反代访问
+    ports:
+      - "127.0.0.1:4180:4180"
+    env_file:
+      - ./server.env
+    environment:
+      TRAIL_HOST: "0.0.0.0"
+      TRAIL_PORT: "4180"
+      TRAIL_RUNTIME: "/data/runtime"
+    volumes:
+      # 持久化上传轨迹、历史体检报告、空间索引与 OSM/DEM 地理缓存
+      - ./runtime:/data/runtime
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4180/api/health', timeout=3)"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
