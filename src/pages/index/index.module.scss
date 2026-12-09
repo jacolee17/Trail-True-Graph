@@ -8,6 +8,28 @@
   overflow: hidden;
 }
 
+@keyframes tabFadeEnterA {
+  0% {
+    opacity: 0.08;
+    transform: translate3d(0, 10rpx, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tabFadeEnterB {
+  0% {
+    opacity: 0.08;
+    transform: translate3d(0, 10rpx, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .page {
   min-height: 100vh;
   display: flex;
@@ -16,6 +38,19 @@
   padding: $space-lg $space-lg 18rpx;
   background: $color-bg-page;
   box-sizing: border-box;
+  will-change: opacity, transform;
+}
+
+.pageEnterA {
+  animation: tabFadeEnterA 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pageEnterB {
+  animation: tabFadeEnterB 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pageRedirecting {
+  opacity: 0;
 }
 
 .hero {

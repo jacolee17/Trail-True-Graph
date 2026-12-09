@@ -1,5 +1,23 @@
 @use '@/styles/variables.scss' as *;
 
+@keyframes mapVeilOutA {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mapVeilOutB {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 .page {
   position: relative;
   width: 100%;
@@ -7,6 +25,24 @@
   overflow: hidden;
   overflow: clip;
   background: $color-bg-page;
+}
+
+.tabEnterVeil {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: $color-bg-page;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.tabEnterVeilA {
+  animation: mapVeilOutA 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.tabEnterVeilB {
+  animation: mapVeilOutB 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .mapCanvas {

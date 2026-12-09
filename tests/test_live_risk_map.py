@@ -174,6 +174,34 @@ class TestLiveRiskMap(unittest.TestCase):
                     server.shutdown()
                     server.server_close()
 
+    def test_failed_job_preserves_failing_stage_progress(self):
+        job_id = "job_test_fail_stage"
+        with app.JOBS_LOCK:
+            app.JOBS[job_id] = {
+                "job_id": job_id,
+                "status": "queued",
+                "progress": {"stage": 1, "total_stages": 8, "percent": 5, "message": "等待分析任务"},
+                "updated_at": app._now(),
+            }
+        try:
+            app._set_job(job_id, "evidence_searching")
+            with app.JOBS_LOCK:
+                app.JOBS[job_id]["progress"]["percent"] = 48
+            app._set_job(
+                job_id,
+                "failed",
+                error={"code": "ANALYSIS_FAILED", "message": "OSM 服务超时", "retryable": True},
+            )
+            with app.JOBS_LOCK:
+                pub = app._public_job(app.JOBS[job_id])
+            self.assertEqual(pub["status"], "failed")
+            self.assertEqual(pub["progress"]["percent"], 48)
+            self.assertEqual(pub["progress"]["failed_stage"], "evidence_searching")
+            self.assertEqual(pub["error"]["message"], "OSM 服务超时")
+        finally:
+            with app.JOBS_LOCK:
+                app.JOBS.pop(job_id, None)
+
 
 if __name__ == "__main__":
     unittest.main()

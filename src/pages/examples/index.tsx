@@ -416,6 +416,7 @@ const LiveRiskMapPage: React.FC = () => {
   const [modeToastVisible, setModeToastVisible] = useState(false)
   const [tabThumbDragging, setTabThumbDragging] = useState(false)
   const [tabThumbProgress, setTabThumbProgress] = useState(0)
+  const [veilPhase, setVeilPhase] = useState<1 | 2>(1)
 
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
@@ -427,6 +428,18 @@ const LiveRiskMapPage: React.FC = () => {
   const hasAutoCenteredOnGpsRef = useRef(false)
   const programmaticMoveUntilRef = useRef(0)
   const lastMarkerTapAtRef = useRef(0)
+  const hasShownOnceRef = useRef(false)
+  const localCardsSigRef = useRef('')
+  const lastFramedKeyRef = useRef('')
+
+  const syncLocalCardsIfChanged = useCallback(() => {
+    const next = getLocalHistoryMapCards()
+    const nextSig = next.map((c) => `${c.reportId}:${c.generatedAt || 0}`).join('|')
+    if (nextSig !== localCardsSigRef.current) {
+      localCardsSigRef.current = nextSig
+      setLocalCards(next)
+    }
+  }, [])
   const deckInteractingRef = useRef(false)
   const deckTouchUntilRef = useRef(0)
   const deckDragClickUntilRef = useRef(0)
@@ -845,7 +858,11 @@ const LiveRiskMapPage: React.FC = () => {
     if (!selectedCard) return
     const existing = selectedCard.mapOverlay || overlayCache[selectedCard.reportId]
     if (existing) {
-      frameOverlayOnMap(existing, isDeckExpanded)
+      const frameKey = `${selectedCard.reportId}:ready`
+      if (lastFramedKeyRef.current !== frameKey) {
+        lastFramedKeyRef.current = frameKey
+        frameOverlayOnMap(existing, isDeckExpanded)
+      }
       return
     }
     if (!isOpenGeoBackendAvailable()) return
@@ -855,6 +872,7 @@ const LiveRiskMapPage: React.FC = () => {
       .then((ov) => {
         if (cancelled) return
         setOverlayCache((prev) => ({ ...prev, [selectedCard.reportId]: ov }))
+        lastFramedKeyRef.current = `${selectedCard.reportId}:ready`
         frameOverlayOnMap(ov, isDeckExpanded)
       })
       .catch((err) => {
@@ -870,27 +888,30 @@ const LiveRiskMapPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCard, overlayCache, frameOverlayOnMap])
 
-  const loadReports = useCallback(async (latWgs?: number | null, lonWgs?: number | null) => {
-    setLocalCards(getLocalHistoryMapCards())
+  const loadReports = useCallback(
+    async (latWgs?: number | null, lonWgs?: number | null) => {
+      syncLocalCardsIfChanged()
 
-    if (!isOpenGeoBackendAvailable()) {
-      setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
-      return
-    }
+      if (!isOpenGeoBackendAvailable()) {
+        setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
+        return
+      }
 
-    try {
-      const res = await fetchNearbyReports({
-        lat: latWgs ?? null,
-        lon: lonWgs ?? null,
-        radiusKm: DEFAULT_RADIUS_KM,
-        limit: 15
-      })
-      setPublicCards(res.items)
-    } catch (err) {
-      console.warn('[LiveMap] nearby API unavailable, using offline curated public catalog', err)
-      setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
-    }
-  }, [])
+      try {
+        const res = await fetchNearbyReports({
+          lat: latWgs ?? null,
+          lon: lonWgs ?? null,
+          radiusKm: DEFAULT_RADIUS_KM,
+          limit: 15
+        })
+        setPublicCards(res.items)
+      } catch (err) {
+        console.warn('[LiveMap] nearby API unavailable, using offline curated public catalog', err)
+        setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
+      }
+    },
+    [syncLocalCardsIfChanged]
+  )
 
   const stopForegroundTracking = useCallback(() => {
     if (process.env.TARO_ENV === 'h5') return
@@ -1289,7 +1310,11 @@ const LiveRiskMapPage: React.FC = () => {
 
   useDidShow(() => {
     syncNetworkStatus()
-    setLocalCards(getLocalHistoryMapCards())
+    syncLocalCardsIfChanged()
+    if (hasShownOnceRef.current) {
+      setVeilPhase((prev) => (prev === 1 ? 2 : 1))
+    }
+    hasShownOnceRef.current = true
     scheduleScaleSync()
     startScaleWatchdog()
     if (locationState === 'locked') {
@@ -2866,6 +2891,13 @@ const LiveRiskMapPage: React.FC = () => {
           </View>
         </View>
       )}
+
+      {/* Tab 切换柔和过渡遮罩（无延迟、不拦截触控，避免原生地图切入生硬闪烁） */}
+      <View
+        className={`${styles.tabEnterVeil} ${
+          veilPhase === 1 ? styles.tabEnterVeilA : styles.tabEnterVeilB
+        }`}
+      />
     </View>
   )
 }

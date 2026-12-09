@@ -56,7 +56,8 @@ export const fetchOpenGeoReportById = async (reportId: string): Promise<RiskRepo
 
 export const pollOpenGeoJob = async (
   jobId: string,
-  onProgress?: (percent: number, message: string) => void
+  onProgress?: (percent: number, message: string) => void,
+  shouldCancel?: () => boolean
 ): Promise<RiskReport> => {
   const baseUrl = getOpenGeoApiBase()
   if (!baseUrl) {
@@ -64,23 +65,53 @@ export const pollOpenGeoJob = async (
   }
 
   for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt += 1) {
+    if (shouldCancel?.()) {
+      throw new Error('分析已取消')
+    }
     if (attempt > 0) {
       await wait(POLL_INTERVAL_MS)
+      if (shouldCancel?.()) {
+        throw new Error('分析已取消')
+      }
     }
     const pollRes = await Taro.request({
       url: `${baseUrl}/api/jobs/${encodeURIComponent(jobId)}`,
       method: 'GET',
       timeout: REQUEST_TIMEOUT_MS
     })
-    const job = pollRes.data || {}
-    if (job.progress?.percent && onProgress) {
-      onProgress(job.progress.percent, job.progress.message || '正在分析')
+    if (shouldCancel?.()) {
+      throw new Error('分析已取消')
     }
+    if (pollRes.statusCode < 200 || pollRes.statusCode >= 300) {
+      throw new Error(
+        pollRes.data?.error?.message || `查询分析进度失败（HTTP ${pollRes.statusCode}）`
+      )
+    }
+    const job = pollRes.data || {}
     if (job.status === 'failed') {
+      const failPercent = job.progress?.percent
+      if (
+        typeof failPercent === 'number' &&
+        failPercent > 0 &&
+        failPercent < 100 &&
+        onProgress
+      ) {
+        onProgress(failPercent, job.progress.message || '分析失败')
+      }
       throw new Error(job.error?.message || 'Open-Geo v7 路线分析失败')
     }
+    if (typeof job.progress?.percent === 'number' && job.progress.percent > 0 && onProgress) {
+      onProgress(job.progress.percent, job.progress.message || '正在分析')
+    }
     if (job.status === 'succeeded' && job.report_id) {
-      return fetchOpenGeoReportById(job.report_id)
+      if (onProgress) {
+        onProgress(95, '生成通险报告')
+      }
+      const report = await fetchOpenGeoReportById(job.report_id)
+      if (shouldCancel?.()) {
+        throw new Error('分析已取消')
+      }
+      return report
     }
   }
 
@@ -142,14 +173,23 @@ const postAnalyzePayload = async (baseUrl: string, body: Record<string, unknown>
 
 const submitAndPollOpenGeo = async (
   body: Record<string, unknown>,
-  onProgress?: (percent: number, message: string) => void
+  onProgress?: (percent: number, message: string) => void,
+  shouldCancel?: () => boolean
 ): Promise<RiskReport> => {
   const baseUrl = getOpenGeoApiBase()
   if (!baseUrl) {
     throw new Error('未配置 Open-Geo 后端地址')
   }
 
+  if (shouldCancel?.()) {
+    throw new Error('分析已取消')
+  }
+
   const startRes = await postAnalyzePayload(baseUrl, body)
+
+  if (shouldCancel?.()) {
+    throw new Error('分析已取消')
+  }
 
   if (startRes.statusCode < 200 || startRes.statusCode >= 300) {
     throw new Error(startRes.data?.error?.message || '提交 Open-Geo v7 分析任务失败')
@@ -160,12 +200,13 @@ const submitAndPollOpenGeo = async (
     throw new Error('后端未返回有效的分析任务 ID')
   }
 
-  return pollOpenGeoJob(jobId, onProgress)
+  return pollOpenGeoJob(jobId, onProgress, shouldCancel)
 }
 
 export const analyzeCompactRouteWithOpenGeo = async (
   compactRoute: CompactRoutePayload,
-  onProgress?: (percent: number, message: string) => void
+  onProgress?: (percent: number, message: string) => void,
+  shouldCancel?: () => boolean
 ): Promise<RiskReport> =>
   submitAndPollOpenGeo(
     {
@@ -173,13 +214,15 @@ export const analyzeCompactRouteWithOpenGeo = async (
       compact_route: compactRoute,
       model: 'open-geo-v7'
     },
-    onProgress
+    onProgress,
+    shouldCancel
   )
 
 export const analyzeRouteWithOpenGeo = async (
   fileName: string,
   content: string,
-  onProgress?: (percent: number, message: string) => void
+  onProgress?: (percent: number, message: string) => void,
+  shouldCancel?: () => boolean
 ): Promise<RiskReport> =>
   submitAndPollOpenGeo(
     {
@@ -187,7 +230,8 @@ export const analyzeRouteWithOpenGeo = async (
       content,
       model: 'open-geo-v7'
     },
-    onProgress
+    onProgress,
+    shouldCancel
   )
 
 export interface NearbyReportsApiResponse {

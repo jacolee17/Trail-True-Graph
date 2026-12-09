@@ -53,6 +53,9 @@ const syncTabBarVisibility = (visible: boolean, animation: boolean): void => {
   }
 }
 
+const getHistorySignature = (items: HistoryReportEntry[]): string =>
+  items.map((item) => `${item.id}:${item.date}:${item.result}`).join('|')
+
 const IndexPage: React.FC = () => {
   const router = useRouter()
   const [isImporting, setIsImporting] = useState(false)
@@ -63,7 +66,13 @@ const IndexPage: React.FC = () => {
     loadHistoryEntries()
   )
   const [timelineOpen, setTimelineOpen] = useState(false)
+  const [enterPhase, setEnterPhase] = useState<0 | 1 | 2>(0)
+  const [isRedirectingReport, setIsRedirectingReport] = useState(false)
   const navigatingAwayRef = useRef(false)
+  const historySigRef = useRef<string>(getHistorySignature(historyItems))
+  const hasShownOnceRef = useRef(false)
+  const wasTabBarHiddenRef = useRef(false)
+  const lastImportSourceRef = useRef<'wechat' | 'file'>('wechat')
   const setReport = useReportStore((state) => state.setReport)
   const consumePendingOpenReport = useReportStore((state) => state.consumePendingOpenReport)
 
@@ -75,14 +84,24 @@ const IndexPage: React.FC = () => {
     [historyItems]
   )
 
-  const openQueuedReportIfAny = useCallback(() => {
-    if (consumePendingOpenReport()) {
-      navigatingAwayRef.current = true
-      setTimelineOpen(false)
-      setTimeout(() => {
-        Taro.navigateTo({ url: '/pages/report/index' })
-      }, 60)
-    }
+  const openQueuedReportIfAny = useCallback((): boolean => {
+    if (!consumePendingOpenReport()) return false
+    navigatingAwayRef.current = true
+    setTimelineOpen(false)
+    setIsRedirectingReport(true)
+    const safetyTimer = setTimeout(() => {
+      setIsRedirectingReport(false)
+    }, 400)
+    setTimeout(() => {
+      Taro.navigateTo({
+        url: '/pages/report/index',
+        fail: () => {
+          clearTimeout(safetyTimer)
+          setIsRedirectingReport(false)
+        }
+      })
+    }, 24)
+    return true
   }, [consumePendingOpenReport])
 
   useEffect(() => {
@@ -98,31 +117,48 @@ const IndexPage: React.FC = () => {
   }, [openQueuedReportIfAny])
 
   useEffect(() => {
-    if (isAnalyzingModalOpen) {
+    if (isAnalyzingModalOpen && !wasTabBarHiddenRef.current) {
       navigatingAwayRef.current = false
+      wasTabBarHiddenRef.current = true
       syncTabBarVisibility(false, true)
-    } else if (!navigatingAwayRef.current) {
+    } else if (!isAnalyzingModalOpen && wasTabBarHiddenRef.current && !navigatingAwayRef.current) {
+      wasTabBarHiddenRef.current = false
       syncTabBarVisibility(true, true)
     }
   }, [isAnalyzingModalOpen])
 
   useDidShow(() => {
     navigatingAwayRef.current = false
-    setHistoryItems(loadHistoryEntries())
-    syncTabBarVisibility(!isAnalyzingModalOpen, false)
-    openQueuedReportIfAny()
+    const fresh = loadHistoryEntries()
+    const nextSig = getHistorySignature(fresh)
+    if (nextSig !== historySigRef.current) {
+      historySigRef.current = nextSig
+      setHistoryItems(fresh)
+    }
+    if (wasTabBarHiddenRef.current && !isAnalyzingModalOpen) {
+      wasTabBarHiddenRef.current = false
+      syncTabBarVisibility(true, false)
+    }
+    const redirected = openQueuedReportIfAny()
+    if (!redirected && hasShownOnceRef.current) {
+      setIsRedirectingReport(false)
+      setEnterPhase((prev) => (prev === 1 ? 2 : 1))
+    }
+    hasShownOnceRef.current = true
   })
 
   useDidHide(() => {
     setTimelineOpen(false)
+    setIsRedirectingReport(false)
   })
 
   useTabItemTap(() => {
     setTimelineOpen(false)
   })
 
-  const handleImport = async (source: 'wechat' | 'file') => {
-    if (isImporting || isAnalyzingModalOpen) return
+  const handleImport = async (source: 'wechat' | 'file', bypassModalGuard = false) => {
+    if (isImporting || (!bypassModalGuard && isAnalyzingModalOpen)) return
+    lastImportSourceRef.current = source
 
     if (source === 'file' && !canPickLocalOsFileNatively()) {
       if (isWebViewUploadEnabled()) {
@@ -171,10 +207,19 @@ const IndexPage: React.FC = () => {
     setImportErrorOpen(false)
   }, [])
 
+  const handleRetryImport = () => {
+    navigatingAwayRef.current = false
+    setAnalyzingRoute(null)
+    setExternalJobId(null)
+    setImportErrorOpen(false)
+    handleImport(lastImportSourceRef.current, true)
+  }
+
   const handleCompleteAnalysis = useCallback(
     async (report: RiskReport) => {
       navigatingAwayRef.current = true
       const nextHistory = saveReportToHistory(report)
+      historySigRef.current = getHistorySignature(nextHistory)
       setHistoryItems(nextHistory)
       setReport(report)
       setAnalyzingRoute(null)
@@ -230,7 +275,17 @@ const IndexPage: React.FC = () => {
 
   return (
     <View className={styles.pageWrap}>
-      <View className={styles.page}>
+      <View
+        className={`${styles.page} ${
+          isRedirectingReport
+            ? styles.pageRedirecting
+            : enterPhase === 1
+              ? styles.pageEnterA
+              : enterPhase === 2
+                ? styles.pageEnterB
+                : ''
+        }`}
+      >
         <View className={styles.hero}>
           <Text className={styles.title}>
             你的轨迹靠不靠谱？{'\n'}能不能走通？{'\n'}上传路线开始分析
@@ -341,6 +396,7 @@ const IndexPage: React.FC = () => {
         externalJobId={externalJobId}
         initialError={importErrorOpen}
         onCancel={handleCancelAnalysis}
+        onRetryImport={handleRetryImport}
         onComplete={handleCompleteAnalysis}
       />
 

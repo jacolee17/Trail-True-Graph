@@ -14,8 +14,6 @@ import {
   pollOpenGeoJob
 } from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
-import { analyzeRoute } from '@/utils/routeAnalyzer'
-import { buildImportedReport } from '@/utils/riskEngine'
 import styles from './index.module.scss'
 
 // 固定步骤文案（与 Open-Geo v7 后端阶段进度映射对齐）
@@ -30,8 +28,8 @@ export const ANALYSIS_STEPS = [
 // 每个步骤内的渐进上限，保证百分比实时变化且不越界提前完成真实后端步骤
 const STEP_PROGRESS_CEILINGS = [24, 44, 64, 87, 99] as const
 
-const FIXED_ERROR_TITLE = '分析未完成'
-const FIXED_ERROR_MESSAGE = '轨迹文件无法解析，请重新选择。'
+const FIXED_ERROR_TITLE = '分析未成功，请重试'
+const MIN_ATTEMPT_FEEDBACK_MS = 260
 
 const mapPercentToStep = (percent: number): number => {
   if (percent < 25) return 0
@@ -52,6 +50,7 @@ interface AnalyzingModalProps {
   externalJobId?: string | null
   initialError?: boolean
   onCancel: () => void
+  onRetryImport?: () => void
   onComplete: (report: RiskReport) => void
 }
 
@@ -61,11 +60,14 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
   externalJobId,
   initialError = false,
   onCancel,
+  onRetryImport,
   onComplete
 }) => {
   const [activeStep, setActiveStep] = useState(0)
+  const [failedStep, setFailedStep] = useState<number | null>(null)
   const [progressPercent, setProgressPercent] = useState<number>(ANALYSIS_STEPS[0].percent)
   const [hasError, setHasError] = useState(false)
+  const [retryNonce, setRetryNonce] = useState(0)
   const cancelledRef = useRef(false)
   const targetStepRef = useRef(0)
   const backendPercentRef = useRef<number>(ANALYSIS_STEPS[0].percent)
@@ -88,6 +90,10 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
 
     if (initialError) {
       stopTicker()
+      targetStepRef.current = 0
+      setActiveStep(0)
+      setFailedStep(0)
+      setProgressPercent(ANALYSIS_STEPS[0].percent)
       setHasError(true)
       return
     }
@@ -101,8 +107,11 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
     displayPercentRef.current = initialPercent
     lastTickAtRef.current = Date.now()
     setActiveStep(0)
+    setFailedStep(null)
     setProgressPercent(initialPercent)
     setHasError(false)
+
+    const isCancelled = () => cancelledRef.current
 
     const startTicker = () => {
       stopTicker()
@@ -169,16 +178,23 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
       backendPercentRef.current = nextBackendPct
     }
 
+    const onBackendProgress = (percent: number) => {
+      if (cancelledRef.current) return
+      const clamped = Math.max(ANALYSIS_STEPS[0].percent, Math.min(99, Math.round(percent)))
+      advanceTo(mapPercentToStep(clamped), clamped)
+    }
+
     startTicker()
+    const startedAt = Date.now()
 
     const run = async () => {
       try {
+        if (!isOpenGeoBackendAvailable()) {
+          throw new Error('Open-Geo 后端服务不可用')
+        }
+
         if (externalJobId) {
-          const report = await pollOpenGeoJob(externalJobId, (percent) => {
-            if (cancelledRef.current) return
-            const clamped = Math.max(ANALYSIS_STEPS[0].percent, Math.min(99, Math.round(percent)))
-            advanceTo(mapPercentToStep(clamped), clamped)
-          })
+          const report = await pollOpenGeoJob(externalJobId, onBackendProgress, isCancelled)
           if (cancelledRef.current) return
           advanceTo(4, 100)
           clearPendingImportedRoute()
@@ -195,59 +211,23 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
 
         const compactRoute = importedRoute.compactRoute || getPendingCompactRoute()
         const rawContent = getPendingRawRouteContent()
-        if ((compactRoute || rawContent) && isOpenGeoBackendAvailable()) {
-          try {
-            const onBackendProgress = (percent: number) => {
-              if (cancelledRef.current) return
-              const clamped = Math.max(
-                ANALYSIS_STEPS[0].percent,
-                Math.min(99, Math.round(percent))
-              )
-              advanceTo(mapPercentToStep(clamped), clamped)
-            }
-            const report = compactRoute
-              ? await analyzeCompactRouteWithOpenGeo(compactRoute, onBackendProgress)
-              : await analyzeRouteWithOpenGeo(importedRoute.name, rawContent, onBackendProgress)
-            if (cancelledRef.current) return
-            advanceTo(4, 100)
-            Taro.removeStorageSync('pendingRoute')
-            clearPendingImportedRoute()
-            await wait(320)
-            if (!cancelledRef.current) {
-              onComplete(report)
-            }
-            return
-          } catch (backendError) {
-            if (cancelledRef.current) return
-            console.warn(
-              '[AnalyzingModal] open-geo backend unavailable, falling back to local geometry',
-              { backendError }
-            )
-          }
+        if (!compactRoute && !rawContent) {
+          throw new Error('未找到可提交的轨迹数据')
         }
 
-        advanceTo(0)
-        await wait(320)
-        if (cancelledRef.current) return
+        const report = compactRoute
+          ? await analyzeCompactRouteWithOpenGeo(compactRoute, onBackendProgress, isCancelled)
+          : await analyzeRouteWithOpenGeo(
+              importedRoute.name,
+              rawContent,
+              onBackendProgress,
+              isCancelled
+            )
 
-        advanceTo(1)
-        const analysis = analyzeRoute(importedRoute.route)
-        await wait(340)
         if (cancelledRef.current) return
-
-        advanceTo(2)
-        await wait(360)
-        if (cancelledRef.current) return
-
-        advanceTo(3)
-        await wait(420)
-        if (cancelledRef.current) return
-
-        advanceTo(4, 96)
-        const report = buildImportedReport(importedRoute.route, analysis)
+        advanceTo(4, 100)
         Taro.removeStorageSync('pendingRoute')
         clearPendingImportedRoute()
-        advanceTo(4, 100)
         await wait(320)
         if (!cancelledRef.current) {
           onComplete(report)
@@ -255,7 +235,16 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
       } catch (error) {
         if (cancelledRef.current) return
         stopTicker()
-        console.error('[AnalyzingModal] analysis failed', { error })
+        console.error('[AnalyzingModal] analysis failed', {
+          step: targetStepRef.current,
+          error
+        })
+        const elapsed = Date.now() - startedAt
+        if (elapsed < MIN_ATTEMPT_FEEDBACK_MS) {
+          await wait(MIN_ATTEMPT_FEEDBACK_MS - elapsed)
+          if (cancelledRef.current) return
+        }
+        setFailedStep(targetStepRef.current)
         setHasError(true)
       }
     }
@@ -265,7 +254,20 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
       cancelledRef.current = true
       stopTicker()
     }
-  }, [visible, importedRoute, externalJobId, initialError, onComplete])
+  }, [visible, importedRoute, externalJobId, initialError, retryNonce, onComplete])
+
+  const handleRetry = () => {
+    if (initialError && !importedRoute && !externalJobId) {
+      onRetryImport?.()
+      return
+    }
+    targetStepRef.current = 0
+    setActiveStep(0)
+    setFailedStep(null)
+    setProgressPercent(ANALYSIS_STEPS[0].percent)
+    setHasError(false)
+    setRetryNonce((prev) => prev + 1)
+  }
 
   const handleCancel = () => {
     cancelledRef.current = true
@@ -286,60 +288,84 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
             <Text className={styles.title}>{hasError ? FIXED_ERROR_TITLE : '分析路线中...'}</Text>
             {!hasError && <Text className={styles.percent}>{progressPercent}%</Text>}
           </View>
-          {hasError && <Text className={styles.errorSummary}>{FIXED_ERROR_MESSAGE}</Text>}
         </View>
 
-        {!hasError && (
-          <>
-            <View className={styles.steps}>
-              {ANALYSIS_STEPS.map((step, index) => {
-                const isDone =
-                  index < activeStep || (index === activeStep && progressPercent >= 100)
-                const isActive = index === activeStep && progressPercent < 100
-                return (
-                  <View key={step.label} className={styles.step}>
-                    <View className={styles.stepSlot}>
-                      {isDone ? (
-                        <Text className={styles.stepCheck}>✓</Text>
-                      ) : isActive ? (
-                        <View className={styles.spinner} />
-                      ) : (
-                        <Text className={styles.stepNum}>{index + 1}</Text>
-                      )}
-                    </View>
-                    <Text
-                      className={
-                        isDone
-                          ? styles.stepTextDone
-                          : isActive
-                            ? styles.stepTextActive
-                            : styles.stepText
-                      }
-                    >
-                      {step.label}
-                    </Text>
-                  </View>
-                )
-              })}
-            </View>
+        <View className={styles.steps}>
+          {ANALYSIS_STEPS.map((step, index) => {
+            const isFailed = hasError && failedStep === index
+            const isDone = hasError
+              ? failedStep !== null && index < failedStep
+              : index < activeStep || (index === activeStep && progressPercent >= 100)
+            const isActive = !hasError && index === activeStep && progressPercent < 100
+            return (
+              <View key={step.label} className={styles.step}>
+                <View className={styles.stepSlot}>
+                  {isFailed ? (
+                    <Text className={styles.stepError}>✕</Text>
+                  ) : isDone ? (
+                    <Text className={styles.stepCheck}>✓</Text>
+                  ) : isActive ? (
+                    <View className={styles.spinner} />
+                  ) : (
+                    <Text className={styles.stepNum}>{index + 1}</Text>
+                  )}
+                </View>
+                <Text
+                  className={
+                    isFailed
+                      ? styles.stepTextError
+                      : isDone
+                        ? styles.stepTextDone
+                        : isActive
+                          ? styles.stepTextActive
+                          : styles.stepText
+                  }
+                >
+                  {step.label}
+                </Text>
+              </View>
+            )
+          })}
+        </View>
 
-            <View className={styles.disclaimerBlock}>
-              <Text className={styles.disclaimer}>
-                * 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。
-              </Text>
-              <Text className={styles.disclaimer}>
-                * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
-              </Text>
-              <Text className={styles.disclaimer}>
-                * 分析时长与文件大小、网络环境有关，请等待。
-              </Text>
+        <View className={styles.disclaimerBlock}>
+          <Text className={styles.disclaimer}>
+            * 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。
+          </Text>
+          <Text className={styles.disclaimer}>
+            * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+          </Text>
+          <Text className={styles.disclaimer}>
+            * 分析时长与文件大小、网络环境有关，请等待。
+          </Text>
+        </View>
+
+        {hasError ? (
+          <View className={styles.actionRow}>
+            <View
+              className={styles.retryBtn}
+              hoverClass={styles.actionBtnPressed}
+              hoverStartTime={0}
+              hoverStayTime={40}
+              onClick={handleRetry}
+            >
+              <Text className={styles.retryText}>再试一次</Text>
             </View>
-          </>
+            <View
+              className={styles.cancelBtn}
+              hoverClass={styles.actionBtnPressed}
+              hoverStartTime={0}
+              hoverStayTime={40}
+              onClick={handleCancel}
+            >
+              <Text className={styles.cancelBtnText}>取消上传</Text>
+            </View>
+          </View>
+        ) : (
+          <View className={styles.cancelRow} onClick={handleCancel}>
+            <Text className={styles.cancelText}>取消分析</Text>
+          </View>
         )}
-
-        <View className={styles.cancelRow} onClick={handleCancel}>
-          <Text className={styles.cancelText}>{hasError ? '关闭' : '取消分析'}</Text>
-        </View>
       </View>
     </View>
   )

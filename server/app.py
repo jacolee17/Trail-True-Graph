@@ -415,14 +415,28 @@ def _set_job(job_id: str, status: str, **changes) -> None:
     stage, total, percent, message = STAGES[status]
     with JOBS_LOCK:
         job = JOBS[job_id]
+        prev_progress = dict(job.get("progress") or {})
+        prev_status = job.get("status")
         job.update(changes)
         job["status"] = status
-        job["progress"] = {
-            "stage": stage,
-            "total_stages": total,
-            "percent": percent,
-            "message": message,
-        }
+        if status == "failed":
+            failed_percent = prev_progress.get("percent", 0)
+            if not isinstance(failed_percent, (int, float)) or failed_percent >= 100:
+                failed_percent = 12
+            job["progress"] = {
+                "stage": prev_progress.get("stage", stage),
+                "total_stages": total,
+                "percent": failed_percent,
+                "failed_stage": prev_status or "parsing",
+                "message": message,
+            }
+        else:
+            job["progress"] = {
+                "stage": stage,
+                "total_stages": total,
+                "percent": percent,
+                "message": message,
+            }
         job["updated_at"] = _now()
 
 
