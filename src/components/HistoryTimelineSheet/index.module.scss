@@ -212,22 +212,6 @@
   min-width: 0;
 }
 
-.groupDot {
-  width: 16rpx;
-  height: 16rpx;
-  margin-right: 14rpx;
-  border-radius: $radius-round;
-  flex-shrink: 0;
-}
-
-.groupDotCurrent {
-  background: $color-primary;
-}
-
-.groupDotPast {
-  background: $color-text-disabled;
-}
-
 .groupLabel {
   color: $color-text-primary;
   font-size: $font-size-lg;

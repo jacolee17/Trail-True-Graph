@@ -1,43 +1,61 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ScrollView, View, type ITouchEvent } from '@tarojs/components'
+import { View, type ITouchEvent } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import styles from './index.module.scss'
 
-const EDGE_TOLERANCE_PX = 3
-const DIRECTION_SLOP_PX = 6
-const MAX_OVERSCROLL_PX = 68
-const RUBBER_DAMPING_FACTOR = 0.48
+const DIRECTION_SLOP_PX = 5
+const DRAG_CLICK_SUPPRESS_PX = 8
+const MAX_OVERSCROLL_PX = 92
+const RUBBER_DAMPING_FACTOR = 0.56
 const RENDER_THROTTLE_MS = 16
+const VELOCITY_WINDOW_MS = 110
+const MIN_FLICK_VELOCITY = 0.16
+const MAX_FLICK_VELOCITY = 2.8
+const REBOUND_TRANSITION = 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)'
+const PROGRAMMATIC_TRANSITION = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)'
 
 let instanceSeq = 0
+
+interface PointSample {
+  x: number
+  t: number
+}
 
 interface TouchPoint {
   x: number
   y: number
 }
 
-interface HorizontalGestureState {
-  mode: 'idle' | 'pending' | 'scrolling' | 'rubber' | 'rejected'
-  rubberSide: 'left' | 'right' | null
+interface AnimationState {
+  active: boolean
   startX: number
-  startY: number
-  lastX: number
-  anchorX: number
-  offsetX: number
-  lastRenderTs: number
-  lastRenderedOffset: number
+  targetX: number
+  startTs: number
+  durationMs: number
 }
 
-const createIdleGesture = (): HorizontalGestureState => ({
+interface GestureState {
+  mode: 'idle' | 'pending' | 'dragging' | 'rejected'
+  startTouchX: number
+  startTouchY: number
+  startTrackX: number
+  currentX: number
+  movedDistance: number
+  lastRenderTs: number
+  lastRenderedX: number
+  samples: PointSample[]
+}
+
+const createIdleGesture = (): GestureState => ({
   mode: 'idle',
-  rubberSide: null,
-  startX: 0,
-  startY: 0,
-  lastX: 0,
-  anchorX: 0,
-  offsetX: 0,
+  startTouchX: 0,
+  startTouchY: 0,
+  startTrackX: 0,
+  currentX: 0,
+  movedDistance: 0,
   lastRenderTs: 0,
-  lastRenderedOffset: 0
+  lastRenderedX: 0,
+  samples: []
 })
 
 const getTouchPoint = (event: ITouchEvent): TouchPoint | null => {
@@ -51,15 +69,28 @@ const getTouchPoint = (event: ITouchEvent): TouchPoint | null => {
 
 /**
  * iOS UIScrollView-style hyperbolic rubber-band resistance:
- * responsive near edges (~0.48x) and smoothly asymptotes toward MAX_OVERSCROLL_PX.
+ * responsive near edges (~0.56x) and smoothly asymptotes toward MAX_OVERSCROLL_PX.
  */
-const applyRubberBand = (rawDeltaPx: number): number => {
-  if (rawDeltaPx === 0) return 0
-  const sign = rawDeltaPx < 0 ? -1 : 1
-  const abs = Math.abs(rawDeltaPx)
-  const scaled = abs * RUBBER_DAMPING_FACTOR
-  const damped = (scaled * MAX_OVERSCROLL_PX) / (scaled + MAX_OVERSCROLL_PX)
-  return sign * Math.round(damped)
+const applyRubberBand = (rawOverPx: number): number => {
+  if (rawOverPx <= 0) return 0
+  const scaled = rawOverPx * RUBBER_DAMPING_FACTOR
+  return Math.round((scaled * MAX_OVERSCROLL_PX) / (scaled + MAX_OVERSCROLL_PX))
+}
+
+const mapRawToDisplayX = (rawX: number, maxScroll: number): number => {
+  if (rawX > 0) {
+    return applyRubberBand(rawX)
+  }
+  if (rawX < -maxScroll) {
+    return -maxScroll - applyRubberBand(-maxScroll - rawX)
+  }
+  return Math.round(rawX)
+}
+
+const clampInBounds = (x: number, maxScroll: number): number => {
+  if (x > 0) return 0
+  if (x < -maxScroll) return -maxScroll
+  return Math.round(x)
 }
 
 export interface BounceHorizontalScrollProps {
@@ -68,8 +99,15 @@ export interface BounceHorizontalScrollProps {
   scrollLeft?: number
   scrollWithAnimation?: boolean
   showScrollbar?: boolean
-  /** Pass item count or version key so container/track widths re-measure when items change */
+  /**
+   * When true, uses WXML `catchMove` and stops touch propagation so underlying native
+   * components (such as WeChat <map>) cannot steal swipes or collapse overlays.
+   */
+  lockParentTouch?: boolean
+  /** Pass item count / visibility key so viewport & track widths re-measure */
   measureKey?: string | number
+  /** Notifies parent when active horizontal drag starts or ends */
+  onInteractChange?: (interacting: boolean) => void
   children: React.ReactNode
 }
 
@@ -78,8 +116,9 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   trackClassName = '',
   scrollLeft,
   scrollWithAnimation,
-  showScrollbar = false,
+  lockParentTouch = false,
   measureKey,
+  onInteractChange,
   children
 }) => {
   const idRef = useRef<string>('')
@@ -90,298 +129,462 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   const containerId = `${idRef.current}-scroll`
   const trackId = `${idRef.current}-track`
 
-  const [isRubbering, setIsRubbering] = useState(false)
-  const [rubberOffsetX, setRubberOffsetX] = useState(0)
+  const [translateX, setTranslateX] = useState(0)
+  const [transitionCss, setTransitionCss] = useState('none')
 
+  const xRef = useRef(0)
   const containerWidthRef = useRef(0)
   const trackWidthRef = useRef(0)
-  const scrollLeftRef = useRef(typeof scrollLeft === 'number' ? scrollLeft : 0)
-  const atUpperRef = useRef(scrollLeftRef.current <= EDGE_TOLERANCE_PX)
-  const atLowerRef = useRef(false)
-  const gestureRef = useRef<HorizontalGestureState>(createIdleGesture())
+  const maxScrollRef = useRef(0)
+  const measuredRef = useRef(false)
+  const pendingScrollLeftRef = useRef<number | null>(
+    typeof scrollLeft === 'number' && Number.isFinite(scrollLeft) ? Math.max(0, scrollLeft) : null
+  )
+  const gestureRef = useRef<GestureState>(createIdleGesture())
+  const animRef = useRef<AnimationState>({
+    active: false,
+    startX: 0,
+    targetX: 0,
+    startTs: 0,
+    durationMs: 0
+  })
+  const reboundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const suppressClickUntilRef = useRef(0)
+  const h5MouseDownRef = useRef(false)
+  const viewportDomRef = useRef<HTMLElement | null>(null)
+
+  const clearReboundTimer = useCallback(() => {
+    if (reboundTimerRef.current) {
+      clearTimeout(reboundTimerRef.current)
+      reboundTimerRef.current = null
+    }
+  }, [])
+
+  const applyTransform = useCallback(
+    (nextX: number, transition: string, durationMs = 0) => {
+      const prevX = xRef.current
+      xRef.current = nextX
+      if (durationMs > 0 && transition !== 'none') {
+        animRef.current = {
+          active: true,
+          startX: prevX,
+          targetX: nextX,
+          startTs: Date.now(),
+          durationMs
+        }
+      } else {
+        animRef.current.active = false
+      }
+      setTransitionCss(transition)
+      setTranslateX(nextX)
+    },
+    []
+  )
+
+  const freezeRunningAnimation = useCallback((): number => {
+    clearReboundTimer()
+    const anim = animRef.current
+    if (!anim.active || anim.durationMs <= 0) {
+      return xRef.current
+    }
+    const elapsed = Date.now() - anim.startTs
+    animRef.current.active = false
+    if (elapsed >= anim.durationMs) {
+      return anim.targetX
+    }
+    const progress = Math.max(0, Math.min(1, elapsed / anim.durationMs))
+    const eased = 1 - Math.pow(1 - progress, 3)
+    const visualX = Math.round(anim.startX + (anim.targetX - anim.startX) * eased)
+    xRef.current = visualX
+    setTransitionCss('none')
+    setTranslateX(visualX)
+    return visualX
+  }, [clearReboundTimer])
 
   const measureBounds = useCallback(() => {
+    if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
+      const containerEl = document.getElementById(containerId)
+      const trackEl = document.getElementById(trackId)
+      if (containerEl) {
+        viewportDomRef.current = containerEl
+      }
+      const cw = containerEl?.clientWidth || containerEl?.getBoundingClientRect().width || 0
+      const tw = trackEl?.scrollWidth || trackEl?.getBoundingClientRect().width || 0
+      if (cw > 0 && tw > 0) {
+        containerWidthRef.current = cw
+        trackWidthRef.current = tw
+        const nextMax = Math.max(0, Math.ceil(tw - cw))
+        maxScrollRef.current = nextMax
+        measuredRef.current = true
+        if (pendingScrollLeftRef.current !== null && gestureRef.current.mode !== 'dragging') {
+          const target = clampInBounds(-pendingScrollLeftRef.current, nextMax)
+          pendingScrollLeftRef.current = null
+          if (Math.abs(target - xRef.current) > 0.5) {
+            applyTransform(target, 'none', 0)
+          }
+        } else if (gestureRef.current.mode !== 'dragging' && !animRef.current.active) {
+          const clamped = clampInBounds(xRef.current, nextMax)
+          if (clamped !== xRef.current) {
+            applyTransform(clamped, REBOUND_TRANSITION, 320)
+          }
+        }
+      }
+      return
+    }
+
     try {
       const query = Taro.createSelectorQuery()
       query.select(`#${containerId}`).boundingClientRect()
       query.select(`#${trackId}`).boundingClientRect()
-      query.select(`#${containerId}`).scrollOffset()
       query.exec((res) => {
         const containerRect = res?.[0] as { width?: number } | null | undefined
         const trackRect = res?.[1] as { width?: number } | null | undefined
-        const offsetInfo = res?.[2] as
-          | { scrollLeft?: number; scrollWidth?: number }
-          | null
-          | undefined
+        const cw =
+          containerRect && typeof containerRect.width === 'number' && containerRect.width > 0
+            ? containerRect.width
+            : 0
+        const tw =
+          trackRect && typeof trackRect.width === 'number' && trackRect.width > 0
+            ? trackRect.width
+            : 0
+        if (cw > 0 && tw > 0) {
+          containerWidthRef.current = cw
+          trackWidthRef.current = tw
+          const nextMax = Math.max(0, Math.ceil(tw - cw))
+          maxScrollRef.current = nextMax
+          measuredRef.current = true
 
-        if (containerRect && typeof containerRect.width === 'number' && containerRect.width > 0) {
-          containerWidthRef.current = containerRect.width
-        }
-        const measuredTrackW =
-          typeof offsetInfo?.scrollWidth === 'number' && offsetInfo.scrollWidth > 0
-            ? offsetInfo.scrollWidth
-            : trackRect && typeof trackRect.width === 'number' && trackRect.width > 0
-              ? trackRect.width
-              : 0
-        if (measuredTrackW > 0 && gestureRef.current.mode !== 'rubber') {
-          trackWidthRef.current = measuredTrackW
-        }
-        if (offsetInfo && typeof offsetInfo.scrollLeft === 'number') {
-          scrollLeftRef.current = offsetInfo.scrollLeft
-        }
-        if (containerWidthRef.current > 0 && trackWidthRef.current > 0) {
-          const maxScroll = Math.max(0, trackWidthRef.current - containerWidthRef.current)
-          atUpperRef.current = scrollLeftRef.current <= EDGE_TOLERANCE_PX
-          atLowerRef.current = scrollLeftRef.current >= maxScroll - EDGE_TOLERANCE_PX
+          if (pendingScrollLeftRef.current !== null && gestureRef.current.mode !== 'dragging') {
+            const target = clampInBounds(-pendingScrollLeftRef.current, nextMax)
+            pendingScrollLeftRef.current = null
+            if (Math.abs(target - xRef.current) > 0.5) {
+              applyTransform(target, 'none', 0)
+            }
+          } else if (gestureRef.current.mode !== 'dragging' && !animRef.current.active) {
+            const clamped = clampInBounds(xRef.current, nextMax)
+            if (clamped !== xRef.current) {
+              applyTransform(clamped, REBOUND_TRANSITION, 320)
+            }
+          }
         }
       })
     } catch {
       // ignore selector query errors on unsupported runtimes
     }
-  }, [containerId, trackId])
+  }, [applyTransform, containerId, trackId])
 
   useEffect(() => {
-    const t1 = setTimeout(measureBounds, 60)
-    const t2 = setTimeout(measureBounds, 320)
+    const t1 = setTimeout(measureBounds, 30)
+    const t2 = setTimeout(measureBounds, 180)
+    const t3 = setTimeout(measureBounds, 420)
     return () => {
       clearTimeout(t1)
       clearTimeout(t2)
+      clearTimeout(t3)
     }
   }, [measureBounds, measureKey])
 
   useEffect(() => {
+    return () => {
+      clearReboundTimer()
+    }
+  }, [clearReboundTimer])
+
+  useEffect(() => {
     if (typeof scrollLeft !== 'number' || !Number.isFinite(scrollLeft)) return
-    scrollLeftRef.current = Math.max(0, scrollLeft)
-    atUpperRef.current = scrollLeftRef.current <= EDGE_TOLERANCE_PX
-    if (containerWidthRef.current > 0 && trackWidthRef.current > 0) {
-      const maxScroll = Math.max(0, trackWidthRef.current - containerWidthRef.current)
-      atLowerRef.current = scrollLeftRef.current >= maxScroll - EDGE_TOLERANCE_PX
+    const normalized = Math.max(0, scrollLeft)
+    clearReboundTimer()
+    if (!measuredRef.current) {
+      pendingScrollLeftRef.current = normalized
+      const tentative = -Math.round(normalized)
+      applyTransform(
+        tentative,
+        scrollWithAnimation ? PROGRAMMATIC_TRANSITION : 'none',
+        scrollWithAnimation ? 280 : 0
+      )
+      measureBounds()
+      return
     }
-  }, [scrollLeft])
+    pendingScrollLeftRef.current = null
+    const target = clampInBounds(-normalized, maxScrollRef.current)
+    applyTransform(
+      target,
+      scrollWithAnimation ? PROGRAMMATIC_TRANSITION : 'none',
+      scrollWithAnimation ? 280 : 0
+    )
+  }, [applyTransform, clearReboundTimer, measureBounds, scrollLeft, scrollWithAnimation])
 
-  const getEdgeState = useCallback(() => {
-    const cw = containerWidthRef.current
-    const tw = trackWidthRef.current
-    const sl = scrollLeftRef.current
-    const hasMeasure = cw > 0 && tw > 0
-    const maxScroll = hasMeasure ? Math.max(0, tw - cw) : 0
-    const fitsWithoutScroll = hasMeasure && maxScroll <= EDGE_TOLERANCE_PX
-
-    const atStart = fitsWithoutScroll || sl <= EDGE_TOLERANCE_PX || atUpperRef.current
-    const atEnd =
-      fitsWithoutScroll ||
-      (hasMeasure && sl >= maxScroll - EDGE_TOLERANCE_PX) ||
-      atLowerRef.current
-
-    return { atStart, atEnd }
-  }, [])
-
-  const handleScroll = useCallback(
-    (event: {
-      detail?: { scrollLeft?: number; scrollWidth?: number; deltaX?: number }
-    }) => {
-      const sl = Number(event?.detail?.scrollLeft ?? 0)
-      const sw = Number(event?.detail?.scrollWidth ?? 0)
-      if (Number.isFinite(sl)) {
-        scrollLeftRef.current = Math.max(0, sl)
-        atUpperRef.current = scrollLeftRef.current <= EDGE_TOLERANCE_PX
-      }
-      if (gestureRef.current.mode !== 'rubber' && Number.isFinite(sw) && sw > 0) {
-        trackWidthRef.current = sw
-      }
-      if (containerWidthRef.current > 0 && trackWidthRef.current > 0) {
-        const maxScroll = Math.max(0, trackWidthRef.current - containerWidthRef.current)
-        atLowerRef.current = scrollLeftRef.current >= maxScroll - EDGE_TOLERANCE_PX
-      } else if (typeof event?.detail?.deltaX === 'number' && event.detail.deltaX > 0) {
-        atLowerRef.current = false
-      }
-    },
-    []
-  )
-
-  const handleScrollToUpper = useCallback(() => {
-    scrollLeftRef.current = 0
-    atUpperRef.current = true
-    if (containerWidthRef.current > 0 && trackWidthRef.current > 0) {
-      const maxScroll = Math.max(0, trackWidthRef.current - containerWidthRef.current)
-      atLowerRef.current = maxScroll <= EDGE_TOLERANCE_PX
-    }
-  }, [])
-
-  const handleScrollToLower = useCallback(() => {
-    atLowerRef.current = true
-    if (containerWidthRef.current > 0 && trackWidthRef.current > 0) {
-      const maxScroll = Math.max(0, trackWidthRef.current - containerWidthRef.current)
-      scrollLeftRef.current = Math.max(scrollLeftRef.current, maxScroll)
-      atUpperRef.current = maxScroll <= EDGE_TOLERANCE_PX
-    }
-  }, [])
-
-  const handleTouchStart = useCallback(
-    (event: ITouchEvent) => {
-      const pt = getTouchPoint(event)
-      if (!pt) return
-      if (containerWidthRef.current <= 0 || trackWidthRef.current <= 0) {
-        measureBounds()
-      }
+  const beginPointer = useCallback(
+    (pt: TouchPoint) => {
+      const currentVisualX = freezeRunningAnimation()
+      // Always refresh bounds asynchronously so newly added/resized cards stay accurate
+      measureBounds()
+      const now = Date.now()
       gestureRef.current = {
         mode: 'pending',
-        rubberSide: null,
-        startX: pt.x,
-        startY: pt.y,
-        lastX: pt.x,
-        anchorX: pt.x,
-        offsetX: 0,
+        startTouchX: pt.x,
+        startTouchY: pt.y,
+        startTrackX: currentVisualX,
+        currentX: currentVisualX,
+        movedDistance: 0,
         lastRenderTs: 0,
-        lastRenderedOffset: 0
+        lastRenderedX: currentVisualX,
+        samples: [{ x: pt.x, t: now }]
       }
     },
-    [measureBounds]
+    [freezeRunningAnimation, measureBounds]
   )
 
-  const handleTouchMove = useCallback(
-    (event: ITouchEvent) => {
+  const movePointer = useCallback(
+    (pt: TouchPoint, stopEvent?: () => void) => {
       const g = gestureRef.current
       if (g.mode === 'idle' || g.mode === 'rejected') return
 
-      const pt = getTouchPoint(event)
-      if (!pt) return
-
-      const dx = pt.x - g.startX
-      const dy = pt.y - g.startY
-      const stepDx = pt.x - g.lastX
-      g.lastX = pt.x
+      const dx = pt.x - g.startTouchX
+      const dy = pt.y - g.startTouchY
+      g.movedDistance = Math.max(g.movedDistance, Math.abs(dx))
 
       if (g.mode === 'pending') {
         if (Math.abs(dx) < DIRECTION_SLOP_PX && Math.abs(dy) < DIRECTION_SLOP_PX) {
           return
         }
         // Let vertical scrolling / parent sheet swipe-down win cleanly
-        if (Math.abs(dy) >= Math.abs(dx) * 0.9) {
+        if (Math.abs(dy) >= Math.abs(dx) * 1.08) {
           g.mode = 'rejected'
           return
         }
-        const { atStart, atEnd } = getEdgeState()
-        if (dx > 0 && atStart) {
-          g.mode = 'rubber'
-          g.rubberSide = 'left'
-          g.anchorX = pt.x
-          g.offsetX = 0
-          g.lastRenderedOffset = 0
-          g.lastRenderTs = Date.now()
-          setIsRubbering(true)
-        } else if (dx < 0 && atEnd) {
-          g.mode = 'rubber'
-          g.rubberSide = 'right'
-          g.anchorX = pt.x
-          g.offsetX = 0
-          g.lastRenderedOffset = 0
-          g.lastRenderTs = Date.now()
-          setIsRubbering(true)
-        } else {
-          g.mode = 'scrolling'
-          return
-        }
+        g.mode = 'dragging'
+        onInteractChange?.(true)
+        setTransitionCss('none')
       }
 
-      if (g.mode === 'scrolling') {
-        const { atStart, atEnd } = getEdgeState()
-        if (stepDx > 1 && atStart) {
-          g.mode = 'rubber'
-          g.rubberSide = 'left'
-          g.anchorX = pt.x
-          g.offsetX = 0
-          g.lastRenderedOffset = 0
-          g.lastRenderTs = Date.now()
-          setIsRubbering(true)
-        } else if (stepDx < -1 && atEnd) {
-          g.mode = 'rubber'
-          g.rubberSide = 'right'
-          g.anchorX = pt.x
-          g.offsetX = 0
-          g.lastRenderedOffset = 0
-          g.lastRenderTs = Date.now()
-          setIsRubbering(true)
-        } else {
-          return
-        }
+      if (g.mode !== 'dragging') return
+
+      stopEvent?.()
+
+      const now = Date.now()
+      g.samples.push({ x: pt.x, t: now })
+      const cutoff = now - VELOCITY_WINDOW_MS
+      while (g.samples.length > 2 && g.samples[0].t < cutoff) {
+        g.samples.shift()
       }
 
-      if (g.mode !== 'rubber') return
+      const rawX = g.startTrackX + dx
+      const displayX = mapRawToDisplayX(rawX, maxScrollRef.current)
+      g.currentX = displayX
 
-      const rawOver = pt.x - g.anchorX
-      const pulledBackPastOrigin =
-        (g.rubberSide === 'left' && rawOver <= 0) || (g.rubberSide === 'right' && rawOver >= 0)
+      if (
+        now - g.lastRenderTs >= RENDER_THROTTLE_MS &&
+        Math.abs(displayX - g.lastRenderedX) >= 1
+      ) {
+        g.lastRenderTs = now
+        g.lastRenderedX = displayX
+        xRef.current = displayX
+        setTranslateX(displayX)
+      }
+    },
+    [onInteractChange]
+  )
 
-      if (pulledBackPastOrigin) {
-        g.mode = 'scrolling'
-        g.rubberSide = null
-        g.offsetX = 0
-        g.lastRenderedOffset = 0
-        setIsRubbering(false)
-        setRubberOffsetX(0)
+  const finishPointer = useCallback(
+    (endPt: TouchPoint | null, cancelled: boolean) => {
+      const g = gestureRef.current
+      gestureRef.current = createIdleGesture()
+
+      if (g.mode !== 'dragging') {
+        // Still ensure any overscrolled position bounces back safely
+        const maxScroll = maxScrollRef.current
+        if (xRef.current > 0 || xRef.current < -maxScroll) {
+          applyTransform(clampInBounds(xRef.current, maxScroll), REBOUND_TRANSITION, 380)
+        }
         return
       }
 
-      event?.stopPropagation?.()
-      const nextOffset = applyRubberBand(rawOver)
-      g.offsetX = nextOffset
+      onInteractChange?.(false)
 
-      const now = Date.now()
-      if (
-        now - g.lastRenderTs >= RENDER_THROTTLE_MS &&
-        Math.abs(nextOffset - g.lastRenderedOffset) >= 1
-      ) {
-        g.lastRenderTs = now
-        g.lastRenderedOffset = nextOffset
-        setRubberOffsetX(nextOffset)
+      if (g.movedDistance >= DRAG_CLICK_SUPPRESS_PX) {
+        suppressClickUntilRef.current = Date.now() + 260
       }
+
+      const maxScroll = maxScrollRef.current
+      const finalX = endPt
+        ? mapRawToDisplayX(g.startTrackX + (endPt.x - g.startTouchX), maxScroll)
+        : g.currentX
+      xRef.current = finalX
+
+      // 1. Released while overscrolled beyond left or right edge -> smooth rubber-band rebound
+      if (cancelled || finalX > 0 || finalX < -maxScroll) {
+        const clamped = clampInBounds(finalX, maxScroll)
+        if (Math.abs(finalX - g.lastRenderedX) <= 1) {
+          applyTransform(clamped, REBOUND_TRANSITION, 380)
+        } else {
+          setTranslateX(finalX)
+          setTransitionCss('none')
+          reboundTimerRef.current = setTimeout(() => {
+            reboundTimerRef.current = null
+            applyTransform(clamped, REBOUND_TRANSITION, 380)
+          }, 32)
+        }
+        return
+      }
+
+      // 2. Compute flick velocity from recent touch samples
+      const now = Date.now()
+      const oldest = g.samples[0]
+      const lastSample = g.samples[g.samples.length - 1]
+      const endX = endPt ? endPt.x : lastSample?.x ?? g.startTouchX
+      const dt = oldest ? Math.max(16, now - oldest.t) : 1000
+      const rawVx = oldest ? (endX - oldest.x) / dt : 0
+      const vx = Math.max(-MAX_FLICK_VELOCITY, Math.min(MAX_FLICK_VELOCITY, rawVx))
+
+      if (Math.abs(vx) < MIN_FLICK_VELOCITY) {
+        applyTransform(finalX, 'none', 0)
+        return
+      }
+
+      const decelDist = Math.max(-720, Math.min(720, vx * 230))
+      const projectedX = finalX + decelDist
+
+      // 3. Momentum stays inside bounds -> smooth inertial deceleration
+      if (projectedX <= 0 && projectedX >= -maxScroll) {
+        const target = Math.round(projectedX)
+        const dur = Math.round(Math.max(260, Math.min(540, 220 + Math.abs(decelDist) * 0.52)))
+        applyTransform(target, `transform ${dur}ms cubic-bezier(0.18, 0.89, 0.32, 1)`, dur)
+        return
+      }
+
+      // 4. Momentum hits left or right edge -> overshoot slightly then spring back
+      const boundary = projectedX > 0 ? 0 : -maxScroll
+      const overRaw = Math.abs(projectedX - boundary)
+      const overshoot = Math.min(54, Math.max(18, applyRubberBand(overRaw * 0.72)))
+      const peakX = boundary === 0 ? overshoot : -maxScroll - overshoot
+      const distToPeak = Math.abs(peakX - finalX)
+      const goDur = Math.round(Math.max(140, Math.min(230, 110 + distToPeak * 0.24)))
+
+      applyTransform(peakX, `transform ${goDur}ms cubic-bezier(0.16, 0.84, 0.44, 1)`, goDur)
+      reboundTimerRef.current = setTimeout(() => {
+        reboundTimerRef.current = null
+        applyTransform(boundary, REBOUND_TRANSITION, 360)
+      }, goDur)
     },
-    [getEdgeState]
+    [applyTransform, onInteractChange]
   )
 
-  const releaseRubber = useCallback(() => {
-    const g = gestureRef.current
-    const wasRubbering = g.mode === 'rubber' || g.offsetX !== 0
-    gestureRef.current = createIdleGesture()
-    if (wasRubbering) {
-      setIsRubbering(false)
-      setRubberOffsetX(0)
+  const handleTouchStart = useCallback(
+    (event: ITouchEvent) => {
+      if (lockParentTouch) {
+        event?.stopPropagation?.()
+      }
+      const pt = getTouchPoint(event)
+      if (!pt) return
+      beginPointer(pt)
+    },
+    [beginPointer, lockParentTouch]
+  )
+
+  const handleTouchMove = useCallback(
+    (event: ITouchEvent) => {
+      if (lockParentTouch) {
+        event?.stopPropagation?.()
+      }
+      const pt = getTouchPoint(event)
+      if (!pt) return
+      movePointer(pt, () => {
+        event?.stopPropagation?.()
+      })
+    },
+    [lockParentTouch, movePointer]
+  )
+
+  const handleTouchEnd = useCallback(
+    (event: ITouchEvent) => {
+      if (lockParentTouch) {
+        event?.stopPropagation?.()
+      }
+      finishPointer(getTouchPoint(event), false)
+    },
+    [finishPointer, lockParentTouch]
+  )
+
+  const handleTouchCancel = useCallback(
+    (event: ITouchEvent) => {
+      if (lockParentTouch) {
+        event?.stopPropagation?.()
+      }
+      finishPointer(getTouchPoint(event), true)
+    },
+    [finishPointer, lockParentTouch]
+  )
+
+  // H5 desktop mouse-drag + click-after-drag suppression
+  useEffect(() => {
+    if (process.env.TARO_ENV !== 'h5' || typeof window === 'undefined' || typeof document === 'undefined') {
+      return
     }
-  }, [])
+    const el = document.getElementById(containerId)
+    if (!el) return
+    viewportDomRef.current = el
+
+    const onMouseDown = (ev: MouseEvent) => {
+      if (ev.button !== 0) return
+      h5MouseDownRef.current = true
+      if (lockParentTouch) ev.stopPropagation()
+      beginPointer({ x: ev.clientX, y: ev.clientY })
+    }
+    const onMouseMove = (ev: MouseEvent) => {
+      if (!h5MouseDownRef.current) return
+      movePointer({ x: ev.clientX, y: ev.clientY }, () => {
+        ev.preventDefault()
+        if (lockParentTouch) ev.stopPropagation()
+      })
+    }
+    const onMouseUp = (ev: MouseEvent) => {
+      if (!h5MouseDownRef.current) return
+      h5MouseDownRef.current = false
+      finishPointer({ x: ev.clientX, y: ev.clientY }, false)
+    }
+    const onClickCapture = (ev: MouseEvent) => {
+      if (Date.now() < suppressClickUntilRef.current) {
+        ev.preventDefault()
+        ev.stopPropagation()
+      }
+    }
+
+    el.addEventListener('mousedown', onMouseDown)
+    el.addEventListener('click', onClickCapture, true)
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
+    return () => {
+      el.removeEventListener('mousedown', onMouseDown)
+      el.removeEventListener('click', onClickCapture, true)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+  }, [beginPointer, containerId, finishPointer, lockParentTouch, movePointer])
 
   const trackStyle: React.CSSProperties = {
-    transform: `translate3d(${rubberOffsetX}px, 0, 0)`
+    transform: `translate3d(${translateX}px, 0, 0)`,
+    transition: transitionCss
   }
 
   return (
-    <ScrollView
+    <View
       id={containerId}
-      scrollX
-      enhanced
-      bounces={false}
-      showScrollbar={showScrollbar}
-      scrollLeft={scrollLeft}
-      scrollWithAnimation={scrollWithAnimation}
-      upperThreshold={4}
-      lowerThreshold={4}
-      className={`${styles.scroll} ${className}`.trim()}
-      onScroll={handleScroll}
-      onScrollToUpper={handleScrollToUpper}
-      onScrollToLower={handleScrollToLower}
+      catchMove={lockParentTouch ? true : undefined}
+      className={`${styles.viewport} ${className}`.trim()}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
-      onTouchEnd={releaseRubber}
-      onTouchCancel={releaseRubber}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
     >
       <View
         id={trackId}
-        className={`${styles.track} ${isRubbering ? styles.trackDragging : ''} ${trackClassName}`.trim()}
+        className={`${styles.track} ${trackClassName}`.trim()}
         style={trackStyle}
       >
         {children}
       </View>
-    </ScrollView>
+    </View>
   )
 }
 

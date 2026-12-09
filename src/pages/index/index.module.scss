@@ -160,13 +160,15 @@
 }
 
 .historyScroll {
-  width: calc(100% + #{$space-lg});
+  width: calc(100% + #{$space-lg} * 2);
+  margin-left: -$space-lg;
   margin-right: -$space-lg;
   white-space: nowrap;
 }
 
 .historyTrack {
   display: inline-flex;
+  padding-left: $space-lg;
   padding-right: $space-lg;
   padding-bottom: 8rpx;
 }
