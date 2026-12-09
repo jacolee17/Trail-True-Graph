@@ -4,6 +4,7 @@ import type { MapProps } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
 import cardPinIcon from '@/assets/map/card-pin.png'
 import cardReportIcon from '@/assets/map/card-report.png'
+import ctrlCompassIcon from '@/assets/map/ctrl-compass.png'
 import ctrlLayersActiveIcon from '@/assets/map/ctrl-layers-active.png'
 import ctrlLayersIcon from '@/assets/map/ctrl-layers.png'
 import ctrlLocateIcon from '@/assets/map/ctrl-locate.png'
@@ -314,6 +315,8 @@ const LiveRiskMapPage: React.FC = () => {
 
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER_GCJ02)
   const [mapScale, setMapScale] = useState(12)
+  const [mapRotate, setMapRotate] = useState(0)
+  const [liveMapRotate, setLiveMapRotate] = useState(0)
   const [liveScaleZoom, setLiveScaleZoom] = useState(12)
   const [liveScaleLat, setLiveScaleLat] = useState(DEFAULT_CENTER_GCJ02.latitude)
   const [isSatellite, setIsSatellite] = useState(false)
@@ -352,6 +355,10 @@ const LiveRiskMapPage: React.FC = () => {
   const hasAutoCenteredOnGpsRef = useRef(false)
   const programmaticMoveUntilRef = useRef(0)
   const lastMarkerTapAtRef = useRef(0)
+  const deckInteractingRef = useRef(false)
+  const deckTouchUntilRef = useRef(0)
+  const deckDragClickUntilRef = useRef(0)
+  const compassResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const manualCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scalePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const scalePollStopRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -482,6 +489,17 @@ const LiveRiskMapPage: React.FC = () => {
           }
         }
       })
+
+      if (typeof ctx.getRotate === 'function') {
+        ctx.getRotate({
+          success: (res) => {
+            const rot = res?.rotate
+            if (typeof rot === 'number' && Number.isFinite(rot)) {
+              setLiveMapRotate((prev) => (Math.abs(prev - rot) > 0.5 ? rot : prev))
+            }
+          }
+        })
+      }
 
       if (lastRegionZoomRef.current === null) {
         ctx.getCenterLocation({
@@ -1052,6 +1070,10 @@ const LiveRiskMapPage: React.FC = () => {
       stopScalePolling()
       stopScaleWatchdog()
       clearScaleSettleTimers()
+      if (compassResetTimerRef.current) {
+        clearTimeout(compassResetTimerRef.current)
+        compassResetTimerRef.current = null
+      }
     }
   }, [
     clearScaleSettleTimers,
@@ -1361,6 +1383,7 @@ const LiveRiskMapPage: React.FC = () => {
 
   const handleMapTap = useCallback(() => {
     if (Date.now() - lastMarkerTapAtRef.current < 300) return
+    if (deckInteractingRef.current || Date.now() < deckTouchUntilRef.current) return
     setAnimateCardScroll(false)
     setIsDeckExpanded(false)
   }, [])
@@ -1379,6 +1402,56 @@ const LiveRiskMapPage: React.FC = () => {
     [isCardDeckVisible]
   )
 
+  const handleDeckTouchStart = useCallback((e?: { stopPropagation?: () => void }) => {
+    e?.stopPropagation?.()
+    deckInteractingRef.current = true
+    deckTouchUntilRef.current = Date.now() + 800
+  }, [])
+
+  const handleDeckTouchMove = useCallback((e?: { stopPropagation?: () => void }) => {
+    e?.stopPropagation?.()
+    deckInteractingRef.current = true
+    deckTouchUntilRef.current = Date.now() + 800
+  }, [])
+
+  const handleDeckTouchEnd = useCallback((e?: { stopPropagation?: () => void }) => {
+    e?.stopPropagation?.()
+    deckInteractingRef.current = false
+    deckTouchUntilRef.current = Date.now() + 180
+  }, [])
+
+  const handleDeckInteractChange = useCallback((interacting: boolean) => {
+    deckInteractingRef.current = interacting
+    if (interacting) {
+      deckTouchUntilRef.current = Date.now() + 800
+      deckDragClickUntilRef.current = Date.now() + 800
+    } else {
+      deckTouchUntilRef.current = Date.now() + 180
+      deckDragClickUntilRef.current = Date.now() + 240
+    }
+  }, [])
+
+  const handleResetCompass = useCallback(() => {
+    if (compassResetTimerRef.current) {
+      clearTimeout(compassResetTimerRef.current)
+      compassResetTimerRef.current = null
+    }
+    markProgrammaticMove(600)
+    if (process.env.TARO_ENV === 'h5') {
+      setLiveMapRotate(0)
+      setMapRotate(0)
+      return
+    }
+    const seedRotate = Math.abs(liveMapRotate) > 0.5 ? liveMapRotate : 0.1
+    setMapRotate(seedRotate)
+    setLiveMapRotate(0)
+    compassResetTimerRef.current = setTimeout(() => {
+      setMapRotate(0)
+      compassResetTimerRef.current = null
+      scheduleScaleSync()
+    }, 32)
+  }, [liveMapRotate, markProgrammaticMove, scheduleScaleSync])
+
   const scaleBar = useMemo(
     () => computeScaleBar(liveScaleZoom, liveScaleLat),
     [liveScaleZoom, liveScaleLat]
@@ -1393,23 +1466,30 @@ const LiveRiskMapPage: React.FC = () => {
           type?: string
           causedBy?: string
           scale?: number
+          rotate?: number
           centerLocation?: { latitude?: number; longitude?: number }
           detail?: {
             type?: string
             causedBy?: string
             scale?: number
+            rotate?: number
             centerLocation?: { latitude?: number; longitude?: number }
           }
         }
       }
       const inner = evt.detail?.detail || evt.detail
       const phase = inner?.type || evt.detail?.type || evt.type
-      const causedBy = inner?.causedBy || evt.detail?.causedBy || evt.causedBy
       const rawScale =
         typeof inner?.scale === 'number'
           ? inner.scale
           : typeof evt.detail?.scale === 'number'
             ? evt.detail.scale
+            : undefined
+      const rawRotate =
+        typeof inner?.rotate === 'number'
+          ? inner.rotate
+          : typeof evt.detail?.rotate === 'number'
+            ? evt.detail.rotate
             : undefined
       const rawLat =
         typeof inner?.centerLocation?.latitude === 'number'
@@ -1425,21 +1505,15 @@ const LiveRiskMapPage: React.FC = () => {
         updateLiveScale(rawScale, rawLat)
       }
 
+      if (typeof rawRotate === 'number' && Number.isFinite(rawRotate)) {
+        setLiveMapRotate((prev) => (Math.abs(prev - rawRotate) > 0.5 ? rawRotate : prev))
+      }
+
       if (phase === 'begin') {
         startScalePolling()
       } else {
         stopScalePolling()
         scheduleScaleSync()
-      }
-
-      if (causedBy === 'update') return
-      if (Date.now() < programmaticMoveUntilRef.current) return
-      const isUserMove =
-        (phase === 'begin' && causedBy === 'gesture') ||
-        (phase === 'end' && (causedBy === 'drag' || causedBy === 'scale'))
-      if (isUserMove) {
-        setAnimateCardScroll(false)
-        setIsDeckExpanded(false)
       }
     },
     [scheduleScaleSync, startScalePolling, stopScalePolling, updateLiveScale]
@@ -1499,6 +1573,7 @@ const LiveRiskMapPage: React.FC = () => {
 
   const handleSelectCard = useCallback(
     (card: NearbyReportCardItem) => {
+      if (Date.now() < deckDragClickUntilRef.current) return
       if (card.reportId === selectedReportId) {
         const ov = card.mapOverlay || overlayCache[card.reportId] || null
         frameOverlayOnMap(ov, true)
@@ -1763,9 +1838,10 @@ const LiveRiskMapPage: React.FC = () => {
           latitude={mapCenter.latitude}
           longitude={mapCenter.longitude}
           scale={mapScale}
+          rotate={mapRotate}
           showLocation={locationState === 'locked'}
           enableSatellite={isSatellite}
-          showCompass
+          showCompass={false}
           showScale={false}
           enableZoom
           enableScroll
@@ -1782,6 +1858,24 @@ const LiveRiskMapPage: React.FC = () => {
           onError={() => {}}
         />
       )}
+
+      {/* 右上角自定义指北标，与右侧功能按钮列严格居中对齐；点击重置地图正北 */}
+      <View className={styles.compassWrap}>
+        <View
+          className={styles.compassBtn}
+          hoverClass={styles.compassBtnPressed}
+          hoverStartTime={0}
+          hoverStayTime={40}
+          onClick={handleResetCompass}
+        >
+          <Image
+            className={styles.compassNeedle}
+            src={ctrlCompassIcon}
+            mode='aspectFit'
+            style={{ transform: `rotate(${(-liveMapRotate).toFixed(1)}deg)` }}
+          />
+        </View>
+      </View>
 
       {/* 居中悬浮比例尺，固定在风险标签上方，卡片组展开时原位淡隐不改变位置 */}
       <View
@@ -1932,16 +2026,26 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       )}
 
-      {/* 底部横向滑动报告卡片组：50km 内无报告时不展示提示面板；移动或点击地图时向下滑出隐藏 */}
+      {/* 底部横向滑动报告卡片组：卡片组区域拦截手势防止误触发地图收起，点击上方地图区域收起 */}
       {cards.length > 0 && (
-        <View className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}>
+        <View
+          className={`${styles.bottomDeck} ${!isDeckExpanded ? styles.bottomDeckHidden : ''}`}
+          catchMove
+          onClick={(e) => e.stopPropagation()}
+          onTouchStart={handleDeckTouchStart}
+          onTouchMove={handleDeckTouchMove}
+          onTouchEnd={handleDeckTouchEnd}
+          onTouchCancel={handleDeckTouchEnd}
+        >
           <BounceHorizontalScroll
             className={styles.cardScroll}
             trackClassName={styles.cardTrack}
             scrollWithAnimation={animateCardScroll}
             scrollLeft={cardScrollLeft}
             showScrollbar={false}
-            measureKey={cards.length}
+            lockParentTouch
+            measureKey={`${cards.length}-${isDeckExpanded ? 1 : 0}`}
+            onInteractChange={handleDeckInteractChange}
           >
             {cards.map((card) => {
               const isActive = selectedCard?.reportId === card.reportId
