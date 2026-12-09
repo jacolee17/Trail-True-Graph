@@ -9,3 +9,5 @@ track-risk-mvp
 *.key
 __pycache__
 *.pyc
+deploy
+
