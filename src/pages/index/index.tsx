@@ -48,8 +48,11 @@ const IndexPage: React.FC = () => {
     setTimelineOpen(false)
   })
 
+  const lastImportSourceRef = useRef<'wechat' | 'file'>('wechat')
+
   const handleImport = async (source: 'wechat' | 'file') => {
     if (isImporting || isAnalyzingModalOpen) return
+    lastImportSourceRef.current = source
     setIsImporting(true)
     try {
       const imported = await chooseAndParseRoute()
@@ -75,6 +78,14 @@ const IndexPage: React.FC = () => {
   const handleCancelAnalysis = useCallback(() => {
     setAnalyzingRoute(null)
     setImportErrorOpen(false)
+  }, [])
+
+  const handleRetryImport = useCallback(() => {
+    setAnalyzingRoute(null)
+    setImportErrorOpen(false)
+    setTimeout(() => {
+      handleImport(lastImportSourceRef.current)
+    }, 60)
   }, [])
 
   const handleCompleteAnalysis = useCallback(
@@ -251,6 +262,7 @@ const IndexPage: React.FC = () => {
         importedRoute={analyzingRoute}
         initialError={importErrorOpen}
         onCancel={handleCancelAnalysis}
+        onRetryImport={handleRetryImport}
         onComplete={handleCompleteAnalysis}
       />
 

@@ -306,6 +306,18 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     width: Math.min(1, Math.max(0.14, initialVpWidth / Math.max(760, trackWidth)))
   }))
   const currentScrollLeftRef = useRef(0)
+  const lastWindowRatioRef = useRef<{ left: number; width: number }>({
+    left: 0,
+    width: Math.min(1, Math.max(0.14, initialVpWidth / Math.max(760, trackWidth)))
+  })
+  const tapTouchRef = useRef<{
+    segId: string
+    x: number
+    y: number
+    t: number
+    moved: boolean
+  } | null>(null)
+  const lastFastTapAtRef = useRef(0)
   const minimapRectRef = useRef<{ left: number; width: number }>({
     left: 0,
     width: initialMiniWidth
@@ -343,6 +355,14 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       const maxScroll = Math.max(1, trackWidth - currentViewportW)
       const clampedLeft = Math.max(0, Math.min(currentLeft, maxScroll))
       const leftRatio = (clampedLeft / maxScroll) * (1 - visibleRatio)
+      const prev = lastWindowRatioRef.current
+      if (
+        Math.abs(leftRatio - prev.left) < 0.002 &&
+        Math.abs(visibleRatio - prev.width) < 0.002
+      ) {
+        return
+      }
+      lastWindowRatioRef.current = { left: leftRatio, width: visibleRatio }
       setWindowRatio({ left: leftRatio, width: visibleRatio })
     },
     [trackWidth]
@@ -370,16 +390,44 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       })
   }, [minimapId, updateWindowRatio, viewportId])
 
-  // Pure-DOM SVG main elevation profile (eliminates native <Canvas> + <ScrollView> same-layer desync on WeApp)
+  const plotW = trackWidth - TRACK_PAD_X * 2
+
+  // Precomputed segment rectangles shared by background bands, active outline, and tap hit zones
+  const zoneBoxes = useMemo(() => {
+    const safePlotW = Math.max(1, plotW)
+    return riskZones.map((seg, idx) => {
+      const rawLeft = Math.round(
+        TRACK_PAD_X + (Math.min(totalKm, Math.max(0, seg.startKm)) / totalKm) * safePlotW
+      )
+      const rawRight = Math.round(
+        TRACK_PAD_X + (Math.min(totalKm, Math.max(0, seg.endKm)) / totalKm) * safePlotW
+      )
+      const left = idx === 0 ? 0 : rawLeft
+      const right = idx === riskZones.length - 1 ? trackWidth : rawRight
+      return {
+        segment: seg,
+        left,
+        width: Math.max(1, right - left),
+        hitWidth: Math.max(16, right - left)
+      }
+    })
+  }, [plotW, riskZones, totalKm, trackWidth])
+
+  const activeZoneBox = useMemo(
+    () => zoneBoxes.find((box) => box.segment.id === selectedSegment?.id) || null,
+    [zoneBoxes, selectedSegment?.id]
+  )
+
+  // Static Pure-DOM SVG elevation curve (zero dependency on selectedSegment?.id -> zero re-encode/re-decode lag on segment tap!)
   const mainSvgUri = useMemo(() => {
     const width = trackWidth
     const height = MAIN_HEIGHT
     const padTop = 18
     const curveBottomPad = 16
-    const plotW = Math.max(1, width - TRACK_PAD_X * 2)
+    const safePlotW = Math.max(1, width - TRACK_PAD_X * 2)
     const plotH = Math.max(1, height - padTop - curveBottomPad)
     const xOf = (km: number) =>
-      TRACK_PAD_X + (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
+      TRACK_PAD_X + (Math.min(totalKm, Math.max(0, km)) / totalKm) * safePlotW
     const yOf = (elev: number) =>
       hasElevation
         ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
@@ -397,35 +445,11 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         `</defs>`
     ]
 
-    // 1. Risk-zone tint bands + dashed boundary guides
-    let activeRect: { left: number; width: number; color: string } | null = null
-    riskZones.forEach((seg, idx) => {
-      const x1 = Math.round(xOf(seg.startKm))
-      const x2 = Math.round(xOf(seg.endKm))
-      const fillLeft = idx === 0 ? 0 : x1
-      const fillRight = idx === riskZones.length - 1 ? width : x2
-      const active = seg.id === selectedSegment?.id
-      const prevActive = idx > 0 && riskZones[idx - 1].id === selectedSegment?.id
-      const fill = active ? TONE_BG_ACTIVE[seg.road.tone] : TONE_BG[seg.road.tone]
-      const bandW = Math.max(1, fillRight - fillLeft)
-      layers.push(
-        `<rect x="${fillLeft}" y="0" width="${bandW}" height="${height}" fill="${fill}"/>`
-      )
+    // 1. Static extreme/coupled-danger diagonal hatch overlay (solid risk tint bands are rendered in DOM behind SVG)
+    zoneBoxes.forEach(({ segment: seg, left, width: bandW }) => {
       if (seg.road.tone === 'extreme' || seg.coupledDanger) {
         layers.push(
-          `<rect x="${fillLeft}" y="0" width="${bandW}" height="${height}" fill="url(#epwHazardHatch)"/>`
-        )
-      }
-      if (active) {
-        activeRect = {
-          left: fillLeft,
-          width: Math.max(16, fillRight - fillLeft),
-          color: TONE_COLOR[seg.road.tone]
-        }
-      }
-      if (seg.startKm > 0 && !active && !prevActive) {
-        layers.push(
-          `<line x1="${x1 + 0.5}" y1="0" x2="${x1 + 0.5}" y2="${height}" stroke="rgba(29,41,36,0.14)" stroke-width="1" stroke-dasharray="3 3"/>`
+          `<rect x="${left}" y="0" width="${bandW}" height="${height}" fill="url(#epwHazardHatch)"/>`
         )
       }
     })
@@ -480,19 +504,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       )
     })
 
-    // 5. Active segment crisp rounded outline
-    if (activeRect) {
-      const { left, width: rectW, color } = activeRect as {
-        left: number
-        width: number
-        color: string
-      }
-      layers.push(
-        `<rect x="${left + 1}" y="1" width="${Math.max(4, rectW - 2)}" height="${height - 2}" rx="4" ry="4" fill="none" stroke="${color}" stroke-width="2"/>`
-      )
-    }
-
-    // 6. Start & finish flag badges painted LAST so the trail curve never covers them
+    // 5. Start & finish flag badges painted LAST so the trail curve never covers them
     layers.push(
       buildEndpointBadgeSvg(TRACK_PAD_X, yOf(firstPt.elevationM), width, height, 'start'),
       buildEndpointBadgeSvg(width - TRACK_PAD_X, yOf(lastPt.elevationM), width, height, 'finish')
@@ -506,10 +518,10 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     hasElevation,
     riskZones,
     segmentToneAtKm,
-    selectedSegment?.id,
     totalKm,
     trackWidth,
-    validPoints
+    validPoints,
+    zoneBoxes
   ])
 
   // Pure-DOM SVG minimap sparkline
@@ -518,9 +530,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     const height = MINI_HEIGHT
     const padTop = 7
     const curveBottomPad = 2
-    const plotW = Math.max(1, width)
+    const safePlotW = Math.max(1, width)
     const plotH = Math.max(1, height - padTop - curveBottomPad)
-    const xOf = (km: number) => (Math.min(totalKm, Math.max(0, km)) / totalKm) * plotW
+    const xOf = (km: number) => (Math.min(totalKm, Math.max(0, km)) / totalKm) * safePlotW
     const yOf = (elev: number) =>
       hasElevation
         ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
@@ -573,6 +585,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   useEffect(() => {
     currentScrollLeftRef.current = 0
     setScrollLeft(0)
+    lastWindowRatioRef.current = { left: -1, width: -1 }
     updateWindowRatio(0, viewportWidthRef.current)
   }, [routeSignature, updateWindowRatio])
 
@@ -610,10 +623,64 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
   const handleSelectSegment = useCallback(
     (seg: RouteSegment) => {
-      setScrollLeft(Math.round(currentScrollLeftRef.current))
+      if (seg.id === selectedSegment?.id) return
       onSelectSegment(seg)
     },
-    [onSelectSegment]
+    [onSelectSegment, selectedSegment?.id]
+  )
+
+  const handleHitTouchStart = useCallback((seg: RouteSegment, event: any) => {
+    const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+    if (!touch) return
+    tapTouchRef.current = {
+      segId: seg.id,
+      x: touch.clientX ?? touch.pageX ?? 0,
+      y: touch.clientY ?? touch.pageY ?? 0,
+      t: Date.now(),
+      moved: false
+    }
+  }, [])
+
+  const handleHitTouchMove = useCallback((event: any) => {
+    const start = tapTouchRef.current
+    if (!start || start.moved) return
+    const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+    if (!touch) return
+    const dx = (touch.clientX ?? touch.pageX ?? 0) - start.x
+    const dy = (touch.clientY ?? touch.pageY ?? 0) - start.y
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+      start.moved = true
+    }
+  }, [])
+
+  const handleHitTouchEnd = useCallback(
+    (seg: RouteSegment, event: any) => {
+      const start = tapTouchRef.current
+      tapTouchRef.current = null
+      if (!start || start.segId !== seg.id || start.moved) return
+      const touch = event?.changedTouches?.[0]
+      if (touch) {
+        const dx = (touch.clientX ?? touch.pageX ?? 0) - start.x
+        const dy = (touch.clientY ?? touch.pageY ?? 0) - start.y
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return
+      }
+      if (Date.now() - start.t > 450) return
+      lastFastTapAtRef.current = Date.now()
+      handleSelectSegment(seg)
+    },
+    [handleSelectSegment]
+  )
+
+  const handleHitTouchCancel = useCallback(() => {
+    tapTouchRef.current = null
+  }, [])
+
+  const handleHitClick = useCallback(
+    (seg: RouteSegment) => {
+      if (Date.now() - lastFastTapAtRef.current < 400) return
+      handleSelectSegment(seg)
+    },
+    [handleSelectSegment]
   )
 
   const handleMinimapTouch = useCallback(
@@ -627,7 +694,6 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [scrubMinimap]
   )
 
-  const plotW = trackWidth - TRACK_PAD_X * 2
   const boundaryTicks = useMemo(() => {
     const rawTicks: { km: number; left: number; label: string }[] = [
       { km: 0, left: TRACK_PAD_X, label: '0 km' }
@@ -680,30 +746,65 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           >
             <View className={styles.track} style={{ width: `${trackWidth}px` }}>
               <View className={styles.canvasWrap} style={{ width: `${trackWidth}px` }}>
+                {/* Layer 1: Lightweight DOM risk-zone tint bands (instant style diff on tap) */}
+                {zoneBoxes.map(({ segment: seg, left, width: bandW }, idx) => {
+                  const isActive = seg.id === selectedSegment?.id
+                  const prevActive = idx > 0 && zoneBoxes[idx - 1].segment.id === selectedSegment?.id
+                  const showDivider = seg.startKm > 0 && !isActive && !prevActive
+                  return (
+                    <View
+                      key={`band-${seg.id}`}
+                      className={classnames(
+                        styles.zoneBand,
+                        showDivider && styles.zoneBandDivider
+                      )}
+                      style={{
+                        left: `${left}px`,
+                        width: `${bandW}px`,
+                        backgroundColor: isActive
+                          ? TONE_BG_ACTIVE[seg.road.tone]
+                          : TONE_BG[seg.road.tone]
+                      }}
+                    />
+                  )
+                })}
+
+                {/* Layer 2: Static vector curve + hatch + ticks + flags (never re-decodes on tap) */}
                 <Image
                   src={mainSvgUri}
                   mode='scaleToFill'
                   className={styles.mainCanvas}
                   style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
                 />
-                {riskZones.map((seg, idx) => {
-                  const rawLeft = Math.round(TRACK_PAD_X + (seg.startKm / totalKm) * plotW)
-                  const rawRight = Math.round(TRACK_PAD_X + (seg.endKm / totalKm) * plotW)
-                  const segLeft = idx === 0 ? 0 : rawLeft
-                  const segRight = idx === riskZones.length - 1 ? trackWidth : rawRight
-                  const segW = Math.max(16, segRight - segLeft)
-                  return (
-                    <View
-                      key={seg.id}
-                      className={styles.hitZone}
-                      style={{
-                        left: `${segLeft}px`,
-                        width: `${segW}px`
-                      }}
-                      onClick={() => handleSelectSegment(seg)}
-                    />
-                  )
-                })}
+
+                {/* Layer 3: Crisp active-segment border outline (instant DOM repositioning) */}
+                {activeZoneBox && (
+                  <View
+                    className={styles.activeOutline}
+                    style={{
+                      left: `${activeZoneBox.left}px`,
+                      width: `${activeZoneBox.hitWidth}px`,
+                      borderColor: TONE_COLOR[activeZoneBox.segment.road.tone]
+                    }}
+                  />
+                )}
+
+                {/* Layer 4: Fast-tap segment hit targets (touchend instant + click fallback) */}
+                {zoneBoxes.map(({ segment: seg, left, hitWidth }) => (
+                  <View
+                    key={seg.id}
+                    className={styles.hitZone}
+                    style={{
+                      left: `${left}px`,
+                      width: `${hitWidth}px`
+                    }}
+                    onTouchStart={(e) => handleHitTouchStart(seg, e)}
+                    onTouchMove={handleHitTouchMove}
+                    onTouchEnd={(e) => handleHitTouchEnd(seg, e)}
+                    onTouchCancel={handleHitTouchCancel}
+                    onClick={() => handleHitClick(seg)}
+                  />
+                ))}
               </View>
               <View className={styles.axis}>
                 {boundaryTicks.map((tick, index) => (

@@ -93,14 +93,6 @@
   flex-shrink: 0;
 }
 
-.errorSummary {
-  display: block;
-  margin-top: $space-sm;
-  color: $color-text-secondary;
-  font-size: $type-sm;
-  line-height: 1.5;
-}
-
 .steps {
   border-bottom: 1rpx solid $color-divider;
 }
@@ -135,6 +127,13 @@
   line-height: 1;
 }
 
+.stepError {
+  color: $color-error;
+  font-size: $type-sm;
+  font-weight: $font-weight-bold;
+  line-height: 1;
+}
+
 .stepNum {
   color: $color-text-tertiary;
   font-size: $type-sm;
@@ -144,7 +143,8 @@
 
 .stepText,
 .stepTextDone,
-.stepTextActive {
+.stepTextActive,
+.stepTextError {
   min-width: 0;
   flex: 1;
   font-size: $type-sm;
@@ -163,6 +163,11 @@
 
 .stepTextActive {
   color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.stepTextError {
+  color: $color-error;
   font-weight: $font-weight-medium;
 }
 
@@ -213,4 +218,55 @@
   font-size: $type-sm;
   font-weight: $font-weight-medium;
   line-height: 1.5;
+}
+
+.actionRow {
+  margin-top: $space-lg;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.retryBtn,
+.cancelBtn {
+  flex: 1;
+  height: $button-height-md;
+  border-radius: $radius-button;
+  @include flex-center;
+  box-sizing: border-box;
+  transition: opacity $transition-fast, transform $transition-fast;
+
+  &:active {
+    opacity: 0.85;
+    transform: scale(0.98);
+  }
+}
+
+.retryBtn {
+  margin-right: $space-sm;
+  background: $color-primary;
+}
+
+.cancelBtn {
+  border: 1rpx solid $color-border;
+  background: $color-bg-page;
+}
+
+.actionBtnPressed {
+  opacity: 0.85;
+  transform: scale(0.98);
+}
+
+.retryText {
+  color: $color-text-white;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
+}
+
+.cancelBtnText {
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1;
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { Button, Image, Text, View } from '@tarojs/components'
 import Taro, {
   useDidShow,
@@ -10,6 +10,7 @@ import classnames from 'classnames'
 import ElevationProfileWorkbench from '@/components/ElevationProfileWorkbench'
 import { loadHistoryReportById } from '@/services/historyStorage'
 import { useReportStore } from '@/store/reportStore'
+import type { RouteSegment } from '@/types/route'
 import styles from './index.module.scss'
 
 const WECHAT_SHARE_ICON_URI =
@@ -22,6 +23,13 @@ const ReportPage: React.FC = () => {
   const selectedSegmentId = useReportStore((state) => state.selectedSegmentId)
   const selectSegment = useReportStore((state) => state.selectSegment)
   const [layoutTick, setLayoutTick] = useState(0)
+
+  const handleSelectSegment = useCallback(
+    (segment: RouteSegment) => {
+      selectSegment(segment.id)
+    },
+    [selectSegment]
+  )
 
   const incomingReportId = router.params?.reportId
     ? decodeURIComponent(router.params.reportId)
@@ -124,7 +132,7 @@ const ReportPage: React.FC = () => {
           profilePoints={report.profilePoints}
           selectedSegmentId={activeSegmentId}
           refreshNonce={layoutTick}
-          onSelectSegment={(segment) => selectSegment(segment.id)}
+          onSelectSegment={handleSelectSegment}
         />
       </View>
 

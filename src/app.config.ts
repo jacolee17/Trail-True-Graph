@@ -8,6 +8,9 @@ export default defineAppConfig({
   ],
   window: {
     backgroundTextStyle: 'dark',
+    backgroundColor: '#f3f5f1',
+    backgroundColorTop: '#f3f5f1',
+    backgroundColorBottom: '#f3f5f1',
     navigationBarBackgroundColor: '#f3f5f1',
     navigationBarTitleText: 'Trail Intelligence',
     navigationBarTextStyle: 'black'

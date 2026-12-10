@@ -7,10 +7,9 @@ import { analyzeRoute } from '@/utils/routeAnalyzer'
 import { buildImportedReport } from '@/utils/riskEngine'
 import styles from './index.module.scss'
 
-// 固定步骤文案（与后端阶段进度映射对齐）
 export const ANALYSIS_STEPS = [
-  { label: '解析轨迹与断崖扫描', percent: 12 },
-  { label: 'Copernicus DEM 地形核验', percent: 28 },
+  { label: '轨迹几何提取', percent: 12 },
+  { label: '等高线/高程核验', percent: 30 },
   { label: 'OSM 路网匹配', percent: 48 },
   { label: 'OSM 真人历史近 3 年验证', percent: 72 },
   { label: '生成通险报告', percent: 100 }
@@ -19,8 +18,8 @@ export const ANALYSIS_STEPS = [
 // 每个步骤内的渐进上限，保证百分比实时变化且不越界提前完成真实步骤
 const STEP_PROGRESS_CEILINGS = [24, 44, 64, 87, 99] as const
 
-const FIXED_ERROR_TITLE = '分析未完成'
-const FIXED_ERROR_MESSAGE = '轨迹文件无法解析，请重新选择。'
+const FIXED_ERROR_TITLE = '分析未成功，请重试'
+const MIN_ATTEMPT_FEEDBACK_MS = 260
 
 const wait = (duration: number): Promise<void> =>
   new Promise((resolve) => {
@@ -32,6 +31,7 @@ interface AnalyzingModalProps {
   importedRoute: ImportedRouteFile | null
   initialError?: boolean
   onCancel: () => void
+  onRetryImport?: () => void
   onComplete: (report: RiskReport) => void
 }
 
@@ -40,11 +40,14 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
   importedRoute,
   initialError = false,
   onCancel,
+  onRetryImport,
   onComplete
 }) => {
   const [activeStep, setActiveStep] = useState(0)
+  const [failedStep, setFailedStep] = useState<number | null>(null)
   const [progressPercent, setProgressPercent] = useState<number>(ANALYSIS_STEPS[0].percent)
   const [hasError, setHasError] = useState(false)
+  const [retryNonce, setRetryNonce] = useState(0)
   const cancelledRef = useRef(false)
   const targetStepRef = useRef(0)
   const backendPercentRef = useRef<number>(ANALYSIS_STEPS[0].percent)
@@ -67,6 +70,10 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
 
     if (initialError) {
       stopTicker()
+      targetStepRef.current = 0
+      setActiveStep(0)
+      setFailedStep(0)
+      setProgressPercent(ANALYSIS_STEPS[0].percent)
       setHasError(true)
       return
     }
@@ -80,6 +87,7 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
     displayPercentRef.current = initialPercent
     lastTickAtRef.current = Date.now()
     setActiveStep(0)
+    setFailedStep(null)
     setProgressPercent(initialPercent)
     setHasError(false)
 
@@ -149,6 +157,7 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
     }
 
     startTicker()
+    const startedAt = Date.now()
 
     const run = async () => {
       try {
@@ -183,7 +192,16 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
       } catch (error) {
         if (cancelledRef.current) return
         stopTicker()
-        console.error('[AnalyzingModal] analysis failed', { error })
+        console.error('[AnalyzingModal] analysis failed', {
+          step: targetStepRef.current,
+          error
+        })
+        const elapsed = Date.now() - startedAt
+        if (elapsed < MIN_ATTEMPT_FEEDBACK_MS) {
+          await wait(MIN_ATTEMPT_FEEDBACK_MS - elapsed)
+          if (cancelledRef.current) return
+        }
+        setFailedStep(targetStepRef.current)
         setHasError(true)
       }
     }
@@ -193,7 +211,20 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
       cancelledRef.current = true
       stopTicker()
     }
-  }, [visible, importedRoute, initialError, onComplete])
+  }, [visible, importedRoute, initialError, retryNonce, onComplete])
+
+  const handleRetry = () => {
+    if (initialError && !importedRoute) {
+      onRetryImport?.()
+      return
+    }
+    targetStepRef.current = 0
+    setActiveStep(0)
+    setFailedStep(null)
+    setProgressPercent(ANALYSIS_STEPS[0].percent)
+    setHasError(false)
+    setRetryNonce((prev) => prev + 1)
+  }
 
   const handleCancel = () => {
     cancelledRef.current = true
@@ -213,60 +244,84 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
             <Text className={styles.title}>{hasError ? FIXED_ERROR_TITLE : '分析路线中...'}</Text>
             {!hasError && <Text className={styles.percent}>{progressPercent}%</Text>}
           </View>
-          {hasError && <Text className={styles.errorSummary}>{FIXED_ERROR_MESSAGE}</Text>}
         </View>
 
-        {!hasError && (
-          <>
-            <View className={styles.steps}>
-              {ANALYSIS_STEPS.map((step, index) => {
-                const isDone =
-                  index < activeStep || (index === activeStep && progressPercent >= 100)
-                const isActive = index === activeStep && progressPercent < 100
-                return (
-                  <View key={step.label} className={styles.step}>
-                    <View className={styles.stepSlot}>
-                      {isDone ? (
-                        <Text className={styles.stepCheck}>✓</Text>
-                      ) : isActive ? (
-                        <View className={styles.spinner} />
-                      ) : (
-                        <Text className={styles.stepNum}>{index + 1}</Text>
-                      )}
-                    </View>
-                    <Text
-                      className={
-                        isDone
-                          ? styles.stepTextDone
-                          : isActive
-                            ? styles.stepTextActive
-                            : styles.stepText
-                      }
-                    >
-                      {step.label}
-                    </Text>
-                  </View>
-                )
-              })}
-            </View>
+        <View className={styles.steps}>
+          {ANALYSIS_STEPS.map((step, index) => {
+            const isFailed = hasError && failedStep === index
+            const isDone = hasError
+              ? failedStep !== null && index < failedStep
+              : index < activeStep || (index === activeStep && progressPercent >= 100)
+            const isActive = !hasError && index === activeStep && progressPercent < 100
+            return (
+              <View key={step.label} className={styles.step}>
+                <View className={styles.stepSlot}>
+                  {isFailed ? (
+                    <Text className={styles.stepError}>✕</Text>
+                  ) : isDone ? (
+                    <Text className={styles.stepCheck}>✓</Text>
+                  ) : isActive ? (
+                    <View className={styles.spinner} />
+                  ) : (
+                    <Text className={styles.stepNum}>{index + 1}</Text>
+                  )}
+                </View>
+                <Text
+                  className={
+                    isFailed
+                      ? styles.stepTextError
+                      : isDone
+                        ? styles.stepTextDone
+                        : isActive
+                          ? styles.stepTextActive
+                          : styles.stepText
+                  }
+                >
+                  {step.label}
+                </Text>
+              </View>
+            )
+          })}
+        </View>
 
-            <View className={styles.disclaimerBlock}>
-              <Text className={styles.disclaimer}>
-                * 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。
-              </Text>
-              <Text className={styles.disclaimer}>
-                * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
-              </Text>
-              <Text className={styles.disclaimer}>
-                * 分析时长与文件大小、网络环境有关，请等待。
-              </Text>
+        <View className={styles.disclaimerBlock}>
+          <Text className={styles.disclaimer}>
+            * 数据不足时会明确标记“未知”，不会生成虚假轨迹证据。
+          </Text>
+          <Text className={styles.disclaimer}>
+            * 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。
+          </Text>
+          <Text className={styles.disclaimer}>
+            * 分析时长与文件大小、网络环境有关，请等待。
+          </Text>
+        </View>
+
+        {hasError ? (
+          <View className={styles.actionRow}>
+            <View
+              className={styles.retryBtn}
+              hoverClass={styles.actionBtnPressed}
+              hoverStartTime={0}
+              hoverStayTime={40}
+              onClick={handleRetry}
+            >
+              <Text className={styles.retryText}>再试一次</Text>
             </View>
-          </>
+            <View
+              className={styles.cancelBtn}
+              hoverClass={styles.actionBtnPressed}
+              hoverStartTime={0}
+              hoverStayTime={40}
+              onClick={handleCancel}
+            >
+              <Text className={styles.cancelBtnText}>取消上传</Text>
+            </View>
+          </View>
+        ) : (
+          <View className={styles.cancelRow} onClick={handleCancel}>
+            <Text className={styles.cancelText}>取消分析</Text>
+          </View>
         )}
-
-        <View className={styles.cancelRow} onClick={handleCancel}>
-          <Text className={styles.cancelText}>{hasError ? '关闭' : '取消分析'}</Text>
-        </View>
       </View>
     </View>
   )

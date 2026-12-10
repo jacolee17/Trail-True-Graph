@@ -24,7 +24,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
     })
   },
   selectSegment: (selectedSegmentId) => {
-    console.info('[ReportStore] segment selected', { selectedSegmentId })
+    if (get().selectedSegmentId === selectedSegmentId) return
     set({ selectedSegmentId })
   },
   getSelectedSegment: () => {
