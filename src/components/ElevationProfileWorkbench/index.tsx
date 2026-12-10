@@ -361,7 +361,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   )
 
   const syncDomMinimapTransform = useCallback(
-    (currentLeft: number, currentViewportW: number, commitState = false) => {
+    (
+      currentLeft: number,
+      currentViewportW: number,
+      commitState = false,
+      transitionCss = 'none'
+    ) => {
       const visibleRatio = Math.min(1, Math.max(0.14, currentViewportW / trackWidth))
       const maxScroll = Math.max(0, trackWidth - currentViewportW)
       const clampedLeft = maxScroll > 0 ? Math.max(0, Math.min(currentLeft, maxScroll)) : 0
@@ -374,6 +379,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           const winW = mmW * visibleRatio
           const winX = Math.max(0, mmW - winW) * (maxScroll > 0 ? clampedLeft / maxScroll : 0)
           el.style.width = `${winW.toFixed(2)}px`
+          el.style.transition = transitionCss
           el.style.transform = `translate3d(${winX.toFixed(2)}px, 0, 0)`
           if (!commitState) {
             lastWindowRatioRef.current = { left: leftRatio, width: visibleRatio }
@@ -704,7 +710,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     (event: any) => {
       const nextLeft = event?.detail?.scrollLeft ?? event?.target?.scrollLeft ?? 0
       currentScrollLeftRef.current = nextLeft
-      syncDomMinimapTransform(nextLeft, viewportWidth, false)
+      syncDomMinimapTransform(
+        nextLeft,
+        viewportWidth,
+        false,
+        'transform 120ms cubic-bezier(0.22, 1, 0.36, 1)'
+      )
     },
     [syncDomMinimapTransform, viewportWidth]
   )
