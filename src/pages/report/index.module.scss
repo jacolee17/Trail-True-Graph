@@ -57,34 +57,34 @@
 @keyframes shareBtnSheenA {
   0% {
     opacity: 0;
-    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
   }
-  12% {
+  16% {
     opacity: 1;
   }
-  88% {
+  84% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    transform: translate3d(225%, 0, 0) skewX(-22deg);
   }
 }
 
 @keyframes shareBtnSheenB {
   0% {
     opacity: 0;
-    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
   }
-  12% {
+  16% {
     opacity: 1;
   }
-  88% {
+  84% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    transform: translate3d(225%, 0, 0) skewX(-22deg);
   }
 }
 
@@ -128,21 +128,25 @@
 
 .shareBtnSheen {
   position: absolute;
-  top: -20%;
+  top: -30%;
   left: 0;
-  width: 56%;
-  height: 140%;
+  width: 78%;
+  height: 160%;
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.42) 28%,
-    rgba(255, 255, 255, 0.98) 50%,
-    rgba(255, 255, 255, 0.42) 72%,
+    rgba(255, 255, 255, 0.08) 18%,
+    rgba(255, 255, 255, 0.38) 36%,
+    rgba(255, 255, 255, 0.84) 50%,
+    rgba(255, 255, 255, 0.38) 64%,
+    rgba(255, 255, 255, 0.08) 82%,
     rgba(255, 255, 255, 0) 100%
   );
-  transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  -webkit-filter: blur(10rpx);
+  filter: blur(10rpx);
+  transform: translate3d(-140%, 0, 0) skewX(-22deg);
   will-change: transform, opacity;
 }
 

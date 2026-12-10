@@ -10,7 +10,6 @@ function clamp(val, min, max) {
 function applyWindowStyle(ownerInstance, scrollLeft, trackW, vpW, mmW, transitionCss) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   if (!win) return
-  var state = win.getState()
   var safeTrack = trackW > 1 ? trackW : 760
   var safeVp = vpW > 1 ? vpW : 359
   var safeMm = mmW > 1 ? mmW : 333
@@ -30,20 +29,14 @@ function applyWindowStyle(ownerInstance, scrollLeft, trackW, vpW, mmW, transitio
   var tr = transitionCss || 'none'
   var webkitTr = tr === 'none' ? 'none' : '-webkit-' + tr
 
-  var styleObj = {
+  // WeChat WXS setStyle() replaces the entire inline style string, so always pass every property
+  win.setStyle({
+    width: widthStr,
     transform: tx,
-    '-webkit-transform': tx
-  }
-  if (state.lastWinWidth !== widthStr) {
-    state.lastWinWidth = widthStr
-    styleObj.width = widthStr
-  }
-  if (state.lastTransition !== tr) {
-    state.lastTransition = tr
-    styleObj.transition = tr
-    styleObj['-webkit-transition'] = webkitTr
-  }
-  win.setStyle(styleObj)
+    '-webkit-transform': tx,
+    transition: tr,
+    '-webkit-transition': webkitTr
+  })
 }
 
 function onPropChange(newVal, oldVal, ownerInstance, instance) {
