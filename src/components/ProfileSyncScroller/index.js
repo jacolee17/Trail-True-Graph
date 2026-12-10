@@ -1,0 +1,227 @@
+function getInitialWidths() {
+  try {
+    var info =
+      typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
+    var winW = info && info.windowWidth > 0 ? info.windowWidth : 375
+    var vpW = Math.max(260, Math.round(winW - 16))
+    return {
+      viewportWidth: vpW,
+      minimapWidth: Math.max(220, vpW - 26),
+      minimapLeft: 21
+    }
+  } catch (e) {
+    return { viewportWidth: 359, minimapWidth: 333, minimapLeft: 21 }
+  }
+}
+
+function computeTargetScrollLeft(focusCenterPx, trackWidth, viewportWidth) {
+  var maxScroll = Math.max(0, trackWidth - viewportWidth)
+  if (typeof focusCenterPx !== 'number' || focusCenterPx < 0 || maxScroll <= 0) {
+    return 0
+  }
+  var desired = focusCenterPx - viewportWidth / 2
+  if (desired < 0) return 0
+  if (desired > maxScroll) return Math.round(maxScroll)
+  return Math.round(desired)
+}
+
+var initialWidths = getInitialWidths()
+
+Component({
+  properties: {
+    trackwidth: {
+      type: Number,
+      value: 760
+    },
+    minisvg: {
+      type: String,
+      value: ''
+    },
+    focusx: {
+      type: Number,
+      value: -1
+    },
+    focusseq: {
+      type: Number,
+      value: 0
+    },
+    refresh: {
+      type: Number,
+      value: 0
+    }
+  },
+
+  data: {
+    viewportWidth: initialWidths.viewportWidth,
+    minimapWidth: initialWidths.minimapWidth,
+    minimapLeft: initialWidths.minimapLeft,
+    innerScrollLeft: 0,
+    syncState: {
+      trackWidth: 760,
+      viewportWidth: initialWidths.viewportWidth,
+      minimapWidth: initialWidths.minimapWidth,
+      minimapLeft: initialWidths.minimapLeft,
+      scrollLeft: 0,
+      cmdSeq: 0
+    }
+  },
+
+  lifetimes: {
+    attached: function () {
+      this._cmdSeq = 0
+      this._lastAppliedFocusSeq = -1
+      this._nudgeFlag = false
+      this._readyMeasured = false
+      this._measureTimer = null
+    },
+    ready: function () {
+      var self = this
+      this.measureContainers(true)
+      this._measureTimer = setTimeout(function () {
+        self.measureContainers(false)
+      }, 240)
+    },
+    detached: function () {
+      if (this._measureTimer) {
+        clearTimeout(this._measureTimer)
+        this._measureTimer = null
+      }
+    }
+  },
+
+  observers: {
+    'trackwidth, focusx, focusseq': function (trackwidth, focusx, focusseq) {
+      var safeTrack = trackwidth > 1 ? trackwidth : 760
+      var isNewFocusCommand = focusseq !== this._lastAppliedFocusSeq
+      if (isNewFocusCommand) {
+        this._lastAppliedFocusSeq = focusseq
+        this.applyFocusScroll(safeTrack, focusx, true)
+      } else {
+        this.setData({
+          syncState: {
+            trackWidth: safeTrack,
+            viewportWidth: this.data.viewportWidth,
+            minimapWidth: this.data.minimapWidth,
+            minimapLeft: this.data.minimapLeft,
+            scrollLeft: this.data.syncState.scrollLeft,
+            cmdSeq: this._cmdSeq
+          }
+        })
+      }
+    },
+    refresh: function () {
+      var self = this
+      if (typeof wx.nextTick === 'function') {
+        wx.nextTick(function () {
+          self.measureContainers(false)
+        })
+      } else {
+        this.measureContainers(false)
+      }
+    }
+  },
+
+  methods: {
+    applyFocusScroll: function (trackWidth, focusCenterPx, forceNudge) {
+      var vpW = this.data.viewportWidth
+      var target = computeTargetScrollLeft(focusCenterPx, trackWidth, vpW)
+      this._cmdSeq = (this._cmdSeq || 0) + 1
+      var scrollLeftVal = target
+      if (forceNudge && Math.abs(this.data.innerScrollLeft - target) < 0.05) {
+        this._nudgeFlag = !this._nudgeFlag
+        scrollLeftVal = target + (this._nudgeFlag ? 0.01 : 0.02)
+      }
+      this.setData({
+        innerScrollLeft: scrollLeftVal,
+        syncState: {
+          trackWidth: trackWidth,
+          viewportWidth: vpW,
+          minimapWidth: this.data.minimapWidth,
+          minimapLeft: this.data.minimapLeft,
+          scrollLeft: target,
+          cmdSeq: this._cmdSeq
+        }
+      })
+    },
+
+    measureContainers: function (isInitialReady) {
+      var self = this
+      var query = this.createSelectorQuery()
+      query.select('#pss-vp').boundingClientRect()
+      query.select('#pss-mm').boundingClientRect()
+      query.exec(function (res) {
+        var vpRect = res && res[0]
+        var mmRect = res && res[1]
+        var nextVp = vpRect && vpRect.width > 0 ? Math.round(vpRect.width) : self.data.viewportWidth
+        var nextMm = mmRect && mmRect.width > 0 ? Math.round(mmRect.width) : self.data.minimapWidth
+        var nextMmLeft =
+          mmRect && typeof mmRect.left === 'number' ? mmRect.left : self.data.minimapLeft
+        var widthChanged =
+          nextVp !== self.data.viewportWidth ||
+          nextMm !== self.data.minimapWidth ||
+          Math.abs(nextMmLeft - self.data.minimapLeft) > 0.5
+
+        var shouldApplyInitialFocus =
+          isInitialReady && !self._readyMeasured && self.properties.focusx >= 0
+        self._readyMeasured = true
+
+        if (widthChanged || shouldApplyInitialFocus) {
+          var safeTrack = self.properties.trackwidth > 1 ? self.properties.trackwidth : 760
+          if (shouldApplyInitialFocus) {
+            var target = computeTargetScrollLeft(self.properties.focusx, safeTrack, nextVp)
+            self._cmdSeq = (self._cmdSeq || 0) + 1
+            self._nudgeFlag = !self._nudgeFlag
+            self.setData({
+              viewportWidth: nextVp,
+              minimapWidth: nextMm,
+              minimapLeft: nextMmLeft,
+              innerScrollLeft: target + (self._nudgeFlag ? 0.01 : 0.02),
+              syncState: {
+                trackWidth: safeTrack,
+                viewportWidth: nextVp,
+                minimapWidth: nextMm,
+                minimapLeft: nextMmLeft,
+                scrollLeft: target,
+                cmdSeq: self._cmdSeq
+              }
+            })
+          } else {
+            self.setData({
+              viewportWidth: nextVp,
+              minimapWidth: nextMm,
+              minimapLeft: nextMmLeft,
+              syncState: {
+                trackWidth: safeTrack,
+                viewportWidth: nextVp,
+                minimapWidth: nextMm,
+                minimapLeft: nextMmLeft,
+                scrollLeft: self.data.syncState.scrollLeft,
+                cmdSeq: self._cmdSeq || 0
+              }
+            })
+          }
+          if (widthChanged) {
+            self.triggerEvent('metrics', {
+              viewportWidth: nextVp,
+              minimapWidth: nextMm
+            })
+          }
+        }
+      })
+    },
+
+    onWxsScrub: function (payload) {
+      if (!payload || typeof payload.scrollLeft !== 'number') return
+      var nextLeft = payload.scrollLeft
+      var sameAsLast = Math.abs(nextLeft - this.data.innerScrollLeft) < 0.5
+      if (sameAsLast && !payload.force) return
+      if (sameAsLast) {
+        this._nudgeFlag = !this._nudgeFlag
+        nextLeft = nextLeft + (this._nudgeFlag ? 0.01 : 0.02)
+      }
+      this.setData({
+        innerScrollLeft: nextLeft
+      })
+    }
+  }
+})

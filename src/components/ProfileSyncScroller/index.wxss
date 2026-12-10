@@ -1,0 +1,91 @@
+.pss-root {
+  width: 100%;
+}
+
+.pss-viewport {
+  position: relative;
+  width: 100%;
+  height: 187PX;
+  border-top: 1rpx solid #dfe5e1;
+  border-bottom: 0;
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+  box-sizing: content-box;
+}
+
+.pss-scroll {
+  width: 100%;
+  height: 187PX;
+  white-space: nowrap;
+}
+
+.pss-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
+}
+
+.pss-minimap {
+  position: relative;
+  height: 48PX;
+  margin: 26rpx 26rpx 0;
+  border: 1rpx solid #dfe5e1;
+  border-radius: 12rpx;
+  background: #edf1ed;
+  overflow: visible;
+}
+
+.pss-minimap-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 12rpx;
+  overflow: hidden;
+}
+
+.pss-mini-canvas {
+  width: 100%;
+  height: 48PX;
+  display: block;
+}
+
+.pss-minimap-window {
+  position: absolute;
+  left: 0;
+  top: -6PX;
+  height: 60PX;
+  border: 2PX solid #28483d;
+  border-radius: 8PX;
+  background: rgba(40, 72, 61, 0.1);
+  box-shadow: 0 3PX 10PX rgba(29, 41, 36, 0.18);
+  pointer-events: none;
+  z-index: 2;
+  box-sizing: border-box;
+  will-change: transform;
+}
+
+.pss-minimap-window::before,
+.pss-minimap-window::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 2PX;
+  height: 16PX;
+  border-radius: 999PX;
+  background: rgba(40, 72, 61, 0.55);
+  transform: translateY(-50%);
+}
+
+.pss-minimap-window::before {
+  left: 4PX;
+}
+
+.pss-minimap-window::after {
+  right: 4PX;
+}

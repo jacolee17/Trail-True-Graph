@@ -25,6 +25,7 @@ const ReportPage: React.FC = () => {
   const report = useReportStore((state) => state.report)
   const setReport = useReportStore((state) => state.setReport)
   const selectedSegmentId = useReportStore((state) => state.selectedSegmentId)
+  const focusTarget = useReportStore((state) => state.focusTarget)
   const selectSegment = useReportStore((state) => state.selectSegment)
   const [layoutTick, setLayoutTick] = useState(0)
 
@@ -163,6 +164,9 @@ const ReportPage: React.FC = () => {
           viewAZones={report.viewAZones}
           profilePoints={report.profilePoints}
           selectedSegmentId={activeSegmentId}
+          focusSegmentId={focusTarget?.segmentId}
+          focusKm={focusTarget?.km}
+          focusNonce={focusTarget?.nonce ?? 0}
           refreshNonce={layoutTick}
           onSelectSegment={handleSelectSegment}
         />

@@ -25,3 +25,17 @@ declare namespace NodeJS {
     TARO_APP_ID: string
   }
 }
+
+declare namespace JSX {
+  interface IntrinsicElements {
+    'profile-sync-scroller': {
+      trackwidth: number
+      minisvg: string
+      focusx: number
+      focusseq: number
+      refresh: number
+      onMetrics?: (event: { detail?: { viewportWidth?: number; minimapWidth?: number } }) => void
+      children?: unknown
+    }
+  }
+}

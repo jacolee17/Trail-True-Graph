@@ -1,0 +1,142 @@
+function clamp(val, min, max) {
+  if (val < min) return min
+  if (val > max) return max
+  return val
+}
+
+function applyWindowStyle(ownerInstance, scrollLeft, trackW, vpW, mmW) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var safeTrack = trackW > 1 ? trackW : 760
+  var safeVp = vpW > 1 ? vpW : 359
+  var safeMm = mmW > 1 ? mmW : 333
+  var visibleRatio = clamp(safeVp / safeTrack, 0.14, 1)
+  var maxScroll = safeTrack - safeVp
+  var winW = safeMm * visibleRatio
+  var maxWinX = safeMm - winW
+  if (maxWinX < 0) maxWinX = 0
+  var winX = 0
+  if (maxScroll > 0.5) {
+    var clampedLeft = clamp(scrollLeft, 0, maxScroll)
+    winX = (clampedLeft / maxScroll) * maxWinX
+  }
+  var tx = 'translate3d(' + winX.toFixed(2) + 'px, 0, 0)'
+  win.setStyle({
+    width: winW.toFixed(2) + 'px',
+    transform: tx,
+    '-webkit-transform': tx
+  })
+}
+
+function onPropChange(newVal, oldVal, ownerInstance, instance) {
+  if (!newVal) return
+  var state = instance.getState()
+  var trackW = newVal.trackWidth > 1 ? newVal.trackWidth : (state.trackWidth || 760)
+  var vpW = newVal.viewportWidth > 1 ? newVal.viewportWidth : (state.viewportWidth || 359)
+  var mmW = newVal.minimapWidth > 1 ? newVal.minimapWidth : (state.minimapWidth || 333)
+  state.trackWidth = trackW
+  state.viewportWidth = vpW
+  state.minimapWidth = mmW
+  if (typeof newVal.minimapLeft === 'number') {
+    state.minimapLeft = newVal.minimapLeft
+  }
+
+  var hasNewCmd = newVal.cmdSeq !== state.lastCmdSeq
+  if (hasNewCmd) {
+    state.lastCmdSeq = newVal.cmdSeq
+    state.lastScrollLeft = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
+  }
+
+  if (state.scrubbing) return
+  var sl = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : (newVal.scrollLeft || 0)
+  applyWindowStyle(ownerInstance, sl, trackW, vpW, mmW)
+}
+
+function onScroll(event, ownerInstance) {
+  var detail = event.detail || {}
+  var ds = event.currentTarget.dataset || {}
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  var now = getDate().getTime()
+  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 180)) {
+    return
+  }
+
+  var trackW = detail.scrollWidth > 0 ? detail.scrollWidth : (state.trackWidth || ds.trackWidth || 760)
+  var vpW = state.viewportWidth || ds.viewportWidth || 359
+  var mmW = state.minimapWidth || ds.minimapWidth || 333
+  var sl = typeof detail.scrollLeft === 'number' ? detail.scrollLeft : 0
+  state.lastScrollLeft = sl
+  applyWindowStyle(ownerInstance, sl, trackW, vpW, mmW)
+}
+
+function scrubAtClientX(clientX, ds, ownerInstance, forceEmit) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  var trackW = state.trackWidth || ds.trackWidth || 760
+  var vpW = state.viewportWidth || ds.viewportWidth || 359
+  var mmW = state.minimapWidth || ds.minimapWidth || 333
+  var mmLeft = typeof state.minimapLeft === 'number' ? state.minimapLeft : (ds.minimapLeft || 0)
+  if (mmW <= 0) return
+
+  var ratio = clamp((clientX - mmLeft) / mmW, 0, 1)
+  var maxScroll = trackW - vpW
+  if (maxScroll < 0) maxScroll = 0
+  var targetCenter = ratio * trackW
+  var nextScrollLeft = clamp(targetCenter - vpW / 2, 0, maxScroll)
+
+  state.lastScrollLeft = nextScrollLeft
+  applyWindowStyle(ownerInstance, nextScrollLeft, trackW, vpW, mmW)
+
+  var now = getDate().getTime()
+  if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 16) {
+    state.lastScrubEmitAt = now
+    ownerInstance.callMethod('onWxsScrub', {
+      scrollLeft: Math.round(nextScrollLeft),
+      force: !!forceEmit
+    })
+  }
+}
+
+function onMinimapTouchStart(event, ownerInstance) {
+  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+  if (!touch) return
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  state.scrubbing = true
+  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  if (typeof clientX === 'number') {
+    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true)
+  }
+}
+
+function onMinimapTouchMove(event, ownerInstance) {
+  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+  if (!touch) return
+  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  if (typeof clientX === 'number') {
+    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, false)
+  }
+}
+
+function onMinimapTouchEnd(event, ownerInstance) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  var touch = event.changedTouches && event.changedTouches[0]
+  if (touch) {
+    var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+    if (typeof clientX === 'number') {
+      scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true)
+    }
+  }
+  state.scrubbing = false
+  state.scrubEndAt = getDate().getTime()
+}
+
+module.exports = {
+  onPropChange: onPropChange,
+  onScroll: onScroll,
+  onMinimapTouchStart: onMinimapTouchStart,
+  onMinimapTouchMove: onMinimapTouchMove,
+  onMinimapTouchEnd: onMinimapTouchEnd
+}

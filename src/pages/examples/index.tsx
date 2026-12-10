@@ -375,7 +375,7 @@ const buildOfflineFallbackReport = (
 }
 
 const LiveRiskMapPage: React.FC = () => {
-  const queueOpenReport = useReportStore((state) => state.queueOpenReport)
+  const setReport = useReportStore((state) => state.setReport)
 
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER_GCJ02)
   const [mapScale, setMapScale] = useState(12)
@@ -429,6 +429,7 @@ const LiveRiskMapPage: React.FC = () => {
   const programmaticMoveUntilRef = useRef(0)
   const lastMarkerTapAtRef = useRef(0)
   const hasShownOnceRef = useRef(false)
+  const returningFromSubpageRef = useRef(false)
   const localCardsSigRef = useRef('')
   const lastFramedKeyRef = useRef('')
 
@@ -1311,7 +1312,9 @@ const LiveRiskMapPage: React.FC = () => {
   useDidShow(() => {
     syncNetworkStatus()
     syncLocalCardsIfChanged()
-    if (hasShownOnceRef.current) {
+    const returningFromSubpage = returningFromSubpageRef.current
+    returningFromSubpageRef.current = false
+    if (hasShownOnceRef.current && !returningFromSubpage) {
       setVeilPhase((prev) => (prev === 1 ? 2 : 1))
     }
     hasShownOnceRef.current = true
@@ -2156,13 +2159,50 @@ const LiveRiskMapPage: React.FC = () => {
       if (e?.stopPropagation) e.stopPropagation()
       if (openingReportId) return
 
-      const openUnderEvaluateTab = async (report: RiskReport) => {
-        queueOpenReport(report)
-        await Taro.switchTab({ url: '/pages/index/index' })
+      const openOverMap = async (report: RiskReport, overlayOverride?: RouteMapOverlay | null) => {
+        const targetOverlay =
+          report.mapOverlay || overlayOverride || card.mapOverlay || overlayCache[card.reportId] || null
+        let focusOptions:
+          | { segmentId?: string; focusKm?: number; autoScroll?: boolean }
+          | undefined
+
+        if (userLoc && targetOverlay) {
+          let zoneLevelById: Record<string, string> | undefined
+          if (report.viewAZones?.length) {
+            zoneLevelById = {}
+            for (const seg of report.viewAZones) {
+              if (seg.id && seg.road?.level) {
+                zoneLevelById[seg.id] = seg.road.level
+              }
+            }
+          }
+          const prox = evaluateLiveProximity(
+            userLoc.wgsLat,
+            userLoc.wgsLon,
+            targetOverlay,
+            zoneLevelById
+          )
+          if (prox.status !== 'far') {
+            focusOptions = {
+              segmentId: prox.currentZone?.zoneId,
+              focusKm: prox.projectedKm,
+              autoScroll: true
+            }
+          }
+        }
+
+        setReport(report, focusOptions)
+        returningFromSubpageRef.current = true
+        try {
+          await Taro.navigateTo({ url: '/pages/report/index' })
+        } catch (navErr) {
+          returningFromSubpageRef.current = false
+          throw navErr
+        }
       }
 
       if (card.fullReport) {
-        await openUnderEvaluateTab(card.fullReport)
+        await openOverMap(card.fullReport)
         return
       }
 
@@ -2171,23 +2211,23 @@ const LiveRiskMapPage: React.FC = () => {
       if (isOpenGeoBackendAvailable()) {
         setOpeningReportId(card.reportId)
         Taro.showLoading({ title: '读取报告中…' })
+        let reportToOpen: RiskReport
         try {
-          const full = await fetchMiniappReportById(card.reportId)
-          await openUnderEvaluateTab(full)
-          return
+          reportToOpen = await fetchMiniappReportById(card.reportId)
         } catch (err) {
           console.warn('[LiveMap] failed to fetch full report, using offline card summary', err)
-          await openUnderEvaluateTab(buildOfflineFallbackReport(card, fallbackOverlay))
-          return
+          reportToOpen = buildOfflineFallbackReport(card, fallbackOverlay)
         } finally {
           Taro.hideLoading()
           setOpeningReportId('')
         }
+        await openOverMap(reportToOpen, fallbackOverlay)
+        return
       }
 
-      await openUnderEvaluateTab(buildOfflineFallbackReport(card, fallbackOverlay))
+      await openOverMap(buildOfflineFallbackReport(card, fallbackOverlay), fallbackOverlay)
     },
-    [openingReportId, overlayCache, queueOpenReport]
+    [openingReportId, overlayCache, setReport, userLoc]
   )
 
   const handleSelectCard = useCallback(

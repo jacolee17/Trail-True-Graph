@@ -12,9 +12,14 @@ interface ElevationProfileWorkbenchProps {
   viewAZones?: RouteSegment[]
   profilePoints?: ProfilePoint[]
   selectedSegmentId?: string
+  focusSegmentId?: string
+  focusKm?: number
+  focusNonce?: number
   refreshNonce?: number
   onSelectSegment: (segment: RouteSegment) => void
 }
+
+const IS_WEAPP = process.env.TARO_ENV === 'weapp'
 
 const TONE_COLOR: Record<RiskTone, string> = {
   safe: '#4d7d66',
@@ -250,6 +255,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   viewAZones,
   profilePoints,
   selectedSegmentId,
+  focusSegmentId,
+  focusKm,
+  focusNonce = 0,
   refreshNonce = 0,
   onSelectSegment
 }) => {
@@ -306,6 +314,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     width: Math.min(1, Math.max(0.14, initialVpWidth / Math.max(760, trackWidth)))
   }))
   const currentScrollLeftRef = useRef(0)
+  const minimapWidthRef = useRef(initialMiniWidth)
+  minimapWidthRef.current = minimapWidth
   const lastWindowRatioRef = useRef<{ left: number; width: number }>({
     left: 0,
     width: Math.min(1, Math.max(0.14, initialVpWidth / Math.max(760, trackWidth)))
@@ -325,6 +335,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   const instanceId = useRef(`epw-${Math.random().toString(36).slice(2, 8)}`).current
   const viewportId = `${instanceId}-vp`
   const minimapId = `${instanceId}-mm`
+  const minimapWindowId = `${instanceId}-mw`
 
   const selectedSegment = useMemo(() => {
     const direct = riskZones.find((seg) => seg.id === selectedSegmentId)
@@ -349,14 +360,31 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [riskZones]
   )
 
-  const updateWindowRatio = useCallback(
-    (currentLeft: number, currentViewportW: number) => {
+  const syncDomMinimapTransform = useCallback(
+    (currentLeft: number, currentViewportW: number, commitState = false) => {
       const visibleRatio = Math.min(1, Math.max(0.14, currentViewportW / trackWidth))
-      const maxScroll = Math.max(1, trackWidth - currentViewportW)
-      const clampedLeft = Math.max(0, Math.min(currentLeft, maxScroll))
-      const leftRatio = (clampedLeft / maxScroll) * (1 - visibleRatio)
+      const maxScroll = Math.max(0, trackWidth - currentViewportW)
+      const clampedLeft = maxScroll > 0 ? Math.max(0, Math.min(currentLeft, maxScroll)) : 0
+      const leftRatio = maxScroll > 0 ? (clampedLeft / maxScroll) * (1 - visibleRatio) : 0
+
+      if (!IS_WEAPP && typeof document !== 'undefined') {
+        const el = document.getElementById(minimapWindowId)
+        if (el) {
+          const mmW = Math.max(1, minimapWidthRef.current)
+          const winW = mmW * visibleRatio
+          const winX = Math.max(0, mmW - winW) * (maxScroll > 0 ? clampedLeft / maxScroll : 0)
+          el.style.width = `${winW.toFixed(2)}px`
+          el.style.transform = `translate3d(${winX.toFixed(2)}px, 0, 0)`
+          if (!commitState) {
+            lastWindowRatioRef.current = { left: leftRatio, width: visibleRatio }
+            return
+          }
+        }
+      }
+
       const prev = lastWindowRatioRef.current
       if (
+        !commitState &&
         Math.abs(leftRatio - prev.left) < 0.002 &&
         Math.abs(visibleRatio - prev.width) < 0.002
       ) {
@@ -365,10 +393,26 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       lastWindowRatioRef.current = { left: leftRatio, width: visibleRatio }
       setWindowRatio({ left: leftRatio, width: visibleRatio })
     },
-    [trackWidth]
+    [minimapWindowId, trackWidth]
+  )
+
+  const handleNativeMetrics = useCallback(
+    (event: { detail?: { viewportWidth?: number; minimapWidth?: number } }) => {
+      const nextVp = event?.detail?.viewportWidth
+      const nextMm = event?.detail?.minimapWidth
+      if (typeof nextVp === 'number' && nextVp > 0) {
+        setViewportWidth((prev) => (prev === nextVp ? prev : nextVp))
+      }
+      if (typeof nextMm === 'number' && nextMm > 0) {
+        minimapRectRef.current = { ...minimapRectRef.current, width: nextMm }
+        setMinimapWidth((prev) => (prev === nextMm ? prev : nextMm))
+      }
+    },
+    []
   )
 
   const measureContainers = useCallback(() => {
+    if (IS_WEAPP) return
     Taro.createSelectorQuery()
       .select(`#${viewportId}`)
       .boundingClientRect()
@@ -380,7 +424,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         if (vpRect?.width && vpRect.width > 0) {
           const nextVp = Math.round(vpRect.width)
           setViewportWidth(nextVp)
-          updateWindowRatio(currentScrollLeftRef.current, nextVp)
+          syncDomMinimapTransform(currentScrollLeftRef.current, nextVp, true)
         }
         if (mmRect?.width && mmRect.width > 0) {
           const nextMm = Math.round(mmRect.width)
@@ -388,7 +432,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           setMinimapWidth(nextMm)
         }
       })
-  }, [minimapId, updateWindowRatio, viewportId])
+  }, [minimapId, syncDomMinimapTransform, viewportId])
 
   const plotW = trackWidth - TRACK_PAD_X * 2
 
@@ -581,15 +625,74 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   const viewportWidthRef = useRef(viewportWidth)
   viewportWidthRef.current = viewportWidth
 
+  const computeFocusCenterPx = useCallback(
+    (segId?: string, km?: number, vpW = viewportWidthRef.current): number => {
+      const safePlotW = Math.max(1, plotW)
+      let targetBox =
+        (segId ? zoneBoxes.find((box) => box.segment.id === segId) : undefined) || null
+      if (!targetBox && typeof km === 'number' && Number.isFinite(km)) {
+        targetBox =
+          zoneBoxes.find(
+            (box) => km >= box.segment.startKm - 0.01 && km <= box.segment.endKm + 0.01
+          ) || null
+      }
+      const kmPx =
+        typeof km === 'number' && Number.isFinite(km)
+          ? TRACK_PAD_X + (Math.min(totalKm, Math.max(0, km)) / totalKm) * safePlotW
+          : null
+
+      if (targetBox) {
+        if (targetBox.width <= vpW || kmPx === null) {
+          return Math.round(targetBox.left + targetBox.width / 2)
+        }
+        const halfVp = vpW / 2
+        const minCenter = targetBox.left + halfVp
+        const maxCenter = targetBox.left + targetBox.width - halfVp
+        if (minCenter <= maxCenter) {
+          return Math.round(Math.max(minCenter, Math.min(maxCenter, kmPx)))
+        }
+        return Math.round(kmPx)
+      }
+      if (kmPx !== null) {
+        return Math.round(kmPx)
+      }
+      return -1
+    },
+    [plotW, totalKm, zoneBoxes]
+  )
+
   const routeSignature = `${distanceKm}-${riskZones[0]?.id || ''}-${riskZones.length}`
-  useEffect(() => {
-    currentScrollLeftRef.current = 0
-    setScrollLeft(0)
-    lastWindowRatioRef.current = { left: -1, width: -1 }
-    updateWindowRatio(0, viewportWidthRef.current)
-  }, [routeSignature, updateWindowRatio])
+  const scrollCmdSeqRef = useRef(0)
+  const scrollCommand = useMemo(() => {
+    scrollCmdSeqRef.current += 1
+    const centerPx =
+      focusNonce > 0
+        ? computeFocusCenterPx(focusSegmentId || selectedSegmentId, focusKm, viewportWidthRef.current)
+        : -1
+    return {
+      centerPx,
+      seq: scrollCmdSeqRef.current
+    }
+    // Intentionally triggered only on route changes or an explicit focusNonce increment
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeSignature, focusNonce])
 
   useEffect(() => {
+    if (IS_WEAPP) return
+    const vpW = viewportWidthRef.current
+    const maxScroll = Math.max(0, trackWidth - vpW)
+    const nextLeft =
+      scrollCommand.centerPx >= 0 && maxScroll > 0
+        ? Math.round(Math.max(0, Math.min(maxScroll, scrollCommand.centerPx - vpW / 2)))
+        : 0
+    currentScrollLeftRef.current = nextLeft
+    setScrollLeft(nextLeft)
+    lastWindowRatioRef.current = { left: -1, width: -1 }
+    syncDomMinimapTransform(nextLeft, vpW, true)
+  }, [scrollCommand, syncDomMinimapTransform, trackWidth])
+
+  useEffect(() => {
+    if (IS_WEAPP) return
     if (typeof Taro.nextTick === 'function') {
       Taro.nextTick(measureContainers)
     }
@@ -601,9 +704,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     (event: any) => {
       const nextLeft = event?.detail?.scrollLeft ?? event?.target?.scrollLeft ?? 0
       currentScrollLeftRef.current = nextLeft
-      updateWindowRatio(nextLeft, viewportWidth)
+      syncDomMinimapTransform(nextLeft, viewportWidth, false)
     },
-    [updateWindowRatio, viewportWidth]
+    [syncDomMinimapTransform, viewportWidth]
   )
 
   const scrubMinimap = useCallback(
@@ -616,9 +719,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       const nextScrollLeft = Math.max(0, Math.min(maxScroll, targetCenter - viewportWidth / 2))
       currentScrollLeftRef.current = Math.round(nextScrollLeft)
       setScrollLeft(Math.round(nextScrollLeft))
-      updateWindowRatio(nextScrollLeft, viewportWidth)
+      syncDomMinimapTransform(nextScrollLeft, viewportWidth, false)
     },
-    [trackWidth, updateWindowRatio, viewportWidth]
+    [syncDomMinimapTransform, trackWidth, viewportWidth]
   )
 
   const handleSelectSegment = useCallback(
@@ -734,120 +837,137 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       ].join(' · ')
     : ''
 
+  const trackContent = (
+    <View className={styles.track} style={{ width: `${trackWidth}px` }}>
+      <View className={styles.canvasWrap} style={{ width: `${trackWidth}px` }}>
+        {/* Layer 1: Lightweight DOM risk-zone tint bands (instant style diff on tap) */}
+        {zoneBoxes.map(({ segment: seg, left, width: bandW }, idx) => {
+          const isActive = seg.id === selectedSegment?.id
+          const prevActive = idx > 0 && zoneBoxes[idx - 1].segment.id === selectedSegment?.id
+          const showDivider = seg.startKm > 0 && !isActive && !prevActive
+          return (
+            <View
+              key={`band-${seg.id}`}
+              className={classnames(styles.zoneBand, showDivider && styles.zoneBandDivider)}
+              style={{
+                left: `${left}px`,
+                width: `${bandW}px`,
+                backgroundColor: isActive
+                  ? TONE_BG_ACTIVE[seg.road.tone]
+                  : TONE_BG[seg.road.tone]
+              }}
+            />
+          )
+        })}
+
+        {/* Layer 2: Static vector curve + hatch + ticks + flags (never re-decodes on tap) */}
+        <Image
+          src={mainSvgUri}
+          mode='scaleToFill'
+          className={styles.mainCanvas}
+          style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
+        />
+
+        {/* Layer 3: Crisp active-segment border outline (instant DOM repositioning) */}
+        {activeZoneBox && (
+          <View
+            className={styles.activeOutline}
+            style={{
+              left: `${activeZoneBox.left}px`,
+              width: `${activeZoneBox.hitWidth}px`,
+              borderColor: TONE_COLOR[activeZoneBox.segment.road.tone]
+            }}
+          />
+        )}
+
+        {/* Layer 4: Fast-tap segment hit targets (touchend instant + click fallback) */}
+        {zoneBoxes.map(({ segment: seg, left, hitWidth }) => (
+          <View
+            key={seg.id}
+            className={styles.hitZone}
+            style={{
+              left: `${left}px`,
+              width: `${hitWidth}px`
+            }}
+            onTouchStart={(e) => handleHitTouchStart(seg, e)}
+            onTouchMove={handleHitTouchMove}
+            onTouchEnd={(e) => handleHitTouchEnd(seg, e)}
+            onTouchCancel={handleHitTouchCancel}
+            onClick={() => handleHitClick(seg)}
+          />
+        ))}
+      </View>
+      <View className={styles.axis}>
+        {boundaryTicks.map((tick, index) => (
+          <Text
+            key={`${tick.km}-${index}`}
+            className={classnames(
+              styles.axisTick,
+              index === 0 && styles.axisTickStart,
+              index === boundaryTicks.length - 1 && styles.axisTickEnd
+            )}
+            style={{ left: `${tick.left}px` }}
+          >
+            {tick.label}
+          </Text>
+        ))}
+      </View>
+    </View>
+  )
+
   return (
     <View className={styles.workbench}>
       <View className={styles.profileCard}>
-        <View id={viewportId} className={styles.viewport}>
-          <ScrollView
-            className={styles.scroll}
-            scrollX
-            scrollLeft={scrollLeft}
-            onScroll={handleScroll}
+        {IS_WEAPP ? (
+          <profile-sync-scroller
+            trackwidth={trackWidth}
+            minisvg={miniSvgUri}
+            focusx={scrollCommand.centerPx}
+            focusseq={scrollCommand.seq}
+            refresh={refreshNonce}
+            onMetrics={handleNativeMetrics}
           >
-            <View className={styles.track} style={{ width: `${trackWidth}px` }}>
-              <View className={styles.canvasWrap} style={{ width: `${trackWidth}px` }}>
-                {/* Layer 1: Lightweight DOM risk-zone tint bands (instant style diff on tap) */}
-                {zoneBoxes.map(({ segment: seg, left, width: bandW }, idx) => {
-                  const isActive = seg.id === selectedSegment?.id
-                  const prevActive = idx > 0 && zoneBoxes[idx - 1].segment.id === selectedSegment?.id
-                  const showDivider = seg.startKm > 0 && !isActive && !prevActive
-                  return (
-                    <View
-                      key={`band-${seg.id}`}
-                      className={classnames(
-                        styles.zoneBand,
-                        showDivider && styles.zoneBandDivider
-                      )}
-                      style={{
-                        left: `${left}px`,
-                        width: `${bandW}px`,
-                        backgroundColor: isActive
-                          ? TONE_BG_ACTIVE[seg.road.tone]
-                          : TONE_BG[seg.road.tone]
-                      }}
-                    />
-                  )
-                })}
-
-                {/* Layer 2: Static vector curve + hatch + ticks + flags (never re-decodes on tap) */}
-                <Image
-                  src={mainSvgUri}
-                  mode='scaleToFill'
-                  className={styles.mainCanvas}
-                  style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
-                />
-
-                {/* Layer 3: Crisp active-segment border outline (instant DOM repositioning) */}
-                {activeZoneBox && (
-                  <View
-                    className={styles.activeOutline}
-                    style={{
-                      left: `${activeZoneBox.left}px`,
-                      width: `${activeZoneBox.hitWidth}px`,
-                      borderColor: TONE_COLOR[activeZoneBox.segment.road.tone]
-                    }}
-                  />
-                )}
-
-                {/* Layer 4: Fast-tap segment hit targets (touchend instant + click fallback) */}
-                {zoneBoxes.map(({ segment: seg, left, hitWidth }) => (
-                  <View
-                    key={seg.id}
-                    className={styles.hitZone}
-                    style={{
-                      left: `${left}px`,
-                      width: `${hitWidth}px`
-                    }}
-                    onTouchStart={(e) => handleHitTouchStart(seg, e)}
-                    onTouchMove={handleHitTouchMove}
-                    onTouchEnd={(e) => handleHitTouchEnd(seg, e)}
-                    onTouchCancel={handleHitTouchCancel}
-                    onClick={() => handleHitClick(seg)}
-                  />
-                ))}
-              </View>
-              <View className={styles.axis}>
-                {boundaryTicks.map((tick, index) => (
-                  <Text
-                    key={`${tick.km}-${index}`}
-                    className={classnames(
-                      styles.axisTick,
-                      index === 0 && styles.axisTickStart,
-                      index === boundaryTicks.length - 1 && styles.axisTickEnd
-                    )}
-                    style={{ left: `${tick.left}px` }}
-                  >
-                    {tick.label}
-                  </Text>
-                ))}
-              </View>
+            {trackContent}
+          </profile-sync-scroller>
+        ) : (
+          <>
+            <View id={viewportId} className={styles.viewport}>
+              <ScrollView
+                className={styles.scroll}
+                scrollX
+                scrollLeft={scrollLeft}
+                onScroll={handleScroll}
+              >
+                {trackContent}
+              </ScrollView>
             </View>
-          </ScrollView>
-        </View>
 
-        <View
-          id={minimapId}
-          className={styles.minimap}
-          onTouchStart={handleMinimapTouch}
-          onTouchMove={handleMinimapTouch}
-          onClick={handleMinimapTouch}
-        >
-          <View className={styles.minimapArt}>
-            <Image
-              src={miniSvgUri}
-              mode='scaleToFill'
-              className={styles.miniCanvas}
-              style={{ width: `${minimapWidth}px`, height: `${MINI_HEIGHT}px` }}
-            />
-          </View>
-          <View
-            className={styles.minimapWindow}
-            style={{
-              left: `${(windowRatio.left * 100).toFixed(2)}%`,
-              width: `${(windowRatio.width * 100).toFixed(2)}%`
-            }}
-          />
-        </View>
+            <View
+              id={minimapId}
+              className={styles.minimap}
+              onTouchStart={handleMinimapTouch}
+              onTouchMove={handleMinimapTouch}
+              onClick={handleMinimapTouch}
+            >
+              <View className={styles.minimapArt}>
+                <Image
+                  src={miniSvgUri}
+                  mode='scaleToFill'
+                  className={styles.miniCanvas}
+                  style={{ width: `${minimapWidth}px`, height: `${MINI_HEIGHT}px` }}
+                />
+              </View>
+              <View
+                id={minimapWindowId}
+                className={styles.minimapWindow}
+                style={{
+                  width: `${(windowRatio.width * minimapWidth).toFixed(2)}px`,
+                  transform: `translate3d(${(windowRatio.left * minimapWidth).toFixed(2)}px, 0, 0)`
+                }}
+              />
+            </View>
+          </>
+        )}
       </View>
 
       {selectedSegment && (
