@@ -109,6 +109,12 @@
   <block>{{i.v}}</block>
 </template>
 
+<template name="tmpl_0_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_1_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -157,6 +163,12 @@
   </scroll-view>
 </template>
 
+<template name="tmpl_1_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_2_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -205,6 +217,12 @@
   </scroll-view>
 </template>
 
+<template name="tmpl_2_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_3_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -253,6 +271,12 @@
   </scroll-view>
 </template>
 
+<template name="tmpl_3_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_4_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -295,6 +319,12 @@
   </text>
 </template>
 
+<template name="tmpl_4_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_5_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -337,6 +367,12 @@
   </text>
 </template>
 
+<template name="tmpl_5_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_6_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -373,6 +409,12 @@
   </text>
 </template>
 
+<template name="tmpl_6_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_7_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -409,6 +451,12 @@
   </text>
 </template>
 
+<template name="tmpl_7_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_8_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -445,6 +493,12 @@
   </text>
 </template>
 
+<template name="tmpl_8_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_9_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -481,6 +535,12 @@
   </text>
 </template>
 
+<template name="tmpl_9_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_10_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -517,6 +577,12 @@
   </text>
 </template>
 
+<template name="tmpl_10_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_11_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -553,6 +619,12 @@
   </text>
 </template>
 
+<template name="tmpl_11_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_12_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -589,6 +661,12 @@
   </text>
 </template>
 
+<template name="tmpl_12_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_13_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -625,6 +703,12 @@
   </text>
 </template>
 
+<template name="tmpl_13_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_14_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.e(15)}}" data="{{i:item,c:c,l:l}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -661,6 +745,12 @@
   </text>
 </template>
 
+<template name="tmpl_14_profile-sync-scroller">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.e(15)}}" data="{{i:item,c:c,l:l}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </profile-sync-scroller>
+</template>
+  
 <template name="tmpl_15_container">
   <block wx:if="{{i.nn === '9'}}">
     <template is="tmpl_0_9" data="{{i:i}}" />
