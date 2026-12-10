@@ -80,6 +80,7 @@ Component({
       this._measureTimer = null
       this._settleTimers = []
       this._scrubActive = false
+      this._chartTouching = false
       this._scrollEpoch = 0
     },
     ready: function () {
@@ -157,7 +158,7 @@ Component({
     },
 
     syncRealScrollOffset: function () {
-      if (this._scrubActive) return
+      if (this._scrubActive || this._chartTouching) return
       var self = this
       var epoch = this._scrollEpoch
       var query = this.createSelectorQuery()
@@ -165,7 +166,7 @@ Component({
       query.select('#pss-vp').boundingClientRect()
       query.select('#pss-mm').boundingClientRect()
       query.exec(function (res) {
-        if (self._scrubActive || epoch !== self._scrollEpoch) return
+        if (self._scrubActive || self._chartTouching || epoch !== self._scrollEpoch) return
         var scrollInfo = res && res[0]
         var vpRect = res && res[1]
         var mmRect = res && res[2]
@@ -217,26 +218,22 @@ Component({
       })
     },
 
-    onChartTouchStart: function () {
+    onWxsChartTouchStart: function () {
+      this._chartTouching = true
       this._scrollEpoch = (this._scrollEpoch || 0) + 1
       this.clearSettleTimers()
     },
 
+    onWxsChartTouchEnd: function () {
+      this._chartTouching = false
+      if (this._scrubActive) return
+      this.scheduleSettleChecks([220, 480])
+    },
+
     onWxsScrollPulse: function () {
-      if (this._scrubActive) return
+      if (this._scrubActive || this._chartTouching) return
       this._scrollEpoch = (this._scrollEpoch || 0) + 1
-      this.scheduleSettleChecks([130, 320])
-    },
-
-    onEdgeHit: function () {
-      if (this._scrubActive) return
-      this._scrollEpoch = (this._scrollEpoch || 0) + 1
-      this.scheduleSettleChecks([25, 180, 380])
-    },
-
-    onChartTouchEnd: function () {
-      if (this._scrubActive) return
-      this.scheduleSettleChecks([120, 280, 520])
+      this.scheduleSettleChecks([220, 460])
     },
 
     applyFocusScroll: function (trackWidth, focusCenterPx, forceNudge) {

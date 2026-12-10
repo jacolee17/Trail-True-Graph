@@ -714,7 +714,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         nextLeft,
         viewportWidth,
         false,
-        'transform 120ms cubic-bezier(0.22, 1, 0.36, 1)'
+        'transform 75ms linear'
       )
     },
     [syncDomMinimapTransform, viewportWidth]

@@ -1,6 +1,7 @@
-var SCROLL_EASE_TRANSITION = 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1)'
-var SETTLE_EASE_TRANSITION = 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1)'
-var TAP_EASE_TRANSITION = 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)'
+var SCROLL_LINEAR_TRANSITION = 'transform 75ms linear'
+var REVERSE_LINEAR_TRANSITION = 'transform 40ms linear'
+var SETTLE_EASE_TRANSITION = 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1)'
+var TAP_EASE_TRANSITION = 'transform 130ms cubic-bezier(0.22, 1, 0.36, 1)'
 
 function clamp(val, min, max) {
   if (val < min) return min
@@ -46,6 +47,8 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
   var trackW = newVal.trackWidth > 1 ? newVal.trackWidth : (state.trackWidth || 760)
   var vpW = newVal.viewportWidth > 1 ? newVal.viewportWidth : (state.viewportWidth || 359)
   var mmW = newVal.minimapWidth > 1 ? newVal.minimapWidth : (state.minimapWidth || 333)
+  var dimsChanged =
+    state.trackWidth !== trackW || state.viewportWidth !== vpW || state.minimapWidth !== mmW
   state.trackWidth = trackW
   state.viewportWidth = vpW
   state.minimapWidth = mmW
@@ -53,20 +56,38 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
     state.minimapLeft = newVal.minimapLeft
   }
 
+  if (state.scrubbing) return
+
   var hasNewCmd = newVal.cmdSeq !== state.lastCmdSeq
   var animate = false
   if (hasNewCmd) {
     state.lastCmdSeq = newVal.cmdSeq
-    state.lastScrollLeft = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
-    if (newVal.realScrollWidth && newVal.realScrollWidth > 1) {
-      state.lastScrollWidth = newVal.realScrollWidth
-    } else if (!newVal.animate) {
-      state.lastScrollWidth = 0
+    var nextLeft = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
+    var prevLeft = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : 0
+    var nextRealW = newVal.realScrollWidth && newVal.realScrollWidth > 1 ? newVal.realScrollWidth : 0
+    var prevRealW = state.lastScrollWidth || 0
+
+    // For trailing settle reconciliation, skip redundant setStyle() if already pixel-aligned
+    // (avoids interrupting an active swipe or causing a needless transition restart)
+    if (newVal.animate) {
+      if (state.chartTouching) return
+      var diff = nextLeft - prevLeft
+      if (diff < 0) diff = -diff
+      if (diff < 1.5 && !dimsChanged && (!nextRealW || nextRealW === prevRealW)) {
+        return
+      }
+      if (nextRealW > 1) {
+        state.lastScrollWidth = nextRealW
+      }
+      state.lastScrollLeft = nextLeft
+      animate = true
+    } else {
+      state.lastScrollLeft = nextLeft
+      state.lastScrollWidth = nextRealW
+      state.lastDir = 0
     }
-    animate = !!newVal.animate
   }
 
-  if (state.scrubbing) return
   var sl = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : (newVal.scrollLeft || 0)
   var effectiveTrackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : trackW
   applyWindowStyle(
@@ -77,6 +98,20 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
     mmW,
     animate ? SETTLE_EASE_TRANSITION : 'none'
   )
+}
+
+function onChartTouchStart(event, ownerInstance) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  state.chartTouching = true
+  ownerInstance.callMethod('onWxsChartTouchStart')
+}
+
+function onChartTouchEnd(event, ownerInstance) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  state.chartTouching = false
+  ownerInstance.callMethod('onWxsChartTouchEnd')
 }
 
 function onScroll(event, ownerInstance) {
@@ -94,15 +129,33 @@ function onScroll(event, ownerInstance) {
     return
   }
 
+  var prevLeft = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : sl
+  var delta = sl - prevLeft
+  var dir = delta > 0.5 ? 1 : (delta < -0.5 ? -1 : (state.lastDir || 0))
+  var reversed = state.lastDir && dir && dir !== state.lastDir
+  var dt = state.lastScrollAt ? now - state.lastScrollAt : 60
+
+  state.lastScrollLeft = sl
+  state.lastDir = dir
+  state.lastScrollAt = now
+
+  // Constant-velocity linear interpolation eliminates ease-out pulsing during continuous scroll;
+  // instant/short transition on 60fps ticks or rapid back-and-forth reversals removes turnaround hitch.
+  var tr = SCROLL_LINEAR_TRANSITION
+  if (dt <= 20) {
+    tr = 'none'
+  } else if (reversed) {
+    tr = REVERSE_LINEAR_TRANSITION
+  }
+
   var trackW = detail.scrollWidth > 1 ? detail.scrollWidth : (state.trackWidth || ds.trackWidth || 760)
   var vpW = state.viewportWidth || ds.viewportWidth || 359
   var mmW = state.minimapWidth || ds.minimapWidth || 333
-  state.lastScrollLeft = sl
-  applyWindowStyle(ownerInstance, sl, trackW, vpW, mmW, SCROLL_EASE_TRANSITION)
+  applyWindowStyle(ownerInstance, sl, trackW, vpW, mmW, tr)
 
-  // Lightweight throttled ping so JS can reconcile the final ground-truth scrollOffset()
-  // after fast flicks where WeChat throttles away the trailing bindscroll frame.
-  if (!state.lastPulseAt || now - state.lastPulseAt >= 90) {
+  // ZERO JS bridge traffic while finger is touching/swiping back and forth!
+  // Only schedule a post-momentum reconcile once the finger has lifted (or desktop wheel).
+  if (!state.chartTouching && (!state.lastPulseAt || now - state.lastPulseAt >= 120)) {
     state.lastPulseAt = now
     ownerInstance.callMethod('onWxsScrollPulse')
   }
@@ -124,6 +177,7 @@ function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, transitionCss) {
   var nextScrollLeft = Math.round(clamp(targetCenter - vpW / 2, 0, maxScroll))
 
   state.lastScrollLeft = nextScrollLeft
+  state.lastDir = 0
   applyWindowStyle(ownerInstance, nextScrollLeft, trackW, vpW, mmW, transitionCss)
 
   var now = getDate().getTime()
@@ -142,6 +196,7 @@ function onMinimapTouchStart(event, ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
   state.scrubbing = true
+  state.chartTouching = false
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
   if (typeof clientX === 'number') {
     scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true, TAP_EASE_TRANSITION)
@@ -174,6 +229,8 @@ function onMinimapTouchEnd(event, ownerInstance) {
 
 module.exports = {
   onPropChange: onPropChange,
+  onChartTouchStart: onChartTouchStart,
+  onChartTouchEnd: onChartTouchEnd,
   onScroll: onScroll,
   onMinimapTouchStart: onMinimapTouchStart,
   onMinimapTouchMove: onMinimapTouchMove,
