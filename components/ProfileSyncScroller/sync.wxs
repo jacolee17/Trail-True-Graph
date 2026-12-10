@@ -1,4 +1,5 @@
 var SCROLL_EASE_TRANSITION = 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1)'
+var SETTLE_EASE_TRANSITION = 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1)'
 var TAP_EASE_TRANSITION = 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)'
 
 function clamp(val, min, max) {
@@ -53,16 +54,29 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
   }
 
   var hasNewCmd = newVal.cmdSeq !== state.lastCmdSeq
+  var animate = false
   if (hasNewCmd) {
     state.lastCmdSeq = newVal.cmdSeq
     state.lastScrollLeft = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
-    state.lastScrollWidth = 0
+    if (newVal.realScrollWidth && newVal.realScrollWidth > 1) {
+      state.lastScrollWidth = newVal.realScrollWidth
+    } else if (!newVal.animate) {
+      state.lastScrollWidth = 0
+    }
+    animate = !!newVal.animate
   }
 
   if (state.scrubbing) return
   var sl = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : (newVal.scrollLeft || 0)
   var effectiveTrackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : trackW
-  applyWindowStyle(ownerInstance, sl, effectiveTrackW, vpW, mmW, 'none')
+  applyWindowStyle(
+    ownerInstance,
+    sl,
+    effectiveTrackW,
+    vpW,
+    mmW,
+    animate ? SETTLE_EASE_TRANSITION : 'none'
+  )
 }
 
 function onScroll(event, ownerInstance) {
@@ -76,7 +90,7 @@ function onScroll(event, ownerInstance) {
   }
   var sl = typeof detail.scrollLeft === 'number' ? detail.scrollLeft : 0
 
-  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 120)) {
+  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 320)) {
     return
   }
 
@@ -85,6 +99,13 @@ function onScroll(event, ownerInstance) {
   var mmW = state.minimapWidth || ds.minimapWidth || 333
   state.lastScrollLeft = sl
   applyWindowStyle(ownerInstance, sl, trackW, vpW, mmW, SCROLL_EASE_TRANSITION)
+
+  // Lightweight throttled ping so JS can reconcile the final ground-truth scrollOffset()
+  // after fast flicks where WeChat throttles away the trailing bindscroll frame.
+  if (!state.lastPulseAt || now - state.lastPulseAt >= 90) {
+    state.lastPulseAt = now
+    ownerInstance.callMethod('onWxsScrollPulse')
+  }
 }
 
 function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, transitionCss) {
@@ -106,7 +127,7 @@ function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, transitionCss) {
   applyWindowStyle(ownerInstance, nextScrollLeft, trackW, vpW, mmW, transitionCss)
 
   var now = getDate().getTime()
-  if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 16) {
+  if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 32) {
     state.lastScrubEmitAt = now
     ownerInstance.callMethod('onWxsScrub', {
       scrollLeft: nextScrollLeft,
@@ -148,6 +169,7 @@ function onMinimapTouchEnd(event, ownerInstance) {
   }
   state.scrubbing = false
   state.scrubEndAt = getDate().getTime()
+  ownerInstance.callMethod('onWxsScrubEnd')
 }
 
 module.exports = {
