@@ -9,10 +9,6 @@
       data-track-width="{{trackwidth}}"
       data-viewport-width="{{viewportWidth}}"
       data-minimap-width="{{minimapWidth}}"
-      bindtouchstart="{{sync.onChartTouchStart}}"
-      bindtouchmove="{{sync.onChartTouchMove}}"
-      bindtouchend="{{sync.onChartTouchEnd}}"
-      bindtouchcancel="{{sync.onChartTouchEnd}}"
       bindscroll="{{sync.onScroll}}"
     >
       <slot />

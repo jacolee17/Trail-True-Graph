@@ -3,11 +3,14 @@ function getInitialWidths() {
     var info =
       typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
     var winW = info && info.windowWidth > 0 ? info.windowWidth : 375
-    var vpW = Math.max(260, Math.round(winW - 16))
+    var rpx = winW / 750
+    var vpW = Math.max(260, Math.round(718 * rpx))
+    var mmW = Math.max(220, Math.round(666 * rpx))
+    var mmLeft = Math.round(42 * rpx)
     return {
       viewportWidth: vpW,
-      minimapWidth: Math.max(220, vpW - 26),
-      minimapLeft: 21
+      minimapWidth: mmW,
+      minimapLeft: mmLeft
     }
   } catch (e) {
     return { viewportWidth: 359, minimapWidth: 333, minimapLeft: 21 }

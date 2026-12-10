@@ -1,4 +1,4 @@
-var SCROLL_EASE_TRANSITION = 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1)'
+var SCROLL_EASE_TRANSITION = 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1)'
 var TAP_EASE_TRANSITION = 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)'
 
 function clamp(val, min, max) {
@@ -55,79 +55,14 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
   var hasNewCmd = newVal.cmdSeq !== state.lastCmdSeq
   if (hasNewCmd) {
     state.lastCmdSeq = newVal.cmdSeq
-    var cmdLeft = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
-    state.lastScrollLeft = cmdLeft
-    state.lastRealScrollLeft = cmdLeft
+    state.lastScrollLeft = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
+    state.lastScrollWidth = 0
   }
 
   if (state.scrubbing) return
   var sl = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : (newVal.scrollLeft || 0)
-  applyWindowStyle(ownerInstance, sl, trackW, vpW, mmW, 'none')
-}
-
-function onChartTouchStart(event, ownerInstance) {
-  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
-  if (!touch) return
-  var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
-  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
-  var clientY = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
-  if (typeof clientX !== 'number' || typeof clientY !== 'number') return
-  state.chartTouchActive = true
-  state.chartAxis = 0
-  state.chartStartX = clientX
-  state.chartStartY = clientY
-  state.chartBaseScrollLeft =
-    typeof state.lastRealScrollLeft === 'number'
-      ? state.lastRealScrollLeft
-      : (state.lastScrollLeft || 0)
-}
-
-function onChartTouchMove(event, ownerInstance) {
-  var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
-  if (!state.chartTouchActive || state.scrubbing) return
-  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
-  if (!touch) return
-  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
-  var clientY = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
-  if (typeof clientX !== 'number' || typeof clientY !== 'number') return
-
-  var dx = clientX - state.chartStartX
-  var dy = clientY - state.chartStartY
-  if (state.chartAxis === 0) {
-    var absDx = dx < 0 ? -dx : dx
-    var absDy = dy < 0 ? -dy : dy
-    if (absDx < 4 && absDy < 4) return
-    state.chartAxis = absDx >= absDy ? 1 : 2
-  }
-  if (state.chartAxis !== 1) return
-
-  var ds = event.currentTarget.dataset || {}
-  var trackW = state.lastScrollWidth || state.trackWidth || ds.trackWidth || 760
-  var vpW = state.viewportWidth || ds.viewportWidth || 359
-  var mmW = state.minimapWidth || ds.minimapWidth || 333
-  var maxScroll = trackW - vpW
-  if (maxScroll < 0) maxScroll = 0
-
-  var rawTarget = state.chartBaseScrollLeft - dx
-  if (rawTarget < 0) {
-    rawTarget = 0
-    state.chartBaseScrollLeft = dx
-  } else if (rawTarget > maxScroll) {
-    rawTarget = maxScroll
-    state.chartBaseScrollLeft = maxScroll + dx
-  }
-
-  state.lastScrollLeft = rawTarget
-  applyWindowStyle(ownerInstance, rawTarget, trackW, vpW, mmW, 'none')
-}
-
-function onChartTouchEnd(event, ownerInstance) {
-  var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
-  state.chartTouchActive = false
-  state.chartAxis = 0
+  var effectiveTrackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : trackW
+  applyWindowStyle(ownerInstance, sl, effectiveTrackW, vpW, mmW, 'none')
 }
 
 function onScroll(event, ownerInstance) {
@@ -136,22 +71,16 @@ function onScroll(event, ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
   var now = getDate().getTime()
-  if (detail.scrollWidth > 0) {
+  if (detail.scrollWidth > 1) {
     state.lastScrollWidth = detail.scrollWidth
   }
   var sl = typeof detail.scrollLeft === 'number' ? detail.scrollLeft : 0
-  state.lastRealScrollLeft = sl
 
-  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 180)) {
+  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 120)) {
     return
   }
 
-  // During active horizontal touch drag on the chart, 60fps onChartTouchMove drives the indicator directly
-  if (state.chartTouchActive && state.chartAxis === 1) {
-    return
-  }
-
-  var trackW = detail.scrollWidth > 0 ? detail.scrollWidth : (state.trackWidth || ds.trackWidth || 760)
+  var trackW = detail.scrollWidth > 1 ? detail.scrollWidth : (state.trackWidth || ds.trackWidth || 760)
   var vpW = state.viewportWidth || ds.viewportWidth || 359
   var mmW = state.minimapWidth || ds.minimapWidth || 333
   state.lastScrollLeft = sl
@@ -161,7 +90,7 @@ function onScroll(event, ownerInstance) {
 function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, transitionCss) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
-  var trackW = state.lastScrollWidth || state.trackWidth || ds.trackWidth || 760
+  var trackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : (state.trackWidth || ds.trackWidth || 760)
   var vpW = state.viewportWidth || ds.viewportWidth || 359
   var mmW = state.minimapWidth || ds.minimapWidth || 333
   var mmLeft = typeof state.minimapLeft === 'number' ? state.minimapLeft : (ds.minimapLeft || 0)
@@ -171,17 +100,16 @@ function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, transitionCss) {
   var maxScroll = trackW - vpW
   if (maxScroll < 0) maxScroll = 0
   var targetCenter = ratio * trackW
-  var nextScrollLeft = clamp(targetCenter - vpW / 2, 0, maxScroll)
+  var nextScrollLeft = Math.round(clamp(targetCenter - vpW / 2, 0, maxScroll))
 
   state.lastScrollLeft = nextScrollLeft
-  state.lastRealScrollLeft = nextScrollLeft
   applyWindowStyle(ownerInstance, nextScrollLeft, trackW, vpW, mmW, transitionCss)
 
   var now = getDate().getTime()
   if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 16) {
     state.lastScrubEmitAt = now
     ownerInstance.callMethod('onWxsScrub', {
-      scrollLeft: Math.round(nextScrollLeft),
+      scrollLeft: nextScrollLeft,
       force: !!forceEmit
     })
   }
@@ -193,8 +121,6 @@ function onMinimapTouchStart(event, ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
   state.scrubbing = true
-  state.chartTouchActive = false
-  state.chartAxis = 0
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
   if (typeof clientX === 'number') {
     scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true, TAP_EASE_TRANSITION)
@@ -226,9 +152,6 @@ function onMinimapTouchEnd(event, ownerInstance) {
 
 module.exports = {
   onPropChange: onPropChange,
-  onChartTouchStart: onChartTouchStart,
-  onChartTouchMove: onChartTouchMove,
-  onChartTouchEnd: onChartTouchEnd,
   onScroll: onScroll,
   onMinimapTouchStart: onMinimapTouchStart,
   onMinimapTouchMove: onMinimapTouchMove,
