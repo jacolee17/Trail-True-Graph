@@ -360,12 +360,33 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [riskZones]
   )
 
+  const h5DampRef = useRef({
+    initialized: false,
+    currentX: 0,
+    targetX: 0,
+    velocity: 0,
+    winW: 80,
+    maxWinX: 0,
+    smoothTime: 0.045,
+    rafId: 0,
+    lastFrameAt: 0
+  })
+
+  useEffect(() => {
+    return () => {
+      if (h5DampRef.current.rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(h5DampRef.current.rafId)
+        h5DampRef.current.rafId = 0
+      }
+    }
+  }, [])
+
   const syncDomMinimapTransform = useCallback(
     (
       currentLeft: number,
       currentViewportW: number,
       commitState = false,
-      transitionCss = 'none'
+      smoothTime = 0
     ) => {
       const visibleRatio = Math.min(1, Math.max(0.14, currentViewportW / trackWidth))
       const maxScroll = Math.max(0, trackWidth - currentViewportW)
@@ -377,10 +398,73 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         if (el) {
           const mmW = Math.max(1, minimapWidthRef.current)
           const winW = mmW * visibleRatio
-          const winX = Math.max(0, mmW - winW) * (maxScroll > 0 ? clampedLeft / maxScroll : 0)
-          el.style.width = `${winW.toFixed(2)}px`
-          el.style.transition = transitionCss
-          el.style.transform = `translate3d(${winX.toFixed(2)}px, 0, 0)`
+          const maxWinX = Math.max(0, mmW - winW)
+          const targetX = maxWinX * (maxScroll > 0 ? clampedLeft / maxScroll : 0)
+          const damp = h5DampRef.current
+          damp.winW = winW
+          damp.maxWinX = maxWinX
+          damp.targetX = targetX
+
+          const paint = (x: number) => {
+            const node = document.getElementById(minimapWindowId)
+            if (!node) return
+            node.style.width = `${damp.winW.toFixed(2)}px`
+            node.style.transition = 'none'
+            node.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`
+          }
+
+          if (smoothTime > 0 && damp.initialized && typeof requestAnimationFrame === 'function') {
+            damp.smoothTime = smoothTime
+            if (!damp.rafId) {
+              damp.lastFrameAt = Date.now()
+              const tick = () => {
+                const now = Date.now()
+                const dt = Math.min(0.05, Math.max(0.008, (now - damp.lastFrameAt) / 1000))
+                damp.lastFrameAt = now
+                const omega = 2.0 / Math.max(0.0001, damp.smoothTime)
+                const x = omega * dt
+                const exp = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+                const change = damp.currentX - damp.targetX
+                const temp = (damp.velocity + omega * change) * dt
+                let nextVel = (damp.velocity - omega * temp) * exp
+                let nextX = damp.targetX + (change + temp) * exp
+                const origMinusCurrent = damp.targetX - damp.currentX
+                const outMinusOrig = nextX - damp.targetX
+                if (
+                  (origMinusCurrent > 0 && outMinusOrig > 0) ||
+                  (origMinusCurrent < 0 && outMinusOrig < 0)
+                ) {
+                  nextX = damp.targetX
+                  nextVel = 0
+                }
+                nextX = Math.max(0, Math.min(damp.maxWinX, nextX))
+                if ((nextX <= 0 && nextVel < 0) || (nextX >= damp.maxWinX && nextVel > 0)) {
+                  nextVel = 0
+                }
+                if (Math.abs(damp.targetX - nextX) < 0.08 && Math.abs(nextVel) < 1.5) {
+                  damp.currentX = damp.targetX
+                  damp.velocity = 0
+                  damp.rafId = 0
+                  paint(damp.targetX)
+                  return
+                }
+                damp.currentX = nextX
+                damp.velocity = nextVel
+                paint(nextX)
+                damp.rafId = requestAnimationFrame(tick)
+              }
+              damp.rafId = requestAnimationFrame(tick)
+            }
+          } else {
+            if (damp.rafId && typeof cancelAnimationFrame === 'function') {
+              cancelAnimationFrame(damp.rafId)
+              damp.rafId = 0
+            }
+            damp.initialized = true
+            damp.currentX = targetX
+            damp.velocity = 0
+            paint(targetX)
+          }
           if (!commitState) {
             lastWindowRatioRef.current = { left: leftRatio, width: visibleRatio }
             return
@@ -710,12 +794,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     (event: any) => {
       const nextLeft = event?.detail?.scrollLeft ?? event?.target?.scrollLeft ?? 0
       currentScrollLeftRef.current = nextLeft
-      syncDomMinimapTransform(
-        nextLeft,
-        viewportWidth,
-        false,
-        'transform 75ms linear'
-      )
+      syncDomMinimapTransform(nextLeft, viewportWidth, false, 0.045)
     },
     [syncDomMinimapTransform, viewportWidth]
   )
