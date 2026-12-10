@@ -7,17 +7,13 @@
       scroll-x
       show-scrollbar="{{false}}"
       scroll-left="{{innerScrollLeft}}"
-      upper-threshold="12"
-      lower-threshold="12"
       data-track-width="{{trackwidth}}"
       data-viewport-width="{{viewportWidth}}"
       data-minimap-width="{{minimapWidth}}"
       bindscroll="{{sync.onScroll}}"
-      bindscrolltoupper="onEdgeHit"
-      bindscrolltolower="onEdgeHit"
-      bindtouchstart="onChartTouchStart"
-      bindtouchend="onChartTouchEnd"
-      bindtouchcancel="onChartTouchEnd"
+      bindtouchstart="{{sync.onChartTouchStart}}"
+      bindtouchend="{{sync.onChartTouchEnd}}"
+      bindtouchcancel="{{sync.onChartTouchEnd}}"
     >
       <slot />
     </scroll-view>
