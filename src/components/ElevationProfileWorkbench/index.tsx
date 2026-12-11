@@ -367,7 +367,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     velocity: 0,
     winW: 80,
     maxWinX: 0,
-    smoothTime: 0.045,
+    smoothTime: 0.02,
     rafId: 0,
     lastFrameAt: 0
   })
@@ -794,7 +794,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     (event: any) => {
       const nextLeft = event?.detail?.scrollLeft ?? event?.target?.scrollLeft ?? 0
       currentScrollLeftRef.current = nextLeft
-      syncDomMinimapTransform(nextLeft, viewportWidth, false, 0.045)
+      syncDomMinimapTransform(nextLeft, viewportWidth, false, 0.02)
     },
     [syncDomMinimapTransform, viewportWidth]
   )
