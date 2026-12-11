@@ -365,6 +365,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     currentX: 0,
     targetX: 0,
     velocity: 0,
+    scrollVelocity: 0,
+    scrollVelocityAt: 0,
+    lastSampleAt: 0,
     winW: 80,
     maxWinX: 0,
     smoothTime: 0.02,
@@ -401,6 +404,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           const maxWinX = Math.max(0, mmW - winW)
           const targetX = maxWinX * (maxScroll > 0 ? clampedLeft / maxScroll : 0)
           const damp = h5DampRef.current
+          const nowTs = Date.now()
           damp.winW = winW
           damp.maxWinX = maxWinX
           damp.targetX = targetX
@@ -413,7 +417,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             node.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`
           }
 
-          const dist = Math.abs(targetX - damp.currentX)
+          const delta = targetX - damp.currentX
+          const dist = Math.abs(delta)
           if (
             smoothTime > 0 &&
             damp.initialized &&
@@ -421,8 +426,18 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             typeof requestAnimationFrame === 'function'
           ) {
             damp.smoothTime = smoothTime
+            damp.lastSampleAt = nowTs
             if (!damp.rafId) {
-              damp.lastFrameAt = Date.now()
+              damp.lastFrameAt = nowTs
+              if (
+                damp.scrollVelocity &&
+                damp.scrollVelocityAt &&
+                nowTs - damp.scrollVelocityAt <= 85 &&
+                delta * damp.scrollVelocity > 0
+              ) {
+                damp.velocity = damp.scrollVelocity
+              }
+              damp.scrollVelocity = 0
               const tick = () => {
                 const now = Date.now()
                 const dt = Math.min(0.05, Math.max(0.008, (now - damp.lastFrameAt) / 1000))
@@ -450,6 +465,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                 if (Math.abs(damp.targetX - nextX) < 0.08 && Math.abs(nextVel) < 1.5) {
                   damp.currentX = damp.targetX
                   damp.velocity = 0
+                  damp.scrollVelocity = 0
                   damp.rafId = 0
                   paint(damp.targetX)
                   return
@@ -466,9 +482,20 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
               cancelAnimationFrame(damp.rafId)
               damp.rafId = 0
             }
+            if (smoothTime > 0 && damp.initialized) {
+              const dtSec = damp.lastSampleAt
+                ? Math.min(0.05, Math.max(0.008, (nowTs - damp.lastSampleAt) / 1000))
+                : 0.0166
+              damp.scrollVelocity = Math.max(-1800, Math.min(1800, delta / dtSec))
+              damp.scrollVelocityAt = nowTs
+            } else {
+              damp.scrollVelocity = 0
+              damp.scrollVelocityAt = 0
+            }
             damp.initialized = true
             damp.currentX = targetX
             damp.velocity = 0
+            damp.lastSampleAt = nowTs
             paint(targetX)
           }
           if (!commitState) {

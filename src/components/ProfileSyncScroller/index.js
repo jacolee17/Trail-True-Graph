@@ -227,13 +227,13 @@ Component({
     onWxsChartTouchEnd: function () {
       this._chartTouching = false
       if (this._scrubActive) return
-      this.scheduleSettleChecks([220, 480])
+      this.scheduleSettleChecks([75, 220])
     },
 
     onWxsScrollPulse: function () {
       if (this._scrubActive || this._chartTouching) return
       this._scrollEpoch = (this._scrollEpoch || 0) + 1
-      this.scheduleSettleChecks([220, 460])
+      this.scheduleSettleChecks([85, 220])
     },
 
     applyFocusScroll: function (trackWidth, focusCenterPx, forceNudge) {

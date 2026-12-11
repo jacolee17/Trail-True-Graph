@@ -90,15 +90,27 @@ function scheduleNextFrame(ownerInstance, win, fn) {
   return false
 }
 
-function snapToTarget(win, state, winX, winW, maxWinX) {
+function snapToTarget(win, state, winX, winW, maxWinX, preserveVelocity) {
+  var now = getDate().getTime()
+  var clampedX = clamp(winX, 0, maxWinX)
+  if (preserveVelocity && state.initialized && typeof state.currentX === 'number') {
+    var dtSec = state.lastSampleAt ? clamp((now - state.lastSampleAt) / 1000, MIN_DT, MAX_DT) : 0.0166
+    var instVel = clamp((clampedX - state.currentX) / dtSec, -1800, 1800)
+    state.scrollVelocity = instVel
+    state.scrollVelocityAt = now
+  } else {
+    state.scrollVelocity = 0
+    state.scrollVelocityAt = 0
+  }
   state.rafRunning = false
   state.initialized = true
   state.winW = winW
   state.maxWinX = maxWinX
-  state.currentX = clamp(winX, 0, maxWinX)
-  state.targetX = state.currentX
+  state.currentX = clampedX
+  state.targetX = clampedX
   state.velocity = 0
-  state.lastFrameAt = getDate().getTime()
+  state.lastFrameAt = now
+  state.lastSampleAt = now
   renderWindow(win, state.currentX, state.winW)
 }
 
@@ -131,6 +143,7 @@ function stepSmoothDamp(ownerInstance) {
   if (remaining < STOP_DIST_EPS && absVal(nextVel) < STOP_VEL_EPS) {
     state.currentX = tgt
     state.velocity = 0
+    state.scrollVelocity = 0
     state.rafRunning = false
     renderWindow(win, tgt, state.winW)
     return
@@ -148,6 +161,7 @@ function stepSmoothDamp(ownerInstance) {
     state.rafScheduled = false
     state.currentX = tgt
     state.velocity = 0
+    state.scrollVelocity = 0
     state.rafRunning = false
     renderWindow(win, tgt, state.winW)
   }
@@ -158,16 +172,18 @@ function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
   var clampedTarget = clamp(targetX, 0, maxWinX)
 
   if (!state.initialized) {
-    snapToTarget(win, state, clampedTarget, winW, maxWinX)
+    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
     return
   }
 
   state.currentX = clamp(state.currentX, 0, maxWinX)
-  var dist = absVal(clampedTarget - state.currentX)
+  var delta = clampedTarget - state.currentX
+  var dist = absVal(delta)
 
   // Only small jumps use SmoothDamp; larger jumps immediately cancel damping and snap
+  // while preserving scroll velocity so decelerating into a small jump won't brake from 0.
   if (dist > SMALL_JUMP_MAX_PX) {
-    snapToTarget(win, state, clampedTarget, winW, maxWinX)
+    snapToTarget(win, state, clampedTarget, winW, maxWinX, true)
     return
   }
 
@@ -181,14 +197,25 @@ function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
     dist < STOP_DIST_EPS &&
     absVal(state.velocity || 0) < STOP_VEL_EPS
   ) {
-    snapToTarget(win, state, clampedTarget, winW, maxWinX)
+    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
     return
   }
 
+  var now = getDate().getTime()
   var wasRunning = !!state.rafRunning
   state.rafRunning = true
+  state.lastSampleAt = now
   if (!wasRunning) {
-    state.lastFrameAt = getDate().getTime()
+    state.lastFrameAt = now
+    if (
+      state.scrollVelocity &&
+      state.scrollVelocityAt &&
+      now - state.scrollVelocityAt <= 85 &&
+      delta * state.scrollVelocity > 0
+    ) {
+      state.velocity = state.scrollVelocity
+    }
+    state.scrollVelocity = 0
   }
   if (state.rafScheduled) {
     return
@@ -200,7 +227,7 @@ function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
   })
   if (!scheduled) {
     state.rafScheduled = false
-    snapToTarget(win, state, clampedTarget, winW, maxWinX)
+    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
   }
 }
 
@@ -261,7 +288,7 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
   if (animate) {
     animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
   } else {
-    snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX)
+    snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
   }
 }
 
@@ -304,11 +331,40 @@ function onScroll(event, ownerInstance) {
   animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
 
   // ZERO JS bridge traffic while finger is touching/swiping back and forth;
-  // only schedule post-momentum reconcile once finger lifts (or desktop wheel).
-  if (!state.chartTouching && (!state.lastPulseAt || now - state.lastPulseAt >= 120)) {
+  // during post-release coasting, pulse at <= 35ms so the 85ms quiet reconcile
+  // never fires mid-scroll and catches dropped tail frames promptly after stopping.
+  if (!state.chartTouching && (!state.lastPulseAt || now - state.lastPulseAt >= 35)) {
     state.lastPulseAt = now
     ownerInstance.callMethod('onWxsScrollPulse')
   }
+}
+
+function lockToEdge(event, ownerInstance, toEnd) {
+  var ds = (event && event.currentTarget && event.currentTarget.dataset) || {}
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var state = win.getState()
+  var now = getDate().getTime()
+  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 320)) {
+    return
+  }
+  var trackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : (state.trackWidth || ds.trackWidth || 760)
+  var vpW = state.viewportWidth || ds.viewportWidth || 359
+  var mmW = state.minimapWidth || ds.minimapWidth || 333
+  var maxScroll = trackW - vpW
+  if (maxScroll < 0) maxScroll = 0
+  var edgeScrollLeft = toEnd ? maxScroll : 0
+  state.lastScrollLeft = edgeScrollLeft
+  var geom = computeGeometry(edgeScrollLeft, trackW, vpW, mmW)
+  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
+}
+
+function onScrollUpper(event, ownerInstance) {
+  lockToEdge(event, ownerInstance, false)
+}
+
+function onScrollLower(event, ownerInstance) {
+  lockToEdge(event, ownerInstance, true)
 }
 
 function scrubAtClientX(clientX, ds, ownerInstance, forceEmit) {
@@ -330,7 +386,7 @@ function scrubAtClientX(clientX, ds, ownerInstance, forceEmit) {
   state.lastScrollLeft = nextScrollLeft
   var geom = computeGeometry(nextScrollLeft, trackW, vpW, mmW)
   // Direct touch/drag on minimap never uses easing; cancels any active SmoothDamp immediately
-  snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX)
+  snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
 
   var now = getDate().getTime()
   if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 32) {
@@ -384,6 +440,8 @@ module.exports = {
   onChartTouchStart: onChartTouchStart,
   onChartTouchEnd: onChartTouchEnd,
   onScroll: onScroll,
+  onScrollUpper: onScrollUpper,
+  onScrollLower: onScrollLower,
   onMinimapTouchStart: onMinimapTouchStart,
   onMinimapTouchMove: onMinimapTouchMove,
   onMinimapTouchEnd: onMinimapTouchEnd
