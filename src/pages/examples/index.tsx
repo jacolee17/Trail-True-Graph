@@ -403,9 +403,11 @@ const LiveRiskMapPage: React.FC = () => {
   const [publicCards, setPublicCards] = useState<NearbyReportCardItem[]>([])
   const [localCards, setLocalCards] = useState<NearbyReportCardItem[]>([])
   const [selectedReportId, setSelectedReportId] = useState<string>('')
+  const [deckLeadReportId, setDeckLeadReportId] = useState<string>('')
   const [overlayCache, setOverlayCache] = useState<Record<string, RouteMapOverlay>>({})
   const [openingReportId, setOpeningReportId] = useState<string>('')
   const [cardScrollLeft, setCardScrollLeft] = useState<number>(0)
+  const [cardScrollNonce, setCardScrollNonce] = useState<number>(0)
   const [animateCardScroll, setAnimateCardScroll] = useState<boolean>(false)
   const [isDeckExpanded, setIsDeckExpanded] = useState(true)
   const [deckDragging, setDeckDragging] = useState(false)
@@ -805,6 +807,13 @@ const LiveRiskMapPage: React.FC = () => {
   )
 
   const cards = merged.items
+
+  const deckCards = useMemo(() => {
+    if (!deckLeadReportId || cards.length <= 1) return cards
+    const idx = cards.findIndex((c) => c.reportId === deckLeadReportId)
+    if (idx <= 0) return cards
+    return [cards[idx], ...cards.slice(0, idx), ...cards.slice(idx + 1)]
+  }, [cards, deckLeadReportId])
 
   const selectedCard = useMemo(() => {
     if (!cards.length) return null
@@ -1582,7 +1591,7 @@ const LiveRiskMapPage: React.FC = () => {
 
   const scrollToCardById = useCallback(
     (reportId: string) => {
-      const idx = cards.findIndex((c) => c.reportId === reportId)
+      const idx = deckCards.findIndex((c) => c.reportId === reportId)
       if (idx < 0) return
       let windowWidth = 375
       try {
@@ -1593,8 +1602,9 @@ const LiveRiskMapPage: React.FC = () => {
       }
       const stridePx = ((560 + 26) * windowWidth) / 750
       setCardScrollLeft(Math.max(0, Math.round(idx * stridePx)))
+      setCardScrollNonce((n) => n + 1)
     },
-    [cards]
+    [deckCards]
   )
 
   const handleMarkerTap = useCallback<NonNullable<MapProps['onMarkerTap']>>(
@@ -1606,8 +1616,10 @@ const LiveRiskMapPage: React.FC = () => {
       if (rid) {
         setSelectedReportId(rid)
         if (!isDeckExpanded) {
+          setDeckLeadReportId(rid)
           setAnimateCardScroll(false)
-          scrollToCardById(rid)
+          setCardScrollLeft(0)
+          setCardScrollNonce((n) => n + 1)
           setIsDeckExpanded(true)
         } else {
           setAnimateCardScroll(true)
@@ -2245,11 +2257,16 @@ const LiveRiskMapPage: React.FC = () => {
 
   const handleExpandDeck = useCallback(() => {
     clearDeckSnapTimer()
+    const leadId = selectedCard?.reportId || selectedReportId || cards[0]?.reportId || ''
+    setDeckLeadReportId(leadId)
+    setAnimateCardScroll(false)
+    setCardScrollLeft(0)
+    setCardScrollNonce((n) => n + 1)
     setDeckTransitionMs(300)
     setDeckDragging(false)
     setDeckDragY(0)
     setIsDeckExpanded(true)
-  }, [clearDeckSnapTimer])
+  }, [cards, clearDeckSnapTimer, selectedCard?.reportId, selectedReportId])
 
   const handleLocateButton = useCallback(async () => {
     if (userLoc) {
@@ -2768,11 +2785,12 @@ const LiveRiskMapPage: React.FC = () => {
             trackClassName={styles.cardTrack}
             scrollWithAnimation={animateCardScroll}
             scrollLeft={cardScrollLeft}
+            scrollResetNonce={cardScrollNonce}
             showScrollbar={false}
-            measureKey={`${cards.length}-${isDeckExpanded ? 1 : 0}`}
+            measureKey={`${deckCards.length}-${isDeckExpanded ? 1 : 0}-${deckLeadReportId}`}
             onInteractChange={handleDeckInteractChange}
           >
-            {cards.map((card) => {
+            {deckCards.map((card) => {
               const isActive = selectedCard?.reportId === card.reportId
               return (
                 <View

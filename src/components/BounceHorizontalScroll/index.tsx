@@ -104,6 +104,8 @@ export interface BounceHorizontalScrollProps {
    * components (such as WeChat <map>) cannot steal swipes or collapse overlays.
    */
   lockParentTouch?: boolean
+  /** Increment to force re-applying scrollLeft even when its numeric value is unchanged */
+  scrollResetNonce?: number
   /** Pass item count / visibility key so viewport & track widths re-measure */
   measureKey?: string | number
   /** Notifies parent when active horizontal drag starts or ends */
@@ -116,6 +118,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   trackClassName = '',
   scrollLeft,
   scrollWithAnimation,
+  scrollResetNonce,
   lockParentTouch = false,
   measureKey,
   onInteractChange,
@@ -312,7 +315,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
       scrollWithAnimation ? PROGRAMMATIC_TRANSITION : 'none',
       scrollWithAnimation ? 280 : 0
     )
-  }, [applyTransform, clearReboundTimer, measureBounds, scrollLeft, scrollWithAnimation])
+  }, [applyTransform, clearReboundTimer, measureBounds, scrollLeft, scrollResetNonce, scrollWithAnimation])
 
   const beginPointer = useCallback(
     (pt: TouchPoint) => {
