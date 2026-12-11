@@ -413,7 +413,13 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             node.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`
           }
 
-          if (smoothTime > 0 && damp.initialized && typeof requestAnimationFrame === 'function') {
+          const dist = Math.abs(targetX - damp.currentX)
+          if (
+            smoothTime > 0 &&
+            damp.initialized &&
+            dist <= 18 &&
+            typeof requestAnimationFrame === 'function'
+          ) {
             damp.smoothTime = smoothTime
             if (!damp.rafId) {
               damp.lastFrameAt = Date.now()

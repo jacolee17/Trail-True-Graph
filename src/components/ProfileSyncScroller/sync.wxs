@@ -1,4 +1,5 @@
 var SMOOTH_TIME = 0.02
+var SMALL_JUMP_MAX_PX = 18
 var STOP_DIST_EPS = 0.08
 var STOP_VEL_EPS = 1.5
 var MIN_DT = 0.008
@@ -15,7 +16,7 @@ function absVal(val) {
 }
 
 // Critically-damped spring (Game Programming Gems 4 / Unity Mathf.SmoothDamp)
-// Guarantees C1 velocity continuity across arbitrary target reversals with zero overshoot.
+// Used only for small step jumps; larger jumps cancel damping and snap directly.
 function smoothDampStep(current, target, velocity, smoothTime, dt) {
   var safeSmooth = smoothTime > 0.0001 ? smoothTime : 0.0001
   var omega = 2.0 / safeSmooth
@@ -117,10 +118,9 @@ function stepSmoothDamp(ownerInstance) {
   var cur = typeof state.currentX === 'number' ? state.currentX : state.targetX
   var tgt = typeof state.targetX === 'number' ? state.targetX : 0
   var vel = typeof state.velocity === 'number' ? state.velocity : 0
-  var smoothTime = state.smoothTime > 0 ? state.smoothTime : SMOOTH_TIME
   var maxWinX = state.maxWinX > 0 ? state.maxWinX : 0
 
-  var res = smoothDampStep(cur, tgt, vel, smoothTime, dt)
+  var res = smoothDampStep(cur, tgt, vel, SMOOTH_TIME, dt)
   var nextX = clamp(res.value, 0, maxWinX)
   var nextVel = res.velocity
   if ((nextX <= 0 && nextVel < 0) || (nextX >= maxWinX && nextVel > 0)) {
@@ -153,13 +153,9 @@ function stepSmoothDamp(ownerInstance) {
   }
 }
 
-function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX, smoothTime) {
+function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
   if (!win) return
   var clampedTarget = clamp(targetX, 0, maxWinX)
-  state.winW = winW
-  state.maxWinX = maxWinX
-  state.targetX = clampedTarget
-  state.smoothTime = smoothTime > 0 ? smoothTime : SMOOTH_TIME
 
   if (!state.initialized) {
     snapToTarget(win, state, clampedTarget, winW, maxWinX)
@@ -167,15 +163,25 @@ function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX, smoo
   }
 
   state.currentX = clamp(state.currentX, 0, maxWinX)
+  var dist = absVal(clampedTarget - state.currentX)
+
+  // Only small jumps use SmoothDamp; larger jumps immediately cancel damping and snap
+  if (dist > SMALL_JUMP_MAX_PX) {
+    snapToTarget(win, state, clampedTarget, winW, maxWinX)
+    return
+  }
+
+  state.winW = winW
+  state.maxWinX = maxWinX
+  state.targetX = clampedTarget
+  state.smoothTime = SMOOTH_TIME
 
   if (
     !state.rafRunning &&
-    absVal(clampedTarget - state.currentX) < STOP_DIST_EPS &&
+    dist < STOP_DIST_EPS &&
     absVal(state.velocity || 0) < STOP_VEL_EPS
   ) {
-    state.currentX = clampedTarget
-    state.velocity = 0
-    renderWindow(win, clampedTarget, winW)
+    snapToTarget(win, state, clampedTarget, winW, maxWinX)
     return
   }
 
@@ -253,9 +259,7 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
   var geom = computeGeometry(sl, effectiveTrackW, vpW, mmW)
 
   if (animate) {
-    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SMOOTH_TIME)
-  } else if (state.rafRunning && !hasNewCmd && dimsChanged) {
-    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SMOOTH_TIME)
+    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
   } else {
     snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX)
   }
@@ -297,7 +301,7 @@ function onScroll(event, ownerInstance) {
   var mmW = state.minimapWidth || ds.minimapWidth || 333
   var geom = computeGeometry(sl, trackW, vpW, mmW)
 
-  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SMOOTH_TIME)
+  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
 
   // ZERO JS bridge traffic while finger is touching/swiping back and forth;
   // only schedule post-momentum reconcile once finger lifts (or desktop wheel).
@@ -307,7 +311,7 @@ function onScroll(event, ownerInstance) {
   }
 }
 
-function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, useSmoothDamp) {
+function scrubAtClientX(clientX, ds, ownerInstance, forceEmit) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   if (!win) return
   var state = win.getState()
@@ -325,11 +329,8 @@ function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, useSmoothDamp) {
 
   state.lastScrollLeft = nextScrollLeft
   var geom = computeGeometry(nextScrollLeft, trackW, vpW, mmW)
-  if (useSmoothDamp) {
-    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SMOOTH_TIME)
-  } else {
-    snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX)
-  }
+  // Direct touch/drag on minimap never uses easing; cancels any active SmoothDamp immediately
+  snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX)
 
   var now = getDate().getTime()
   if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 32) {
@@ -347,23 +348,19 @@ function onMinimapTouchStart(event, ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
   state.scrubbing = true
-  state.minimapMoved = false
   state.chartTouching = false
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
   if (typeof clientX === 'number') {
-    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true, true)
+    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true)
   }
 }
 
 function onMinimapTouchMove(event, ownerInstance) {
   var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
   if (!touch) return
-  var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
-  state.minimapMoved = true
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
   if (typeof clientX === 'number') {
-    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, false, false)
+    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, false)
   }
 }
 
@@ -371,14 +368,13 @@ function onMinimapTouchEnd(event, ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
   var touch = event.changedTouches && event.changedTouches[0]
-  if (touch && state.minimapMoved) {
+  if (touch) {
     var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
     if (typeof clientX === 'number') {
-      scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true, false)
+      scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true)
     }
   }
   state.scrubbing = false
-  state.minimapMoved = false
   state.scrubEndAt = getDate().getTime()
   ownerInstance.callMethod('onWxsScrubEnd')
 }
