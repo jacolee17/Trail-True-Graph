@@ -401,7 +401,9 @@ const LiveRiskMapPage: React.FC = () => {
   const [manualLonInput, setManualLonInput] = useState('')
 
   const [publicCards, setPublicCards] = useState<NearbyReportCardItem[]>([])
-  const [localCards, setLocalCards] = useState<NearbyReportCardItem[]>([])
+  const [localCards, setLocalCards] = useState<NearbyReportCardItem[]>(() =>
+    getLocalHistoryMapCards()
+  )
   const [selectedReportId, setSelectedReportId] = useState<string>('')
   const [deckLeadReportId, setDeckLeadReportId] = useState<string>('')
   const [overlayCache, setOverlayCache] = useState<Record<string, RouteMapOverlay>>({})
@@ -418,7 +420,6 @@ const LiveRiskMapPage: React.FC = () => {
   const [modeToastVisible, setModeToastVisible] = useState(false)
   const [tabThumbDragging, setTabThumbDragging] = useState(false)
   const [tabThumbProgress, setTabThumbProgress] = useState(0)
-  const [veilPhase, setVeilPhase] = useState<1 | 2>(1)
 
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
@@ -430,9 +431,9 @@ const LiveRiskMapPage: React.FC = () => {
   const hasAutoCenteredOnGpsRef = useRef(false)
   const programmaticMoveUntilRef = useRef(0)
   const lastMarkerTapAtRef = useRef(0)
-  const hasShownOnceRef = useRef(false)
-  const returningFromSubpageRef = useRef(false)
-  const localCardsSigRef = useRef('')
+  const localCardsSigRef = useRef(
+    localCards.map((c) => `${c.reportId}:${c.generatedAt || 0}`).join('|')
+  )
   const lastFramedKeyRef = useRef('')
 
   const syncLocalCardsIfChanged = useCallback(() => {
@@ -1321,12 +1322,6 @@ const LiveRiskMapPage: React.FC = () => {
   useDidShow(() => {
     syncNetworkStatus()
     syncLocalCardsIfChanged()
-    const returningFromSubpage = returningFromSubpageRef.current
-    returningFromSubpageRef.current = false
-    if (hasShownOnceRef.current && !returningFromSubpage) {
-      setVeilPhase((prev) => (prev === 1 ? 2 : 1))
-    }
-    hasShownOnceRef.current = true
     scheduleScaleSync()
     startScaleWatchdog()
     if (locationState === 'locked') {
@@ -2204,13 +2199,7 @@ const LiveRiskMapPage: React.FC = () => {
         }
 
         setReport(report, focusOptions)
-        returningFromSubpageRef.current = true
-        try {
-          await Taro.navigateTo({ url: '/pages/report/index' })
-        } catch (navErr) {
-          returningFromSubpageRef.current = false
-          throw navErr
-        }
+        await Taro.navigateTo({ url: '/pages/report/index' })
       }
 
       if (card.fullReport) {
@@ -2949,13 +2938,6 @@ const LiveRiskMapPage: React.FC = () => {
           </View>
         </View>
       )}
-
-      {/* Tab 切换柔和过渡遮罩（无延迟、不拦截触控，避免原生地图切入生硬闪烁） */}
-      <View
-        className={`${styles.tabEnterVeil} ${
-          veilPhase === 1 ? styles.tabEnterVeilA : styles.tabEnterVeilB
-        }`}
-      />
     </View>
   )
 }
