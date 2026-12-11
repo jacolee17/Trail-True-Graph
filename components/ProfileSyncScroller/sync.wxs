@@ -1,6 +1,4 @@
-var SCROLL_SMOOTH_TIME = 0.045
-var SETTLE_SMOOTH_TIME = 0.05
-var TAP_SMOOTH_TIME = 0.06
+var SMOOTH_TIME = 0.02
 var STOP_DIST_EPS = 0.08
 var STOP_VEL_EPS = 1.5
 var MIN_DT = 0.008
@@ -119,7 +117,7 @@ function stepSmoothDamp(ownerInstance) {
   var cur = typeof state.currentX === 'number' ? state.currentX : state.targetX
   var tgt = typeof state.targetX === 'number' ? state.targetX : 0
   var vel = typeof state.velocity === 'number' ? state.velocity : 0
-  var smoothTime = state.smoothTime > 0 ? state.smoothTime : SCROLL_SMOOTH_TIME
+  var smoothTime = state.smoothTime > 0 ? state.smoothTime : SMOOTH_TIME
   var maxWinX = state.maxWinX > 0 ? state.maxWinX : 0
 
   var res = smoothDampStep(cur, tgt, vel, smoothTime, dt)
@@ -161,7 +159,7 @@ function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX, smoo
   state.winW = winW
   state.maxWinX = maxWinX
   state.targetX = clampedTarget
-  state.smoothTime = smoothTime > 0 ? smoothTime : SCROLL_SMOOTH_TIME
+  state.smoothTime = smoothTime > 0 ? smoothTime : SMOOTH_TIME
 
   if (!state.initialized) {
     snapToTarget(win, state, clampedTarget, winW, maxWinX)
@@ -255,9 +253,9 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
   var geom = computeGeometry(sl, effectiveTrackW, vpW, mmW)
 
   if (animate) {
-    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SETTLE_SMOOTH_TIME)
+    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SMOOTH_TIME)
   } else if (state.rafRunning && !hasNewCmd && dimsChanged) {
-    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, state.smoothTime || SCROLL_SMOOTH_TIME)
+    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SMOOTH_TIME)
   } else {
     snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX)
   }
@@ -299,7 +297,7 @@ function onScroll(event, ownerInstance) {
   var mmW = state.minimapWidth || ds.minimapWidth || 333
   var geom = computeGeometry(sl, trackW, vpW, mmW)
 
-  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SCROLL_SMOOTH_TIME)
+  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SMOOTH_TIME)
 
   // ZERO JS bridge traffic while finger is touching/swiping back and forth;
   // only schedule post-momentum reconcile once finger lifts (or desktop wheel).
@@ -328,7 +326,7 @@ function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, useSmoothDamp) {
   state.lastScrollLeft = nextScrollLeft
   var geom = computeGeometry(nextScrollLeft, trackW, vpW, mmW)
   if (useSmoothDamp) {
-    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, TAP_SMOOTH_TIME)
+    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, SMOOTH_TIME)
   } else {
     snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX)
   }
