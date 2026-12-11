@@ -1,0 +1,53 @@
+<wxs module="sync" src="./sync.wxs" />
+<view class="pss-root">
+  <view id="pss-vp" class="pss-viewport">
+    <scroll-view
+      id="pss-scroll"
+      class="pss-scroll"
+      scroll-x
+      show-scrollbar="{{false}}"
+      scroll-left="{{innerScrollLeft}}"
+      upper-threshold="2"
+      lower-threshold="2"
+      data-track-width="{{trackwidth}}"
+      data-viewport-width="{{viewportWidth}}"
+      data-minimap-width="{{minimapWidth}}"
+      bindscroll="{{sync.onScroll}}"
+      bindscrolltoupper="{{sync.onScrollUpper}}"
+      bindscrolltolower="{{sync.onScrollLower}}"
+      bindtouchstart="{{sync.onChartTouchStart}}"
+      bindtouchend="{{sync.onChartTouchEnd}}"
+      bindtouchcancel="{{sync.onChartTouchEnd}}"
+    >
+      <slot />
+    </scroll-view>
+  </view>
+
+  <view
+    id="pss-mm"
+    class="pss-minimap"
+    data-track-width="{{trackwidth}}"
+    data-viewport-width="{{viewportWidth}}"
+    data-minimap-width="{{minimapWidth}}"
+    data-minimap-left="{{minimapLeft}}"
+    bindtouchstart="{{sync.onMinimapTouchStart}}"
+    catchtouchmove="{{sync.onMinimapTouchMove}}"
+    bindtouchend="{{sync.onMinimapTouchEnd}}"
+    bindtouchcancel="{{sync.onMinimapTouchEnd}}"
+  >
+    <view class="pss-minimap-art">
+      <image
+        wx:if="{{minisvg}}"
+        src="{{minisvg}}"
+        mode="scaleToFill"
+        class="pss-mini-canvas"
+        style="width: {{minimapWidth}}px; height: 48px;"
+      />
+    </view>
+    <view
+      class="pss-minimap-window"
+      prop="{{syncState}}"
+      change:prop="{{sync.onPropChange}}"
+    />
+  </view>
+</view>

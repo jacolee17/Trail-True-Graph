@@ -1,0 +1,448 @@
+var SMOOTH_TIME = 0.02
+var SMALL_JUMP_MAX_PX = 18
+var STOP_DIST_EPS = 0.08
+var STOP_VEL_EPS = 1.5
+var MIN_DT = 0.008
+var MAX_DT = 0.05
+
+function clamp(val, min, max) {
+  if (val < min) return min
+  if (val > max) return max
+  return val
+}
+
+function absVal(val) {
+  return val < 0 ? -val : val
+}
+
+// Critically-damped spring (Game Programming Gems 4 / Unity Mathf.SmoothDamp)
+// Used only for small step jumps; larger jumps cancel damping and snap directly.
+function smoothDampStep(current, target, velocity, smoothTime, dt) {
+  var safeSmooth = smoothTime > 0.0001 ? smoothTime : 0.0001
+  var omega = 2.0 / safeSmooth
+  var x = omega * dt
+  var exp = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+  var change = current - target
+  var temp = (velocity + omega * change) * dt
+  var nextVelocity = (velocity - omega * temp) * exp
+  var nextValue = target + (change + temp) * exp
+
+  var origMinusCurrent = target - current
+  var outMinusOrig = nextValue - target
+  if (
+    (origMinusCurrent > 0 && outMinusOrig > 0) ||
+    (origMinusCurrent < 0 && outMinusOrig < 0)
+  ) {
+    nextValue = target
+    nextVelocity = 0
+  }
+
+  return {
+    value: nextValue,
+    velocity: nextVelocity
+  }
+}
+
+function computeGeometry(scrollLeft, trackW, vpW, mmW) {
+  var safeTrack = trackW > 1 ? trackW : 760
+  var safeVp = vpW > 1 ? vpW : 359
+  var safeMm = mmW > 1 ? mmW : 333
+  var visibleRatio = clamp(safeVp / safeTrack, 0.14, 1)
+  var maxScroll = safeTrack - safeVp
+  var winW = safeMm * visibleRatio
+  var maxWinX = safeMm - winW
+  if (maxWinX < 0) maxWinX = 0
+  var winX = 0
+  if (maxScroll > 0.5) {
+    var clampedLeft = clamp(scrollLeft, 0, maxScroll)
+    winX = (clampedLeft / maxScroll) * maxWinX
+  }
+  return {
+    winX: winX,
+    winW: winW,
+    maxWinX: maxWinX
+  }
+}
+
+function renderWindow(win, winX, winW) {
+  if (!win) return
+  var tx = 'translate3d(' + winX.toFixed(2) + 'px, 0, 0)'
+  var widthStr = winW.toFixed(2) + 'px'
+  // WeChat WXS setStyle() replaces the entire inline style string, so always pass every property
+  win.setStyle({
+    width: widthStr,
+    transform: tx,
+    '-webkit-transform': tx,
+    transition: 'none',
+    '-webkit-transition': 'none'
+  })
+}
+
+function scheduleNextFrame(ownerInstance, win, fn) {
+  if (ownerInstance && typeof ownerInstance.requestAnimationFrame === 'function') {
+    ownerInstance.requestAnimationFrame(fn)
+    return true
+  }
+  if (win && typeof win.requestAnimationFrame === 'function') {
+    win.requestAnimationFrame(fn)
+    return true
+  }
+  return false
+}
+
+function snapToTarget(win, state, winX, winW, maxWinX, preserveVelocity) {
+  var now = getDate().getTime()
+  var clampedX = clamp(winX, 0, maxWinX)
+  if (preserveVelocity && state.initialized && typeof state.currentX === 'number') {
+    var dtSec = state.lastSampleAt ? clamp((now - state.lastSampleAt) / 1000, MIN_DT, MAX_DT) : 0.0166
+    var instVel = clamp((clampedX - state.currentX) / dtSec, -1800, 1800)
+    state.scrollVelocity = instVel
+    state.scrollVelocityAt = now
+  } else {
+    state.scrollVelocity = 0
+    state.scrollVelocityAt = 0
+  }
+  state.rafRunning = false
+  state.initialized = true
+  state.winW = winW
+  state.maxWinX = maxWinX
+  state.currentX = clampedX
+  state.targetX = clampedX
+  state.velocity = 0
+  state.lastFrameAt = now
+  state.lastSampleAt = now
+  renderWindow(win, state.currentX, state.winW)
+}
+
+function stepSmoothDamp(ownerInstance) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var state = win.getState()
+  if (!state) return
+  state.rafScheduled = false
+  if (!state.rafRunning) return
+
+  var now = getDate().getTime()
+  var dt = state.lastFrameAt ? (now - state.lastFrameAt) / 1000 : 0.0166
+  dt = clamp(dt, MIN_DT, MAX_DT)
+  state.lastFrameAt = now
+
+  var cur = typeof state.currentX === 'number' ? state.currentX : state.targetX
+  var tgt = typeof state.targetX === 'number' ? state.targetX : 0
+  var vel = typeof state.velocity === 'number' ? state.velocity : 0
+  var maxWinX = state.maxWinX > 0 ? state.maxWinX : 0
+
+  var res = smoothDampStep(cur, tgt, vel, SMOOTH_TIME, dt)
+  var nextX = clamp(res.value, 0, maxWinX)
+  var nextVel = res.velocity
+  if ((nextX <= 0 && nextVel < 0) || (nextX >= maxWinX && nextVel > 0)) {
+    nextVel = 0
+  }
+
+  var remaining = absVal(tgt - nextX)
+  if (remaining < STOP_DIST_EPS && absVal(nextVel) < STOP_VEL_EPS) {
+    state.currentX = tgt
+    state.velocity = 0
+    state.scrollVelocity = 0
+    state.rafRunning = false
+    renderWindow(win, tgt, state.winW)
+    return
+  }
+
+  state.currentX = nextX
+  state.velocity = nextVel
+  renderWindow(win, nextX, state.winW)
+
+  state.rafScheduled = true
+  var scheduled = scheduleNextFrame(ownerInstance, win, function () {
+    stepSmoothDamp(ownerInstance)
+  })
+  if (!scheduled) {
+    state.rafScheduled = false
+    state.currentX = tgt
+    state.velocity = 0
+    state.scrollVelocity = 0
+    state.rafRunning = false
+    renderWindow(win, tgt, state.winW)
+  }
+}
+
+function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
+  if (!win) return
+  var clampedTarget = clamp(targetX, 0, maxWinX)
+
+  if (!state.initialized) {
+    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
+    return
+  }
+
+  state.currentX = clamp(state.currentX, 0, maxWinX)
+  var delta = clampedTarget - state.currentX
+  var dist = absVal(delta)
+
+  // Only small jumps use SmoothDamp; larger jumps immediately cancel damping and snap
+  // while preserving scroll velocity so decelerating into a small jump won't brake from 0.
+  if (dist > SMALL_JUMP_MAX_PX) {
+    snapToTarget(win, state, clampedTarget, winW, maxWinX, true)
+    return
+  }
+
+  state.winW = winW
+  state.maxWinX = maxWinX
+  state.targetX = clampedTarget
+  state.smoothTime = SMOOTH_TIME
+
+  if (
+    !state.rafRunning &&
+    dist < STOP_DIST_EPS &&
+    absVal(state.velocity || 0) < STOP_VEL_EPS
+  ) {
+    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
+    return
+  }
+
+  var now = getDate().getTime()
+  var wasRunning = !!state.rafRunning
+  state.rafRunning = true
+  state.lastSampleAt = now
+  if (!wasRunning) {
+    state.lastFrameAt = now
+    if (
+      state.scrollVelocity &&
+      state.scrollVelocityAt &&
+      now - state.scrollVelocityAt <= 85 &&
+      delta * state.scrollVelocity > 0
+    ) {
+      state.velocity = state.scrollVelocity
+    }
+    state.scrollVelocity = 0
+  }
+  if (state.rafScheduled) {
+    return
+  }
+
+  state.rafScheduled = true
+  var scheduled = scheduleNextFrame(ownerInstance, win, function () {
+    stepSmoothDamp(ownerInstance)
+  })
+  if (!scheduled) {
+    state.rafScheduled = false
+    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
+  }
+}
+
+function onPropChange(newVal, oldVal, ownerInstance, instance) {
+  if (!newVal) return
+  var win = instance || ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var state = win.getState()
+  var trackW = newVal.trackWidth > 1 ? newVal.trackWidth : (state.trackWidth || 760)
+  var vpW = newVal.viewportWidth > 1 ? newVal.viewportWidth : (state.viewportWidth || 359)
+  var mmW = newVal.minimapWidth > 1 ? newVal.minimapWidth : (state.minimapWidth || 333)
+  var dimsChanged =
+    state.trackWidth !== trackW || state.viewportWidth !== vpW || state.minimapWidth !== mmW
+  state.trackWidth = trackW
+  state.viewportWidth = vpW
+  state.minimapWidth = mmW
+  if (typeof newVal.minimapLeft === 'number') {
+    state.minimapLeft = newVal.minimapLeft
+  }
+
+  if (state.scrubbing) return
+
+  var hasNewCmd = newVal.cmdSeq !== state.lastCmdSeq
+  var animate = false
+  if (hasNewCmd) {
+    state.lastCmdSeq = newVal.cmdSeq
+    var nextLeft = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
+    var prevLeft = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : 0
+    var nextRealW = newVal.realScrollWidth && newVal.realScrollWidth > 1 ? newVal.realScrollWidth : 0
+    var prevRealW = state.lastScrollWidth || 0
+
+    // Trailing settle reconciliation: ignore while finger is active or already aligned
+    if (newVal.animate) {
+      if (state.chartTouching) return
+      var diff = absVal(nextLeft - prevLeft)
+      if (diff < 1.5 && !dimsChanged && (!nextRealW || nextRealW === prevRealW)) {
+        return
+      }
+      if (nextRealW > 1) {
+        state.lastScrollWidth = nextRealW
+      }
+      state.lastScrollLeft = nextLeft
+      animate = true
+    } else {
+      state.lastScrollLeft = nextLeft
+      state.lastScrollWidth = nextRealW
+    }
+  }
+
+  if (!hasNewCmd && !dimsChanged && state.initialized) {
+    return
+  }
+
+  var sl = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : (newVal.scrollLeft || 0)
+  var effectiveTrackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : trackW
+  var geom = computeGeometry(sl, effectiveTrackW, vpW, mmW)
+
+  if (animate) {
+    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
+  } else {
+    snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
+  }
+}
+
+function onChartTouchStart(event, ownerInstance) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  state.chartTouching = true
+  ownerInstance.callMethod('onWxsChartTouchStart')
+}
+
+function onChartTouchEnd(event, ownerInstance) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  state.chartTouching = false
+  ownerInstance.callMethod('onWxsChartTouchEnd')
+}
+
+function onScroll(event, ownerInstance) {
+  var detail = event.detail || {}
+  var ds = event.currentTarget.dataset || {}
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var state = win.getState()
+  var now = getDate().getTime()
+  if (detail.scrollWidth > 1) {
+    state.lastScrollWidth = detail.scrollWidth
+  }
+  var sl = typeof detail.scrollLeft === 'number' ? detail.scrollLeft : 0
+
+  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 320)) {
+    return
+  }
+
+  state.lastScrollLeft = sl
+  var trackW = detail.scrollWidth > 1 ? detail.scrollWidth : (state.trackWidth || ds.trackWidth || 760)
+  var vpW = state.viewportWidth || ds.viewportWidth || 359
+  var mmW = state.minimapWidth || ds.minimapWidth || 333
+  var geom = computeGeometry(sl, trackW, vpW, mmW)
+
+  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
+
+  // ZERO JS bridge traffic while finger is touching/swiping back and forth;
+  // during post-release coasting, pulse at <= 35ms so the 85ms quiet reconcile
+  // never fires mid-scroll and catches dropped tail frames promptly after stopping.
+  if (!state.chartTouching && (!state.lastPulseAt || now - state.lastPulseAt >= 35)) {
+    state.lastPulseAt = now
+    ownerInstance.callMethod('onWxsScrollPulse')
+  }
+}
+
+function lockToEdge(event, ownerInstance, toEnd) {
+  var ds = (event && event.currentTarget && event.currentTarget.dataset) || {}
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var state = win.getState()
+  var now = getDate().getTime()
+  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 320)) {
+    return
+  }
+  var trackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : (state.trackWidth || ds.trackWidth || 760)
+  var vpW = state.viewportWidth || ds.viewportWidth || 359
+  var mmW = state.minimapWidth || ds.minimapWidth || 333
+  var maxScroll = trackW - vpW
+  if (maxScroll < 0) maxScroll = 0
+  var edgeScrollLeft = toEnd ? maxScroll : 0
+  state.lastScrollLeft = edgeScrollLeft
+  var geom = computeGeometry(edgeScrollLeft, trackW, vpW, mmW)
+  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
+}
+
+function onScrollUpper(event, ownerInstance) {
+  lockToEdge(event, ownerInstance, false)
+}
+
+function onScrollLower(event, ownerInstance) {
+  lockToEdge(event, ownerInstance, true)
+}
+
+function scrubAtClientX(clientX, ds, ownerInstance, forceEmit) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var state = win.getState()
+  var trackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : (state.trackWidth || ds.trackWidth || 760)
+  var vpW = state.viewportWidth || ds.viewportWidth || 359
+  var mmW = state.minimapWidth || ds.minimapWidth || 333
+  var mmLeft = typeof state.minimapLeft === 'number' ? state.minimapLeft : (ds.minimapLeft || 0)
+  if (mmW <= 0) return
+
+  var ratio = clamp((clientX - mmLeft) / mmW, 0, 1)
+  var maxScroll = trackW - vpW
+  if (maxScroll < 0) maxScroll = 0
+  var targetCenter = ratio * trackW
+  var nextScrollLeft = Math.round(clamp(targetCenter - vpW / 2, 0, maxScroll))
+
+  state.lastScrollLeft = nextScrollLeft
+  var geom = computeGeometry(nextScrollLeft, trackW, vpW, mmW)
+  // Direct touch/drag on minimap never uses easing; cancels any active SmoothDamp immediately
+  snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
+
+  var now = getDate().getTime()
+  if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 32) {
+    state.lastScrubEmitAt = now
+    ownerInstance.callMethod('onWxsScrub', {
+      scrollLeft: nextScrollLeft,
+      force: !!forceEmit
+    })
+  }
+}
+
+function onMinimapTouchStart(event, ownerInstance) {
+  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+  if (!touch) return
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  state.scrubbing = true
+  state.chartTouching = false
+  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  if (typeof clientX === 'number') {
+    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true)
+  }
+}
+
+function onMinimapTouchMove(event, ownerInstance) {
+  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+  if (!touch) return
+  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  if (typeof clientX === 'number') {
+    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, false)
+  }
+}
+
+function onMinimapTouchEnd(event, ownerInstance) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
+  var touch = event.changedTouches && event.changedTouches[0]
+  if (touch) {
+    var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+    if (typeof clientX === 'number') {
+      scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true)
+    }
+  }
+  state.scrubbing = false
+  state.scrubEndAt = getDate().getTime()
+  ownerInstance.callMethod('onWxsScrubEnd')
+}
+
+module.exports = {
+  onPropChange: onPropChange,
+  onChartTouchStart: onChartTouchStart,
+  onChartTouchEnd: onChartTouchEnd,
+  onScroll: onScroll,
+  onScrollUpper: onScrollUpper,
+  onScrollLower: onScrollLower,
+  onMinimapTouchStart: onMinimapTouchStart,
+  onMinimapTouchMove: onMinimapTouchMove,
+  onMinimapTouchEnd: onMinimapTouchEnd
+}

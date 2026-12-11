@@ -493,7 +493,6 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                     <View className={styles.groupTitleWrap}>
                       <Text className={styles.groupLabel}>{group.label}</Text>
                     </View>
-                    <Text className={styles.groupCount}>{group.items.length} 份</Text>
                   </View>
 
                   <BounceHorizontalScroll
