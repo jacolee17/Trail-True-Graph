@@ -66,11 +66,9 @@ const IndexPage: React.FC = () => {
     loadHistoryEntries()
   )
   const [timelineOpen, setTimelineOpen] = useState(false)
-  const [enterPhase, setEnterPhase] = useState<0 | 1 | 2>(0)
   const [isRedirectingReport, setIsRedirectingReport] = useState(false)
   const navigatingAwayRef = useRef(false)
   const historySigRef = useRef<string>(getHistorySignature(historyItems))
-  const hasShownOnceRef = useRef(false)
   const wasTabBarHiddenRef = useRef(false)
   const lastImportSourceRef = useRef<'wechat' | 'file'>('wechat')
   const setReport = useReportStore((state) => state.setReport)
@@ -140,11 +138,9 @@ const IndexPage: React.FC = () => {
       syncTabBarVisibility(true, false)
     }
     const redirected = openQueuedReportIfAny()
-    if (!redirected && hasShownOnceRef.current) {
+    if (!redirected) {
       setIsRedirectingReport(false)
-      setEnterPhase((prev) => (prev === 1 ? 2 : 1))
     }
-    hasShownOnceRef.current = true
   })
 
   useDidHide(() => {
@@ -275,17 +271,7 @@ const IndexPage: React.FC = () => {
 
   return (
     <View className={styles.pageWrap}>
-      <View
-        className={`${styles.page} ${
-          isRedirectingReport
-            ? styles.pageRedirecting
-            : enterPhase === 1
-              ? styles.pageEnterA
-              : enterPhase === 2
-                ? styles.pageEnterB
-                : ''
-        }`}
-      >
+      <View className={`${styles.page} ${isRedirectingReport ? styles.pageRedirecting : ''}`}>
         <View className={styles.hero}>
           <Text className={styles.title}>
             你的轨迹靠不靠谱？{'\n'}能不能走通？{'\n'}上传路线开始分析
