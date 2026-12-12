@@ -1244,9 +1244,16 @@ def run_open_geo_pipeline(
                     "elapsed_s": layer_s,
                 })
             elif name == "nominatim":
-                _emit_safe("nominatim", "Nominatim 坐标逆地理编码（零文件名猜测）", {
+                prov = str(res.get("provider") or "nominatim")
+                prov_label = {
+                    "amap": "高德逆地理编码",
+                    "tencent": "腾讯位置服务逆地理编码",
+                    "bigdatacloud": "BigDataCloud 逆地理编码",
+                    "nominatim": "Nominatim 逆地理编码",
+                }.get(prov, f"{prov} 逆地理编码")
+                _emit_safe("nominatim", f"{prov_label}（零文件名猜测）", {
                     "valid": res.get("valid", False),
-                    "provider": res.get("provider"),
+                    "provider": prov,
                     "anchor_count": len(res.get("anchors", [])),
                     "elapsed_s": layer_s,
                 })

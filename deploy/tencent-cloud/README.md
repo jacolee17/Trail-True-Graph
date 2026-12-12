@@ -137,4 +137,6 @@ cd /opt/trail-true-graph/deploy/tencent-cloud && docker compose logs -f --tail=1
 tar -czf ~/trail-backup-$(date +%F).tar.gz -C /opt/trail-true-graph/deploy/tencent-cloud/runtime reports reports_geo_index.json
 ```
 
-> **提示（国内机房访问 OSM / DEM 加速）**：首次分析某条新轨迹时若日志出现 Overpass / Copernicus DEM 请求超时，可在 `deploy/tencent-cloud/server.env` 中配置 `HTTP_PROXY` / `HTTPS_PROXY` + `NO_PROXY=127.0.0.1,localhost,ark.cn-beijing.volces.com`，再执行 `docker compose up -d` 立即生效；已抓取区域会自动缓存到 `runtime/geo-cache/`，二次分析无需重复拉取。
+> **提示（国内原生逆地理编码与加速）**：
+> - **替换海外 Nominatim 地名反查（推荐）**：在 `deploy/tencent-cloud/server.env` 中填入 `AMAP_WEB_KEY`（高德 Web 服务 Key，支持单次批量反查 `<60ms`）和/或 `TENCENT_MAP_KEY`（腾讯位置服务 WebService Key），可选 `AMAP_WEB_SECRET` / `TENCENT_MAP_SK` 签名与 `TRAIL_GEOCODE_PROVIDER=auto|amap|tencent`。中国大陆轨迹自动完成 WGS-84 → GCJ-02 纠偏，海外轨迹自动回落 Nominatim / BigDataCloud。
+> - **海外 OSM / DEM 加速**：首次分析某条新轨迹时若日志出现 Overpass / Copernicus DEM 请求超时，可在 `server.env` 中配置 `HTTP_PROXY` / `HTTPS_PROXY` + `NO_PROXY=127.0.0.1,localhost,ark.cn-beijing.volces.com,restapi.amap.com,apis.map.qq.com`，再执行 `docker compose up -d` 立即生效；已抓取区域会自动缓存到 `runtime/geo-cache/`，二次分析无需重复拉取。

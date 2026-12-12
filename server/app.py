@@ -60,6 +60,7 @@ from geo_risk import (
     UserTrackPool,
     build_backend_report as build_open_geo_backend_report,
     compact_route_to_gpx,
+    get_reverse_geocode_status,
     run_open_geo_pipeline,
 )
 
@@ -142,6 +143,8 @@ MAX_AI_LOG_PAYLOAD_BYTES = 120000
 DELIVERY_VERSION = "analysis-delivery/2.0"
 REDACTED_AI_FIELDS = {
     "agy_api_key",
+    "amap_web_key",
+    "amap_web_secret",
     "ark_api_key",
     "api_key",
     "authorization",
@@ -151,6 +154,8 @@ REDACTED_AI_FIELDS = {
     "instructions",
     "prompt",
     "raw_content",
+    "tencent_map_key",
+    "tencent_map_sk",
     "user",
 }
 
@@ -2503,6 +2508,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     "ai_configured": AI_MODE == "mock"
                     or any(item.configured for item in MODEL_PROVIDERS.values()),
                     "l1_web_search_enabled": bool(os.environ.get("ARK_API_KEY", "").strip()),
+                    "reverse_geocode": get_reverse_geocode_status(),
                     "model": MODEL_PROVIDERS[DEFAULT_MODEL_ALIAS].model,
                     "default_model": DEFAULT_MODEL_ALIAS,
                     "user_tracks": {
@@ -2748,13 +2754,17 @@ def main() -> None:
         "Trail True Graph running at http://{}:{}/ (pid={})".format(HOST, PORT, os.getpid()),
         flush=True,
     )
+    geo_status = get_reverse_geocode_status()
     print(
-        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | user_tracks(use={}, ingest={}, pool={}) | providers: {}".format(
+        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | providers: {}".format(
             AI_MODE,
             DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
             or any(item.configured for item in MODEL_PROVIDERS.values()),
             bool(os.environ.get("ARK_API_KEY", "").strip()),
+            geo_status["active_china_primary"],
+            geo_status["amap_configured"],
+            geo_status["tencent_configured"],
             ENABLE_USER_TRACES,
             INGEST_USER_TRACES,
             USER_TRACK_POOL.count(),

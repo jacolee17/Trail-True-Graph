@@ -30,6 +30,9 @@ OVERPASS_MIRRORS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 BIGDATACLOUD_REVERSE_URL = "https://api.bigdatacloud.net/data/reverse-geocode-client"
+AMAP_REGEO_URL = "https://restapi.amap.com/v3/geocode/regeo"
+TENCENT_REGEO_PATH = "/ws/geocoder/v1"
+TENCENT_REGEO_URL = f"https://apis.map.qq.com{TENCENT_REGEO_PATH}"
 
 # Process-wide adaptive endpoint health memory (thread-safe).
 # Tracks recent latency on success and short cooldowns on timeout/unreachable hosts
@@ -1543,10 +1546,315 @@ def merge_l3_traces(
 
 
 # ---------------------------------------------------------------------------
-# Layer 4a: Nominatim Coordinate Reverse Geocoding (Zero Filename Guessing)
+# Layer 4a: Coordinate Reverse Geocoding (Amap / Tencent / Nominatim / BigDataCloud)
 # ---------------------------------------------------------------------------
 
 NOMINATIM_REVERSE_HOST = "nominatim.openstreetmap.org"
+_GCJ_A = 6378245.0
+_GCJ_EE = 0.00669342162296594323
+
+
+def _is_out_of_china(lat: float, lon: float) -> bool:
+    return lon < 72.004 or lon > 137.8347 or lat < 0.8293 or lat > 55.8271
+
+
+def _gcj_transform_lat(x: float, y: float) -> float:
+    ret = (
+        -100.0
+        + 2.0 * x
+        + 3.0 * y
+        + 0.2 * y * y
+        + 0.1 * x * y
+        + 0.2 * math.sqrt(abs(x))
+    )
+    ret += ((20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0) / 3.0
+    ret += ((20.0 * math.sin(y * math.pi) + 40.0 * math.sin((y / 3.0) * math.pi)) * 2.0) / 3.0
+    ret += ((160.0 * math.sin((y / 12.0) * math.pi) + 320.0 * math.sin((y * math.pi) / 30.0)) * 2.0) / 3.0
+    return ret
+
+
+def _gcj_transform_lon(x: float, y: float) -> float:
+    ret = (
+        300.0
+        + x
+        + 2.0 * y
+        + 0.1 * x * x
+        + 0.1 * x * y
+        + 0.1 * math.sqrt(abs(x))
+    )
+    ret += ((20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0) / 3.0
+    ret += ((20.0 * math.sin(x * math.pi) + 40.0 * math.sin((x / 3.0) * math.pi)) * 2.0) / 3.0
+    ret += ((150.0 * math.sin((x / 12.0) * math.pi) + 300.0 * math.sin((x / 30.0) * math.pi)) * 2.0) / 3.0
+    return ret
+
+
+def _wgs84_to_gcj02(lat: float, lon: float) -> Tuple[float, float]:
+    """Convert WGS-84 (GPX / OSM) -> GCJ-02 (Amap / Tencent Map). Overseas coords stay unchanged."""
+    if _is_out_of_china(lat, lon):
+        return lat, lon
+    d_lat = _gcj_transform_lat(lon - 105.0, lat - 35.0)
+    d_lon = _gcj_transform_lon(lon - 105.0, lat - 35.0)
+    rad_lat = math.radians(lat)
+    magic = math.sin(rad_lat)
+    magic = 1.0 - _GCJ_EE * magic * magic
+    sqrt_magic = math.sqrt(magic)
+    d_lat = (d_lat * 180.0) / (((_GCJ_A * (1.0 - _GCJ_EE)) / (magic * sqrt_magic)) * math.pi)
+    d_lon = (d_lon * 180.0) / ((_GCJ_A / sqrt_magic) * math.cos(rad_lat) * math.pi)
+    return lat + d_lat, lon + d_lon
+
+
+def _dedup_join(parts: List[str], sep: str = "") -> str:
+    out: List[str] = []
+    for p in parts:
+        tok = p.strip()
+        if tok and tok not in out:
+            out.append(tok)
+    return sep.join(out)
+
+
+def _amap_str(val: Any) -> str:
+    """Amap returns [] for empty fields (e.g., city in municipalities); coerce safely to str."""
+    if isinstance(val, str):
+        return val.strip()
+    return ""
+
+
+def get_reverse_geocode_status() -> Dict[str, Any]:
+    """Return non-secret observability status for configured reverse-geocoding providers."""
+    amap_ok = bool(os.environ.get("AMAP_WEB_KEY", "").strip())
+    tencent_ok = bool(os.environ.get("TENCENT_MAP_KEY", "").strip())
+    pref = (os.environ.get("TRAIL_GEOCODE_PROVIDER", "auto") or "auto").strip().lower()
+    if pref not in {"auto", "amap", "tencent", "nominatim"}:
+        pref = "auto"
+
+    domestic_order: List[str] = []
+    if pref == "tencent":
+        if tencent_ok:
+            domestic_order.append("tencent")
+        if amap_ok:
+            domestic_order.append("amap")
+    elif pref in {"auto", "amap"}:
+        if amap_ok:
+            domestic_order.append("amap")
+        if tencent_ok:
+            domestic_order.append("tencent")
+
+    return {
+        "preferred": pref,
+        "amap_configured": amap_ok,
+        "amap_signed": bool(amap_ok and os.environ.get("AMAP_WEB_SECRET", "").strip()),
+        "tencent_configured": tencent_ok,
+        "tencent_signed": bool(tencent_ok and os.environ.get("TENCENT_MAP_SK", "").strip()),
+        "domestic_order": domestic_order,
+        "active_china_primary": domestic_order[0] if domestic_order else "nominatim+bigdatacloud",
+    }
+
+
+def _reverse_geocode_amap(
+    targets: List[Tuple[str, float, float, float]],
+    api_key: str,
+    secret: str = "",
+    timeout_s: int = 5,
+) -> List[Dict[str, Any]]:
+    """Reverse-geocode up to 20 points per HTTP request via Amap WebService batch regeo API."""
+    if not targets or not api_key or _is_endpoint_cooled_down(AMAP_REGEO_URL):
+        return []
+
+    anchors: List[Dict[str, Any]] = []
+    for chunk_start in range(0, len(targets), 20):
+        chunk = targets[chunk_start: chunk_start + 20]
+        gcj_locs = []
+        for _, _, lat, lon in chunk:
+            g_lat, g_lon = _wgs84_to_gcj02(lat, lon)
+            gcj_locs.append(f"{g_lon:.6f},{g_lat:.6f}")
+
+        params: Dict[str, str] = {
+            "batch": "true",
+            "extensions": "base",
+            "key": api_key,
+            "location": "|".join(gcj_locs),
+            "output": "JSON",
+        }
+        if secret:
+            raw_qs = "&".join(f"{k}={v}" for k, v in sorted(params.items()))
+            params["sig"] = hashlib.md5((raw_qs + secret).encode("utf-8")).hexdigest()
+
+        url = f"{AMAP_REGEO_URL}?{urllib.parse.urlencode(params)}"
+        t0 = time.monotonic()
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=timeout_s) as r:
+                obj = json.loads(r.read().decode("utf-8"))
+        except Exception as e:
+            _record_endpoint_failure(AMAP_REGEO_URL, cooldown_s=300.0)
+            return [{"label": chunk[0][0], "km": chunk[0][1], "error": str(e)}]
+
+        if str(obj.get("status") or "") != "1":
+            info = _amap_str(obj.get("info")) or "amap_error"
+            infocode = _amap_str(obj.get("infocode"))
+            _record_endpoint_failure(AMAP_REGEO_URL, cooldown_s=300.0)
+            return [{
+                "label": chunk[0][0],
+                "km": chunk[0][1],
+                "error": f"amap_{infocode or 'err'}:{info}",
+            }]
+
+        _record_endpoint_success(AMAP_REGEO_URL, time.monotonic() - t0)
+        raw_items = obj.get("regeocodes")
+        if not isinstance(raw_items, list):
+            single = obj.get("regeocode")
+            raw_items = [single] if isinstance(single, dict) else []
+
+        for (label, km, lat, lon), item in zip(chunk, raw_items):
+            if not isinstance(item, dict):
+                anchors.append({"label": label, "km": km, "error": "empty_regeocode"})
+                continue
+            formatted = _amap_str(item.get("formatted_address"))
+            comp = item.get("addressComponent") if isinstance(item.get("addressComponent"), dict) else {}
+            province = _amap_str(comp.get("province"))
+            city = _amap_str(comp.get("city"))
+            district = _amap_str(comp.get("district"))
+            township = _amap_str(comp.get("township"))
+            nb = comp.get("neighborhood") if isinstance(comp.get("neighborhood"), dict) else {}
+            neighborhood = _amap_str(nb.get("name"))
+            st = comp.get("streetNumber") if isinstance(comp.get("streetNumber"), dict) else {}
+            street = _amap_str(st.get("street"))
+
+            city_val = city or province
+            village_or_road = neighborhood or street or township
+            name = neighborhood or township or street or district or city_val or province
+            display_name = formatted or _dedup_join(
+                [province, city_val, district, township, neighborhood or street]
+            )
+            anchors.append({
+                "label": label,
+                "km": km,
+                "lat": round(lat, 5),
+                "lon": round(lon, 5),
+                "name": name,
+                "display_name": display_name,
+                "province": province,
+                "city": city_val,
+                "county": district,
+                "village_or_road": village_or_road,
+            })
+    return anchors
+
+
+def _reverse_geocode_tencent(
+    targets: List[Tuple[str, float, float, float]],
+    api_key: str,
+    sk: str = "",
+    timeout_s: int = 5,
+) -> List[Dict[str, Any]]:
+    """Reverse-geocode via Tencent Location Service WebService API (QPS-safe, optional SK sig)."""
+    if not targets or not api_key or _is_endpoint_cooled_down(TENCENT_REGEO_URL):
+        return []
+
+    def _ref_title(ref: Dict[str, Any], key: str) -> str:
+        node = ref.get(key)
+        if isinstance(node, dict):
+            return str(node.get("title") or "").strip()
+        return ""
+
+    def _fetch_one(idx: int, item: Tuple[str, float, float, float]) -> Dict[str, Any]:
+        label, km, lat, lon = item
+        g_lat, g_lon = _wgs84_to_gcj02(lat, lon)
+        params: Dict[str, str] = {
+            "get_poi": "0",
+            "key": api_key,
+            "location": f"{g_lat:.6f},{g_lon:.6f}",
+        }
+        if sk:
+            raw_qs = "&".join(f"{k}={v}" for k, v in sorted(params.items()))
+            params["sig"] = hashlib.md5(
+                f"{TENCENT_REGEO_PATH}?{raw_qs}{sk}".encode("utf-8")
+            ).hexdigest()
+
+        url = f"{TENCENT_REGEO_URL}?{urllib.parse.urlencode(params)}"
+        obj: Dict[str, Any] = {}
+        t0 = time.monotonic()
+        for attempt in range(2):
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=timeout_s) as r:
+                obj = json.loads(r.read().decode("utf-8"))
+            status = obj.get("status")
+            if status == 120 and attempt == 0:
+                # Personal free tier is 5 QPS; brief staggered retry avoids dropping points
+                time.sleep(0.30 + 0.12 * (idx % 3))
+                continue
+            if status != 0:
+                raise RuntimeError(f"tencent_status_{status}:{obj.get('message') or ''}")
+            break
+
+        _record_endpoint_success(TENCENT_REGEO_URL, time.monotonic() - t0)
+        res = obj.get("result") if isinstance(obj.get("result"), dict) else {}
+        comp = res.get("address_component") if isinstance(res.get("address_component"), dict) else {}
+        ref = res.get("address_reference") if isinstance(res.get("address_reference"), dict) else {}
+        fmt = res.get("formatted_addresses") if isinstance(res.get("formatted_addresses"), dict) else {}
+
+        province = str(comp.get("province") or "").strip()
+        city = str(comp.get("city") or "").strip()
+        district = str(comp.get("district") or "").strip()
+        street = str(comp.get("street") or "").strip()
+        town = _ref_title(ref, "town")
+        landmark = (
+            _ref_title(ref, "landmark_l2")
+            or _ref_title(ref, "famous_area")
+            or _ref_title(ref, "landmark_l1")
+        )
+        recommend = str(fmt.get("recommend") or "").strip()
+        rough = str(fmt.get("rough") or "").strip()
+        address = str(res.get("address") or "").strip()
+
+        city_val = city or province
+        village_or_road = landmark or town or street
+        name = landmark or town or street or district or city_val or province
+        display_name = recommend or address or rough or _dedup_join(
+            [province, city_val, district, town, landmark or street]
+        )
+        return {
+            "label": label,
+            "km": km,
+            "lat": round(lat, 5),
+            "lon": round(lon, 5),
+            "name": name,
+            "display_name": display_name,
+            "province": province,
+            "city": city_val,
+            "county": district,
+            "village_or_road": village_or_road,
+        }
+
+    # Probe target 0 first so invalid key / IP whitelist / sig failure trips cooldown in 1 call
+    anchors_by_idx: Dict[int, Dict[str, Any]] = {}
+    try:
+        anchors_by_idx[0] = _fetch_one(0, targets[0])
+    except Exception as e:
+        _record_endpoint_failure(TENCENT_REGEO_URL, cooldown_s=300.0)
+        return [{"label": targets[0][0], "km": targets[0][1], "error": str(e)}]
+
+    if len(targets) > 1:
+        ex = ThreadPoolExecutor(max_workers=min(3, len(targets) - 1))
+        try:
+            fut_to_idx = {
+                ex.submit(_fetch_one, i, targets[i]): i
+                for i in range(1, len(targets))
+            }
+            for fut in as_completed(fut_to_idx):
+                i = fut_to_idx[fut]
+                try:
+                    anchors_by_idx[i] = fut.result()
+                except Exception as e:
+                    anchors_by_idx[i] = {
+                        "label": targets[i][0],
+                        "km": targets[i][1],
+                        "error": str(e),
+                    }
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+
+    return [anchors_by_idx[i] for i in range(len(targets)) if i in anchors_by_idx]
 
 
 def _reverse_geocode_bigdatacloud(
@@ -1584,12 +1892,7 @@ def _reverse_geocode_bigdatacloud(
                 county = name
             elif lvl >= 8 and not village:
                 village = name
-        parts = [p for p in [province, city, county, village] if p]
-        dedup_parts: List[str] = []
-        for p in parts:
-            if p not in dedup_parts:
-                dedup_parts.append(p)
-        display_name = " ".join(dedup_parts)
+        display_name = _dedup_join([province, city, county, village], sep=" ")
         return {
             "label": label,
             "km": km,
@@ -1637,10 +1940,19 @@ def _reverse_geocode_bigdatacloud(
 
 
 def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, Any]:
-    """Reverse-geocode start, quarter points, peaks, and end to real Chinese place anchors."""
+    """Reverse-geocode start, quarter points, peaks, and end to real place anchors.
+
+    Inside Mainland China, prioritizes configured domestic native APIs (Amap WebService
+    batch regeo and/or Tencent Location Service WebService regeo, controlled via
+    AMAP_WEB_KEY, TENCENT_MAP_KEY, and TRAIL_GEOCODE_PROVIDER=auto|amap|tencent|nominatim)
+    with WGS-84 -> GCJ-02 conversion, then falls back to Nominatim -> BigDataCloud.
+    Overseas routes skip domestic providers and use Nominatim -> BigDataCloud directly.
+    """
     xs = track["resampled"]["xs"]
     r_lats = track["resampled"]["lats"]
     r_lons = track["resampled"]["lons"]
+    if not xs or not r_lats or not r_lons:
+        return {"valid": False, "provider": "none", "anchors": []}
 
     targets: List[Tuple[str, float, float, float]] = []
     for frac, label in [(0.0, "起点"), (0.25, "25%"), (0.5, "50%"), (0.75, "75%"), (1.0, "终点")]:
@@ -1650,14 +1962,53 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
     for k, pk in enumerate(top_peaks, 1):
         targets.append((f"高峰{k}", pk["km"], pk["lat"], pk["lon"]))
 
+    status = get_reverse_geocode_status()
+    domestic_order: List[str] = status["domestic_order"]
+    pref: str = status["preferred"]
+    china_pts = sum(1 for _, _, la, lo in targets if not _is_out_of_china(float(la), float(lo)))
+    is_china_route = china_pts >= max(1, (len(targets) + 1) // 2)
+
     cache_key = _hash_key("nom_v1", f"{track['file_name']}_{r_lats[0]:.4f}_{r_lons[-1]:.4f}")
     cached = _cache_read(cache_dir, cache_key)
     if cached is not None and cached.get("valid"):
-        return cached
+        cached_provider = str(cached.get("provider") or "")
+        should_upgrade = False
+        if is_china_route and domestic_order:
+            if pref in {"amap", "tencent"} and pref in domestic_order and cached_provider != pref:
+                should_upgrade = True
+            elif pref == "auto" and cached_provider == "bigdatacloud":
+                should_upgrade = True
+        if not should_upgrade:
+            return cached
 
     anchors: List[Dict[str, Any]] = []
     provider_used = "nominatim"
-    if not _is_endpoint_cooled_down(NOMINATIM_REVERSE_HOST):
+    valid = False
+
+    if is_china_route and domestic_order:
+        amap_key = os.environ.get("AMAP_WEB_KEY", "").strip()
+        amap_secret = os.environ.get("AMAP_WEB_SECRET", "").strip()
+        tencent_key = os.environ.get("TENCENT_MAP_KEY", "").strip()
+        tencent_sk = os.environ.get("TENCENT_MAP_SK", "").strip()
+
+        for prov in domestic_order:
+            if prov == "amap" and amap_key:
+                cand = _reverse_geocode_amap(targets, amap_key, secret=amap_secret, timeout_s=5)
+                if any(bool(a.get("display_name")) for a in cand):
+                    anchors = cand
+                    provider_used = "amap"
+                    valid = True
+                    break
+            elif prov == "tencent" and tencent_key:
+                cand = _reverse_geocode_tencent(targets, tencent_key, sk=tencent_sk, timeout_s=5)
+                if any(bool(a.get("display_name")) for a in cand):
+                    anchors = cand
+                    provider_used = "tencent"
+                    valid = True
+                    break
+
+    if not valid and not _is_endpoint_cooled_down(NOMINATIM_REVERSE_HOST):
+        provider_used = "nominatim"
         consecutive_failures = 0
         for idx, (label, km, lat, lon) in enumerate(targets):
             url = (
@@ -1698,8 +2049,8 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
                 if consecutive_failures >= 2:
                     _record_endpoint_failure(NOMINATIM_REVERSE_HOST, cooldown_s=600.0)
                     break
+        valid = any(bool(a.get("display_name")) for a in anchors)
 
-    valid = any(bool(a.get("display_name")) for a in anchors)
     if not valid:
         bdc_anchors = _reverse_geocode_bigdatacloud(targets, timeout_s=5)
         if any(bool(a.get("display_name")) for a in bdc_anchors):
