@@ -5,6 +5,7 @@ import AnalyzingModal from '@/components/AnalyzingModal'
 import BottomTabBar from '@/components/BottomTabBar'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
+import PhoneUploadNoticeModal from '@/components/PhoneUploadNoticeModal'
 import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
 import { chooseAndParseRoute, type ImportedRouteFile } from '@/services/routeImport'
 import {
@@ -31,6 +32,7 @@ const IndexPage: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false)
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
   const [importErrorOpen, setImportErrorOpen] = useState(false)
+  const [phoneUploadNoticeOpen, setPhoneUploadNoticeOpen] = useState(false)
   const [historyItems, setHistoryItems] = useState<HistoryReportEntry[]>(() =>
     loadHistoryEntries()
   )
@@ -63,13 +65,20 @@ const IndexPage: React.FC = () => {
   useDidHide(() => {
     cancelHistoryPress()
     setTimelineOpen(false)
+    setPhoneUploadNoticeOpen(false)
   })
 
   const lastImportSourceRef = useRef<'wechat' | 'file'>('wechat')
 
   const handleImport = async (source: 'wechat' | 'file') => {
-    if (isImporting || isAnalyzingModalOpen) return
+    if (isImporting || isAnalyzingModalOpen || phoneUploadNoticeOpen) return
     lastImportSourceRef.current = source
+
+    if (source === 'file' && process.env.TARO_ENV !== 'h5') {
+      setPhoneUploadNoticeOpen(true)
+      return
+    }
+
     setIsImporting(true)
     try {
       const imported = await chooseAndParseRoute()
@@ -91,6 +100,10 @@ const IndexPage: React.FC = () => {
       setIsImporting(false)
     }
   }
+
+  const handleClosePhoneUploadNotice = useCallback(() => {
+    setPhoneUploadNoticeOpen(false)
+  }, [])
 
   const handleCancelAnalysis = useCallback(() => {
     setAnalyzingRoute(null)
@@ -290,6 +303,11 @@ const IndexPage: React.FC = () => {
           )}
         </View>
       </View>
+
+      <PhoneUploadNoticeModal
+        visible={phoneUploadNoticeOpen}
+        onClose={handleClosePhoneUploadNotice}
+      />
 
       <AnalyzingModal
         visible={isAnalyzingModalOpen}
