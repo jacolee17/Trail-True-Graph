@@ -1,9 +1,18 @@
-var SMOOTH_TIME = 0.02
-var SCRUB_TAP_SMOOTH_TIME = 0.065
-var SMALL_JUMP_MAX_PX = 18
-var MINIMAP_DRAG_SLOP_PX = 4
-var STOP_DIST_EPS = 0.08
-var STOP_VEL_EPS = 1.5
+var TAP_GLIDE_SMOOTH_TIME = 0.065
+var REBOUND_SMOOTH_TIME = 0.075
+var OUTSIDE_DRAG_SMOOTH_TIME = 0.028
+var CHART_DIR_SLOP_PX = 5
+var MINIMAP_DRAG_SLOP_PX = 3
+var THUMB_HIT_PAD_PX = 4
+var MAX_OVERSCROLL_PX = 64
+var RUBBER_FACTOR = 0.52
+var INERTIA_FRICTION = 3.2
+var VELOCITY_WINDOW_MS = 95
+var MIN_INERTIA_VEL = 90
+var STOP_INERTIA_VEL = 18
+var MAX_INERTIA_VEL = 3200
+var STOP_DIST_EPS = 0.12
+var STOP_VEL_EPS = 2.0
 var MIN_DT = 0.008
 var MAX_DT = 0.05
 
@@ -18,7 +27,6 @@ function absVal(val) {
 }
 
 // Critically-damped spring (Game Programming Gems 4 / Unity Mathf.SmoothDamp)
-// Used only for small step jumps; larger jumps cancel damping and snap directly.
 function smoothDampStep(current, target, velocity, smoothTime, dt) {
   var safeSmooth = smoothTime > 0.0001 ? smoothTime : 0.0001
   var omega = 2.0 / safeSmooth
@@ -45,39 +53,87 @@ function smoothDampStep(current, target, velocity, smoothTime, dt) {
   }
 }
 
-function computeGeometry(scrollLeft, trackW, vpW, mmW) {
-  var safeTrack = trackW > 1 ? trackW : 760
-  var safeVp = vpW > 1 ? vpW : 359
-  var safeMm = mmW > 1 ? mmW : 333
-  var visibleRatio = clamp(safeVp / safeTrack, 0.14, 1)
-  var maxScroll = safeTrack - safeVp
-  var winW = safeMm * visibleRatio
-  var maxWinX = safeMm - winW
-  if (maxWinX < 0) maxWinX = 0
-  var winX = 0
-  if (maxScroll > 0.5) {
-    var clampedLeft = clamp(scrollLeft, 0, maxScroll)
-    winX = (clampedLeft / maxScroll) * maxWinX
+function applyRubberBand(overPx) {
+  if (overPx <= 0) return 0
+  var scaled = overPx * RUBBER_FACTOR
+  return (scaled * MAX_OVERSCROLL_PX) / (scaled + MAX_OVERSCROLL_PX)
+}
+
+function mapRubberScroll(rawScrollX, maxScroll) {
+  if (rawScrollX < 0) {
+    return -applyRubberBand(-rawScrollX)
   }
+  if (rawScrollX > maxScroll) {
+    return maxScroll + applyRubberBand(rawScrollX - maxScroll)
+  }
+  return rawScrollX
+}
+
+function getDims(state, ds) {
+  var trackW = state.trackWidth > 1 ? state.trackWidth : (ds && ds.trackWidth > 1 ? ds.trackWidth : 760)
+  var vpW = state.viewportWidth > 1 ? state.viewportWidth : (ds && ds.viewportWidth > 1 ? ds.viewportWidth : 359)
+  var mmW = state.minimapWidth > 1 ? state.minimapWidth : (ds && ds.minimapWidth > 1 ? ds.minimapWidth : 333)
+  var mmLeft =
+    typeof state.minimapLeft === 'number'
+      ? state.minimapLeft
+      : (ds && typeof ds.minimapLeft === 'number' ? ds.minimapLeft : 0)
+  var maxScroll = trackW - vpW
+  if (maxScroll < 0) maxScroll = 0
+  var visibleRatio = clamp(vpW / trackW, 0.14, 1)
+  var winW = mmW * visibleRatio
+  var maxWinX = mmW - winW
+  if (maxWinX < 0) maxWinX = 0
   return {
-    winX: winX,
+    trackW: trackW,
+    vpW: vpW,
+    mmW: mmW,
+    mmLeft: mmLeft,
+    maxScroll: maxScroll,
     winW: winW,
     maxWinX: maxWinX
   }
 }
 
-function renderWindow(win, winX, winW) {
-  if (!win) return
-  var tx = 'translate3d(' + winX.toFixed(2) + 'px, 0, 0)'
-  var widthStr = winW.toFixed(2) + 'px'
-  // WeChat WXS setStyle() replaces the entire inline style string, so always pass every property
-  win.setStyle({
-    width: widthStr,
-    transform: tx,
-    '-webkit-transform': tx,
-    transition: 'none',
-    '-webkit-transition': 'none'
-  })
+// Single render-thread update for BOTH the elevation track and the minimap slider box
+// so both move in the exact same VSync frame with zero bridge latency.
+function renderBoth(ownerInstance, win, state, scrollX, dims) {
+  var d = dims || getDims(state, null)
+  var clampedScroll = clamp(scrollX, 0, d.maxScroll)
+  var winX = d.maxScroll > 0.5 ? (clampedScroll / d.maxScroll) * d.maxWinX : 0
+
+  state.scrollX = scrollX
+  state.winX = winX
+  state.winW = d.winW
+  state.maxScroll = d.maxScroll
+  state.maxWinX = d.maxWinX
+
+  var track = ownerInstance.selectComponent('.pss-track')
+  if (track) {
+    var trackTx = 'translate3d(' + (-scrollX).toFixed(2) + 'px, 0, 0)'
+    track.setStyle({
+      width: d.trackW.toFixed(2) + 'px',
+      transform: trackTx,
+      '-webkit-transform': trackTx,
+      transition: 'none',
+      '-webkit-transition': 'none'
+    })
+  }
+  if (win) {
+    var winTx = 'translate3d(' + winX.toFixed(2) + 'px, 0, 0)'
+    win.setStyle({
+      width: d.winW.toFixed(2) + 'px',
+      transform: winTx,
+      '-webkit-transform': winTx,
+      transition: 'none',
+      '-webkit-transition': 'none'
+    })
+  }
+}
+
+function stopAnimation(state) {
+  state.animMode = 'none'
+  state.rafRunning = false
+  state.velocity = 0
 }
 
 function scheduleNextFrame(ownerInstance, win, fn) {
@@ -92,148 +148,127 @@ function scheduleNextFrame(ownerInstance, win, fn) {
   return false
 }
 
-function snapToTarget(win, state, winX, winW, maxWinX, preserveVelocity) {
-  var now = getDate().getTime()
-  var clampedX = clamp(winX, 0, maxWinX)
-  if (preserveVelocity && state.initialized && typeof state.currentX === 'number') {
-    var dtSec = state.lastSampleAt ? clamp((now - state.lastSampleAt) / 1000, MIN_DT, MAX_DT) : 0.0166
-    var instVel = clamp((clampedX - state.currentX) / dtSec, -1800, 1800)
-    state.scrollVelocity = instVel
-    state.scrollVelocityAt = now
-  } else {
-    state.scrollVelocity = 0
-    state.scrollVelocityAt = 0
-  }
-  state.rafRunning = false
-  state.initialized = true
-  state.winW = winW
-  state.maxWinX = maxWinX
-  state.currentX = clampedX
-  state.targetX = clampedX
-  state.velocity = 0
-  state.lastFrameAt = now
-  state.lastSampleAt = now
-  renderWindow(win, state.currentX, state.winW)
-}
-
-function stepSmoothDamp(ownerInstance) {
+function stepAnimation(ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   if (!win) return
   var state = win.getState()
   if (!state) return
   state.rafScheduled = false
-  if (!state.rafRunning) return
+  if (!state.rafRunning || state.animMode === 'none') return
 
   var now = getDate().getTime()
   var dt = state.lastFrameAt ? (now - state.lastFrameAt) / 1000 : 0.0166
   dt = clamp(dt, MIN_DT, MAX_DT)
   state.lastFrameAt = now
 
-  var cur = typeof state.currentX === 'number' ? state.currentX : state.targetX
-  var tgt = typeof state.targetX === 'number' ? state.targetX : 0
-  var vel = typeof state.velocity === 'number' ? state.velocity : 0
-  var smoothTime = state.smoothTime > 0 ? state.smoothTime : SMOOTH_TIME
-  var maxWinX = state.maxWinX > 0 ? state.maxWinX : 0
+  var dims = getDims(state, null)
+  var cur = typeof state.scrollX === 'number' ? state.scrollX : 0
 
-  var res = smoothDampStep(cur, tgt, vel, smoothTime, dt)
-  var nextX = clamp(res.value, 0, maxWinX)
-  var nextVel = res.velocity
-  if ((nextX <= 0 && nextVel < 0) || (nextX >= maxWinX && nextVel > 0)) {
-    nextVel = 0
-  }
+  if (state.animMode === 'damp') {
+    var tgt = clamp(typeof state.targetScrollX === 'number' ? state.targetScrollX : 0, 0, dims.maxScroll)
+    var vel = typeof state.velocity === 'number' ? state.velocity : 0
+    var smoothTime = state.smoothTime > 0 ? state.smoothTime : TAP_GLIDE_SMOOTH_TIME
+    var res = smoothDampStep(cur, tgt, vel, smoothTime, dt)
+    var nextX = res.value
+    var nextVel = res.velocity
 
-  var remaining = absVal(tgt - nextX)
-  if (remaining < STOP_DIST_EPS && absVal(nextVel) < STOP_VEL_EPS) {
-    state.currentX = tgt
-    state.velocity = 0
-    state.scrollVelocity = 0
-    state.rafRunning = false
-    renderWindow(win, tgt, state.winW)
+    if (absVal(tgt - nextX) < STOP_DIST_EPS && absVal(nextVel) < STOP_VEL_EPS) {
+      stopAnimation(state)
+      renderBoth(ownerInstance, win, state, tgt, dims)
+      return
+    }
+
+    state.velocity = nextVel
+    renderBoth(ownerInstance, win, state, nextX, dims)
+  } else if (state.animMode === 'inertia') {
+    var v = typeof state.velocity === 'number' ? state.velocity : 0
+    var nextScroll = cur + v * dt
+    var dFac = INERTIA_FRICTION * dt
+    var decay = 1.0 / (1.0 + dFac + 0.5 * dFac * dFac)
+    var nextV = v * decay
+
+    // If momentum crosses an edge, gently overshoot then hand off to smooth spring rebound
+    if (nextScroll < 0 || nextScroll > dims.maxScroll) {
+      var boundary = nextScroll < 0 ? 0 : dims.maxScroll
+      var over = absVal(nextScroll - boundary)
+      if (over > 36 || absVal(nextV) < 260) {
+        var clampedOver = nextScroll < 0 ? -Math.min(36, over) : dims.maxScroll + Math.min(36, over)
+        state.animMode = 'damp'
+        state.targetScrollX = boundary
+        state.smoothTime = REBOUND_SMOOTH_TIME
+        state.velocity = nextV * 0.25
+        renderBoth(ownerInstance, win, state, clampedOver, dims)
+      } else {
+        state.velocity = nextV * 0.55
+        renderBoth(ownerInstance, win, state, nextScroll, dims)
+      }
+    } else if (absVal(nextV) < STOP_INERTIA_VEL) {
+      stopAnimation(state)
+      renderBoth(ownerInstance, win, state, clamp(nextScroll, 0, dims.maxScroll), dims)
+      return
+    } else {
+      state.velocity = nextV
+      renderBoth(ownerInstance, win, state, nextScroll, dims)
+    }
+  } else {
+    stopAnimation(state)
     return
   }
 
-  state.currentX = nextX
-  state.velocity = nextVel
-  renderWindow(win, nextX, state.winW)
-
   state.rafScheduled = true
   var scheduled = scheduleNextFrame(ownerInstance, win, function () {
-    stepSmoothDamp(ownerInstance)
+    stepAnimation(ownerInstance)
   })
   if (!scheduled) {
     state.rafScheduled = false
-    state.currentX = tgt
-    state.velocity = 0
-    state.scrollVelocity = 0
-    state.rafRunning = false
-    renderWindow(win, tgt, state.winW)
+    var fallbackTarget =
+      state.animMode === 'damp'
+        ? clamp(state.targetScrollX || 0, 0, dims.maxScroll)
+        : clamp(state.scrollX || 0, 0, dims.maxScroll)
+    stopAnimation(state)
+    renderBoth(ownerInstance, win, state, fallbackTarget, dims)
   }
 }
 
-function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX, forcedSmoothTime) {
-  if (!win) return
-  var clampedTarget = clamp(targetX, 0, maxWinX)
-
-  if (!state.initialized) {
-    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
-    return
-  }
-
-  state.currentX = clamp(state.currentX, 0, maxWinX)
-  var delta = clampedTarget - state.currentX
-  var dist = absVal(delta)
-  var forceDamp = forcedSmoothTime && forcedSmoothTime > 0
-
-  // Normal scroll only damps small jumps (<= 18px) and snaps larger jumps with velocity carry;
-  // tapping the minimap slider passes forcedSmoothTime so it glides smoothly instead of jumping.
-  if (!forceDamp && dist > SMALL_JUMP_MAX_PX) {
-    snapToTarget(win, state, clampedTarget, winW, maxWinX, true)
-    return
-  }
-
-  state.winW = winW
-  state.maxWinX = maxWinX
-  state.targetX = clampedTarget
-  state.smoothTime = forceDamp ? forcedSmoothTime : SMOOTH_TIME
-
-  if (
-    !state.rafRunning &&
-    dist < STOP_DIST_EPS &&
-    absVal(state.velocity || 0) < STOP_VEL_EPS
-  ) {
-    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
-    return
-  }
-
-  var now = getDate().getTime()
-  var wasRunning = !!state.rafRunning
+function ensureRafLoop(ownerInstance, win, state) {
   state.rafRunning = true
-  state.lastSampleAt = now
-  if (!wasRunning) {
-    state.lastFrameAt = now
-    if (
-      !forceDamp &&
-      state.scrollVelocity &&
-      state.scrollVelocityAt &&
-      now - state.scrollVelocityAt <= 85 &&
-      delta * state.scrollVelocity > 0
-    ) {
-      state.velocity = state.scrollVelocity
-    }
-    state.scrollVelocity = 0
-  }
-  if (state.rafScheduled) {
-    return
-  }
-
+  state.lastFrameAt = getDate().getTime()
+  if (state.rafScheduled) return
   state.rafScheduled = true
   var scheduled = scheduleNextFrame(ownerInstance, win, function () {
-    stepSmoothDamp(ownerInstance)
+    stepAnimation(ownerInstance)
   })
   if (!scheduled) {
     state.rafScheduled = false
-    snapToTarget(win, state, clampedTarget, winW, maxWinX, false)
+    var dims = getDims(state, null)
+    var fallback =
+      state.animMode === 'damp'
+        ? clamp(state.targetScrollX || 0, 0, dims.maxScroll)
+        : clamp(state.scrollX || 0, 0, dims.maxScroll)
+    stopAnimation(state)
+    renderBoth(ownerInstance, win, state, fallback, dims)
   }
+}
+
+function startDampTo(ownerInstance, win, state, targetScrollX, smoothTime) {
+  var dims = getDims(state, null)
+  var tgt = clamp(targetScrollX, 0, dims.maxScroll)
+  var cur = typeof state.scrollX === 'number' ? state.scrollX : 0
+  if (absVal(tgt - cur) < STOP_DIST_EPS) {
+    stopAnimation(state)
+    renderBoth(ownerInstance, win, state, tgt, dims)
+    return
+  }
+  state.animMode = 'damp'
+  state.targetScrollX = tgt
+  state.smoothTime = smoothTime > 0 ? smoothTime : TAP_GLIDE_SMOOTH_TIME
+  ensureRafLoop(ownerInstance, win, state)
+}
+
+function startInertia(ownerInstance, win, state, velocityPxPerSec) {
+  state.animMode = 'inertia'
+  state.velocity = clamp(velocityPxPerSec, -MAX_INERTIA_VEL, MAX_INERTIA_VEL)
+  ensureRafLoop(ownerInstance, win, state)
 }
 
 function onPropChange(newVal, oldVal, ownerInstance, instance) {
@@ -253,229 +288,278 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
     state.minimapLeft = newVal.minimapLeft
   }
 
-  if (state.scrubbing) return
-
+  var dims = getDims(state, null)
   var hasNewCmd = newVal.cmdSeq !== state.lastCmdSeq
-  var animate = false
-  if (hasNewCmd) {
+
+  if (hasNewCmd || !state.initialized) {
     state.lastCmdSeq = newVal.cmdSeq
-    var nextLeft = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
-    var prevLeft = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : 0
-    var nextRealW = newVal.realScrollWidth && newVal.realScrollWidth > 1 ? newVal.realScrollWidth : 0
-    var prevRealW = state.lastScrollWidth || 0
-
-    // Trailing settle reconciliation: ignore while finger is active or already aligned
-    if (newVal.animate) {
-      if (state.chartTouching) return
-      var diff = absVal(nextLeft - prevLeft)
-      if (diff < 1.5 && !dimsChanged && (!nextRealW || nextRealW === prevRealW)) {
-        return
-      }
-      if (nextRealW > 1) {
-        state.lastScrollWidth = nextRealW
-      }
-      state.lastScrollLeft = nextLeft
-      animate = true
-    } else {
-      state.lastScrollLeft = nextLeft
-      state.lastScrollWidth = nextRealW
-    }
-  }
-
-  if (!hasNewCmd && !dimsChanged && state.initialized) {
+    state.initialized = true
+    stopAnimation(state)
+    var cmdScroll = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
+    renderBoth(ownerInstance, win, state, clamp(cmdScroll, 0, dims.maxScroll), dims)
     return
   }
 
-  var sl = typeof state.lastScrollLeft === 'number' ? state.lastScrollLeft : (newVal.scrollLeft || 0)
-  var effectiveTrackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : trackW
-  var geom = computeGeometry(sl, effectiveTrackW, vpW, mmW)
-
-  if (animate) {
-    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, 0)
-  } else {
-    snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
+  // Layout re-measure: preserve user's current scrollX so slider/chart NEVER snap back
+  if (dimsChanged && state.minimapMode !== 'thumb' && state.chartMode !== 'dragging') {
+    var preserved = clamp(typeof state.scrollX === 'number' ? state.scrollX : 0, 0, dims.maxScroll)
+    renderBoth(ownerInstance, win, state, preserved, dims)
   }
 }
 
+// ---------------------------------------------------------------------------
+// Direct elevation chart horizontal swipe (with vertical page-scroll yield)
+// ---------------------------------------------------------------------------
+
 function onChartTouchStart(event, ownerInstance) {
+  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+  if (!touch) return
   var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
-  state.chartTouching = true
-  state.scrubbing = false
-  state.scrubIgnoreUntil = 0
-  ownerInstance.callMethod('onWxsChartTouchStart')
+  if (!win) return
+  var state = win.getState()
+  var dims = getDims(state, (event.currentTarget && event.currentTarget.dataset) || null)
+
+  stopAnimation(state)
+  var curScroll = typeof state.scrollX === 'number' ? state.scrollX : 0
+  if (curScroll < -MAX_OVERSCROLL_PX || curScroll > dims.maxScroll + MAX_OVERSCROLL_PX) {
+    curScroll = clamp(curScroll, 0, dims.maxScroll)
+  }
+
+  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  var clientY = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
+  if (typeof clientX !== 'number' || typeof clientY !== 'number') return
+
+  state.chartMode = 'pending'
+  state.chartStartX = clientX
+  state.chartStartY = clientY
+  state.chartStartScrollX = curScroll
+  state.chartSamples = [{ x: clientX, t: getDate().getTime() }]
+}
+
+function onChartTouchMove(event, ownerInstance) {
+  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+  if (!touch) return
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var state = win.getState()
+  if (!state.chartMode || state.chartMode === 'idle' || state.chartMode === 'rejected') return
+
+  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  var clientY = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
+  if (typeof clientX !== 'number' || typeof clientY !== 'number') return
+
+  var dx = clientX - (state.chartStartX || 0)
+  var dy = clientY - (state.chartStartY || 0)
+
+  if (state.chartMode === 'pending') {
+    if (absVal(dx) < CHART_DIR_SLOP_PX && absVal(dy) < CHART_DIR_SLOP_PX) {
+      return
+    }
+    if (absVal(dy) >= absVal(dx) * 1.1) {
+      state.chartMode = 'rejected'
+      return
+    }
+    state.chartMode = 'dragging'
+  }
+
+  var dims = getDims(state, (event.currentTarget && event.currentTarget.dataset) || null)
+  var now = getDate().getTime()
+  var samples = state.chartSamples || []
+  samples.push({ x: clientX, t: now })
+  var cutoff = now - VELOCITY_WINDOW_MS
+  while (samples.length > 2 && samples[0].t < cutoff) {
+    samples.shift()
+  }
+  state.chartSamples = samples
+
+  var rawScrollX = (state.chartStartScrollX || 0) - dx
+  var displayScrollX = mapRubberScroll(rawScrollX, dims.maxScroll)
+  renderBoth(ownerInstance, win, state, displayScrollX, dims)
+  return false
+}
+
+function finishChartTouch(event, ownerInstance, cancelled) {
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  if (!win) return
+  var state = win.getState()
+  var mode = state.chartMode
+  state.chartMode = 'idle'
+  var dims = getDims(state, (event && event.currentTarget && event.currentTarget.dataset) || null)
+  var curScroll = typeof state.scrollX === 'number' ? state.scrollX : 0
+
+  if (mode !== 'dragging') {
+    if (curScroll < 0 || curScroll > dims.maxScroll) {
+      startDampTo(ownerInstance, win, state, clamp(curScroll, 0, dims.maxScroll), REBOUND_SMOOTH_TIME)
+    }
+    return
+  }
+
+  if (cancelled || curScroll < 0 || curScroll > dims.maxScroll) {
+    startDampTo(ownerInstance, win, state, clamp(curScroll, 0, dims.maxScroll), REBOUND_SMOOTH_TIME)
+    return
+  }
+
+  var touch = event && event.changedTouches && event.changedTouches[0]
+  var now = getDate().getTime()
+  var samples = state.chartSamples || []
+  var oldest = samples.length ? samples[0] : null
+  var lastSample = samples.length ? samples[samples.length - 1] : null
+  var endX =
+    touch && typeof touch.clientX === 'number'
+      ? touch.clientX
+      : touch && typeof touch.pageX === 'number'
+        ? touch.pageX
+        : (lastSample ? lastSample.x : state.chartStartX)
+
+  var dtMs = oldest ? Math.max(16, now - oldest.t) : 1000
+  var velScrollX = oldest ? -((endX - oldest.x) / (dtMs / 1000)) : 0
+  state.chartSamples = []
+
+  if (absVal(velScrollX) >= MIN_INERTIA_VEL && dims.maxScroll > 0.5) {
+    startInertia(ownerInstance, win, state, velScrollX)
+  }
 }
 
 function onChartTouchEnd(event, ownerInstance) {
-  var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
-  state.chartTouching = false
-  ownerInstance.callMethod('onWxsChartTouchEnd')
+  finishChartTouch(event, ownerInstance, false)
 }
 
-function onScroll(event, ownerInstance) {
-  var detail = event.detail || {}
-  var ds = event.currentTarget.dataset || {}
-  var win = ownerInstance.selectComponent('.pss-minimap-window')
-  if (!win) return
-  var state = win.getState()
-  var now = getDate().getTime()
-  if (detail.scrollWidth > 1) {
-    state.lastScrollWidth = detail.scrollWidth
-  }
-  var sl = typeof detail.scrollLeft === 'number' ? detail.scrollLeft : 0
-
-  if (state.scrubbing || (state.scrubIgnoreUntil && now < state.scrubIgnoreUntil)) {
-    return
-  }
-
-  state.lastScrollLeft = sl
-  var trackW = detail.scrollWidth > 1 ? detail.scrollWidth : (state.trackWidth || ds.trackWidth || 760)
-  var vpW = state.viewportWidth || ds.viewportWidth || 359
-  var mmW = state.minimapWidth || ds.minimapWidth || 333
-  var geom = computeGeometry(sl, trackW, vpW, mmW)
-
-  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, 0)
-
-  // ZERO JS bridge traffic while finger is touching/swiping back and forth;
-  // during post-release coasting, pulse at <= 35ms so the 85ms quiet reconcile
-  // never fires mid-scroll and catches dropped tail frames promptly after stopping.
-  if (!state.chartTouching && (!state.lastPulseAt || now - state.lastPulseAt >= 35)) {
-    state.lastPulseAt = now
-    ownerInstance.callMethod('onWxsScrollPulse')
-  }
+function onChartTouchCancel(event, ownerInstance) {
+  finishChartTouch(event, ownerInstance, true)
 }
 
-function lockToEdge(event, ownerInstance, toEnd) {
-  var ds = (event && event.currentTarget && event.currentTarget.dataset) || {}
-  var win = ownerInstance.selectComponent('.pss-minimap-window')
-  if (!win) return
-  var state = win.getState()
-  var now = getDate().getTime()
-  if (state.scrubbing || (state.scrubIgnoreUntil && now < state.scrubIgnoreUntil)) {
-    return
-  }
-  var trackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : (state.trackWidth || ds.trackWidth || 760)
-  var vpW = state.viewportWidth || ds.viewportWidth || 359
-  var mmW = state.minimapWidth || ds.minimapWidth || 333
-  var maxScroll = trackW - vpW
-  if (maxScroll < 0) maxScroll = 0
-  var edgeScrollLeft = toEnd ? maxScroll : 0
-  state.lastScrollLeft = edgeScrollLeft
-  var geom = computeGeometry(edgeScrollLeft, trackW, vpW, mmW)
-  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, 0)
-}
-
-function onScrollUpper(event, ownerInstance) {
-  lockToEdge(event, ownerInstance, false)
-}
-
-function onScrollLower(event, ownerInstance) {
-  lockToEdge(event, ownerInstance, true)
-}
-
-function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, smoothTap) {
-  var win = ownerInstance.selectComponent('.pss-minimap-window')
-  if (!win) return
-  var state = win.getState()
-  var trackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : (state.trackWidth || ds.trackWidth || 760)
-  var vpW = state.viewportWidth || ds.viewportWidth || 359
-  var mmW = state.minimapWidth || ds.minimapWidth || 333
-  var mmLeft = typeof state.minimapLeft === 'number' ? state.minimapLeft : (ds.minimapLeft || 0)
-  if (mmW <= 0) return
-
-  var ratio = clamp((clientX - mmLeft) / mmW, 0, 1)
-  var maxScroll = trackW - vpW
-  if (maxScroll < 0) maxScroll = 0
-  var targetCenter = ratio * trackW
-  var nextScrollLeft = Math.round(clamp(targetCenter - vpW / 2, 0, maxScroll))
-
-  state.lastScrollLeft = nextScrollLeft
-  var geom = computeGeometry(nextScrollLeft, trackW, vpW, mmW)
-  if (smoothTap) {
-    // Pressing/tapping the minimap glides smoothly instead of jumping abruptly
-    animateToTarget(
-      ownerInstance,
-      win,
-      state,
-      geom.winX,
-      geom.winW,
-      geom.maxWinX,
-      SCRUB_TAP_SMOOTH_TIME
-    )
-  } else {
-    // Continuous drag locks 1:1 to fingertip
-    snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
-  }
-
-  var now = getDate().getTime()
-  if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 32) {
-    state.lastScrubEmitAt = now
-    ownerInstance.callMethod('onWxsScrub', {
-      scrollLeft: nextScrollLeft,
-      force: !!forceEmit,
-      animate: !!smoothTap
-    })
-  }
-}
+// ---------------------------------------------------------------------------
+// Minimap slider interaction:
+// - Pressing INSIDE the selected box NEVER click-jumps; dragging moves 1:1 by delta.
+// - Tapping OUTSIDE the selected box glides smoothly; dragging from outside catches up smoothly.
+// - Both minimap thumb and elevation profile track update in the same render frame.
+// ---------------------------------------------------------------------------
 
 function onMinimapTouchStart(event, ownerInstance) {
   var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
   if (!touch) return
   var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
+  if (!win) return
+  var state = win.getState()
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
-  state.scrubbing = true
-  state.minimapMoved = false
-  state.scrubStartX = typeof clientX === 'number' ? clientX : 0
-  state.chartTouching = false
-  if (typeof clientX === 'number') {
-    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true, true)
+  if (typeof clientX !== 'number') return
+
+  stopAnimation(state)
+  state.chartMode = 'idle'
+  var ds = (event.currentTarget && event.currentTarget.dataset) || null
+  var dims = getDims(state, ds)
+  var curScroll = clamp(typeof state.scrollX === 'number' ? state.scrollX : 0, 0, dims.maxScroll)
+  if (curScroll !== state.scrollX) {
+    renderBoth(ownerInstance, win, state, curScroll, dims)
   }
+
+  var curWinX = dims.maxScroll > 0.5 ? (curScroll / dims.maxScroll) * dims.maxWinX : 0
+  var localX = clientX - dims.mmLeft
+  var inThumb =
+    localX >= curWinX - THUMB_HIT_PAD_PX && localX <= curWinX + dims.winW + THUMB_HIT_PAD_PX
+
+  state.minimapMode = inThumb ? 'thumb' : 'track'
+  state.grabWinX = curWinX
+  state.scrubStartX = clientX
+  state.scrubStartLocalX = localX
+  state.minimapMoved = false
 }
 
 function onMinimapTouchMove(event, ownerInstance) {
   var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
   if (!touch) return
   var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
+  if (!win) return
+  var state = win.getState()
+  if (!state.minimapMode || state.minimapMode === 'idle') return
+
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
   if (typeof clientX !== 'number') return
-  var justStartedDrag = false
+
+  var dx = clientX - (state.scrubStartX || 0)
   if (!state.minimapMoved) {
-    if (absVal(clientX - (state.scrubStartX || 0)) < MINIMAP_DRAG_SLOP_PX) {
+    if (absVal(dx) < MINIMAP_DRAG_SLOP_PX) {
       return
     }
     state.minimapMoved = true
-    justStartedDrag = true
   }
-  scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, justStartedDrag, false)
+
+  var ds = (event.currentTarget && event.currentTarget.dataset) || null
+  var dims = getDims(state, ds)
+  if (dims.maxScroll <= 0.5 || dims.maxWinX <= 0.5) return
+
+  if (state.minimapMode === 'thumb') {
+    stopAnimation(state)
+    var nextWinX = clamp((state.grabWinX || 0) + dx, 0, dims.maxWinX)
+    var nextScrollX = (nextWinX / dims.maxWinX) * dims.maxScroll
+    renderBoth(ownerInstance, win, state, nextScrollX, dims)
+    return
+  }
+
+  // Started outside the selected box and then dragged: smoothly pull box to finger,
+  // then lock 1:1 once caught up so it never teleports abruptly.
+  var localX = clientX - dims.mmLeft
+  var targetWinX = clamp(localX - dims.winW / 2, 0, dims.maxWinX)
+  var targetScrollX = (targetWinX / dims.maxWinX) * dims.maxScroll
+  var curWinX = typeof state.winX === 'number' ? state.winX : 0
+  if (absVal(targetWinX - curWinX) <= 4) {
+    stopAnimation(state)
+    state.minimapMode = 'thumb'
+    state.grabWinX = targetWinX
+    state.scrubStartX = clientX
+    renderBoth(ownerInstance, win, state, targetScrollX, dims)
+  } else {
+    startDampTo(ownerInstance, win, state, targetScrollX, OUTSIDE_DRAG_SMOOTH_TIME)
+  }
 }
 
 function onMinimapTouchEnd(event, ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
-  var state = win ? win.getState() : {}
-  var wasMoved = !!state.minimapMoved
-  var touch = event.changedTouches && event.changedTouches[0]
-  if (touch && wasMoved) {
-    var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
-    if (typeof clientX === 'number') {
-      scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true, false)
-    }
-  }
-  state.scrubbing = false
+  if (!win) return
+  var state = win.getState()
+  var mode = state.minimapMode
+  var moved = !!state.minimapMoved
+  state.minimapMode = 'idle'
   state.minimapMoved = false
-  state.scrubIgnoreUntil = getDate().getTime() + (wasMoved ? 320 : 480)
-  ownerInstance.callMethod('onWxsScrubEnd', { animated: !wasMoved })
+
+  var ds = (event && event.currentTarget && event.currentTarget.dataset) || null
+  var dims = getDims(state, ds)
+  if (dims.maxScroll <= 0.5 || dims.maxWinX <= 0.5) return
+
+  if (mode === 'thumb') {
+    if (moved) {
+      var touch = event && event.changedTouches && event.changedTouches[0]
+      var clientX =
+        touch && typeof touch.clientX === 'number'
+          ? touch.clientX
+          : touch && typeof touch.pageX === 'number'
+            ? touch.pageX
+            : null
+      if (typeof clientX === 'number') {
+        stopAnimation(state)
+        var finalWinX = clamp((state.grabWinX || 0) + (clientX - (state.scrubStartX || 0)), 0, dims.maxWinX)
+        var finalScrollX = (finalWinX / dims.maxWinX) * dims.maxScroll
+        renderBoth(ownerInstance, win, state, finalScrollX, dims)
+      }
+    }
+    // Pressing/tapping inside the selected box without moving does nothing (no click-jump)
+    return
+  }
+
+  if (mode === 'track' && !moved) {
+    // Clean tap outside the selected box -> glide smoothly to tapped location
+    var tapWinX = clamp((state.scrubStartLocalX || 0) - dims.winW / 2, 0, dims.maxWinX)
+    var tapScrollX = (tapWinX / dims.maxWinX) * dims.maxScroll
+    startDampTo(ownerInstance, win, state, tapScrollX, TAP_GLIDE_SMOOTH_TIME)
+  }
 }
 
 module.exports = {
   onPropChange: onPropChange,
   onChartTouchStart: onChartTouchStart,
+  onChartTouchMove: onChartTouchMove,
   onChartTouchEnd: onChartTouchEnd,
-  onScroll: onScroll,
-  onScrollUpper: onScrollUpper,
-  onScrollLower: onScrollLower,
+  onChartTouchCancel: onChartTouchCancel,
   onMinimapTouchStart: onMinimapTouchStart,
   onMinimapTouchMove: onMinimapTouchMove,
   onMinimapTouchEnd: onMinimapTouchEnd

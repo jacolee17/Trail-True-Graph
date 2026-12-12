@@ -167,6 +167,8 @@ const TONE_PIN_ICON: Record<RiskTone, string> = {
   unknown: '/assets/map/pin-unknown.png'
 }
 
+const SHOW_MANUAL_LOCATION_CONTROL = false
+
 type LocationState = 'locating' | 'locked' | 'denied' | 'manual'
 type MapTrackMode = 'risk' | 'elevation'
 
@@ -2094,8 +2096,11 @@ const LiveRiskMapPage: React.FC = () => {
       e?.stopPropagation?.()
       if (Date.now() < tabDragClickUntilRef.current) return
       handleSwitchTrackMode(nextMode)
+      if (activeOverlay) {
+        frameOverlayOnMap(activeOverlay, false)
+      }
     },
-    [handleSwitchTrackMode]
+    [activeOverlay, frameOverlayOnMap, handleSwitchTrackMode]
   )
 
   const handleTabTouchStart = useCallback(
@@ -2205,9 +2210,12 @@ const LiveRiskMapPage: React.FC = () => {
       setTabThumbProgress(targetMode === 'elevation' ? 1 : 0)
       if (targetMode !== mapTrackMode) {
         handleSwitchTrackMode(targetMode)
+        if (activeOverlay) {
+          frameOverlayOnMap(activeOverlay, false)
+        }
       }
     },
-    [handleSwitchTrackMode, mapTrackMode]
+    [activeOverlay, frameOverlayOnMap, handleSwitchTrackMode, mapTrackMode]
   )
 
   const handleTabTouchEnd = useCallback(
@@ -2352,12 +2360,20 @@ const LiveRiskMapPage: React.FC = () => {
 
     const ok = await locateAndRefresh(true)
     if (!ok) {
-      Taro.showToast({
-        title: '暂无法获取真实定位，可手动指定位置',
-        icon: 'none',
-        duration: 2200
-      })
-      openManualLocationSheet()
+      if (SHOW_MANUAL_LOCATION_CONTROL) {
+        Taro.showToast({
+          title: '暂无法获取真实定位，可手动指定位置',
+          icon: 'none',
+          duration: 2200
+        })
+        openManualLocationSheet()
+      } else {
+        Taro.showToast({
+          title: '暂无法获取当前定位，请检查定位权限',
+          icon: 'none',
+          duration: 2200
+        })
+      }
     }
   }, [
     locationState,
@@ -2628,7 +2644,7 @@ const LiveRiskMapPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 右侧悬浮地图工具（纯 Icon：图层切换、手动指定位置、定位）；卡片组展开时禁止触发功能，点按先收起卡片组 */}
+      {/* 右侧悬浮地图工具（纯 Icon：图层切换、定位；原手动指定位置按钮已隐藏，图层切换自然落入其位置）；卡片组展开时禁止触发功能，点按先收起卡片组 */}
       <View
         className={`${styles.mapControls} ${isCardDeckVisible ? styles.mapControlsBlocked : ''}`}
       >
@@ -2646,19 +2662,21 @@ const LiveRiskMapPage: React.FC = () => {
           />
         </View>
 
-        <View
-          className={`${styles.ctrlBtn} ${locationState === 'manual' ? styles.ctrlBtnActive : ''}`}
-          hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
-          hoverStartTime={0}
-          hoverStayTime={40}
-          onClick={() => handleRightControlTap(openManualLocationSheet)}
-        >
-          <Image
-            className={styles.ctrlIconImg}
-            src={locationState === 'manual' ? ctrlPinActiveIcon : ctrlPinIcon}
-            mode='aspectFit'
-          />
-        </View>
+        {SHOW_MANUAL_LOCATION_CONTROL && (
+          <View
+            className={`${styles.ctrlBtn} ${locationState === 'manual' ? styles.ctrlBtnActive : ''}`}
+            hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
+            hoverStartTime={0}
+            hoverStayTime={40}
+            onClick={() => handleRightControlTap(openManualLocationSheet)}
+          >
+            <Image
+              className={styles.ctrlIconImg}
+              src={locationState === 'manual' ? ctrlPinActiveIcon : ctrlPinIcon}
+              mode='aspectFit'
+            />
+          </View>
+        )}
 
         <View
           className={styles.ctrlBtn}

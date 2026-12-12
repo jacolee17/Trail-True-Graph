@@ -88,6 +88,19 @@ const svgToDataUri = (svg: string): string =>
 
 const f1 = (v: number): string => (Math.round(v * 10) / 10).toString()
 
+const gradePctToDeg = (gradePct: number): number =>
+  Math.round((Math.atan(Math.max(0, gradePct) / 100) * 180) / Math.PI)
+
+const LEGACY_STEEP_GRADE_RE = /(急升|急降)\s*(\d+(?:\.\d+)?)%(?!）)/g
+
+/** Convert legacy "急升 52.0%" copy to unambiguous "急升约 27°（坡度 52.0%）" on render. */
+const formatEvidenceSummary = (summary: string): string =>
+  summary.replace(LEGACY_STEEP_GRADE_RE, (_match, dir: string, pctStr: string) => {
+    const pct = Number(pctStr)
+    if (!Number.isFinite(pct)) return `${dir} ${pctStr}%`
+    return `${dir}约 ${gradePctToDeg(pct)}°（坡度 ${pctStr}%）`
+  })
+
 const getWindowMetrics = (): { pixelRatio: number; windowWidth: number } => {
   try {
     const info =
@@ -827,7 +840,14 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
   const [h5ScrollAnim, setH5ScrollAnim] = useState(false)
   const h5ScrubIgnoreUntilRef = useRef(0)
-  const h5MinimapDragRef = useRef({ active: false, moved: false, startX: 0 })
+  const h5MinimapDragRef = useRef<{
+    active: boolean
+    mode: 'idle' | 'thumb' | 'track'
+    moved: boolean
+    startX: number
+    startLocalX: number
+    grabWinX: number
+  }>({ active: false, mode: 'idle', moved: false, startX: 0, startLocalX: 0, grabWinX: 0 })
 
   const handleScroll = useCallback(
     (event: any) => {
@@ -837,6 +857,22 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       const nextLeft = event?.detail?.scrollLeft ?? event?.target?.scrollLeft ?? 0
       currentScrollLeftRef.current = nextLeft
       syncDomMinimapTransform(nextLeft, viewportWidth, false, 0.02)
+    },
+    [syncDomMinimapTransform, viewportWidth]
+  )
+
+  const applyH5ScrubScrollLeft = useCallback(
+    (nextScrollLeft: number, smoothTap: boolean) => {
+      currentScrollLeftRef.current = nextScrollLeft
+      setH5ScrollAnim(smoothTap)
+      setScrollLeft(nextScrollLeft)
+      if (smoothTap) {
+        h5ScrubIgnoreUntilRef.current = Date.now() + 480
+        syncDomMinimapTransform(nextScrollLeft, viewportWidth, false, 0.065, true)
+      } else {
+        h5ScrubIgnoreUntilRef.current = Date.now() + 320
+        syncDomMinimapTransform(nextScrollLeft, viewportWidth, false, 0, false)
+      }
     },
     [syncDomMinimapTransform, viewportWidth]
   )
@@ -851,18 +887,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       const nextScrollLeft = Math.round(
         Math.max(0, Math.min(maxScroll, targetCenter - viewportWidth / 2))
       )
-      currentScrollLeftRef.current = nextScrollLeft
-      setH5ScrollAnim(smoothTap)
-      setScrollLeft(nextScrollLeft)
-      if (smoothTap) {
-        h5ScrubIgnoreUntilRef.current = Date.now() + 480
-        syncDomMinimapTransform(nextScrollLeft, viewportWidth, false, 0.065, true)
-      } else {
-        h5ScrubIgnoreUntilRef.current = Date.now() + 320
-        syncDomMinimapTransform(nextScrollLeft, viewportWidth, false, 0, false)
-      }
+      applyH5ScrubScrollLeft(nextScrollLeft, smoothTap)
     },
-    [syncDomMinimapTransform, trackWidth, viewportWidth]
+    [applyH5ScrubScrollLeft, trackWidth, viewportWidth]
   )
 
   const handleSelectSegment = useCallback(
@@ -927,15 +954,37 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [handleSelectSegment]
   )
 
+  const getH5ThumbGeometry = useCallback(() => {
+    const { left, width } = minimapRectRef.current
+    const maxScroll = Math.max(0, trackWidth - viewportWidth)
+    const visibleRatio = Math.max(0.14, Math.min(1, viewportWidth / Math.max(1, trackWidth)))
+    const winW = width * visibleRatio
+    const maxWinX = Math.max(0, width - winW)
+    const curWinX =
+      maxScroll > 0.5
+        ? (Math.max(0, Math.min(maxScroll, currentScrollLeftRef.current)) / maxScroll) * maxWinX
+        : 0
+    return { left, width, maxScroll, winW, maxWinX, curWinX }
+  }, [trackWidth, viewportWidth])
+
   const handleMinimapTouchStart = useCallback(
     (event: any) => {
       const touch = event?.touches?.[0] || event?.changedTouches?.[0]
       const clientX = touch?.clientX ?? event?.detail?.x
       if (typeof clientX !== 'number') return
-      h5MinimapDragRef.current = { active: true, moved: false, startX: clientX }
-      scrubMinimap(clientX, true)
+      const { left, winW, curWinX } = getH5ThumbGeometry()
+      const localX = clientX - left
+      const inThumb = localX >= curWinX - 4 && localX <= curWinX + winW + 4
+      h5MinimapDragRef.current = {
+        active: true,
+        mode: inThumb ? 'thumb' : 'track',
+        moved: false,
+        startX: clientX,
+        startLocalX: localX,
+        grabWinX: curWinX
+      }
     },
-    [scrubMinimap]
+    [getH5ThumbGeometry]
   )
 
   const handleMinimapTouchMove = useCallback(
@@ -944,28 +993,54 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       const clientX = touch?.clientX ?? event?.detail?.x
       if (typeof clientX !== 'number') return
       const drag = h5MinimapDragRef.current
+      if (!drag.active || drag.mode === 'idle') return
+      const dx = clientX - drag.startX
       if (!drag.moved) {
-        if (Math.abs(clientX - drag.startX) < 4) return
+        if (Math.abs(dx) < 3) return
         drag.moved = true
+      }
+      if (drag.mode === 'thumb') {
+        const { maxScroll, maxWinX } = getH5ThumbGeometry()
+        if (maxScroll <= 0.5 || maxWinX <= 0.5) return
+        const nextWinX = Math.max(0, Math.min(maxWinX, drag.grabWinX + dx))
+        const nextScrollLeft = Math.round((nextWinX / maxWinX) * maxScroll)
+        applyH5ScrubScrollLeft(nextScrollLeft, false)
+        return
       }
       scrubMinimap(clientX, false)
     },
-    [scrubMinimap]
+    [applyH5ScrubScrollLeft, getH5ThumbGeometry, scrubMinimap]
   )
 
   const handleMinimapTouchEnd = useCallback(() => {
-    h5MinimapDragRef.current.active = false
-    h5MinimapDragRef.current.moved = false
-  }, [])
+    const drag = h5MinimapDragRef.current
+    const wasTrackTap = drag.active && drag.mode === 'track' && !drag.moved
+    const tapClientX = drag.startX
+    h5MinimapDragRef.current = {
+      active: false,
+      mode: 'idle',
+      moved: false,
+      startX: 0,
+      startLocalX: 0,
+      grabWinX: 0
+    }
+    if (wasTrackTap) {
+      scrubMinimap(tapClientX, true)
+    }
+  }, [scrubMinimap])
 
   const handleMinimapClick = useCallback(
     (event: any) => {
       const clientX = event?.clientX ?? event?.detail?.x
-      if (typeof clientX === 'number') {
-        scrubMinimap(clientX, true)
+      if (typeof clientX !== 'number') return
+      const { left, winW, curWinX } = getH5ThumbGeometry()
+      const localX = clientX - left
+      if (localX >= curWinX - 4 && localX <= curWinX + winW + 4) {
+        return
       }
+      scrubMinimap(clientX, true)
     },
-    [scrubMinimap]
+    [getH5ThumbGeometry, scrubMinimap]
   )
 
   const boundaryTicks = useMemo(() => {
@@ -1001,7 +1076,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         `最大坡度 ${
           selectedSegment.maxSlopePercent === undefined
             ? '未知'
-            : `${selectedSegment.maxSlopePercent}%`
+            : `约 ${gradePctToDeg(selectedSegment.maxSlopePercent)}°（${selectedSegment.maxSlopePercent}%）`
         }`,
         `爬升 ${selectedSegment.ascentM === undefined ? '未知' : `${selectedSegment.ascentM} m`}`,
         `下降 ${selectedSegment.descentM === undefined ? '未知' : `${selectedSegment.descentM} m`}`
@@ -1186,7 +1261,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                     </Text>
                   </View>
                   <View className={styles.evidenceBody}>
-                    <Text className={styles.evidenceSummary}>{item.summary}</Text>
+                    <Text className={styles.evidenceSummary}>
+                      {formatEvidenceSummary(item.summary)}
+                    </Text>
                     {item.source && item.source !== '结构化示例' && (
                       <Text className={styles.evidenceSource}>{item.source}</Text>
                     )}

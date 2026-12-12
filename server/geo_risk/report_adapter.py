@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import threading
 import time
@@ -281,18 +282,26 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
     if cliffs and (is_hard_cliff or z.get("coupled_danger")):
         top = cliffs[0]
         dir_text = "急降" if top["vert_change_50m_m"] < 0 else "急升"
+        deg = int(round(math.degrees(math.atan(max(0.0, float(top["forward_50m_grade_pct"])) / 100.0))))
         cnt_note = f"，共 {len(cliffs)} 处极陡坎" if len(cliffs) > 1 else ""
         cond_type = "negative"
-        cond_summary = f"{_fmt_km(top['km'])} km 处前方{dir_text} {top['forward_50m_grade_pct']}%（断崖级陡坡）{cnt_note}"
+        cond_summary = (
+            f"{_fmt_km(top['km'])} km 处前方{dir_text}约 {deg}°"
+            f"（坡度 {top['forward_50m_grade_pct']}%，断崖级陡坡）{cnt_note}"
+        )
     elif is_hard_cliff:
         cond_type = "negative"
         cond_summary = "地形模型检测到沿线存在断崖级陡坡"
     elif cliffs:
         top = cliffs[0]
         dir_text = "急降" if top["vert_change_50m_m"] < 0 else "急升"
+        deg = int(round(math.degrees(math.atan(max(0.0, float(top["forward_50m_grade_pct"])) / 100.0))))
         near_note = f"，邻近{cliff_names}" if cliff_names else "，无断崖阻断"
         cond_type = "partial"
-        cond_summary = f"{_fmt_km(top['km'])} km 处局部{dir_text} {top['forward_50m_grade_pct']}%{near_note}"
+        cond_summary = (
+            f"{_fmt_km(top['km'])} km 处局部{dir_text}约 {deg}°"
+            f"（坡度 {top['forward_50m_grade_pct']}%）{near_note}"
+        )
     elif cliff_names:
         cond_type = "partial"
         cond_summary = f"前方无大落差断坎，局部邻近{cliff_names}"
