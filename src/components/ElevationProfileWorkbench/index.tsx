@@ -31,21 +31,12 @@ const TONE_COLOR: Record<RiskTone, string> = {
 }
 
 const TONE_COLOR_HIGHLIGHT: Record<RiskTone, string> = {
-  safe: '#00d276',
-  caution: '#ffaa00',
-  uncertain: '#ff6614',
-  critical: '#ff2e24',
-  extreme: '#ff1226',
-  unknown: '#4e9478'
-}
-
-const TONE_COLOR_CORE: Record<RiskTone, string> = {
-  safe: '#9effcc',
-  caution: '#fff099',
-  uncertain: '#ffca99',
-  critical: '#ffa6a1',
-  extreme: '#ff8f9b',
-  unknown: '#bdf0da'
+  safe: '#2f8562',
+  caution: '#cc9324',
+  uncertain: '#d4693d',
+  critical: '#c4453b',
+  extreme: '#9e2424',
+  unknown: '#4a5c54'
 }
 
 const TONE_BG: Record<RiskTone, string> = {
@@ -860,16 +851,14 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
       const tone = seg.road.tone
       const color = TONE_COLOR_HIGHLIGHT[tone] || TONE_COLOR_HIGHLIGHT.unknown
-      const coreLight = TONE_COLOR_CORE[tone] || TONE_COLOR_CORE.unknown
-      const coreW = tone === 'extreme' ? 4.8 : 4.4
-      const haloW = tone === 'extreme' ? 10.8 : 10.0
+      const coreW = tone === 'extreme' ? 4.0 : 3.6
+      const haloW = tone === 'extreme' ? 7.4 : 6.8
 
       const parts: string[] = [
         `<defs><clipPath id="c"><rect x="0" y="0" width="${svgW}" height="${height}"/></clipPath></defs>`,
         `<g clip-path="url(#c)">`,
-        `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="0.34" stroke-width="${haloW}" stroke-linecap="butt" stroke-linejoin="round"/>`,
+        `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="0.16" stroke-width="${haloW}" stroke-linecap="butt" stroke-linejoin="round"/>`,
         `<path d="${d}" fill="none" stroke="${color}" stroke-width="${coreW}" stroke-linecap="butt" stroke-linejoin="round"/>`,
-        `<path d="${d}" fill="none" stroke="${coreLight}" stroke-opacity="0.72" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round"/>`,
         `</g>`
       ]
 
@@ -1346,9 +1335,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             style={{
               left: `${activeZoneBox.left}px`,
               width: `${activeZoneBox.hitWidth}px`,
-              borderColor:
-                TONE_COLOR_HIGHLIGHT[activeZoneBox.segment.road.tone] ||
-                TONE_COLOR[activeZoneBox.segment.road.tone]
+              borderColor: TONE_COLOR[activeZoneBox.segment.road.tone]
             }}
           />
         )}

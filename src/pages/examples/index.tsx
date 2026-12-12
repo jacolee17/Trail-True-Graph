@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, Input, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
 import type { ITouchEvent, MapProps } from '@tarojs/components'
-import Taro, { useDidHide, useDidShow } from '@tarojs/taro'
+import Taro, { useDidHide, useDidShow, useTabItemTap } from '@tarojs/taro'
 import cardPinIcon from '@/assets/map/card-pin.png'
 import cardReportIcon from '@/assets/map/card-report.png'
 import ctrlCompassIcon from '@/assets/map/ctrl-compass.png'
@@ -427,11 +427,11 @@ const LiveRiskMapPage: React.FC = () => {
   const [cardScrollLeft, setCardScrollLeft] = useState<number>(0)
   const [cardScrollNonce, setCardScrollNonce] = useState<number>(0)
   const [animateCardScroll, setAnimateCardScroll] = useState<boolean>(false)
-  const [isDeckExpanded, setIsDeckExpanded] = useState(true)
+  const [isDeckExpanded, setIsDeckExpanded] = useState(false)
   const [deckDragging, setDeckDragging] = useState(false)
   const [deckDragY, setDeckDragY] = useState(0)
   const [deckHeightPx, setDeckHeightPx] = useState(DECK_DEFAULT_HEIGHT_PX)
-  const [deckTransitionMs, setDeckTransitionMs] = useState(300)
+  const [deckTransitionMs, setDeckTransitionMs] = useState(0)
   const [modeToastText, setModeToastText] = useState('')
   const [modeToastVisible, setModeToastVisible] = useState(false)
   const [tabThumbDragging, setTabThumbDragging] = useState(false)
@@ -472,6 +472,7 @@ const LiveRiskMapPage: React.FC = () => {
   const deckTouchUntilRef = useRef(0)
   const deckDragClickUntilRef = useRef(0)
   const ignoreNextCardPressRef = useRef(false)
+  const returningFromReportRef = useRef(false)
   const {
     pressedId: pressedCardId,
     handlePressStart: handleCardPressStart,
@@ -1407,6 +1408,7 @@ const LiveRiskMapPage: React.FC = () => {
   ])
 
   useDidShow(() => {
+    returningFromReportRef.current = false
     syncNetworkStatus()
     syncLocalCardsIfChanged()
     scheduleScaleSync()
@@ -1428,6 +1430,31 @@ const LiveRiskMapPage: React.FC = () => {
       modeToastTimerRef.current = null
     }
     setModeToastVisible(false)
+    if (!returningFromReportRef.current) {
+      if (deckSnapTimerRef.current) {
+        clearTimeout(deckSnapTimerRef.current)
+        deckSnapTimerRef.current = null
+      }
+      setDeckTransitionMs(0)
+      setDeckDragging(false)
+      setDeckDragY(0)
+      setAnimateCardScroll(false)
+      setIsDeckExpanded(false)
+    }
+  })
+
+  useTabItemTap(() => {
+    if (isCardDeckVisibleRef.current) {
+      if (deckSnapTimerRef.current) {
+        clearTimeout(deckSnapTimerRef.current)
+        deckSnapTimerRef.current = null
+      }
+      setDeckTransitionMs(260)
+      setDeckDragging(false)
+      setDeckDragY(0)
+      setAnimateCardScroll(false)
+      setIsDeckExpanded(false)
+    }
   })
 
   const activeProfilePoints = selectedCard?.fullReport?.profilePoints
@@ -1697,6 +1724,9 @@ const LiveRiskMapPage: React.FC = () => {
           setAnimateCardScroll(false)
           setCardScrollLeft(0)
           setCardScrollNonce((n) => n + 1)
+          setDeckTransitionMs(300)
+          setDeckDragging(false)
+          setDeckDragY(0)
           setIsDeckExpanded(true)
         } else {
           setAnimateCardScroll(true)
@@ -2292,6 +2322,7 @@ const LiveRiskMapPage: React.FC = () => {
           }
         }
 
+        returningFromReportRef.current = true
         setReport(report, focusOptions)
         await Taro.navigateTo({ url: '/pages/report/index' })
       }
