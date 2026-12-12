@@ -79,7 +79,7 @@
   z-index: 3;
   display: block;
   pointer-events: none;
-  transition: opacity 0.14s ease;
+  transition: opacity 100ms ease-out;
   will-change: opacity;
 }
 
