@@ -22,7 +22,7 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
     defineConstants: {
       'process.env.TARO_APP_API_BASE': JSON.stringify(process.env.TARO_APP_API_BASE || ''),
       'process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD': JSON.stringify(
-        process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD || 'true'
+        process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD || 'false'
       ),
     },
     copy: {

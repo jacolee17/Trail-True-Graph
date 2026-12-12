@@ -409,8 +409,13 @@ export const createBrowserUploadSession = async (): Promise<BrowserUploadSession
     data: {},
     timeout: 12000
   })
+  if (res.statusCode === 404) {
+    throw new Error('后端尚未更新临时上传接口（HTTP 404），请先在服务器运行 deploy.sh')
+  }
   if (res.statusCode < 200 || res.statusCode >= 300 || !res.data?.token) {
-    throw new Error(res.data?.error?.message || '生成临时上传链接失败')
+    throw new Error(
+      res.data?.error?.message || `生成临时上传链接失败（HTTP ${res.statusCode}）`
+    )
   }
   return normalizeBrowserUploadSession(res.data as Record<string, unknown>, baseUrl)
 }

@@ -180,7 +180,23 @@ const BrowserUploadModal: React.FC<BrowserUploadModalProps> = ({
         }
       } catch (err) {
         if (cancelledRef.current) return
-        setErrorMsg(err instanceof Error ? err.message : '生成临时上传链接失败，请检查网络后重试')
+        const raw =
+          err instanceof Error
+            ? err.message
+            : typeof err === 'object' && err !== null && 'errMsg' in err
+              ? String((err as { errMsg?: string }).errMsg || '')
+              : ''
+        let friendly = raw || '生成临时上传链接失败，请检查网络后重试'
+        if (/url not in domain list|not in domain/i.test(raw)) {
+          friendly =
+            '微信拦截了测试地址：请先点右上角「···」→「打开调试」（看到绿色 vConsole 后）再点重新生成。'
+        } else if (/timeout|timed out/i.test(raw)) {
+          friendly =
+            '连接服务器超时：请确认腾讯云防火墙已放行 TCP 4180，且 server.env 已配置 TRAIL_BIND_HOST=0.0.0.0。'
+        } else if (/refused|failed to connect|errno|request:fail/i.test(raw)) {
+          friendly = `无法连接后端（${raw}）：请确认服务器已放行端口且后端容器正在运行。`
+        }
+        setErrorMsg(friendly)
         setPhase('error')
       }
     }
