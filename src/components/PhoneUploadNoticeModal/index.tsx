@@ -19,7 +19,7 @@ const PhoneUploadNoticeModal: React.FC<PhoneUploadNoticeModalProps> = ({
       <View className={styles.dialog} onClick={(e) => e.stopPropagation()}>
         <Text className={styles.title}>努力支持中</Text>
         <Text className={styles.message}>
-          也可在微信聊天里选择使用本小程序打开轨迹
+          可在微信聊天里，选择使用本小程序打开轨迹
         </Text>
         <View
           className={styles.confirmBtn}
