@@ -17,7 +17,6 @@ const PhoneUploadNoticeModal: React.FC<PhoneUploadNoticeModalProps> = ({
     <View className={styles.overlay} catchMove>
       <View className={styles.scrim} onClick={onClose} />
       <View className={styles.dialog} onClick={(e) => e.stopPropagation()}>
-        <Text className={styles.title}>从手机上传</Text>
         <Text className={styles.message}>
           努力支持中，也可在微信聊天里选择使用本小程序打开轨迹
         </Text>
