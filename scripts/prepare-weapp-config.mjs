@@ -10,7 +10,7 @@ const baseConfig = JSON.parse(fs.readFileSync(baseConfigPath, 'utf8'))
 const appid = (process.env.WEAPP_APPID || '').trim() || baseConfig.appid || 'touristappid'
 
 const apiBase = (process.env.TARO_APP_API_BASE || '').trim()
-const isLocalHttpApi = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(apiBase)
+const isPlainHttpApi = /^http:\/\//i.test(apiBase)
 
 const distConfig = {
   ...baseConfig,
@@ -18,7 +18,7 @@ const distConfig = {
   appid,
   setting: {
     ...(baseConfig.setting || {}),
-    urlCheck: isLocalHttpApi ? false : (baseConfig.setting?.urlCheck ?? true)
+    urlCheck: isPlainHttpApi ? false : (baseConfig.setting?.urlCheck ?? true)
   }
 }
 

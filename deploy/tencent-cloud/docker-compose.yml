@@ -5,9 +5,9 @@ services:
       dockerfile: Dockerfile
     container_name: trail-true-graph-api
     restart: unless-stopped
-    # 仅绑定宿主机回环地址，公网统一经由宿主机 Nginx HTTPS（443）反代访问
+    # 默认仅绑定宿主机回环地址（127.0.0.1），公网走 Nginx HTTPS（443）；临时联调可在 server.env 设 TRAIL_BIND_HOST=0.0.0.0
     ports:
-      - "127.0.0.1:4180:4180"
+      - "${TRAIL_BIND_HOST:-127.0.0.1}:4180:4180"
     env_file:
       - ./server.env
     environment:

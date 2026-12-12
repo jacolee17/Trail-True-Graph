@@ -19,7 +19,7 @@ if [ "${SKIP_GIT_PULL:-0}" != "1" ]; then
 fi
 
 echo "[deploy] 构建并启动 Trail-True-Graph 后端容器..."
-docker compose up -d --build --remove-orphans
+docker compose --env-file ./server.env up -d --build --remove-orphans
 
 echo "[deploy] 等待健康检查通过..."
 for i in $(seq 1 20); do
