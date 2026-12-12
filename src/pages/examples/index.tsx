@@ -51,6 +51,13 @@ import {
   resolveActiveMapRouteSelection,
   savePreferredMapReportId
 } from '@/utils/mapRouteSelection'
+import {
+  buildOverlayGcjGeometry,
+  hasOverlayVisibleInRegion,
+  parseRegionBounds,
+  type MapRegionBounds,
+  type RawMapRegionLike
+} from '@/utils/mapViewportVisibility'
 import styles from './index.module.scss'
 
 const MAP_ID = 'trail-live-map'
@@ -66,11 +73,12 @@ const DECK_FLICK_VELOCITY_PX_PER_MS = 0.42
 const DECK_DEFAULT_HEIGHT_PX = 170
 const DECK_VELOCITY_WINDOW_MS = 110
 const DECK_RENDER_THROTTLE_MS = 16
-const TAB_DRAG_SLOP_PX = 6
+const TAB_DRAG_SLOP_PX = 10
 const TAB_FLICK_MIN_PX = 14
 const TAB_FLICK_VELOCITY_PX_PER_MS = 0.35
 const TAB_VELOCITY_WINDOW_MS = 110
 const TAB_RENDER_THROTTLE_MS = 16
+const TRACK_MODE_DEFER_MS = 140
 
 interface DeckSwipeGesture {
   mode: 'idle' | 'pending' | 'dragging' | 'rejected'
@@ -393,6 +401,7 @@ const LiveRiskMapPage: React.FC = () => {
   const [liveScaleLat, setLiveScaleLat] = useState(DEFAULT_CENTER_GCJ02.latitude)
   const [isSatellite, setIsSatellite] = useState(false)
   const [mapTrackMode, setMapTrackMode] = useState<MapTrackMode>('risk')
+  const [renderedTrackMode, setRenderedTrackMode] = useState<MapTrackMode>('risk')
   const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(() => {
     if (process.env.TARO_ENV === 'h5' && typeof navigator !== 'undefined') {
       return navigator.onLine !== false
@@ -483,7 +492,10 @@ const LiveRiskMapPage: React.FC = () => {
   const deckHeightRef = useRef(DECK_DEFAULT_HEIGHT_PX)
   const deckSnapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const modeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const tabFrameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const trackModeSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mapTrackModeRef = useRef<MapTrackMode>('risk')
+  const renderedTrackModeRef = useRef<MapTrackMode>('risk')
+  const tabActionSeqRef = useRef(0)
   const tabSwipeRef = useRef<TabThumbGesture>(createIdleTabThumbGesture())
   const tabTrackWidthRef = useRef(210)
   const tabTrackMeasuredRef = useRef(false)
@@ -510,6 +522,11 @@ const LiveRiskMapPage: React.FC = () => {
   const mapCtxRef = useRef<ReturnType<typeof Taro.createMapContext> | null>(null)
   const lastRegionZoomRef = useRef<number | null>(null)
   const lastGetScaleRef = useRef<number | null>(null)
+  const lastRegionBoundsRef = useRef<MapRegionBounds | null>(null)
+  const regionDirtyRef = useRef(true)
+  const isRegionChangingRef = useRef(false)
+  const regionChangeBeginAtRef = useRef(0)
+  const framingOverlayRef = useRef<{ overlay: RouteMapOverlay; until: number } | null>(null)
 
   const getMapContext = useCallback(() => {
     if (!mapCtxRef.current) {
@@ -544,6 +561,8 @@ const LiveRiskMapPage: React.FC = () => {
 
   const markProgrammaticMove = useCallback((durationMs = 900) => {
     programmaticMoveUntilRef.current = Date.now() + durationMs
+    regionDirtyRef.current = true
+    framingOverlayRef.current = null
   }, [])
 
   const updateLiveScale = useCallback((nextZoom?: number, nextLat?: number) => {
@@ -584,6 +603,15 @@ const LiveRiskMapPage: React.FC = () => {
       if (typeof ctx.getRegion === 'function') {
         ctx.getRegion({
           success: (res) => {
+            const parsedBounds = parseRegionBounds(res)
+            if (parsedBounds) {
+              lastRegionBoundsRef.current = parsedBounds
+              const regionActive =
+                isRegionChangingRef.current && Date.now() - regionChangeBeginAtRef.current < 1800
+              if (!regionActive && !mapTouchRef.current?.moved) {
+                regionDirtyRef.current = false
+              }
+            }
             const ne = res?.northeast
             const sw = res?.southwest
             if (
@@ -716,15 +744,20 @@ const LiveRiskMapPage: React.FC = () => {
     }, 3500)
   }, [stopScalePolling, syncLiveScaleBar])
 
-  const scheduleScaleSync = useCallback(() => {
-    if (process.env.TARO_ENV === 'h5') return
-    clearScaleSettleTimers()
-    syncLiveScaleBar()
-    const t1 = setTimeout(() => syncLiveScaleBar(), 100)
-    const t2 = setTimeout(() => syncLiveScaleBar(), 320)
-    const t3 = setTimeout(() => syncLiveScaleBar(), 700)
-    scaleSettleTimersRef.current = [t1, t2, t3]
-  }, [clearScaleSettleTimers, syncLiveScaleBar])
+  const scheduleScaleSync = useCallback(
+    (skipImmediate = false) => {
+      if (process.env.TARO_ENV === 'h5') return
+      clearScaleSettleTimers()
+      if (!skipImmediate) {
+        syncLiveScaleBar()
+      }
+      const delays = skipImmediate ? [220, 480, 820] : [100, 320, 700]
+      scaleSettleTimersRef.current = delays.map((delay) =>
+        setTimeout(() => syncLiveScaleBar(), delay)
+      )
+    },
+    [clearScaleSettleTimers, syncLiveScaleBar]
+  )
 
   const handleMapUpdated = useCallback(() => {
     const now = Date.now()
@@ -763,6 +796,9 @@ const LiveRiskMapPage: React.FC = () => {
         ? { x: pt.x, y: pt.y, t: Date.now(), moved: isMulti, multi: isMulti }
         : { x: 0, y: 0, t: Date.now(), moved: isMulti, multi: isMulti }
       if (isMulti) {
+        regionDirtyRef.current = true
+        framingOverlayRef.current = null
+        programmaticMoveUntilRef.current = 0
         startScalePolling()
       }
     },
@@ -778,6 +814,9 @@ const LiveRiskMapPage: React.FC = () => {
         if (!state.multi) {
           state.multi = true
           state.moved = true
+          regionDirtyRef.current = true
+          framingOverlayRef.current = null
+          programmaticMoveUntilRef.current = 0
           startScalePolling()
         }
         return
@@ -787,6 +826,9 @@ const LiveRiskMapPage: React.FC = () => {
       if (!pt) return
       if (Math.hypot(pt.x - state.x, pt.y - state.y) > 12) {
         state.moved = true
+        regionDirtyRef.current = true
+        framingOverlayRef.current = null
+        programmaticMoveUntilRef.current = 0
         startScalePolling()
       }
     },
@@ -880,33 +922,48 @@ const LiveRiskMapPage: React.FC = () => {
     return selectedCard.mapOverlay || overlayCache[selectedCard.reportId] || null
   }, [selectedCard, overlayCache])
 
+  const activeOverlayGcjGeom = useMemo(() => buildOverlayGcjGeometry(activeOverlay), [activeOverlay])
+
   const frameOverlayOnMap = useCallback(
     (overlay: RouteMapOverlay | null, deckOpen = true) => {
       if (!overlay) return
-      const estZoom = estimateOverlayZoom(overlay)
-      updateLiveScale(estZoom, overlay.center[0])
-      if (process.env.TARO_ENV === 'h5') return
+      if (process.env.TARO_ENV === 'h5') {
+        const estZoom = estimateOverlayZoom(overlay)
+        updateLiveScale(estZoom, overlay.center[0])
+        return
+      }
       const points = getOverlayGcj02FramePoints(overlay)
       if (points.length < 2) return
+      stopScalePolling()
+      clearScaleSettleTimers()
       markProgrammaticMove(900)
+      framingOverlayRef.current = { overlay, until: Date.now() + 450 }
       try {
         const ctx = getMapContext()
         ctx.includePoints({
           points,
           padding: [96, 44, deckOpen ? 240 : 120, 44],
           complete: () => {
-            scheduleScaleSync()
+            scheduleScaleSync(true)
           }
         })
       } catch {
+        framingOverlayRef.current = null
         const [cLat, cLon] = wgs84ToGcj02(overlay.center[0], overlay.center[1])
         setMapCenter({ latitude: cLat, longitude: cLon })
         setMapScale(13)
         updateLiveScale(13, cLat)
-        scheduleScaleSync()
+        scheduleScaleSync(true)
       }
     },
-    [getMapContext, markProgrammaticMove, scheduleScaleSync, updateLiveScale]
+    [
+      clearScaleSettleTimers,
+      getMapContext,
+      markProgrammaticMove,
+      scheduleScaleSync,
+      stopScalePolling,
+      updateLiveScale
+    ]
   )
 
   useEffect(() => {
@@ -1398,9 +1455,9 @@ const LiveRiskMapPage: React.FC = () => {
         clearTimeout(modeToastTimerRef.current)
         modeToastTimerRef.current = null
       }
-      if (tabFrameTimerRef.current) {
-        clearTimeout(tabFrameTimerRef.current)
-        tabFrameTimerRef.current = null
+      if (trackModeSyncTimerRef.current) {
+        clearTimeout(trackModeSyncTimerRef.current)
+        trackModeSyncTimerRef.current = null
       }
       clearMapTapCollapseTimer()
     }
@@ -1437,9 +1494,13 @@ const LiveRiskMapPage: React.FC = () => {
       clearTimeout(modeToastTimerRef.current)
       modeToastTimerRef.current = null
     }
-    if (tabFrameTimerRef.current) {
-      clearTimeout(tabFrameTimerRef.current)
-      tabFrameTimerRef.current = null
+    if (trackModeSyncTimerRef.current) {
+      clearTimeout(trackModeSyncTimerRef.current)
+      trackModeSyncTimerRef.current = null
+      if (renderedTrackModeRef.current !== mapTrackModeRef.current) {
+        renderedTrackModeRef.current = mapTrackModeRef.current
+        setRenderedTrackMode(mapTrackModeRef.current)
+      }
     }
     setModeToastVisible(false)
     if (!returningFromReportRef.current) {
@@ -1471,18 +1532,19 @@ const LiveRiskMapPage: React.FC = () => {
 
   const activeProfilePoints = selectedCard?.fullReport?.profilePoints
 
-  // Risk-colored OR real DEM elevation-gradient GCJ-02 polylines with soft dark drop shadow
-  const polylines = useMemo(() => {
-    if (mapTrackMode === 'elevation') {
-      return buildWeappElevationPolylines(
+  // Pre-memoize both track polyline sets per selected route so toggling modes is an O(1) swap
+  const riskPolylines = useMemo(() => buildWeappRiskPolylines(activeOverlay), [activeOverlay])
+  const elevationPolylines = useMemo(
+    () =>
+      buildWeappElevationPolylines(
         activeOverlay,
         activeProfilePoints,
         selectedCard?.distanceKm,
         selectedCard?.ascentM
-      )
-    }
-    return buildWeappRiskPolylines(activeOverlay)
-  }, [mapTrackMode, activeOverlay, activeProfilePoints, selectedCard?.distanceKm, selectedCard?.ascentM])
+      ),
+    [activeOverlay, activeProfilePoints, selectedCard?.distanceKm, selectedCard?.ascentM]
+  )
+  const polylines = renderedTrackMode === 'elevation' ? elevationPolylines : riskPolylines
 
   const activeZoneLevelById = useMemo(() => {
     const zones = selectedCard?.fullReport?.viewAZones
@@ -1508,14 +1570,14 @@ const LiveRiskMapPage: React.FC = () => {
     return info.status === 'far' ? null : info
   }, [userLoc, activeOverlay, activeZoneLevelById])
 
-  const kmZoomForMarkers = mapTrackMode === 'elevation' ? Math.round(liveScaleZoom * 2) / 2 : 0
+  const kmZoomForMarkers = renderedTrackMode === 'elevation' ? Math.round(liveScaleZoom * 2) / 2 : 0
 
   // Unselected nearby route pins + selected route start/end/(hazard OR km milestone) markers + user location & high-risk transition tag
   const markers = useMemo(() => {
     const result: NonNullable<MapProps['markers']> = []
     const idMap: Record<number, string> = {}
     let nextId = 1
-    const isEleMode = mapTrackMode === 'elevation'
+    const isEleMode = renderedTrackMode === 'elevation'
     const riskTransition = !isEleMode ? liveProximity?.highRiskTransition : undefined
 
     for (const card of cards) {
@@ -1699,7 +1761,7 @@ const LiveRiskMapPage: React.FC = () => {
     markerToReportRef.current = idMap
     return result
   }, [
-    mapTrackMode,
+    renderedTrackMode,
     liveProximity,
     cards,
     selectedCard,
@@ -2058,18 +2120,21 @@ const LiveRiskMapPage: React.FC = () => {
           causedBy?: string
           scale?: number
           rotate?: number
+          region?: RawMapRegionLike
           centerLocation?: { latitude?: number; longitude?: number }
           detail?: {
             type?: string
             causedBy?: string
             scale?: number
             rotate?: number
+            region?: RawMapRegionLike
             centerLocation?: { latitude?: number; longitude?: number }
           }
         }
       }
       const inner = evt.detail?.detail || evt.detail
       const phase = inner?.type || evt.detail?.type || evt.type
+      const causedBy = inner?.causedBy || evt.detail?.causedBy || evt.causedBy
       const rawScale =
         typeof inner?.scale === 'number'
           ? inner.scale
@@ -2101,8 +2166,24 @@ const LiveRiskMapPage: React.FC = () => {
       }
 
       if (phase === 'begin') {
-        startScalePolling()
+        isRegionChangingRef.current = true
+        regionChangeBeginAtRef.current = Date.now()
+        regionDirtyRef.current = true
+        const isProgrammatic =
+          Date.now() < programmaticMoveUntilRef.current || causedBy === 'update'
+        if (!isProgrammatic) {
+          framingOverlayRef.current = null
+          startScalePolling()
+        }
       } else {
+        isRegionChangingRef.current = false
+        const regionFromEvt = parseRegionBounds(inner?.region || evt.detail?.region)
+        if (regionFromEvt) {
+          lastRegionBoundsRef.current = regionFromEvt
+          if (!mapTouchRef.current?.moved) {
+            regionDirtyRef.current = false
+          }
+        }
         stopScalePolling()
         scheduleScaleSync()
       }
@@ -2110,22 +2191,52 @@ const LiveRiskMapPage: React.FC = () => {
     [scheduleScaleSync, startScalePolling, stopScalePolling, updateLiveScale]
   )
 
-  const handleSwitchTrackMode = useCallback(
-    (nextMode: MapTrackMode) => {
-      if (nextMode === mapTrackMode) return
-      setMapTrackMode(nextMode)
-      if (modeToastTimerRef.current) {
-        clearTimeout(modeToastTimerRef.current)
-        modeToastTimerRef.current = null
+  const clearTrackModeSyncTimer = useCallback(() => {
+    if (trackModeSyncTimerRef.current) {
+      clearTimeout(trackModeSyncTimerRef.current)
+      trackModeSyncTimerRef.current = null
+    }
+  }, [])
+
+  const commitRenderedTrackMode = useCallback((nextMode: MapTrackMode) => {
+    if (renderedTrackModeRef.current === nextMode) return
+    renderedTrackModeRef.current = nextMode
+    setRenderedTrackMode(nextMode)
+  }, [])
+
+  const showModeSwitchToast = useCallback((nextMode: MapTrackMode) => {
+    if (modeToastTimerRef.current) {
+      clearTimeout(modeToastTimerRef.current)
+      modeToastTimerRef.current = null
+    }
+    setModeToastText(nextMode === 'elevation' ? '显示公里和海拔' : '显示通行风险')
+    setModeToastVisible(true)
+    modeToastTimerRef.current = setTimeout(() => {
+      setModeToastVisible(false)
+      modeToastTimerRef.current = null
+    }, 1500)
+  }, [])
+
+  const applyTabModeUi = useCallback(
+    (nextMode: MapTrackMode, syncMapImmediately: boolean) => {
+      const modeChanged = nextMode !== mapTrackModeRef.current
+      clearTrackModeSyncTimer()
+      if (modeChanged) {
+        mapTrackModeRef.current = nextMode
+        setMapTrackMode(nextMode)
+        showModeSwitchToast(nextMode)
       }
-      setModeToastText(nextMode === 'elevation' ? '显示公里和海拔' : '显示通行风险')
-      setModeToastVisible(true)
-      modeToastTimerRef.current = setTimeout(() => {
-        setModeToastVisible(false)
-        modeToastTimerRef.current = null
-      }, 1500)
+      if (syncMapImmediately || process.env.TARO_ENV === 'h5') {
+        commitRenderedTrackMode(nextMode)
+      } else if (renderedTrackModeRef.current !== nextMode) {
+        // Defer heavy <map> polyline/markers setData briefly so native includePoints begins immediately
+        trackModeSyncTimerRef.current = setTimeout(() => {
+          trackModeSyncTimerRef.current = null
+          commitRenderedTrackMode(nextMode)
+        }, TRACK_MODE_DEFER_MS)
+      }
     },
-    [mapTrackMode]
+    [clearTrackModeSyncTimer, commitRenderedTrackMode, showModeSwitchToast]
   )
 
   const measureTabTrackWidth = useCallback(() => {
@@ -2159,18 +2270,109 @@ const LiveRiskMapPage: React.FC = () => {
     }
   }, [getMapViewportWidthPx])
 
-  const scheduleTabRouteFrame = useCallback(() => {
-    if (!activeOverlay) return
-    if (tabFrameTimerRef.current) {
-      clearTimeout(tabFrameTimerRef.current)
-      tabFrameTimerRef.current = null
-    }
-    const targetOverlay = activeOverlay
-    tabFrameTimerRef.current = setTimeout(() => {
-      tabFrameTimerRef.current = null
-      frameOverlayOnMap(targetOverlay, false)
-    }, 100)
-  }, [activeOverlay, frameOverlayOnMap])
+  const handleTabAction = useCallback(
+    (targetMode: MapTrackMode) => {
+      const seq = ++tabActionSeqRef.current
+      const targetOverlay = activeOverlay
+      const targetGeom = activeOverlayGcjGeom
+
+      if (process.env.TARO_ENV === 'h5' || !targetOverlay || !targetGeom) {
+        applyTabModeUi(targetMode, true)
+        return
+      }
+
+      // Already mid-flight framing this exact route: only switch mode, avoid interrupting flight
+      const activeFlight = framingOverlayRef.current
+      if (
+        activeFlight &&
+        activeFlight.overlay === targetOverlay &&
+        Date.now() < activeFlight.until
+      ) {
+        applyTabModeUi(targetMode, false)
+        return
+      }
+
+      const cachedBounds = lastRegionBoundsRef.current
+      const regionChangingActive =
+        isRegionChangingRef.current && Date.now() - regionChangeBeginAtRef.current < 1800
+      const canUseCachedBounds = Boolean(
+        cachedBounds && !regionDirtyRef.current && !regionChangingActive
+      )
+
+      if (canUseCachedBounds && cachedBounds) {
+        if (!hasOverlayVisibleInRegion(targetGeom, cachedBounds)) {
+          // Zero points/segments of the selected track are on screen:
+          // dispatch native camera jump at 0 ms FIRST before any React setData touches <map>.
+          frameOverlayOnMap(targetOverlay, false)
+          applyTabModeUi(targetMode, false)
+        } else {
+          // Track already has at least one visible point/segment on screen: switch mode in place.
+          applyTabModeUi(targetMode, true)
+        }
+        return
+      }
+
+      // Viewport bounds are dirty (tapped mid-pan, right after Locate, or before initial getRegion):
+      // update pill thumb + toast at 0 ms without pushing heavy <map> overlay setData yet.
+      if (targetMode !== mapTrackModeRef.current) {
+        clearTrackModeSyncTimer()
+        mapTrackModeRef.current = targetMode
+        setMapTrackMode(targetMode)
+        showModeSwitchToast(targetMode)
+      }
+
+      stopScalePolling()
+      clearScaleSettleTimers()
+
+      const fallbackCommit = () => {
+        if (tabActionSeqRef.current !== seq) return
+        commitRenderedTrackMode(targetMode)
+      }
+
+      try {
+        const ctx = getMapContext()
+        if (typeof ctx.getRegion !== 'function') {
+          fallbackCommit()
+          return
+        }
+        ctx.getRegion({
+          success: (res) => {
+            if (tabActionSeqRef.current !== seq) return
+            const liveBounds = parseRegionBounds(res)
+            if (liveBounds) {
+              lastRegionBoundsRef.current = liveBounds
+              const regionActive =
+                isRegionChangingRef.current && Date.now() - regionChangeBeginAtRef.current < 1800
+              if (!regionActive && !mapTouchRef.current?.moved) {
+                regionDirtyRef.current = false
+              }
+              if (!hasOverlayVisibleInRegion(targetGeom, liveBounds)) {
+                frameOverlayOnMap(targetOverlay, false)
+                applyTabModeUi(targetMode, false)
+                return
+              }
+            }
+            commitRenderedTrackMode(targetMode)
+          },
+          fail: fallbackCommit
+        })
+      } catch {
+        fallbackCommit()
+      }
+    },
+    [
+      activeOverlay,
+      activeOverlayGcjGeom,
+      applyTabModeUi,
+      clearScaleSettleTimers,
+      clearTrackModeSyncTimer,
+      commitRenderedTrackMode,
+      frameOverlayOnMap,
+      getMapContext,
+      showModeSwitchToast,
+      stopScalePolling
+    ]
+  )
 
   const handleTabClick = useCallback(
     (nextMode: MapTrackMode, e?: { stopPropagation?: () => void }) => {
@@ -2181,10 +2383,9 @@ const LiveRiskMapPage: React.FC = () => {
       ) {
         return
       }
-      handleSwitchTrackMode(nextMode)
-      scheduleTabRouteFrame()
+      handleTabAction(nextMode)
     },
-    [handleSwitchTrackMode, scheduleTabRouteFrame]
+    [handleTabAction]
   )
 
   const handleTabTouchStart = useCallback(
@@ -2193,7 +2394,7 @@ const LiveRiskMapPage: React.FC = () => {
       measureTabTrackWidth()
       const pt = getDeckTouchPoint(e)
       if (!pt) return
-      const startProgress = mapTrackMode === 'elevation' ? 1 : 0
+      const startProgress = mapTrackModeRef.current === 'elevation' ? 1 : 0
       const now = Date.now()
       tabSwipeRef.current = {
         mode: 'pending',
@@ -2205,7 +2406,7 @@ const LiveRiskMapPage: React.FC = () => {
         samples: [{ x: pt.x, t: now }]
       }
     },
-    [mapTrackMode, measureTabTrackWidth]
+    [measureTabTrackWidth]
   )
 
   const handleTabTouchMove = useCallback((e: ITouchEvent) => {
@@ -2259,8 +2460,7 @@ const LiveRiskMapPage: React.FC = () => {
           const startedAt = g.samples[0]?.t || now
           if (now - startedAt <= 500) {
             lastFastTabTapAtRef.current = now
-            handleSwitchTrackMode(tappedTarget)
-            scheduleTabRouteFrame()
+            handleTabAction(tappedTarget)
           }
         }
         return
@@ -2272,7 +2472,7 @@ const LiveRiskMapPage: React.FC = () => {
 
       if (cancelled) {
         setTabThumbDragging(false)
-        setTabThumbProgress(mapTrackMode === 'elevation' ? 1 : 0)
+        setTabThumbProgress(mapTrackModeRef.current === 'elevation' ? 1 : 0)
         return
       }
 
@@ -2308,12 +2508,11 @@ const LiveRiskMapPage: React.FC = () => {
 
       setTabThumbDragging(false)
       setTabThumbProgress(targetMode === 'elevation' ? 1 : 0)
-      if (targetMode !== mapTrackMode) {
-        handleSwitchTrackMode(targetMode)
-        scheduleTabRouteFrame()
+      if (targetMode !== mapTrackModeRef.current) {
+        handleTabAction(targetMode)
       }
     },
-    [handleSwitchTrackMode, mapTrackMode, scheduleTabRouteFrame]
+    [handleTabAction]
   )
 
   const handleTabTouchEnd = useCallback(
@@ -2429,9 +2628,11 @@ const LiveRiskMapPage: React.FC = () => {
   const handleLocateButton = useCallback(async () => {
     if (userLoc) {
       if (process.env.TARO_ENV !== 'h5') {
+        stopScalePolling()
+        clearScaleSettleTimers()
         markProgrammaticMove(900)
         try {
-          Taro.createMapContext(MAP_ID).moveToLocation({
+          getMapContext().moveToLocation({
             latitude: userLoc.gcjLat,
             longitude: userLoc.gcjLon
           })
@@ -2439,7 +2640,7 @@ const LiveRiskMapPage: React.FC = () => {
           setMapCenter({ latitude: userLoc.gcjLat, longitude: userLoc.gcjLon })
         }
         updateLiveScale(undefined, userLoc.gcjLat)
-        scheduleScaleSync()
+        scheduleScaleSync(true)
       }
       await loadReports(userLoc.wgsLat, userLoc.wgsLon)
       return
@@ -2475,6 +2676,8 @@ const LiveRiskMapPage: React.FC = () => {
       }
     }
   }, [
+    clearScaleSettleTimers,
+    getMapContext,
     locationState,
     userLoc,
     locateAndRefresh,
@@ -2482,6 +2685,7 @@ const LiveRiskMapPage: React.FC = () => {
     markProgrammaticMove,
     openManualLocationSheet,
     scheduleScaleSync,
+    stopScalePolling,
     updateLiveScale
   ])
 
