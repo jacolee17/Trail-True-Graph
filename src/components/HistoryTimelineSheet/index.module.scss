@@ -49,11 +49,6 @@
   transition: none;
 }
 
-.scrimDragging {
-  animation: none;
-  transition: none;
-}
-
 .scrimClosing {
   animation: none;
   opacity: 0;
@@ -85,42 +80,17 @@
   transition: none;
 }
 
-.sheetDragging {
-  animation: none;
-  transition: none;
-}
-
 .sheetClosing {
   animation: none;
   transform: translate3d(0, 100%, 0);
   transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.dragHeader {
-  flex-shrink: 0;
-}
-
-.grabBarWrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18rpx 0 10rpx;
-  flex-shrink: 0;
-}
-
-.grabBar {
-  width: 72rpx;
-  height: 8rpx;
-  border-radius: $radius-round;
-  background: $color-border;
-  flex-shrink: 0;
-}
-
 .sheetHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: $space-sm $space-lg $space-md;
+  padding: $space-md $space-lg;
   border-bottom: 1rpx solid $color-border;
   flex-shrink: 0;
 }
@@ -163,7 +133,8 @@
 .sheetBody {
   width: 100%;
   flex: 1;
-  height: calc(82vh - 156rpx);
+  min-height: 0;
+  height: calc(82vh - 126rpx);
   box-sizing: border-box;
 }
 
