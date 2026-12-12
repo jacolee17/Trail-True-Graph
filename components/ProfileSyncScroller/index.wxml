@@ -1,27 +1,19 @@
 <wxs module="sync" src="./sync.wxs" />
 <view class="pss-root">
-  <view id="pss-vp" class="pss-viewport">
-    <scroll-view
-      id="pss-scroll"
-      class="pss-scroll"
-      scroll-x
-      show-scrollbar="{{false}}"
-      scroll-left="{{innerScrollLeft}}"
-      scroll-with-animation="{{scrollWithAnim}}"
-      upper-threshold="2"
-      lower-threshold="2"
-      data-track-width="{{trackwidth}}"
-      data-viewport-width="{{viewportWidth}}"
-      data-minimap-width="{{minimapWidth}}"
-      bindscroll="{{sync.onScroll}}"
-      bindscrolltoupper="{{sync.onScrollUpper}}"
-      bindscrolltolower="{{sync.onScrollLower}}"
-      bindtouchstart="{{sync.onChartTouchStart}}"
-      bindtouchend="{{sync.onChartTouchEnd}}"
-      bindtouchcancel="{{sync.onChartTouchEnd}}"
-    >
+  <view
+    id="pss-vp"
+    class="pss-viewport"
+    data-track-width="{{trackwidth}}"
+    data-viewport-width="{{viewportWidth}}"
+    data-minimap-width="{{minimapWidth}}"
+    bindtouchstart="{{sync.onChartTouchStart}}"
+    bindtouchmove="{{sync.onChartTouchMove}}"
+    bindtouchend="{{sync.onChartTouchEnd}}"
+    bindtouchcancel="{{sync.onChartTouchCancel}}"
+  >
+    <view class="pss-track">
       <slot />
-    </scroll-view>
+    </view>
   </view>
 
   <view
@@ -31,10 +23,10 @@
     data-viewport-width="{{viewportWidth}}"
     data-minimap-width="{{minimapWidth}}"
     data-minimap-left="{{minimapLeft}}"
-    bindtouchstart="{{sync.onMinimapTouchStart}}"
+    catchtouchstart="{{sync.onMinimapTouchStart}}"
     catchtouchmove="{{sync.onMinimapTouchMove}}"
-    bindtouchend="{{sync.onMinimapTouchEnd}}"
-    bindtouchcancel="{{sync.onMinimapTouchEnd}}"
+    catchtouchend="{{sync.onMinimapTouchEnd}}"
+    catchtouchcancel="{{sync.onMinimapTouchEnd}}"
   >
     <view class="pss-minimap-art">
       <image
