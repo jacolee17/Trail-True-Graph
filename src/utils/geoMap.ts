@@ -511,7 +511,25 @@ export const buildWeappRiskPolylines = (overlay?: RouteMapOverlay | null): Weapp
 export const getOverlayGcj02FramePoints = (
   overlay?: RouteMapOverlay | null
 ): Array<{ latitude: number; longitude: number }> => {
-  if (!overlay?.zones?.length) return []
+  if (!overlay) return []
+  if (Array.isArray(overlay.bbox) && overlay.bbox.length === 4) {
+    const [minLon, minLat, maxLon, maxLat] = overlay.bbox
+    if (
+      Number.isFinite(minLon) &&
+      Number.isFinite(minLat) &&
+      Number.isFinite(maxLon) &&
+      Number.isFinite(maxLat) &&
+      (maxLon > minLon || maxLat > minLat)
+    ) {
+      const [swLat, swLon] = wgs84ToGcj02(minLat, minLon)
+      const [neLat, neLon] = wgs84ToGcj02(maxLat, maxLon)
+      return [
+        { latitude: swLat, longitude: swLon },
+        { latitude: neLat, longitude: neLon }
+      ]
+    }
+  }
+  if (!overlay.zones?.length) return []
   const pts: Array<{ latitude: number; longitude: number }> = []
   for (const z of overlay.zones) {
     const step = Math.max(1, Math.floor(z.points.length / 8))

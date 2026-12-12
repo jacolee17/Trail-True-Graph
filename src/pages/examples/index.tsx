@@ -483,8 +483,12 @@ const LiveRiskMapPage: React.FC = () => {
   const deckHeightRef = useRef(DECK_DEFAULT_HEIGHT_PX)
   const deckSnapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const modeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tabFrameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tabSwipeRef = useRef<TabThumbGesture>(createIdleTabThumbGesture())
   const tabTrackWidthRef = useRef(210)
+  const tabTrackMeasuredRef = useRef(false)
+  const tabTapTargetRef = useRef<MapTrackMode | null>(null)
+  const lastFastTabTapAtRef = useRef(0)
   const tabDragClickUntilRef = useRef(0)
   const mapTouchRef = useRef<{
     x: number
@@ -886,7 +890,7 @@ const LiveRiskMapPage: React.FC = () => {
       if (points.length < 2) return
       markProgrammaticMove(900)
       try {
-        const ctx = Taro.createMapContext(MAP_ID)
+        const ctx = getMapContext()
         ctx.includePoints({
           points,
           padding: [96, 44, deckOpen ? 240 : 120, 44],
@@ -902,7 +906,7 @@ const LiveRiskMapPage: React.FC = () => {
         scheduleScaleSync()
       }
     },
-    [markProgrammaticMove, scheduleScaleSync, updateLiveScale]
+    [getMapContext, markProgrammaticMove, scheduleScaleSync, updateLiveScale]
   )
 
   useEffect(() => {
@@ -1394,6 +1398,10 @@ const LiveRiskMapPage: React.FC = () => {
         clearTimeout(modeToastTimerRef.current)
         modeToastTimerRef.current = null
       }
+      if (tabFrameTimerRef.current) {
+        clearTimeout(tabFrameTimerRef.current)
+        tabFrameTimerRef.current = null
+      }
       clearMapTapCollapseTimer()
     }
   }, [
@@ -1428,6 +1436,10 @@ const LiveRiskMapPage: React.FC = () => {
     if (modeToastTimerRef.current) {
       clearTimeout(modeToastTimerRef.current)
       modeToastTimerRef.current = null
+    }
+    if (tabFrameTimerRef.current) {
+      clearTimeout(tabFrameTimerRef.current)
+      tabFrameTimerRef.current = null
     }
     setModeToastVisible(false)
     if (!returningFromReportRef.current) {
@@ -2117,6 +2129,7 @@ const LiveRiskMapPage: React.FC = () => {
   )
 
   const measureTabTrackWidth = useCallback(() => {
+    if (tabTrackMeasuredRef.current && tabTrackWidthRef.current > 60) return
     const fallbackW = Math.round((420 * getMapViewportWidthPx()) / 750)
     if (tabTrackWidthRef.current <= 0 && fallbackW > 0) {
       tabTrackWidthRef.current = fallbackW
@@ -2126,6 +2139,7 @@ const LiveRiskMapPage: React.FC = () => {
       const w = el?.getBoundingClientRect().width || 0
       if (w > 60) {
         tabTrackWidthRef.current = w
+        tabTrackMeasuredRef.current = true
       }
       return
     }
@@ -2136,6 +2150,7 @@ const LiveRiskMapPage: React.FC = () => {
           const r = Array.isArray(rect) ? rect[0] : rect
           if (r && typeof r.width === 'number' && r.width > 60) {
             tabTrackWidthRef.current = r.width
+            tabTrackMeasuredRef.current = true
           }
         })
         .exec()
@@ -2144,16 +2159,32 @@ const LiveRiskMapPage: React.FC = () => {
     }
   }, [getMapViewportWidthPx])
 
+  const scheduleTabRouteFrame = useCallback(() => {
+    if (!activeOverlay) return
+    if (tabFrameTimerRef.current) {
+      clearTimeout(tabFrameTimerRef.current)
+      tabFrameTimerRef.current = null
+    }
+    const targetOverlay = activeOverlay
+    tabFrameTimerRef.current = setTimeout(() => {
+      tabFrameTimerRef.current = null
+      frameOverlayOnMap(targetOverlay, false)
+    }, 100)
+  }, [activeOverlay, frameOverlayOnMap])
+
   const handleTabClick = useCallback(
     (nextMode: MapTrackMode, e?: { stopPropagation?: () => void }) => {
       e?.stopPropagation?.()
-      if (Date.now() < tabDragClickUntilRef.current) return
-      handleSwitchTrackMode(nextMode)
-      if (activeOverlay) {
-        frameOverlayOnMap(activeOverlay, false)
+      if (
+        Date.now() < tabDragClickUntilRef.current ||
+        Date.now() - lastFastTabTapAtRef.current < 400
+      ) {
+        return
       }
+      handleSwitchTrackMode(nextMode)
+      scheduleTabRouteFrame()
     },
-    [activeOverlay, frameOverlayOnMap, handleSwitchTrackMode]
+    [handleSwitchTrackMode, scheduleTabRouteFrame]
   )
 
   const handleTabTouchStart = useCallback(
@@ -2219,6 +2250,22 @@ const LiveRiskMapPage: React.FC = () => {
       e?.stopPropagation?.()
       const g = tabSwipeRef.current
       tabSwipeRef.current = createIdleTabThumbGesture()
+      const tappedTarget = tabTapTargetRef.current
+      tabTapTargetRef.current = null
+
+      if (g.mode === 'pending') {
+        if (!cancelled && tappedTarget) {
+          const now = Date.now()
+          const startedAt = g.samples[0]?.t || now
+          if (now - startedAt <= 500) {
+            lastFastTabTapAtRef.current = now
+            handleSwitchTrackMode(tappedTarget)
+            scheduleTabRouteFrame()
+          }
+        }
+        return
+      }
+
       if (g.mode !== 'dragging') return
 
       tabDragClickUntilRef.current = Date.now() + 260
@@ -2263,12 +2310,10 @@ const LiveRiskMapPage: React.FC = () => {
       setTabThumbProgress(targetMode === 'elevation' ? 1 : 0)
       if (targetMode !== mapTrackMode) {
         handleSwitchTrackMode(targetMode)
-        if (activeOverlay) {
-          frameOverlayOnMap(activeOverlay, false)
-        }
+        scheduleTabRouteFrame()
       }
     },
-    [activeOverlay, frameOverlayOnMap, handleSwitchTrackMode, mapTrackMode]
+    [handleSwitchTrackMode, mapTrackMode, scheduleTabRouteFrame]
   )
 
   const handleTabTouchEnd = useCallback(
@@ -2833,6 +2878,9 @@ const LiveRiskMapPage: React.FC = () => {
                     />
                     <View
                       className={styles.proximityTabBtn}
+                      onTouchStart={() => {
+                        tabTapTargetRef.current = 'risk'
+                      }}
                       onClick={(e) => handleTabClick('risk', e)}
                     >
                       <Text
@@ -2845,6 +2893,9 @@ const LiveRiskMapPage: React.FC = () => {
                     </View>
                     <View
                       className={styles.proximityTabBtn}
+                      onTouchStart={() => {
+                        tabTapTargetRef.current = 'elevation'
+                      }}
                       onClick={(e) => handleTabClick('elevation', e)}
                     >
                       <View className={styles.proximityLiveDotWrap}>
