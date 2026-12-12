@@ -3,8 +3,8 @@ import { Image, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, useRouter, useTabItemTap } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
-import BrowserUploadModal from '@/components/BrowserUploadModal'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
+import PhoneUploadNoticeModal from '@/components/PhoneUploadNoticeModal'
 import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
 import {
   canPickLocalOsFileNatively,
@@ -24,7 +24,7 @@ import {
   saveReportToHistory,
   type HistoryReportEntry
 } from '@/services/historyStorage'
-import { isOpenGeoBackendAvailable, isWebViewUploadEnabled } from '@/services/openGeoApi'
+import { isWebViewUploadEnabled } from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
@@ -69,8 +69,7 @@ const IndexPage: React.FC = () => {
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
   const [externalJobId, setExternalJobId] = useState<string | null>(null)
   const [importErrorOpen, setImportErrorOpen] = useState(false)
-  const [browserUploadOpen, setBrowserUploadOpen] = useState(false)
-  const [resumeTick, setResumeTick] = useState(0)
+  const [phoneUploadNoticeOpen, setPhoneUploadNoticeOpen] = useState(false)
   const [historyItems, setHistoryItems] = useState<HistoryReportEntry[]>(() =>
     loadHistoryEntries()
   )
@@ -92,7 +91,7 @@ const IndexPage: React.FC = () => {
 
   const isAnalyzingModalOpen =
     analyzingRoute !== null || externalJobId !== null || importErrorOpen
-  const isOverlayModalOpen = isAnalyzingModalOpen || browserUploadOpen
+  const isOverlayModalOpen = isAnalyzingModalOpen || phoneUploadNoticeOpen
 
   const timelineGroups = useMemo(
     () => (timelineOpen ? groupHistoryByTimeline(historyItems) : []),
@@ -126,7 +125,7 @@ const IndexPage: React.FC = () => {
 
     const resolvedName = resolveForwardMaterialFileName(material)
     setTimelineOpen(false)
-    setBrowserUploadOpen(false)
+    setPhoneUploadNoticeOpen(false)
 
     if (!isSupportedRouteFileName(resolvedName)) {
       Taro.showModal({
@@ -170,7 +169,7 @@ const IndexPage: React.FC = () => {
   useEffect(() => {
     const incomingJobId = router.params?.jobId ? decodeURIComponent(router.params.jobId) : ''
     if (incomingJobId) {
-      setBrowserUploadOpen(false)
+      setPhoneUploadNoticeOpen(false)
       setExternalJobId(incomingJobId)
       setImportErrorOpen(false)
     }
@@ -200,7 +199,6 @@ const IndexPage: React.FC = () => {
 
   useDidShow(() => {
     navigatingAwayRef.current = false
-    setResumeTick((prev) => prev + 1)
     const fresh = loadHistoryEntries()
     const nextSig = getHistorySignature(fresh)
     if (nextSig !== historySigRef.current) {
@@ -221,11 +219,13 @@ const IndexPage: React.FC = () => {
   useDidHide(() => {
     cancelHistoryPress()
     setTimelineOpen(false)
+    setPhoneUploadNoticeOpen(false)
     setIsRedirectingReport(false)
   })
 
   useTabItemTap(() => {
     setTimelineOpen(false)
+    setPhoneUploadNoticeOpen(false)
   })
 
   const handleImport = async (source: 'wechat' | 'file', bypassModalGuard = false) => {
@@ -237,18 +237,8 @@ const IndexPage: React.FC = () => {
         await Taro.navigateTo({ url: '/pages/file-upload/index' })
         return
       }
-      if (isOpenGeoBackendAvailable()) {
-        setBrowserUploadOpen(true)
-        return
-      }
-      const res = await Taro.showModal({
-        title: '暂未配置上传服务',
-        content:
-          '当前未连接后端上传服务。可先将轨迹发送到微信「文件传输助手」，再从微信聊天记录选取。',
-        confirmText: '从微信选取',
-        cancelText: '取消'
-      })
-      if (!res.confirm) return
+      setPhoneUploadNoticeOpen(true)
+      return
     }
 
     setIsImporting(true)
@@ -276,21 +266,9 @@ const IndexPage: React.FC = () => {
     }
   }
 
-  const handleCancelBrowserUpload = useCallback(() => {
+  const handleClosePhoneUploadNotice = useCallback(() => {
     navigatingAwayRef.current = false
-    setBrowserUploadOpen(false)
-  }, [])
-
-  const handleBrowserUploadFallbackWechat = () => {
-    setBrowserUploadOpen(false)
-    handleImport('wechat', true)
-  }
-
-  const handleBrowserUploadReceived = useCallback((jobId: string) => {
-    setBrowserUploadOpen(false)
-    setAnalyzingRoute(null)
-    setImportErrorOpen(false)
-    setExternalJobId(jobId)
+    setPhoneUploadNoticeOpen(false)
   }, [])
 
   const handleCancelAnalysis = useCallback(() => {
@@ -487,12 +465,9 @@ const IndexPage: React.FC = () => {
         </View>
       </View>
 
-      <BrowserUploadModal
-        visible={browserUploadOpen}
-        resumeTick={resumeTick}
-        onCancel={handleCancelBrowserUpload}
-        onFallbackWechat={handleBrowserUploadFallbackWechat}
-        onUploadReceived={handleBrowserUploadReceived}
+      <PhoneUploadNoticeModal
+        visible={phoneUploadNoticeOpen}
+        onClose={handleClosePhoneUploadNotice}
       />
 
       <AnalyzingModal
