@@ -88,8 +88,8 @@ const IndexPage: React.FC = () => {
   const isOverlayModalOpen = isAnalyzingModalOpen || browserUploadOpen
 
   const timelineGroups = useMemo(
-    () => groupHistoryByTimeline(historyItems),
-    [historyItems]
+    () => (timelineOpen ? groupHistoryByTimeline(historyItems) : []),
+    [historyItems, timelineOpen]
   )
 
   const openQueuedReportIfAny = useCallback((): boolean => {
@@ -349,7 +349,11 @@ const IndexPage: React.FC = () => {
 
   const handleOpenTimeline = useCallback(() => {
     const freshEntries = loadHistoryEntries()
-    setHistoryItems(freshEntries)
+    const freshSig = getHistorySignature(freshEntries)
+    if (freshSig !== historySigRef.current) {
+      historySigRef.current = freshSig
+      setHistoryItems(freshEntries)
+    }
     if (freshEntries.length === 0) return
     setTimelineOpen(true)
   }, [])

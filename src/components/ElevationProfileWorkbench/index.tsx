@@ -1285,4 +1285,4 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   )
 }
 
-export default ElevationProfileWorkbench
+export default React.memo(ElevationProfileWorkbench)

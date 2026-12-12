@@ -37,5 +37,13 @@ declare namespace JSX {
       onMetrics?: (event: { detail?: { viewportWidth?: number; minimapWidth?: number } }) => void
       children?: unknown
     }
+    'bounce-scroll-x': {
+      scrollleft?: number
+      scrollanim?: number
+      scrollseq?: number
+      measurekey?: string
+      onInteract?: (event: { detail?: { interacting?: boolean } }) => void
+      children?: unknown
+    }
   }
 }

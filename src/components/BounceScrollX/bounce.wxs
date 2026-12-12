@@ -1,0 +1,422 @@
+// Authentic iOS UIScrollView horizontal scroll physics running 100% on the WebView render thread.
+// - Apple WWDC rubber-band resistance: b(x) = (x * 0.55 * d) / (x * 0.55 + d)
+// - UIScrollView.DecelerationRate.normal (~0.998/ms => k = 2.05/s) exponential momentum
+// - Analytical critically-damped spring (zero velocity discontinuity at edge turnaround)
+
+var DIR_SLOP_PX = 5
+var DIR_AXIS_RATIO = 1.08
+var RUBBER_COEFF = 0.55
+var DECEL_K = 2.05
+var SPRING_OMEGA_RELEASE = 11.5
+var SPRING_OMEGA_MOMENTUM = 13.8
+var PROGRAMMATIC_OMEGA = 14.0
+var VELOCITY_WINDOW_MS = 100
+var STALE_PAUSE_MS = 55
+var MIN_FLICK_VEL = 85
+var STOP_VEL = 16
+var MAX_FLICK_VEL = 3600
+var MAX_BOUNCE_ENTRY_VEL = 1550
+var STOP_DIST_EPS = 0.12
+var STOP_SPRING_VEL_EPS = 2.0
+var MIN_DT = 0.006
+var MAX_DT = 0.05
+
+function clamp(val, min, max) {
+  if (val < min) return min
+  if (val > max) return max
+  return val
+}
+
+function absVal(val) {
+  return val < 0 ? -val : val
+}
+
+function applyRubberBand(overPx, dim) {
+  if (overPx <= 0) return 0
+  var d = dim > 120 ? dim : 375
+  var scaled = overPx * RUBBER_COEFF
+  return (scaled * d) / (scaled + d)
+}
+
+function inverseRubberBand(displayOver, dim) {
+  if (displayOver <= 0) return 0
+  var d = dim > 120 ? dim : 375
+  var safeOver = displayOver < d * 0.88 ? displayOver : d * 0.88
+  return (safeOver * d) / (RUBBER_COEFF * (d - safeOver))
+}
+
+function mapRawToDisplayX(rawX, maxScroll, dim) {
+  if (rawX > 0) {
+    return applyRubberBand(rawX, dim)
+  }
+  if (rawX < -maxScroll) {
+    return -maxScroll - applyRubberBand(-maxScroll - rawX, dim)
+  }
+  return rawX
+}
+
+function mapDisplayToRawX(displayX, maxScroll, dim) {
+  if (displayX > 0) {
+    return inverseRubberBand(displayX, dim)
+  }
+  if (displayX < -maxScroll) {
+    return -maxScroll - inverseRubberBand(-maxScroll - displayX, dim)
+  }
+  return displayX
+}
+
+// Exact analytical critically-damped spring step (zeta = 1.0):
+// preserves incoming velocity across boundary for seamless iOS edge bounce with zero oscillation.
+function springStep(current, target, velocity, omega, dt) {
+  var u = omega * dt
+  var exp = 1.0 / (1.0 + u + 0.48 * u * u + 0.235 * u * u * u)
+  var x0 = current - target
+  var c2 = velocity + omega * x0
+  var nextX = target + (x0 + c2 * dt) * exp
+  var nextV = (velocity - omega * c2 * dt) * exp
+  return {
+    value: nextX,
+    velocity: nextV
+  }
+}
+
+function renderTrack(track, state, x) {
+  state.x = x
+  if (!track) return
+  var tx = 'translate3d(' + x.toFixed(2) + 'px, 0, 0)'
+  track.setStyle({
+    transform: tx,
+    '-webkit-transform': tx,
+    transition: 'none',
+    '-webkit-transition': 'none'
+  })
+}
+
+function stopAnim(state) {
+  state.animMode = 'none'
+  state.rafRunning = false
+  state.velocity = 0
+}
+
+function scheduleNextFrame(ownerInstance, track, fn) {
+  if (ownerInstance && typeof ownerInstance.requestAnimationFrame === 'function') {
+    ownerInstance.requestAnimationFrame(fn)
+    return true
+  }
+  if (track && typeof track.requestAnimationFrame === 'function') {
+    track.requestAnimationFrame(fn)
+    return true
+  }
+  return false
+}
+
+function stepAnimation(ownerInstance) {
+  var track = ownerInstance.selectComponent('.bsx-track')
+  if (!track) return
+  var state = track.getState()
+  if (!state) return
+  state.rafScheduled = false
+  if (!state.rafRunning || state.animMode === 'none') return
+
+  var now = getDate().getTime()
+  var dt = state.lastFrameAt ? (now - state.lastFrameAt) / 1000 : 0.0166
+  dt = clamp(dt, MIN_DT, MAX_DT)
+  state.lastFrameAt = now
+
+  var maxScroll = state.maxScroll > 0 ? state.maxScroll : 0
+  var cur = typeof state.x === 'number' ? state.x : 0
+
+  if (state.animMode === 'inertia') {
+    var v = typeof state.velocity === 'number' ? state.velocity : 0
+    var nextX = cur + v * dt
+    var u = DECEL_K * dt
+    var decay = 1.0 / (1.0 + u + 0.5 * u * u + 0.1667 * u * u * u)
+    var nextV = v * decay
+
+    // Crossed left or right boundary -> exact sub-frame handoff to critically-damped iOS spring
+    if (nextX > 0 || nextX < -maxScroll) {
+      var boundary = nextX > 0 ? 0 : -maxScroll
+      var totalStep = absVal(nextX - cur)
+      var remainDt = totalStep > 0.01 ? dt * (absVal(nextX - boundary) / totalStep) : 0
+      var entryVel = clamp(nextV, -MAX_BOUNCE_ENTRY_VEL, MAX_BOUNCE_ENTRY_VEL)
+      var handoff = springStep(boundary, boundary, entryVel, SPRING_OMEGA_MOMENTUM, remainDt)
+      state.animMode = 'spring'
+      state.targetX = boundary
+      state.springOmega = SPRING_OMEGA_MOMENTUM
+      state.velocity = handoff.velocity
+      renderTrack(track, state, handoff.value)
+    } else if (absVal(nextV) < STOP_VEL) {
+      stopAnim(state)
+      renderTrack(track, state, clamp(nextX, -maxScroll, 0))
+      return
+    } else {
+      state.velocity = nextV
+      renderTrack(track, state, nextX)
+    }
+  } else if (state.animMode === 'spring') {
+    var target = typeof state.targetX === 'number' ? state.targetX : 0
+    var omega = state.springOmega > 0 ? state.springOmega : SPRING_OMEGA_RELEASE
+    var vel = typeof state.velocity === 'number' ? state.velocity : 0
+    var res = springStep(cur, target, vel, omega, dt)
+    var sx = res.value
+    var sv = res.velocity
+
+    if (absVal(target - sx) < STOP_DIST_EPS && absVal(sv) < STOP_SPRING_VEL_EPS) {
+      stopAnim(state)
+      renderTrack(track, state, target)
+      return
+    }
+    state.velocity = sv
+    renderTrack(track, state, sx)
+  } else {
+    stopAnim(state)
+    return
+  }
+
+  state.rafScheduled = true
+  var scheduled = scheduleNextFrame(ownerInstance, track, function () {
+    stepAnimation(ownerInstance)
+  })
+  if (!scheduled) {
+    state.rafScheduled = false
+    var fallback =
+      state.animMode === 'spring'
+        ? (typeof state.targetX === 'number' ? state.targetX : 0)
+        : clamp(state.x || 0, -maxScroll, 0)
+    stopAnim(state)
+    renderTrack(track, state, fallback)
+  }
+}
+
+function ensureRafLoop(ownerInstance, track, state) {
+  state.rafRunning = true
+  state.lastFrameAt = getDate().getTime()
+  if (state.rafScheduled) return
+  state.rafScheduled = true
+  var scheduled = scheduleNextFrame(ownerInstance, track, function () {
+    stepAnimation(ownerInstance)
+  })
+  if (!scheduled) {
+    state.rafScheduled = false
+    var maxScroll = state.maxScroll > 0 ? state.maxScroll : 0
+    var fallback =
+      state.animMode === 'spring'
+        ? (typeof state.targetX === 'number' ? state.targetX : 0)
+        : clamp(state.x || 0, -maxScroll, 0)
+    stopAnim(state)
+    renderTrack(track, state, fallback)
+  }
+}
+
+function startSpring(ownerInstance, track, state, targetX, initialVel, omega) {
+  var cur = typeof state.x === 'number' ? state.x : 0
+  if (absVal(targetX - cur) < STOP_DIST_EPS && absVal(initialVel) < STOP_SPRING_VEL_EPS) {
+    stopAnim(state)
+    renderTrack(track, state, targetX)
+    return
+  }
+  state.animMode = 'spring'
+  state.targetX = targetX
+  state.velocity = initialVel
+  state.springOmega = omega
+  ensureRafLoop(ownerInstance, track, state)
+}
+
+function startInertia(ownerInstance, track, state, velocity) {
+  state.animMode = 'inertia'
+  state.velocity = clamp(velocity, -MAX_FLICK_VEL, MAX_FLICK_VEL)
+  ensureRafLoop(ownerInstance, track, state)
+}
+
+function onPropChange(newVal, oldVal, ownerInstance, instance) {
+  if (!newVal) return
+  var track = instance || ownerInstance.selectComponent('.bsx-track')
+  if (!track) return
+  var state = track.getState()
+
+  var prevMax = state.maxScroll || 0
+  state.containerWidth = newVal.containerWidth > 0 ? newVal.containerWidth : (state.containerWidth || 375)
+  state.maxScroll = newVal.maxScroll > 0 ? newVal.maxScroll : 0
+  var maxScroll = state.maxScroll
+
+  var hasNewCmd = newVal.cmdSeq !== state.lastCmdSeq
+  if (hasNewCmd || !state.initialized) {
+    state.lastCmdSeq = newVal.cmdSeq
+    state.initialized = true
+    var cmdLeft = typeof newVal.scrollLeft === 'number' && newVal.scrollLeft > 0 ? newVal.scrollLeft : 0
+    var targetX = clamp(-cmdLeft, -maxScroll, 0)
+    if (newVal.animate && hasNewCmd) {
+      startSpring(ownerInstance, track, state, targetX, 0, PROGRAMMATIC_OMEGA)
+    } else {
+      stopAnim(state)
+      renderTrack(track, state, targetX)
+    }
+    return
+  }
+
+  // Layout re-measure: keep live scroll position, only spring back if now past updated bounds
+  if (maxScroll !== prevMax && state.mode !== 'dragging' && state.animMode === 'none') {
+    var cur = typeof state.x === 'number' ? state.x : 0
+    var clamped = clamp(cur, -maxScroll, 0)
+    if (absVal(clamped - cur) > 0.5) {
+      startSpring(ownerInstance, track, state, clamped, 0, SPRING_OMEGA_RELEASE)
+    }
+  }
+}
+
+function onTouchStart(event, ownerInstance) {
+  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+  if (!touch) return
+  var track = ownerInstance.selectComponent('.bsx-track')
+  if (!track) return
+  var state = track.getState()
+
+  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  var clientY = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
+  if (typeof clientX !== 'number' || typeof clientY !== 'number') return
+
+  stopAnim(state)
+  var maxScroll = state.maxScroll > 0 ? state.maxScroll : 0
+  var dim = state.containerWidth > 0 ? state.containerWidth : 375
+  var curX = typeof state.x === 'number' ? state.x : 0
+  var rawStart = mapDisplayToRawX(curX, maxScroll, dim)
+
+  state.mode = 'pending'
+  state.startTouchX = clientX
+  state.startTouchY = clientY
+  state.startRawX = rawStart
+  state.samples = [{ x: clientX, t: getDate().getTime() }]
+
+  // Refresh bounds once if not yet measured (throttled in JS so normal touches cost 0 bridge calls)
+  if (!state.maxScroll) {
+    ownerInstance.callMethod('onWxsEnsureBounds')
+  }
+}
+
+function onTouchMove(event, ownerInstance) {
+  var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+  if (!touch) return
+  var track = ownerInstance.selectComponent('.bsx-track')
+  if (!track) return
+  var state = track.getState()
+  if (!state.mode || state.mode === 'idle' || state.mode === 'rejected') return
+
+  var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  var clientY = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
+  if (typeof clientX !== 'number' || typeof clientY !== 'number') return
+
+  var dx = clientX - (state.startTouchX || 0)
+  var dy = clientY - (state.startTouchY || 0)
+
+  if (state.mode === 'pending') {
+    if (absVal(dx) < DIR_SLOP_PX && absVal(dy) < DIR_SLOP_PX) {
+      return
+    }
+    if (absVal(dy) >= absVal(dx) * DIR_AXIS_RATIO) {
+      state.mode = 'rejected'
+      return
+    }
+    state.mode = 'dragging'
+    // Reset origin at lock point so the first dragged pixel moves cleanly without jump
+    var maxScroll0 = state.maxScroll > 0 ? state.maxScroll : 0
+    var dim0 = state.containerWidth > 0 ? state.containerWidth : 375
+    state.startTouchX = clientX
+    state.startRawX = mapDisplayToRawX(typeof state.x === 'number' ? state.x : 0, maxScroll0, dim0)
+    state.samples = [{ x: clientX, t: getDate().getTime() }]
+    ownerInstance.callMethod('onWxsInteract', { interacting: true })
+    return false
+  }
+
+  var now = getDate().getTime()
+  var samples = state.samples || []
+  samples.push({ x: clientX, t: now })
+  var cutoff = now - VELOCITY_WINDOW_MS
+  while (samples.length > 2 && samples[0].t < cutoff) {
+    samples.shift()
+  }
+  state.samples = samples
+
+  var maxScroll = state.maxScroll > 0 ? state.maxScroll : 0
+  var dim = state.containerWidth > 0 ? state.containerWidth : 375
+  var rawX = (state.startRawX || 0) + (clientX - (state.startTouchX || 0))
+  var displayX = mapRawToDisplayX(rawX, maxScroll, dim)
+  renderTrack(track, state, displayX)
+  return false
+}
+
+function finishTouch(event, ownerInstance, cancelled) {
+  var track = ownerInstance.selectComponent('.bsx-track')
+  if (!track) return
+  var state = track.getState()
+  var mode = state.mode
+  state.mode = 'idle'
+  var maxScroll = state.maxScroll > 0 ? state.maxScroll : 0
+  var curX = typeof state.x === 'number' ? state.x : 0
+
+  if (mode !== 'dragging') {
+    if (curX > 0 || curX < -maxScroll) {
+      startSpring(ownerInstance, track, state, clamp(curX, -maxScroll, 0), 0, SPRING_OMEGA_RELEASE)
+    }
+    return
+  }
+
+  ownerInstance.callMethod('onWxsInteract', { interacting: false })
+
+  var touch = event && event.changedTouches && event.changedTouches[0]
+  var now = getDate().getTime()
+  var samples = state.samples || []
+  state.samples = []
+
+  var lastSample = samples.length ? samples[samples.length - 1] : null
+  var endX =
+    touch && typeof touch.clientX === 'number'
+      ? touch.clientX
+      : touch && typeof touch.pageX === 'number'
+        ? touch.pageX
+        : (lastSample ? lastSample.x : state.startTouchX)
+
+  var dim = state.containerWidth > 0 ? state.containerWidth : 375
+  var finalX = mapRawToDisplayX((state.startRawX || 0) + (endX - (state.startTouchX || 0)), maxScroll, dim)
+  renderTrack(track, state, finalX)
+
+  // Compute iOS release velocity (zero out if user paused finger briefly before lift)
+  var vx = 0
+  if (!cancelled && samples.length >= 2) {
+    var stalePause = lastSample ? now - lastSample.t : 999
+    if (stalePause <= STALE_PAUSE_MS) {
+      var oldest = samples[0]
+      var dtSec = Math.max(0.016, (now - oldest.t) / 1000)
+      vx = clamp((endX - oldest.x) / dtSec, -MAX_FLICK_VEL, MAX_FLICK_VEL)
+    }
+  }
+
+  // 1. Released while stretched past left or right edge -> critically-damped iOS spring back
+  if (cancelled || finalX > 0 || finalX < -maxScroll) {
+    var targetEdge = clamp(finalX, -maxScroll, 0)
+    // Preserve gentle release velocity only if flicking further or returning smoothly
+    var carryVel = cancelled ? 0 : clamp(vx * 0.35, -800, 800)
+    startSpring(ownerInstance, track, state, targetEdge, carryVel, SPRING_OMEGA_RELEASE)
+    return
+  }
+
+  // 2. Inside bounds with flick velocity -> iOS UIScrollView exponential deceleration
+  if (absVal(vx) >= MIN_FLICK_VEL && maxScroll > 0) {
+    startInertia(ownerInstance, track, state, vx)
+  }
+}
+
+function onTouchEnd(event, ownerInstance) {
+  finishTouch(event, ownerInstance, false)
+}
+
+function onTouchCancel(event, ownerInstance) {
+  finishTouch(event, ownerInstance, true)
+}
+
+module.exports = {
+  onPropChange: onPropChange,
+  onTouchStart: onTouchStart,
+  onTouchMove: onTouchMove,
+  onTouchEnd: onTouchEnd,
+  onTouchCancel: onTouchCancel
+}

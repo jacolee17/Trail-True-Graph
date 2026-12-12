@@ -1,0 +1,18 @@
+<wxs module="b" src="./bounce.wxs" />
+<view
+  id="bsx-vp"
+  class="bsx-viewport"
+  bindtouchstart="{{b.onTouchStart}}"
+  bindtouchmove="{{b.onTouchMove}}"
+  bindtouchend="{{b.onTouchEnd}}"
+  bindtouchcancel="{{b.onTouchCancel}}"
+>
+  <view
+    id="bsx-track"
+    class="bsx-track"
+    prop="{{syncState}}"
+    change:prop="{{b.onPropChange}}"
+  >
+    <slot />
+  </view>
+</view>

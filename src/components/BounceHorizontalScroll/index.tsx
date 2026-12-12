@@ -113,6 +113,8 @@ export interface BounceHorizontalScrollProps {
   children: React.ReactNode
 }
 
+const IS_WEAPP = process.env.TARO_ENV === 'weapp'
+
 const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   className = '',
   trackClassName = '',
@@ -124,6 +126,25 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   onInteractChange,
   children
 }) => {
+  const scrollCmdSeqRef = useRef(0)
+  const lastScrollCmdKeyRef = useRef<string>('')
+  const nextScrollCmdKey =
+    typeof scrollLeft === 'number' && Number.isFinite(scrollLeft)
+      ? `${scrollLeft}:${scrollResetNonce ?? 0}:${scrollWithAnimation ? 1 : 0}`
+      : ''
+  if (nextScrollCmdKey && nextScrollCmdKey !== lastScrollCmdKeyRef.current) {
+    lastScrollCmdKeyRef.current = nextScrollCmdKey
+    scrollCmdSeqRef.current += 1
+  }
+  const scrollCmdSeq = scrollCmdSeqRef.current
+
+  const handleNativeInteract = useCallback(
+    (event: { detail?: { interacting?: boolean } }) => {
+      onInteractChange?.(Boolean(event?.detail?.interacting))
+    },
+    [onInteractChange]
+  )
+
   const idRef = useRef<string>('')
   if (!idRef.current) {
     instanceSeq += 1
@@ -205,6 +226,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   }, [clearReboundTimer])
 
   const measureBounds = useCallback(() => {
+    if (IS_WEAPP) return
     if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
       const containerEl = document.getElementById(containerId)
       const trackEl = document.getElementById(trackId)
@@ -277,6 +299,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   }, [applyTransform, containerId, trackId])
 
   useEffect(() => {
+    if (IS_WEAPP) return
     const t1 = setTimeout(measureBounds, 30)
     const t2 = setTimeout(measureBounds, 180)
     const t3 = setTimeout(measureBounds, 420)
@@ -294,6 +317,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   }, [clearReboundTimer])
 
   useEffect(() => {
+    if (IS_WEAPP) return
     if (typeof scrollLeft !== 'number' || !Number.isFinite(scrollLeft)) return
     const normalized = Math.max(0, scrollLeft)
     clearReboundTimer()
@@ -320,7 +344,6 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   const beginPointer = useCallback(
     (pt: TouchPoint) => {
       const currentVisualX = freezeRunningAnimation()
-      // Always refresh bounds asynchronously so newly added/resized cards stay accurate
       measureBounds()
       const now = Date.now()
       gestureRef.current = {
@@ -351,7 +374,6 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
         if (Math.abs(dx) < DIRECTION_SLOP_PX && Math.abs(dy) < DIRECTION_SLOP_PX) {
           return
         }
-        // Let vertical scrolling / parent sheet swipe-down win cleanly
         if (Math.abs(dy) >= Math.abs(dx) * 1.08) {
           g.mode = 'rejected'
           return
@@ -395,7 +417,6 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
       gestureRef.current = createIdleGesture()
 
       if (g.mode !== 'dragging') {
-        // Still ensure any overscrolled position bounces back safely
         const maxScroll = maxScrollRef.current
         if (xRef.current > 0 || xRef.current < -maxScroll) {
           applyTransform(clampInBounds(xRef.current, maxScroll), REBOUND_TRANSITION, 380)
@@ -415,7 +436,6 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
         : g.currentX
       xRef.current = finalX
 
-      // 1. Released while overscrolled beyond left or right edge -> smooth rubber-band rebound
       if (cancelled || finalX > 0 || finalX < -maxScroll) {
         const clamped = clampInBounds(finalX, maxScroll)
         if (Math.abs(finalX - g.lastRenderedX) <= 1) {
@@ -431,7 +451,6 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
         return
       }
 
-      // 2. Compute flick velocity from recent touch samples
       const now = Date.now()
       const oldest = g.samples[0]
       const lastSample = g.samples[g.samples.length - 1]
@@ -445,29 +464,27 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
         return
       }
 
-      const decelDist = Math.max(-720, Math.min(720, vx * 230))
+      const decelDist = Math.max(-960, Math.min(960, vx * 360))
       const projectedX = finalX + decelDist
 
-      // 3. Momentum stays inside bounds -> smooth inertial deceleration
       if (projectedX <= 0 && projectedX >= -maxScroll) {
         const target = Math.round(projectedX)
-        const dur = Math.round(Math.max(260, Math.min(540, 220 + Math.abs(decelDist) * 0.52)))
-        applyTransform(target, `transform ${dur}ms cubic-bezier(0.18, 0.89, 0.32, 1)`, dur)
+        const dur = Math.round(Math.max(320, Math.min(720, 260 + Math.abs(decelDist) * 0.58)))
+        applyTransform(target, `transform ${dur}ms cubic-bezier(0.16, 0.88, 0.28, 1)`, dur)
         return
       }
 
-      // 4. Momentum hits left or right edge -> overshoot slightly then spring back
       const boundary = projectedX > 0 ? 0 : -maxScroll
       const overRaw = Math.abs(projectedX - boundary)
       const overshoot = Math.min(54, Math.max(18, applyRubberBand(overRaw * 0.72)))
       const peakX = boundary === 0 ? overshoot : -maxScroll - overshoot
       const distToPeak = Math.abs(peakX - finalX)
-      const goDur = Math.round(Math.max(140, Math.min(230, 110 + distToPeak * 0.24)))
+      const goDur = Math.round(Math.max(140, Math.min(240, 110 + distToPeak * 0.24)))
 
       applyTransform(peakX, `transform ${goDur}ms cubic-bezier(0.16, 0.84, 0.44, 1)`, goDur)
       reboundTimerRef.current = setTimeout(() => {
         reboundTimerRef.current = null
-        applyTransform(boundary, REBOUND_TRANSITION, 360)
+        applyTransform(boundary, REBOUND_TRANSITION, 380)
       }, goDur)
     },
     [applyTransform, onInteractChange]
@@ -564,6 +581,27 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
       window.removeEventListener('mouseup', onMouseUp)
     }
   }, [beginPointer, containerId, finishPointer, lockParentTouch, movePointer])
+
+  if (IS_WEAPP) {
+    return (
+      <View
+        catchMove={lockParentTouch ? true : undefined}
+        className={`${styles.viewport} ${className}`.trim()}
+      >
+        <bounce-scroll-x
+          scrollleft={typeof scrollLeft === 'number' && Number.isFinite(scrollLeft) ? Math.max(0, scrollLeft) : 0}
+          scrollanim={scrollWithAnimation ? 1 : 0}
+          scrollseq={scrollCmdSeq}
+          measurekey={measureKey === undefined ? '' : String(measureKey)}
+          onInteract={handleNativeInteract}
+        >
+          <View className={`${styles.track} ${trackClassName}`.trim()}>
+            {children}
+          </View>
+        </bounce-scroll-x>
+      </View>
+    )
+  }
 
   const trackStyle: React.CSSProperties = {
     transform: `translate3d(${translateX}px, 0, 0)`,

@@ -494,8 +494,16 @@ const LiveRiskMapPage: React.FC = () => {
   const scaleSettleTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
   const lastUpdatedSyncAtRef = useRef(0)
   const mapWidthPxRef = useRef(0)
+  const mapCtxRef = useRef<ReturnType<typeof Taro.createMapContext> | null>(null)
   const lastRegionZoomRef = useRef<number | null>(null)
   const lastGetScaleRef = useRef<number | null>(null)
+
+  const getMapContext = useCallback(() => {
+    if (!mapCtxRef.current) {
+      mapCtxRef.current = Taro.createMapContext(MAP_ID)
+    }
+    return mapCtxRef.current
+  }, [])
 
   useEffect(() => {
     if (manualCloseTimerRef.current) {
@@ -527,7 +535,7 @@ const LiveRiskMapPage: React.FC = () => {
 
   const updateLiveScale = useCallback((nextZoom?: number, nextLat?: number) => {
     if (typeof nextZoom === 'number' && Number.isFinite(nextZoom) && nextZoom >= 3 && nextZoom <= 22) {
-      setLiveScaleZoom((prev) => (Math.abs(prev - nextZoom) > 0.02 ? nextZoom : prev))
+      setLiveScaleZoom((prev) => (Math.abs(prev - nextZoom) > 0.03 ? nextZoom : prev))
     }
     if (typeof nextLat === 'number' && Number.isFinite(nextLat) && Math.abs(nextLat) <= 90) {
       setLiveScaleLat((prev) => (Math.abs(prev - nextLat) > 0.05 ? nextLat : prev))
@@ -537,10 +545,13 @@ const LiveRiskMapPage: React.FC = () => {
   const getMapViewportWidthPx = useCallback((): number => {
     if (mapWidthPxRef.current > 0) return mapWidthPxRef.current
     try {
-      const sys = Taro.getSystemInfoSync()
-      if (sys?.windowWidth && sys.windowWidth > 0) {
-        mapWidthPxRef.current = sys.windowWidth
-        return sys.windowWidth
+      const info =
+        typeof (Taro as any).getWindowInfo === 'function'
+          ? (Taro as any).getWindowInfo()
+          : Taro.getSystemInfoSync()
+      if (info?.windowWidth && info.windowWidth > 0) {
+        mapWidthPxRef.current = info.windowWidth
+        return info.windowWidth
       }
     } catch {
       // fallback to standard 375 logical px
@@ -551,8 +562,9 @@ const LiveRiskMapPage: React.FC = () => {
 
   const syncLiveScaleBar = useCallback(() => {
     if (process.env.TARO_ENV === 'h5') return
+    if (deckInteractingRef.current) return
     try {
-      const ctx = Taro.createMapContext(MAP_ID)
+      const ctx = getMapContext()
       const viewportWidthPx = getMapViewportWidthPx()
       let regionUpdatedThisTick = false
 
@@ -578,7 +590,7 @@ const LiveRiskMapPage: React.FC = () => {
                 const regionZoom = Math.log2((viewportWidthPx * 360) / (256 * lonSpanDeg))
                 if (Number.isFinite(regionZoom) && regionZoom >= 3 && regionZoom <= 22) {
                   const prevRegionZoom = lastRegionZoomRef.current
-                  if (prevRegionZoom === null || Math.abs(regionZoom - prevRegionZoom) > 0.02) {
+                  if (prevRegionZoom === null || Math.abs(regionZoom - prevRegionZoom) > 0.03) {
                     regionUpdatedThisTick = true
                     lastRegionZoomRef.current = regionZoom
                     updateLiveScale(regionZoom, midLat)
@@ -604,7 +616,7 @@ const LiveRiskMapPage: React.FC = () => {
               if (lastRegionZoomRef.current === null) {
                 updateLiveScale(gs, undefined)
               }
-            } else if (!regionUpdatedThisTick && Math.abs(gs - prevGetScale) > 0.02) {
+            } else if (!regionUpdatedThisTick && Math.abs(gs - prevGetScale) > 0.03) {
               const delta = gs - prevGetScale
               if (lastRegionZoomRef.current !== null) {
                 const calibrated = Math.max(3, Math.min(22, lastRegionZoomRef.current + delta))
@@ -641,7 +653,7 @@ const LiveRiskMapPage: React.FC = () => {
     } catch {
       // ignore if map context not yet mounted
     }
-  }, [getMapViewportWidthPx, updateLiveScale])
+  }, [getMapContext, getMapViewportWidthPx, updateLiveScale])
 
   const stopScalePolling = useCallback(() => {
     if (scalePollTimerRef.current) {
@@ -664,9 +676,12 @@ const LiveRiskMapPage: React.FC = () => {
   const startScaleWatchdog = useCallback(() => {
     if (process.env.TARO_ENV === 'h5') return
     if (scaleWatchdogTimerRef.current) return
+    // Low-frequency fallback only (active zoom/pan uses event-driven startScalePolling)
+    // and skipped while card deck is expanded or interacting to keep frame pacing silky.
     scaleWatchdogTimerRef.current = setInterval(() => {
+      if (isCardDeckVisibleRef.current || deckInteractingRef.current) return
       syncLiveScaleBar()
-    }, 260)
+    }, 1500)
   }, [syncLiveScaleBar])
 
   const clearScaleSettleTimers = useCallback(() => {
@@ -682,26 +697,25 @@ const LiveRiskMapPage: React.FC = () => {
     syncLiveScaleBar()
     scalePollTimerRef.current = setInterval(() => {
       syncLiveScaleBar()
-    }, 80)
+    }, 110)
     scalePollStopRef.current = setTimeout(() => {
       stopScalePolling()
-    }, 5000)
+    }, 3500)
   }, [stopScalePolling, syncLiveScaleBar])
 
   const scheduleScaleSync = useCallback(() => {
     if (process.env.TARO_ENV === 'h5') return
     clearScaleSettleTimers()
     syncLiveScaleBar()
-    const t1 = setTimeout(() => syncLiveScaleBar(), 80)
-    const t2 = setTimeout(() => syncLiveScaleBar(), 220)
-    const t3 = setTimeout(() => syncLiveScaleBar(), 480)
-    const t4 = setTimeout(() => syncLiveScaleBar(), 880)
-    scaleSettleTimersRef.current = [t1, t2, t3, t4]
+    const t1 = setTimeout(() => syncLiveScaleBar(), 100)
+    const t2 = setTimeout(() => syncLiveScaleBar(), 320)
+    const t3 = setTimeout(() => syncLiveScaleBar(), 700)
+    scaleSettleTimersRef.current = [t1, t2, t3]
   }, [clearScaleSettleTimers, syncLiveScaleBar])
 
   const handleMapUpdated = useCallback(() => {
     const now = Date.now()
-    if (now - lastUpdatedSyncAtRef.current < 80) return
+    if (now - lastUpdatedSyncAtRef.current < 120) return
     lastUpdatedSyncAtRef.current = now
     syncLiveScaleBar()
   }, [syncLiveScaleBar])
@@ -1653,18 +1667,12 @@ const LiveRiskMapPage: React.FC = () => {
     (reportId: string) => {
       const idx = deckCards.findIndex((c) => c.reportId === reportId)
       if (idx < 0) return
-      let windowWidth = 375
-      try {
-        const sys = Taro.getSystemInfoSync()
-        if (sys?.windowWidth) windowWidth = sys.windowWidth
-      } catch {
-        // fallback to 375px reference width
-      }
+      const windowWidth = getMapViewportWidthPx()
       const stridePx = ((560 + 26) * windowWidth) / 750
       setCardScrollLeft(Math.max(0, Math.round(idx * stridePx)))
       setCardScrollNonce((n) => n + 1)
     },
-    [deckCards]
+    [deckCards, getMapViewportWidthPx]
   )
 
   const handleMarkerTap = useCallback<NonNullable<MapProps['onMarkerTap']>>(
