@@ -95,11 +95,18 @@
   pointer-events: none;
 }
 
+.endpointBadge {
+  position: absolute;
+  z-index: 5;
+  display: block;
+  pointer-events: none;
+}
+
 .hitZone {
   position: absolute;
   top: 0;
   height: 156PX;
-  z-index: 5;
+  z-index: 6;
   background: transparent;
   box-sizing: border-box;
   touch-action: pan-x pan-y;

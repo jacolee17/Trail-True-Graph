@@ -31,12 +31,21 @@ const TONE_COLOR: Record<RiskTone, string> = {
 }
 
 const TONE_COLOR_HIGHLIGHT: Record<RiskTone, string> = {
-  safe: '#1ca36a',
-  caution: '#e59d14',
-  uncertain: '#ef6a2f',
-  critical: '#e0362b',
-  extreme: '#c41414',
-  unknown: '#3d4f47'
+  safe: '#00d276',
+  caution: '#ffaa00',
+  uncertain: '#ff6614',
+  critical: '#ff2e24',
+  extreme: '#ff1226',
+  unknown: '#4e9478'
+}
+
+const TONE_COLOR_CORE: Record<RiskTone, string> = {
+  safe: '#9effcc',
+  caution: '#fff099',
+  uncertain: '#ffca99',
+  critical: '#ffa6a1',
+  extreme: '#ff8f9b',
+  unknown: '#bdf0da'
 }
 
 const TONE_BG: Record<RiskTone, string> = {
@@ -713,7 +722,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       y2: yOf(lastPt.elevationM),
       tone: segmentToneAtKm(totalKm)
     })
-    layers.push(buildColoredStrokePaths(strokeSegs, 2.4, 0.56))
+    layers.push(buildColoredStrokePaths(strokeSegs, 2.2, 0.36))
 
     // 4. Bottom tick marks aligned with risk-zone axis labels
     const tickKms = [0, ...riskZones.map((s) => s.endKm)]
@@ -723,12 +732,6 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         `<line x1="${tx}" y1="${height - 5}" x2="${tx}" y2="${height}" stroke="rgba(29,41,36,0.18)" stroke-width="1"/>`
       )
     })
-
-    // 5. Start & finish flag badges painted LAST so the trail curve never covers them
-    layers.push(
-      buildEndpointBadgeSvg(TRACK_PAD_X, yOf(firstPt.elevationM), width, height, 'start'),
-      buildEndpointBadgeSvg(width - TRACK_PAD_X, yOf(lastPt.elevationM), width, height, 'finish')
-    )
 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${layers.join('')}</svg>`
     return svgToDataUri(svg)
@@ -744,7 +747,56 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     zoneBoxes
   ])
 
-  // Precomputed per-zone luminous trajectory highlight overlays (zero dependency on selectedSegment?.id -> instant 0ms switch on tap)
+  // Dedicated static start & finish flag badges painted above active curve highlight & outline
+  const endpointBadges = useMemo(() => {
+    const width = trackWidth
+    const height = MAIN_HEIGHT
+    const padTop = 18
+    const curveBottomPad = 16
+    const plotH = Math.max(1, height - padTop - curveBottomPad)
+    const yOf = (elev: number) =>
+      hasElevation
+        ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
+        : padTop + plotH * 0.55
+
+    const firstPt = validPoints[0]
+    const lastPt = validPoints[validPoints.length - 1]
+    const BADGE_SIZE = 32
+    const HALF = BADGE_SIZE / 2
+    const clampX = (x: number) => Math.max(15, Math.min(width - 15, x))
+    const clampY = (y: number) => Math.max(15, Math.min(height - 15, y))
+
+    const startCx = clampX(TRACK_PAD_X)
+    const startCy = clampY(yOf(firstPt.elevationM))
+    const finishCx = clampX(width - TRACK_PAD_X)
+    const finishCy = clampY(yOf(lastPt.elevationM))
+
+    const makeBadgeUri = (kind: 'start' | 'finish') =>
+      svgToDataUri(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${BADGE_SIZE}" height="${BADGE_SIZE}" viewBox="0 0 ${BADGE_SIZE} ${BADGE_SIZE}">` +
+          buildEndpointBadgeSvg(HALF, HALF, BADGE_SIZE, BADGE_SIZE, kind) +
+          `</svg>`
+      )
+
+    return [
+      {
+        key: 'start',
+        left: Math.round(startCx - HALF),
+        top: Math.round(startCy - HALF),
+        size: BADGE_SIZE,
+        uri: makeBadgeUri('start')
+      },
+      {
+        key: 'finish',
+        left: Math.round(finishCx - HALF),
+        top: Math.round(finishCy - HALF),
+        size: BADGE_SIZE,
+        uri: makeBadgeUri('finish')
+      }
+    ]
+  }, [elevationBounds.min, elevationBounds.span, hasElevation, trackWidth, validPoints])
+
+  // Precomputed per-zone luminous trajectory highlight overlays strictly clipped inside each zone box (0ms opacity switch on tap)
   const zoneHighlightOverlays = useMemo(() => {
     const width = trackWidth
     const height = MAIN_HEIGHT
@@ -761,22 +813,14 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
     const firstPt = validPoints[0]
     const lastPt = validPoints[validPoints.length - 1]
-    const HALO_PAD_X = 7
 
     return zoneBoxes.map(({ segment: seg, left, width: bandW }, idx) => {
       const isFirst = idx === 0
       const isLast = idx === zoneBoxes.length - 1
-      let svgLeft = Math.max(0, left - HALO_PAD_X)
-      let svgRight = Math.min(width, left + bandW + HALO_PAD_X)
-      if (isFirst) {
-        svgLeft = 0
-        svgRight = Math.min(width, Math.max(svgRight, TRACK_PAD_X + 18))
-      }
-      if (isLast) {
-        svgLeft = Math.max(0, Math.min(svgLeft, width - TRACK_PAD_X - 18))
-        svgRight = width
-      }
-      const svgW = Math.max(1, svgRight - svgLeft)
+      // Inset by 1px inside the 2px activeOutline border so neither stroke nor glow ever protrudes past the box
+      const inset = bandW >= 4 ? 1 : 0
+      const svgLeft = left + inset
+      const svgW = Math.max(1, bandW - inset * 2)
 
       const pts: Array<[number, number]> = []
       if (isFirst) {
@@ -816,34 +860,20 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
       const tone = seg.road.tone
       const color = TONE_COLOR_HIGHLIGHT[tone] || TONE_COLOR_HIGHLIGHT.unknown
-      const coreW = tone === 'extreme' ? 4.4 : 4.0
-      const haloW = tone === 'extreme' ? 9.6 : 9.0
+      const coreLight = TONE_COLOR_CORE[tone] || TONE_COLOR_CORE.unknown
+      const coreW = tone === 'extreme' ? 4.8 : 4.4
+      const haloW = tone === 'extreme' ? 10.8 : 10.0
 
       const parts: string[] = [
-        `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="0.26" stroke-width="${haloW}" stroke-linecap="round" stroke-linejoin="round"/>`,
-        `<path d="${d}" fill="none" stroke="${color}" stroke-width="${coreW}" stroke-linecap="round" stroke-linejoin="round"/>`
+        `<defs><clipPath id="c"><rect x="0" y="0" width="${svgW}" height="${height}"/></clipPath></defs>`,
+        `<g clip-path="url(#c)">`,
+        `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="0.34" stroke-width="${haloW}" stroke-linecap="butt" stroke-linejoin="round"/>`,
+        `<path d="${d}" fill="none" stroke="${color}" stroke-width="${coreW}" stroke-linecap="butt" stroke-linejoin="round"/>`,
+        `<path d="${d}" fill="none" stroke="${coreLight}" stroke-opacity="0.72" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round"/>`,
+        `</g>`
       ]
 
-      // Repaint start/finish flag badges on top so the thicker highlighted curve never covers them
-      if (isFirst) {
-        parts.push(
-          buildEndpointBadgeSvg(TRACK_PAD_X, yOf(firstPt.elevationM), width, height, 'start', svgLeft)
-        )
-      }
-      if (isLast) {
-        parts.push(
-          buildEndpointBadgeSvg(
-            width - TRACK_PAD_X,
-            yOf(lastPt.elevationM),
-            width,
-            height,
-            'finish',
-            svgLeft
-          )
-        )
-      }
-
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${height}" viewBox="0 0 ${svgW} ${height}">${parts.join('')}</svg>`
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${height}" viewBox="0 0 ${svgW} ${height}" overflow="hidden">${parts.join('')}</svg>`
       return {
         segId: seg.id,
         left: svgLeft,
@@ -1323,7 +1353,23 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           />
         )}
 
-        {/* Layer 5: Fast-tap segment hit targets (touchend instant + click fallback) */}
+        {/* Layer 5: Start & finish flag badges always crisp above curve highlight & box border */}
+        {endpointBadges.map((badge) => (
+          <Image
+            key={`ep-${badge.key}`}
+            src={badge.uri}
+            mode='scaleToFill'
+            className={styles.endpointBadge}
+            style={{
+              left: `${badge.left}px`,
+              top: `${badge.top}px`,
+              width: `${badge.size}px`,
+              height: `${badge.size}px`
+            }}
+          />
+        ))}
+
+        {/* Layer 6: Fast-tap segment hit targets (touchend instant + click fallback) */}
         {zoneBoxes.map(({ segment: seg, left, hitWidth }) => (
           <View
             key={seg.id}
