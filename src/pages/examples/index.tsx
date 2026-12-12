@@ -2769,6 +2769,11 @@ const LiveRiskMapPage: React.FC = () => {
           onTouchEnd={handleDeckTouchEnd}
           onTouchCancel={handleDeckTouchCancel}
         >
+          <View className={styles.deckCaption}>
+            <Text className={styles.deckCaptionText}>
+              {`附近 ${DEFAULT_RADIUS_KM} 公里内的已上传轨迹`}
+            </Text>
+          </View>
           <BounceHorizontalScroll
             className={styles.cardScroll}
             trackClassName={styles.cardTrack}
@@ -2786,6 +2791,9 @@ const LiveRiskMapPage: React.FC = () => {
                   key={card.reportId}
                   id={`card-${card.reportId}`}
                   className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
+                  hoverClass={styles.historyCardPressed}
+                  hoverStartTime={20}
+                  hoverStayTime={70}
                   onClick={() => handleSelectCard(card)}
                 >
                   <View className={styles.historyTitleRow}>

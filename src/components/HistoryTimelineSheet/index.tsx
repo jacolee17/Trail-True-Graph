@@ -506,6 +506,9 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                       <View
                         key={item.id}
                         className={styles.reportCard}
+                        hoverClass={styles.reportCardPressed}
+                        hoverStartTime={20}
+                        hoverStayTime={70}
                         onClick={() => handleSelectReport(item)}
                       >
                         <Text className={styles.cardDate}>{item.date}</Text>

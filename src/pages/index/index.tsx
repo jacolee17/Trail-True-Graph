@@ -353,6 +353,9 @@ const IndexPage: React.FC = () => {
                 <View
                   key={item.id}
                   className={styles.historyCard}
+                  hoverClass={styles.historyCardPressed}
+                  hoverStartTime={20}
+                  hoverStayTime={70}
                   onClick={() => handleOpenHistory(item)}
                 >
                   <Text className={styles.historyDate}>{item.date}</Text>

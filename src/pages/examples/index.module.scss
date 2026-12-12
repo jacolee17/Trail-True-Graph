@@ -291,10 +291,25 @@ $map-ctrl-size: 100rpx;
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 20rpx 0 calc(#{$space-md} + env(safe-area-inset-bottom));
+  padding: 12rpx 0 calc(#{$space-md} + env(safe-area-inset-bottom));
   z-index: 25;
   box-sizing: border-box;
   will-change: transform;
+}
+
+.deckCaption {
+  padding: 0 $space-lg;
+  margin-bottom: 12rpx;
+  box-sizing: border-box;
+}
+
+.deckCaptionText {
+  display: block;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.4;
+  letter-spacing: 0.4rpx;
 }
 
 .bottomDeckHidden {
@@ -660,14 +675,21 @@ $map-ctrl-size: 100rpx;
   flex-shrink: 0;
   box-sizing: border-box;
   white-space: normal;
-  transition: background-color $transition-fast, border-color $transition-fast, box-shadow $transition-fast, opacity $transition-fast;
+  transition:
+    background-color $transition-fast,
+    border-color $transition-fast,
+    box-shadow $transition-fast,
+    opacity $transition-fast,
+    transform $transition-fast;
 
   &:last-child {
     margin-right: 0;
   }
 
-  &:active {
-    opacity: 0.88;
+  &:active,
+  &.historyCardPressed {
+    background: $color-bg-hover;
+    transform: scale(0.99);
   }
 }
 
@@ -675,6 +697,12 @@ $map-ctrl-size: 100rpx;
   border-color: transparent;
   background: $color-bg-soft;
   box-shadow: 0 10rpx 30rpx rgba(29, 41, 36, 0.14), 0 2rpx 10rpx rgba(29, 41, 36, 0.06);
+
+  &:active,
+  &.historyCardPressed {
+    background: #dce6df;
+    transform: scale(0.99);
+  }
 }
 
 .historyTitleRow {

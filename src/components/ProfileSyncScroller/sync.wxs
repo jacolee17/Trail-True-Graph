@@ -1,5 +1,7 @@
 var SMOOTH_TIME = 0.02
+var SCRUB_TAP_SMOOTH_TIME = 0.065
 var SMALL_JUMP_MAX_PX = 18
+var MINIMAP_DRAG_SLOP_PX = 4
 var STOP_DIST_EPS = 0.08
 var STOP_VEL_EPS = 1.5
 var MIN_DT = 0.008
@@ -130,9 +132,10 @@ function stepSmoothDamp(ownerInstance) {
   var cur = typeof state.currentX === 'number' ? state.currentX : state.targetX
   var tgt = typeof state.targetX === 'number' ? state.targetX : 0
   var vel = typeof state.velocity === 'number' ? state.velocity : 0
+  var smoothTime = state.smoothTime > 0 ? state.smoothTime : SMOOTH_TIME
   var maxWinX = state.maxWinX > 0 ? state.maxWinX : 0
 
-  var res = smoothDampStep(cur, tgt, vel, SMOOTH_TIME, dt)
+  var res = smoothDampStep(cur, tgt, vel, smoothTime, dt)
   var nextX = clamp(res.value, 0, maxWinX)
   var nextVel = res.velocity
   if ((nextX <= 0 && nextVel < 0) || (nextX >= maxWinX && nextVel > 0)) {
@@ -167,7 +170,7 @@ function stepSmoothDamp(ownerInstance) {
   }
 }
 
-function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
+function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX, forcedSmoothTime) {
   if (!win) return
   var clampedTarget = clamp(targetX, 0, maxWinX)
 
@@ -179,10 +182,11 @@ function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
   state.currentX = clamp(state.currentX, 0, maxWinX)
   var delta = clampedTarget - state.currentX
   var dist = absVal(delta)
+  var forceDamp = forcedSmoothTime && forcedSmoothTime > 0
 
-  // Only small jumps use SmoothDamp; larger jumps immediately cancel damping and snap
-  // while preserving scroll velocity so decelerating into a small jump won't brake from 0.
-  if (dist > SMALL_JUMP_MAX_PX) {
+  // Normal scroll only damps small jumps (<= 18px) and snaps larger jumps with velocity carry;
+  // tapping the minimap slider passes forcedSmoothTime so it glides smoothly instead of jumping.
+  if (!forceDamp && dist > SMALL_JUMP_MAX_PX) {
     snapToTarget(win, state, clampedTarget, winW, maxWinX, true)
     return
   }
@@ -190,7 +194,7 @@ function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
   state.winW = winW
   state.maxWinX = maxWinX
   state.targetX = clampedTarget
-  state.smoothTime = SMOOTH_TIME
+  state.smoothTime = forceDamp ? forcedSmoothTime : SMOOTH_TIME
 
   if (
     !state.rafRunning &&
@@ -208,6 +212,7 @@ function animateToTarget(ownerInstance, win, state, targetX, winW, maxWinX) {
   if (!wasRunning) {
     state.lastFrameAt = now
     if (
+      !forceDamp &&
       state.scrollVelocity &&
       state.scrollVelocityAt &&
       now - state.scrollVelocityAt <= 85 &&
@@ -286,7 +291,7 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
   var geom = computeGeometry(sl, effectiveTrackW, vpW, mmW)
 
   if (animate) {
-    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
+    animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, 0)
   } else {
     snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
   }
@@ -296,6 +301,8 @@ function onChartTouchStart(event, ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
   state.chartTouching = true
+  state.scrubbing = false
+  state.scrubIgnoreUntil = 0
   ownerInstance.callMethod('onWxsChartTouchStart')
 }
 
@@ -318,7 +325,7 @@ function onScroll(event, ownerInstance) {
   }
   var sl = typeof detail.scrollLeft === 'number' ? detail.scrollLeft : 0
 
-  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 320)) {
+  if (state.scrubbing || (state.scrubIgnoreUntil && now < state.scrubIgnoreUntil)) {
     return
   }
 
@@ -328,7 +335,7 @@ function onScroll(event, ownerInstance) {
   var mmW = state.minimapWidth || ds.minimapWidth || 333
   var geom = computeGeometry(sl, trackW, vpW, mmW)
 
-  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
+  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, 0)
 
   // ZERO JS bridge traffic while finger is touching/swiping back and forth;
   // during post-release coasting, pulse at <= 35ms so the 85ms quiet reconcile
@@ -345,7 +352,7 @@ function lockToEdge(event, ownerInstance, toEnd) {
   if (!win) return
   var state = win.getState()
   var now = getDate().getTime()
-  if (state.scrubbing || (state.scrubEndAt && now - state.scrubEndAt < 320)) {
+  if (state.scrubbing || (state.scrubIgnoreUntil && now < state.scrubIgnoreUntil)) {
     return
   }
   var trackW = state.lastScrollWidth > 1 ? state.lastScrollWidth : (state.trackWidth || ds.trackWidth || 760)
@@ -356,7 +363,7 @@ function lockToEdge(event, ownerInstance, toEnd) {
   var edgeScrollLeft = toEnd ? maxScroll : 0
   state.lastScrollLeft = edgeScrollLeft
   var geom = computeGeometry(edgeScrollLeft, trackW, vpW, mmW)
-  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX)
+  animateToTarget(ownerInstance, win, state, geom.winX, geom.winW, geom.maxWinX, 0)
 }
 
 function onScrollUpper(event, ownerInstance) {
@@ -367,7 +374,7 @@ function onScrollLower(event, ownerInstance) {
   lockToEdge(event, ownerInstance, true)
 }
 
-function scrubAtClientX(clientX, ds, ownerInstance, forceEmit) {
+function scrubAtClientX(clientX, ds, ownerInstance, forceEmit, smoothTap) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   if (!win) return
   var state = win.getState()
@@ -385,15 +392,29 @@ function scrubAtClientX(clientX, ds, ownerInstance, forceEmit) {
 
   state.lastScrollLeft = nextScrollLeft
   var geom = computeGeometry(nextScrollLeft, trackW, vpW, mmW)
-  // Direct touch/drag on minimap never uses easing; cancels any active SmoothDamp immediately
-  snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
+  if (smoothTap) {
+    // Pressing/tapping the minimap glides smoothly instead of jumping abruptly
+    animateToTarget(
+      ownerInstance,
+      win,
+      state,
+      geom.winX,
+      geom.winW,
+      geom.maxWinX,
+      SCRUB_TAP_SMOOTH_TIME
+    )
+  } else {
+    // Continuous drag locks 1:1 to fingertip
+    snapToTarget(win, state, geom.winX, geom.winW, geom.maxWinX, false)
+  }
 
   var now = getDate().getTime()
   if (forceEmit || !state.lastScrubEmitAt || now - state.lastScrubEmitAt >= 32) {
     state.lastScrubEmitAt = now
     ownerInstance.callMethod('onWxsScrub', {
       scrollLeft: nextScrollLeft,
-      force: !!forceEmit
+      force: !!forceEmit,
+      animate: !!smoothTap
     })
   }
 }
@@ -403,36 +424,49 @@ function onMinimapTouchStart(event, ownerInstance) {
   if (!touch) return
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
-  state.scrubbing = true
-  state.chartTouching = false
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
+  state.scrubbing = true
+  state.minimapMoved = false
+  state.scrubStartX = typeof clientX === 'number' ? clientX : 0
+  state.chartTouching = false
   if (typeof clientX === 'number') {
-    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true)
+    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true, true)
   }
 }
 
 function onMinimapTouchMove(event, ownerInstance) {
   var touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
   if (!touch) return
+  var win = ownerInstance.selectComponent('.pss-minimap-window')
+  var state = win ? win.getState() : {}
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
-  if (typeof clientX === 'number') {
-    scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, false)
+  if (typeof clientX !== 'number') return
+  var justStartedDrag = false
+  if (!state.minimapMoved) {
+    if (absVal(clientX - (state.scrubStartX || 0)) < MINIMAP_DRAG_SLOP_PX) {
+      return
+    }
+    state.minimapMoved = true
+    justStartedDrag = true
   }
+  scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, justStartedDrag, false)
 }
 
 function onMinimapTouchEnd(event, ownerInstance) {
   var win = ownerInstance.selectComponent('.pss-minimap-window')
   var state = win ? win.getState() : {}
+  var wasMoved = !!state.minimapMoved
   var touch = event.changedTouches && event.changedTouches[0]
-  if (touch) {
+  if (touch && wasMoved) {
     var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
     if (typeof clientX === 'number') {
-      scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true)
+      scrubAtClientX(clientX, event.currentTarget.dataset || {}, ownerInstance, true, false)
     }
   }
   state.scrubbing = false
-  state.scrubEndAt = getDate().getTime()
-  ownerInstance.callMethod('onWxsScrubEnd')
+  state.minimapMoved = false
+  state.scrubIgnoreUntil = getDate().getTime() + (wasMoved ? 320 : 480)
+  ownerInstance.callMethod('onWxsScrubEnd', { animated: !wasMoved })
 }
 
 module.exports = {

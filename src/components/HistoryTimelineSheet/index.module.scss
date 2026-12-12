@@ -240,13 +240,16 @@
   overflow: hidden;
   flex-shrink: 0;
   box-sizing: border-box;
+  transition: opacity $transition-fast, transform $transition-fast, background-color $transition-fast;
 
   &:last-child {
     margin-right: 0;
   }
 
-  &:active {
-    opacity: 0.85;
+  &:active,
+  &.reportCardPressed {
+    background: $color-bg-hover;
+    transform: scale(0.99);
   }
 }
 

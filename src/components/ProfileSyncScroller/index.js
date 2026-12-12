@@ -59,6 +59,7 @@ Component({
     minimapWidth: initialWidths.minimapWidth,
     minimapLeft: initialWidths.minimapLeft,
     innerScrollLeft: 0,
+    scrollWithAnim: false,
     syncState: {
       trackWidth: 760,
       viewportWidth: initialWidths.viewportWidth,
@@ -246,6 +247,7 @@ Component({
         scrollLeftVal = target + (this._nudgeFlag ? 0.01 : 0.02)
       }
       this.setData({
+        scrollWithAnim: false,
         innerScrollLeft: scrollLeftVal,
         syncState: {
           trackWidth: trackWidth,
@@ -291,6 +293,7 @@ Component({
               viewportWidth: nextVp,
               minimapWidth: nextMm,
               minimapLeft: nextMmLeft,
+              scrollWithAnim: false,
               innerScrollLeft: target + (self._nudgeFlag ? 0.01 : 0.02),
               syncState: {
                 trackWidth: safeTrack,
@@ -336,20 +339,42 @@ Component({
       this._scrollEpoch = (this._scrollEpoch || 0) + 1
       this.clearSettleTimers()
       var nextLeft = payload.scrollLeft
+      var wantAnim = !!payload.animate
       var sameAsLast = Math.abs(nextLeft - this.data.innerScrollLeft) < 0.5
       if (sameAsLast && !payload.force) return
       if (sameAsLast) {
         this._nudgeFlag = !this._nudgeFlag
         nextLeft = nextLeft + (this._nudgeFlag ? 0.01 : 0.02)
       }
+      var self = this
+      if (wantAnim && !this.data.scrollWithAnim) {
+        // Arm scroll-with-animation first so WeChat iOS always applies smooth scrolling
+        var epoch = this._scrollEpoch
+        this.setData({ scrollWithAnim: true }, function () {
+          if (epoch !== self._scrollEpoch) return
+          self.setData({ innerScrollLeft: nextLeft })
+        })
+        return
+      }
+      if (!wantAnim && this.data.scrollWithAnim) {
+        this.setData({
+          scrollWithAnim: false,
+          innerScrollLeft: nextLeft
+        })
+        return
+      }
       this.setData({
         innerScrollLeft: nextLeft
       })
     },
 
-    onWxsScrubEnd: function () {
+    onWxsScrubEnd: function (payload) {
       this._scrubActive = false
-      this.scheduleSettleChecks([380])
+      var wasAnimatedTap = !!(payload && payload.animated)
+      if (!this.data.scrollWithAnim) {
+        this.setData({ scrollWithAnim: true })
+      }
+      this.scheduleSettleChecks([wasAnimatedTap ? 500 : 340])
     }
   }
 })

@@ -389,7 +389,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       currentLeft: number,
       currentViewportW: number,
       commitState = false,
-      smoothTime = 0
+      smoothTime = 0,
+      forceDamp = false
     ) => {
       const visibleRatio = Math.min(1, Math.max(0.14, currentViewportW / trackWidth))
       const maxScroll = Math.max(0, trackWidth - currentViewportW)
@@ -422,7 +423,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           if (
             smoothTime > 0 &&
             damp.initialized &&
-            dist <= 18 &&
+            (forceDamp || dist <= 18) &&
             typeof requestAnimationFrame === 'function'
           ) {
             damp.smoothTime = smoothTime
@@ -430,6 +431,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             if (!damp.rafId) {
               damp.lastFrameAt = nowTs
               if (
+                !forceDamp &&
                 damp.scrollVelocity &&
                 damp.scrollVelocityAt &&
                 nowTs - damp.scrollVelocityAt <= 85 &&
@@ -823,8 +825,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return () => clearTimeout(timer)
   }, [measureContainers, refreshNonce])
 
+  const [h5ScrollAnim, setH5ScrollAnim] = useState(false)
+  const h5ScrubIgnoreUntilRef = useRef(0)
+  const h5MinimapDragRef = useRef({ active: false, moved: false, startX: 0 })
+
   const handleScroll = useCallback(
     (event: any) => {
+      if (h5MinimapDragRef.current.active || Date.now() < h5ScrubIgnoreUntilRef.current) {
+        return
+      }
       const nextLeft = event?.detail?.scrollLeft ?? event?.target?.scrollLeft ?? 0
       currentScrollLeftRef.current = nextLeft
       syncDomMinimapTransform(nextLeft, viewportWidth, false, 0.02)
@@ -833,16 +842,25 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   )
 
   const scrubMinimap = useCallback(
-    (clientX: number) => {
+    (clientX: number, smoothTap: boolean) => {
       const { left, width } = minimapRectRef.current
       if (!width) return
       const ratio = Math.max(0, Math.min(1, (clientX - left) / width))
       const maxScroll = Math.max(0, trackWidth - viewportWidth)
       const targetCenter = ratio * trackWidth
-      const nextScrollLeft = Math.max(0, Math.min(maxScroll, targetCenter - viewportWidth / 2))
-      currentScrollLeftRef.current = Math.round(nextScrollLeft)
-      setScrollLeft(Math.round(nextScrollLeft))
-      syncDomMinimapTransform(nextScrollLeft, viewportWidth, false)
+      const nextScrollLeft = Math.round(
+        Math.max(0, Math.min(maxScroll, targetCenter - viewportWidth / 2))
+      )
+      currentScrollLeftRef.current = nextScrollLeft
+      setH5ScrollAnim(smoothTap)
+      setScrollLeft(nextScrollLeft)
+      if (smoothTap) {
+        h5ScrubIgnoreUntilRef.current = Date.now() + 480
+        syncDomMinimapTransform(nextScrollLeft, viewportWidth, false, 0.065, true)
+      } else {
+        h5ScrubIgnoreUntilRef.current = Date.now() + 320
+        syncDomMinimapTransform(nextScrollLeft, viewportWidth, false, 0, false)
+      }
     },
     [syncDomMinimapTransform, trackWidth, viewportWidth]
   )
@@ -909,12 +927,42 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [handleSelectSegment]
   )
 
-  const handleMinimapTouch = useCallback(
+  const handleMinimapTouchStart = useCallback(
     (event: any) => {
       const touch = event?.touches?.[0] || event?.changedTouches?.[0]
       const clientX = touch?.clientX ?? event?.detail?.x
+      if (typeof clientX !== 'number') return
+      h5MinimapDragRef.current = { active: true, moved: false, startX: clientX }
+      scrubMinimap(clientX, true)
+    },
+    [scrubMinimap]
+  )
+
+  const handleMinimapTouchMove = useCallback(
+    (event: any) => {
+      const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+      const clientX = touch?.clientX ?? event?.detail?.x
+      if (typeof clientX !== 'number') return
+      const drag = h5MinimapDragRef.current
+      if (!drag.moved) {
+        if (Math.abs(clientX - drag.startX) < 4) return
+        drag.moved = true
+      }
+      scrubMinimap(clientX, false)
+    },
+    [scrubMinimap]
+  )
+
+  const handleMinimapTouchEnd = useCallback(() => {
+    h5MinimapDragRef.current.active = false
+    h5MinimapDragRef.current.moved = false
+  }, [])
+
+  const handleMinimapClick = useCallback(
+    (event: any) => {
+      const clientX = event?.clientX ?? event?.detail?.x
       if (typeof clientX === 'number') {
-        scrubMinimap(clientX)
+        scrubMinimap(clientX, true)
       }
     },
     [scrubMinimap]
@@ -1059,6 +1107,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                 className={styles.scroll}
                 scrollX
                 scrollLeft={scrollLeft}
+                scrollWithAnimation={h5ScrollAnim}
                 onScroll={handleScroll}
               >
                 {trackContent}
@@ -1068,9 +1117,11 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             <View
               id={minimapId}
               className={styles.minimap}
-              onTouchStart={handleMinimapTouch}
-              onTouchMove={handleMinimapTouch}
-              onClick={handleMinimapTouch}
+              onTouchStart={handleMinimapTouchStart}
+              onTouchMove={handleMinimapTouchMove}
+              onTouchEnd={handleMinimapTouchEnd}
+              onTouchCancel={handleMinimapTouchEnd}
+              onClick={handleMinimapClick}
             >
               <View className={styles.minimapArt}>
                 <Image
