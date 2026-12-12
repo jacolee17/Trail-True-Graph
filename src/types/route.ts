@@ -54,6 +54,11 @@ export interface GeoSummary {
   recent3yTraceCount?: number
   recent3yCoveragePct?: number
   latestVerifiedYear?: number | null
+  userTracesEnabled?: boolean
+  userPoolTotalTracks?: number
+  userMatchedTraces?: number
+  userRecent3yTraceCount?: number
+  userLatestDate?: string | null
 }
 
 export interface WebEvidenceSummaryItem {

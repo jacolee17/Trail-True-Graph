@@ -14,6 +14,9 @@ from .geo_layers import (
     enrich_with_osm,
     enrich_with_osm_traces,
     load_web_evidence,
+    match_user_traces,
+    merge_l3_traces,
+    strip_internal_trace_fields,
 )
 from .gpx_parser import (
     parse_and_analyze_compact_route,
@@ -29,6 +32,7 @@ from .llm_gate import (
 )
 from .map_overlay import build_map_overlay
 from .scorer import evaluate_track, render_report_md
+from .user_tracks import UserTrackPool
 
 OPEN_GEO_ENGINE_VERSION = "open-geo-v7/candidate-recent3y-discount-v7"
 
@@ -219,18 +223,26 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
     prefix = f"zone-{z['zone_id']}"
 
-    # 1. 记录 (historical real human GPS traces, with validated L1 fallback when L3=0)
+    # 1. 记录 (historical real human GPS traces: OSM + crowdsourced user tracks, with L1 fallback)
     rec_cnt = z.get("max_recent_3y_distinct", 0)
+    user_rec_cnt = int(z.get("max_user_recent_3y_distinct", 0) or 0)
     rec_cov = int(round(z.get("recent_3y_coverage_pct", 0.0)))
     dist_cnt = z.get("max_trace_distinct", 0)
     cov_pct = int(round(z.get("trace_coverage_pct", 0.0)))
     latest_y = z.get("trace_latest_year")
+    user_latest_d = z.get("user_latest_date")
     l1_rec_facts = z.get("web_record_facts") or []
     l1_strengths = set(z.get("web_strengths") or [])
     if z.get("max_trace_discount", 0.0) > 0:
         yr_str = f"，最新 {latest_y} 年" if latest_y else ""
         rec_type = "direct"
-        rec_summary = f"近 3 年有 {rec_cnt} 条真人轨迹走通（覆盖 {rec_cov}%{yr_str}）"
+        if user_rec_cnt > 0 and user_rec_cnt >= rec_cnt:
+            date_note = f"，最新 {user_latest_d}" if user_latest_d else yr_str
+            rec_summary = f"近 3 年有 {rec_cnt} 条用户实测轨迹走通（覆盖 {rec_cov}%{date_note}）"
+        elif user_rec_cnt > 0:
+            rec_summary = f"近 3 年有 {rec_cnt} 条真人轨迹走通（含用户实测 {user_rec_cnt} 条，覆盖 {rec_cov}%{yr_str}）"
+        else:
+            rec_summary = f"近 3 年有 {rec_cnt} 条真人轨迹走通（覆盖 {rec_cov}%{yr_str}）"
     elif l1_rec_facts and (l1_strengths & {"strong", "medium"}):
         rec_type = "direct"
         rec_summary = l1_rec_facts[0]
@@ -680,9 +692,112 @@ def build_miniapp_report(
             "recent3yTraceCount": tr_sm.get("matched_recent_3y_traces", 0),
             "recent3yCoveragePct": tr_sm.get("overall_recent_3y_coverage_pct", 0.0),
             "latestVerifiedYear": tr_sm.get("latest_verified_year"),
+            "userTracesEnabled": bool(tr_sm.get("user_traces_enabled", False)),
+            "userPoolTotalTracks": int(tr_sm.get("user_pool_total_tracks", 0) or 0),
+            "userMatchedTraces": int(tr_sm.get("user_matched_distinct_traces", 0) or 0),
+            "userRecent3yTraceCount": int(tr_sm.get("user_matched_recent_3y_traces", 0) or 0),
+            "userLatestDate": tr_sm.get("user_latest_date"),
         },
         "pointCount": track["provenance"]["cleaned_point_count"],
         "generatedAt": int(datetime.now(timezone.utc).timestamp() * 1000),
+    }
+
+
+def build_user_track_ab_comparison(
+    eval_without: Dict[str, Any],
+    eval_with: Dict[str, Any],
+    *,
+    enabled_in_report: bool,
+    user_traces_info: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Build a deterministic A/B diff comparing scoring without vs with user-uploaded tracks."""
+    u_sm = (user_traces_info or {}).get("summary") or {}
+
+    def _snapshot(ev: Dict[str, Any]) -> Dict[str, Any]:
+        sc = ev.get("scores") or {}
+        tr = ev.get("osm_traces_summary") or {}
+        return {
+            "primary_hazard_risk": sc.get("primary_hazard_risk"),
+            "primary_hazard_badge": sc.get("primary_hazard_badge"),
+            "trail_risk": sc.get("trail_risk"),
+            "terrain_risk": sc.get("terrain_risk"),
+            "coupled_danger_segments": sc.get("coupled_danger_segments", 0),
+            "matched_distinct_traces": int(tr.get("matched_distinct_traces") or 0),
+            "matched_recent_3y_traces": int(tr.get("matched_recent_3y_traces") or 0),
+            "recent_3y_coverage_pct": float(tr.get("overall_recent_3y_coverage_pct") or 0.0),
+            "zone_count": len(ev.get("risk_zone_cards") or []),
+        }
+
+    snap_without = _snapshot(eval_without)
+    snap_with = _snapshot(eval_with)
+
+    def _delta(a: Optional[float], b: Optional[float]) -> Optional[float]:
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+            return round(float(b) - float(a), 2)
+        return None
+
+    without_segs = {s["seg_idx"]: s for s in (eval_without.get("segments") or [])}
+    with_segs = {s["seg_idx"]: s for s in (eval_with.get("segments") or [])}
+    changed_segments: List[Dict[str, Any]] = []
+    for sidx in sorted(set(without_segs) | set(with_segs)):
+        s_wo = without_segs.get(sidx)
+        s_wi = with_segs.get(sidx)
+        if not s_wo or not s_wi:
+            continue
+        hz_wo = s_wo["route_hazard"]["score"]
+        hz_wi = s_wi["route_hazard"]["score"]
+        disc_wo = float(s_wo["route_hazard"].get("recent_trace_discount") or 0.0)
+        disc_wi = float(s_wi["route_hazard"].get("recent_trace_discount") or 0.0)
+        badge_wo = s_wo["primary_badge"]
+        badge_wi = s_wi["primary_badge"]
+        tr_wi = s_wi.get("osm_trace") or {}
+        u_rec = int(tr_wi.get("user_recent_3y_trace_count") or 0)
+        if (
+            abs(float(hz_wi) - float(hz_wo)) >= 0.01
+            or abs(disc_wi - disc_wo) >= 0.01
+            or badge_wo != badge_wi
+        ):
+            changed_segments.append({
+                "seg_idx": sidx,
+                "label": s_wi.get("label"),
+                "start_km": s_wi.get("start_km"),
+                "end_km": s_wi.get("end_km"),
+                "without_hazard": hz_wo,
+                "with_hazard": hz_wi,
+                "delta_hazard": round(float(hz_wi) - float(hz_wo), 2),
+                "without_badge": badge_wo,
+                "with_badge": badge_wi,
+                "without_discount": disc_wo,
+                "with_discount": disc_wi,
+                "user_recent_3y_traces": u_rec,
+                "user_latest_date": tr_wi.get("user_latest_date"),
+            })
+
+    return {
+        "schema": "user-track-ab/1.0",
+        "enabled_in_report": bool(enabled_in_report),
+        "pool_total_tracks": int(u_sm.get("user_pool_total_tracks") or 0),
+        "matched_user_tracks": int(u_sm.get("matched_distinct_traces") or 0),
+        "matched_recent_3y_user_tracks": int(u_sm.get("matched_recent_3y_traces") or 0),
+        "matched_user_dates": list(u_sm.get("matched_dates") or []),
+        "user_latest_date": u_sm.get("latest_date"),
+        "impact_detected": bool(changed_segments),
+        "without_user_tracks": snap_without,
+        "with_user_tracks": snap_with,
+        "delta": {
+            "primary_hazard_risk": _delta(
+                snap_without["primary_hazard_risk"], snap_with["primary_hazard_risk"]
+            ),
+            "trail_risk": _delta(snap_without["trail_risk"], snap_with["trail_risk"]),
+            "matched_recent_3y_traces": (
+                snap_with["matched_recent_3y_traces"] - snap_without["matched_recent_3y_traces"]
+            ),
+            "recent_3y_coverage_pct": round(
+                snap_with["recent_3y_coverage_pct"] - snap_without["recent_3y_coverage_pct"], 1
+            ),
+            "changed_segment_count": len(changed_segments),
+            "changed_segments": changed_segments,
+        },
     }
 
 
@@ -694,6 +809,7 @@ def build_backend_report(
     job_id: str,
     delivery_version: str,
     calibration_version: str,
+    user_track_ab: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Build a full Trail-True-Graph backend report backed by open-geo v7 that passes integrity gates."""
     miniapp = build_miniapp_report(track, eval_res, report_id=report_id)
@@ -981,6 +1097,7 @@ def build_backend_report(
             "osm_traces_summary": eval_res["osm_traces_summary"],
             "nominatim_anchors": eval_res["nominatim_anchors"],
             "web_evidence": eval_res["web_evidence"],
+            "user_track_ab_comparison": user_track_ab,
             "markdown_report": render_report_md(track, eval_res, baseline_res=baseline_res),
         },
         "map_overlay": miniapp.get("mapOverlay"),
@@ -1017,6 +1134,9 @@ def run_open_geo_pipeline(
     event_callback: Optional[Callable[[str, str, Dict[str, Any]], None]] = None,
     l1_mode: str = "auto",
     bypass_l2_cache: bool = False,
+    user_track_pool: Optional[UserTrackPool] = None,
+    use_user_traces: Optional[bool] = None,
+    compute_user_track_ab: bool = True,
 ) -> Dict[str, Any]:
     """Run the complete open-geo v7 multi-layer analysis pipeline with gated L1 Flash extraction.
 
@@ -1025,6 +1145,14 @@ def run_open_geo_pipeline(
       - "dynamic": skip static JSON; always run Gatekeeper -> L2 cache -> single Flash call
       - "static": static JSON only (never calls LLM)
       - "none": pure script (0 L1 web evidence, 0 LLM calls)
+
+    user_track_pool / use_user_traces / compute_user_track_ab:
+      - When user_track_pool is supplied, anonymized user-uploaded real tracks overlapping
+        the route are matched with the exact same L3 50m / recent-3y rules.
+      - use_user_traces overrides cfg.enable_user_traces per call to toggle whether user
+        tracks participate in active risk scoring.
+      - compute_user_track_ab computes a controlled side-by-side A/B comparison without
+        making any extra network or LLM calls.
     """
     def emit(kind: str, title: str, data: Dict[str, Any]) -> None:
         if event_callback:
@@ -1078,15 +1206,55 @@ def run_open_geo_pipeline(
         "reason": osm.get("reason"),
     })
 
-    osm_traces = (
+    osm_traces_raw = (
         enrich_with_osm_traces(track, cfg, resolved_cache)
         if cfg.enable_osm_traces
         else {"valid": False}
     )
     emit("osm_traces", "OSM 真人历史 GPS 点云 (L3) 重合与近3年降险核验", {
-        "valid": osm_traces.get("valid", False),
-        "summary": osm_traces.get("summary", {}),
+        "valid": osm_traces_raw.get("valid", False),
+        "summary": osm_traces_raw.get("summary", {}),
     })
+
+    effective_use_user = (
+        cfg.enable_user_traces if use_user_traces is None else bool(use_user_traces)
+    )
+    user_traces_raw_res: Optional[Dict[str, Any]] = None
+    traces_without_user: Optional[Dict[str, Any]] = None
+    traces_with_user: Optional[Dict[str, Any]] = None
+
+    if user_track_pool is not None:
+        user_chunks, pool_total = user_track_pool.query_traces_for_track(track)
+        user_traces_raw_res = match_user_traces(
+            track,
+            cfg,
+            user_chunks,
+            user_pool_total=pool_total,
+        )
+        traces_without_user = merge_l3_traces(
+            track,
+            osm_traces_raw,
+            user_traces_raw_res,
+            user_traces_enabled=False,
+        )
+        traces_with_user = merge_l3_traces(
+            track,
+            osm_traces_raw,
+            user_traces_raw_res,
+            user_traces_enabled=True,
+        )
+        active_traces = traces_with_user if effective_use_user else traces_without_user
+        u_sm = user_traces_raw_res.get("summary") or {}
+        emit("user_traces", "用户上传实测轨迹池 (L3) 匹配与日期核验", {
+            "enabled": effective_use_user,
+            "pool_total_tracks": pool_total,
+            "matched_distinct_traces": u_sm.get("matched_distinct_traces", 0),
+            "matched_recent_3y_traces": u_sm.get("matched_recent_3y_traces", 0),
+            "matched_dates": u_sm.get("matched_dates", []),
+            "latest_date": u_sm.get("latest_date"),
+        })
+    else:
+        active_traces = strip_internal_trace_fields(osm_traces_raw)
 
     nom = enrich_with_nominatim(track, resolved_cache) if cfg.enable_nominatim else {"valid": False}
     emit("nominatim", "Nominatim 坐标逆地理编码（零文件名猜测）", {
@@ -1116,7 +1284,7 @@ def run_open_geo_pipeline(
                 }
 
         if not web_ev.get("valid") and l1_mode in ("auto", "dynamic"):
-            init_res = evaluate_track(track, dem, osm, nom, {"valid": False}, cfg, osm_traces=osm_traces)
+            init_res = evaluate_track(track, dem, osm, nom, {"valid": False}, cfg, osm_traces=active_traces)
             disputed = select_disputed_zones(init_res)
             fingerprint = compute_route_fingerprint(track)
             if not disputed:
@@ -1176,12 +1344,38 @@ def run_open_geo_pipeline(
     })
 
     if cand_res is None:
-        cand_res = evaluate_track(track, dem, osm, nom, web_ev, cfg, osm_traces=osm_traces)
+        cand_res = evaluate_track(track, dem, osm, nom, web_ev, cfg, osm_traces=active_traces)
+
+    user_track_ab: Optional[Dict[str, Any]] = None
+    if (
+        user_track_pool is not None
+        and compute_user_track_ab
+        and traces_without_user is not None
+        and traces_with_user is not None
+    ):
+        if effective_use_user:
+            eval_with = cand_res
+            eval_without = evaluate_track(
+                track, dem, osm, nom, web_ev, cfg, osm_traces=traces_without_user
+            )
+        else:
+            eval_without = cand_res
+            eval_with = evaluate_track(
+                track, dem, osm, nom, web_ev, cfg, osm_traces=traces_with_user
+            )
+        user_track_ab = build_user_track_ab_comparison(
+            eval_without,
+            eval_with,
+            enabled_in_report=effective_use_user,
+            user_traces_info=strip_internal_trace_fields(user_traces_raw_res),
+        )
 
     emit("scoring", "三层正交解耦评分完成 (candidate-recent3y-discount-v7)", {
         "scores": cand_res["scores"],
         "risk_zone_count": len(cand_res["risk_zone_cards"]),
         "hard_alerts": cand_res["hard_alerts"],
+        "user_traces_enabled": effective_use_user if user_track_pool is not None else False,
+        "user_track_impact": bool(user_track_ab and user_track_ab.get("impact_detected")),
     })
 
     return {
@@ -1189,10 +1383,13 @@ def run_open_geo_pipeline(
         "baseline": baseline_res,
         "candidate": cand_res,
         "llm_gate": llm_gate_meta,
+        "user_track_ab": user_track_ab,
+        "user_traces": strip_internal_trace_fields(user_traces_raw_res) if user_traces_raw_res else None,
         "validity": {
             "dem_valid": dem.get("valid", False),
             "osm_valid": osm.get("valid", False),
-            "osm_traces_valid": osm_traces.get("valid", False),
+            "osm_traces_valid": active_traces.get("valid", False),
+            "user_traces_valid": bool(user_traces_raw_res and user_traces_raw_res.get("valid")),
             "nominatim_valid": nom.get("valid", False),
             "web_evidence_valid": web_ev.get("valid", False),
         },

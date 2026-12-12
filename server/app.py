@@ -56,10 +56,18 @@ from geo_risk import (
     CANDIDATE_CONFIG as OPEN_GEO_CONFIG,
     MAX_COMPACT_ROUTE_POINTS,
     ReportGeoIndex,
+    UserTrackPool,
     build_backend_report as build_open_geo_backend_report,
     compact_route_to_gpx,
     run_open_geo_pipeline,
 )
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
 class OpenGeoProvider:
@@ -110,6 +118,7 @@ UPLOADS = RUNTIME / "uploads"
 REPORTS = RUNTIME / "reports"
 AUDIT = RUNTIME / "audit"
 TRACK_LIBRARY_ROOT = RUNTIME / "track-library"
+USER_TRACK_POOL_ROOT = RUNTIME / "user-track-pool"
 SEARCH_CACHE_ROOT = RUNTIME / "search-cache"
 GEO_CACHE_ROOT = RUNTIME / "geo-cache"
 WEB_EVIDENCE_ROOT = ROOT / "server" / "web_evidence"
@@ -118,6 +127,8 @@ EXAMPLES = ROOT / "server" / "examples"
 HOST = os.environ.get("TRAIL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TRAIL_PORT", "4180"))
 AI_MODE = os.environ.get("TRAIL_AI_MODE", "deepseek").strip().lower()
+ENABLE_USER_TRACES = _env_bool("TRAIL_ENABLE_USER_TRACES", True)
+INGEST_USER_TRACES = _env_bool("TRAIL_INGEST_USER_TRACES", True)
 MAX_BODY_BYTES = 64 * 1024 * 1024
 MAX_AI_LOG_EVENTS = 120
 MAX_AI_LOG_STRING = 12000
@@ -151,6 +162,7 @@ FLASH = ArkFlashClient()
 AGY = AgyOpenAIClient()
 GEMINI = GeminiClient()
 TRACK_LIBRARY = TrackLibrary(TRACK_LIBRARY_ROOT)
+USER_TRACK_POOL = UserTrackPool(USER_TRACK_POOL_ROOT)
 SEARCH_CACHE = EvidenceSearchCache(SEARCH_CACHE_ROOT)
 REPORT_GEO_INDEX = ReportGeoIndex(
     REPORTS,
@@ -576,6 +588,17 @@ def _process_open_geo_job(
         )
         _append_ai_log(job_id, kind, title, data)
 
+    use_user_traces = (
+        ENABLE_USER_TRACES
+        if job.get("use_user_traces") is None
+        else bool(job.get("use_user_traces"))
+    )
+    ingest_user_track = (
+        INGEST_USER_TRACES
+        if job.get("ingest_user_track") is None
+        else bool(job.get("ingest_user_track"))
+    )
+
     pipeline = run_open_geo_pipeline(
         content=content,
         file_name=job["file_name"],
@@ -584,6 +607,9 @@ def _process_open_geo_job(
         web_evidence_dir=str(WEB_EVIDENCE_ROOT),
         cfg=OPEN_GEO_CONFIG,
         event_callback=on_geo_event,
+        user_track_pool=USER_TRACK_POOL,
+        use_user_traces=use_user_traces,
+        compute_user_track_ab=True,
     )
     report = build_open_geo_backend_report(
         track=pipeline["track"],
@@ -593,6 +619,7 @@ def _process_open_geo_job(
         job_id=job_id,
         delivery_version=DELIVERY_VERSION,
         calibration_version=CALIBRATION_VERSION,
+        user_track_ab=pipeline.get("user_track_ab"),
     )
     report["integrity"] = validate_report_integrity(report)
     if report["integrity"]["status"] != "passed":
@@ -606,6 +633,28 @@ def _process_open_geo_job(
     report["provenance"]["generated_at"] = _now()
     _write_json(REPORTS / (report_id + ".json"), report)
     REPORT_GEO_INDEX.upsert_report(report, source="public")
+
+    user_track_ingest_result: Optional[Dict[str, Any]] = None
+    if ingest_user_track:
+        try:
+            user_track_ingest_result = USER_TRACK_POOL.ingest_track(
+                pipeline["track"],
+                report_id=report_id,
+            )
+            _append_ai_log(
+                job_id,
+                "user_track_ingest",
+                "用户实测轨迹入池核验",
+                user_track_ingest_result,
+            )
+        except Exception as ingest_err:
+            _append_ai_log(
+                job_id,
+                "user_track_ingest",
+                "用户实测轨迹入池跳过",
+                {"admitted": False, "error": str(ingest_err)[:180]},
+            )
+
     warning = None
     if not pipeline["validity"]["osm_valid"] or not pipeline["validity"]["dem_valid"]:
         warning = "部分外部地理图层不可用，已使用可用图层完成评估"
@@ -624,6 +673,9 @@ def _process_open_geo_job(
             "report_id": report_id,
             "scores": pipeline["candidate"]["scores"],
             "validity": pipeline["validity"],
+            "user_traces_enabled": use_user_traces,
+            "user_track_ab": pipeline.get("user_track_ab"),
+            "user_track_ingest": user_track_ingest_result,
             "warning": warning,
         },
     )
@@ -1450,12 +1502,22 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 "服务器暂时无法保存路线文件，请稍后重试。",
             )
             return
+        raw_use_user_traces = payload.get("use_user_traces")
+        job_use_user_traces = (
+            raw_use_user_traces if isinstance(raw_use_user_traces, bool) else None
+        )
+        raw_ingest_user_track = payload.get("ingest_user_track")
+        job_ingest_user_track = (
+            raw_ingest_user_track if isinstance(raw_ingest_user_track, bool) else None
+        )
         job = {
             "job_id": job_id,
             "file_name": Path(file_name).name,
             "upload_path": str(upload_path),
             "input_format": "compact_route" if use_compact else "xml",
             "model": requested_model,
+            "use_user_traces": job_use_user_traces,
+            "ingest_user_track": job_ingest_user_track,
             "status": "queued",
             "progress": {},
             "report_id": None,
@@ -1478,7 +1540,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             return
-        if path == "/api/library/tracks":
+        if path in {"/api/library/tracks", "/api/user-tracks"}:
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -1523,6 +1585,11 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     "l1_web_search_enabled": bool(os.environ.get("ARK_API_KEY", "").strip()),
                     "model": MODEL_PROVIDERS[DEFAULT_MODEL_ALIAS].model,
                     "default_model": DEFAULT_MODEL_ALIAS,
+                    "user_tracks": {
+                        "enabled": ENABLE_USER_TRACES,
+                        "ingest_enabled": INGEST_USER_TRACES,
+                        "pool_count": USER_TRACK_POOL.count(),
+                    },
                     "runtime": {
                         "path": str(RUNTIME_LOCATION.path),
                         "source": RUNTIME_LOCATION.source,
@@ -1542,6 +1609,17 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/library/tracks":
             tracks = TRACK_LIBRARY.list_tracks()
             self._json({"count": len(tracks), "tracks": tracks})
+            return
+        if path == "/api/user-tracks":
+            tracks = USER_TRACK_POOL.list_tracks()
+            self._json(
+                {
+                    "enabled": ENABLE_USER_TRACES,
+                    "ingest_enabled": INGEST_USER_TRACES,
+                    "count": len(tracks),
+                    "tracks": tracks,
+                }
+            )
             return
         job_parts = path.strip("/").split("/")
         if (
@@ -1622,6 +1700,31 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 include_overlay=include_overlay,
             )
             self._json(result)
+            return
+        if path.startswith("/api/reports/") and path.endswith("/user-track-comparison"):
+            report_id = (
+                path.removeprefix("/api/reports/")
+                .removesuffix("/user-track-comparison")
+                .strip("/")
+            )
+            report_path = REPORTS / (report_id + ".json")
+            seed_report = REPORT_GEO_INDEX.get_seed_report(report_id)
+            if not report_path.exists() and seed_report is None:
+                self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
+                return
+            report = (
+                json.loads(report_path.read_text(encoding="utf-8"))
+                if report_path.exists()
+                else deepcopy(seed_report)
+            )
+            comparison = (report.get("geo_risk") or {}).get("user_track_ab_comparison")
+            self._json(
+                {
+                    "report_id": report_id,
+                    "available": isinstance(comparison, dict),
+                    "comparison": comparison,
+                }
+            )
             return
         if path.startswith("/api/reports/") and path.endswith("/map-overlay"):
             report_id = path.removeprefix("/api/reports/").removesuffix("/map-overlay").strip("/")
@@ -1716,6 +1819,7 @@ def main() -> None:
     REPORTS.mkdir(parents=True, exist_ok=True)
     AUDIT.mkdir(parents=True, exist_ok=True)
     TRACK_LIBRARY_ROOT.mkdir(parents=True, exist_ok=True)
+    USER_TRACK_POOL_ROOT.mkdir(parents=True, exist_ok=True)
     SEARCH_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
     GEO_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
     ThreadingHTTPServer.allow_reuse_address = True
@@ -1725,12 +1829,15 @@ def main() -> None:
         flush=True,
     )
     print(
-        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | providers: {}".format(
+        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | user_tracks(use={}, ingest={}, pool={}) | providers: {}".format(
             AI_MODE,
             DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
             or any(item.configured for item in MODEL_PROVIDERS.values()),
             bool(os.environ.get("ARK_API_KEY", "").strip()),
+            ENABLE_USER_TRACES,
+            INGEST_USER_TRACES,
+            USER_TRACK_POOL.count(),
             ", ".join(
                 "{}={}".format(alias, MODEL_PROVIDERS[alias].configured)
                 for alias in PUBLIC_MODEL_ALIASES

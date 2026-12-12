@@ -13,6 +13,7 @@ class EngineConfig:
     enable_dem: bool = True
     enable_osm: bool = True
     enable_osm_traces: bool = True
+    enable_user_traces: bool = True
     enable_nominatim: bool = True
     enable_web_evidence: bool = True
 
@@ -74,6 +75,7 @@ BASELINE_CONFIG = EngineConfig(
     enable_dem=False,
     enable_osm=False,
     enable_osm_traces=False,
+    enable_user_traces=False,
     enable_nominatim=False,
     enable_web_evidence=False,
 )
@@ -84,6 +86,7 @@ CANDIDATE_CONFIG = EngineConfig(
     enable_dem=True,
     enable_osm=True,
     enable_osm_traces=True,
+    enable_user_traces=True,
     enable_nominatim=True,
     enable_web_evidence=True,
 )

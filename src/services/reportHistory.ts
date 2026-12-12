@@ -1,4 +1,4 @@
-import type { NearbyReportCardItem, RiskReport } from '@/types/route'
+import type { NearbyReportCardItem, RiskReport, RouteMapOverlay } from '@/types/route'
 import {
   loadHistoryEntries,
   loadHistoryReportById,
@@ -85,6 +85,7 @@ export interface MergeNearbyOptions {
   radiusKm?: number
   bbox?: [number, number, number, number] | null
   sourceFilter?: 'all' | 'public' | 'local'
+  overlayById?: Record<string, RouteMapOverlay>
 }
 
 export interface MergedNearbyResult {
@@ -108,7 +109,8 @@ export const mergeNearbyAndLocalCards = (
     refLon = null,
     radiusKm = 50,
     bbox = null,
-    sourceFilter = 'all'
+    sourceFilter = 'all',
+    overlayById
   } = options
 
   const byId = new Map<string, NearbyReportCardItem>()
@@ -156,10 +158,11 @@ export const mergeNearbyAndLocalCards = (
   for (const raw of byId.values()) {
     let distTrack = raw.distanceToTrackKm ?? null
     let distStart = raw.distanceToStartKm ?? null
+    const effectiveOverlay = raw.mapOverlay || overlayById?.[raw.reportId]
 
     if (effectiveRefLat !== null && effectiveRefLon !== null) {
-      if (raw.mapOverlay) {
-        const d = computeOverlayDistancesKm(effectiveRefLat, effectiveRefLon, raw.mapOverlay)
+      if (effectiveOverlay) {
+        const d = computeOverlayDistancesKm(effectiveRefLat, effectiveRefLon, effectiveOverlay)
         distTrack = d.distanceToTrackKm
         distStart = d.distanceToStartKm
       } else if (distTrack === null && raw.startPoint?.length === 2) {

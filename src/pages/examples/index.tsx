@@ -45,6 +45,11 @@ import {
   RISK_TONE_SHORT_LABEL,
   wgs84ToGcj02
 } from '@/utils/geoMap'
+import {
+  loadPreferredMapReportId,
+  resolveActiveMapRouteSelection,
+  savePreferredMapReportId
+} from '@/utils/mapRouteSelection'
 import styles from './index.module.scss'
 
 const MAP_ID = 'trail-live-map'
@@ -404,8 +409,16 @@ const LiveRiskMapPage: React.FC = () => {
   const [localCards, setLocalCards] = useState<NearbyReportCardItem[]>(() =>
     getLocalHistoryMapCards()
   )
-  const [selectedReportId, setSelectedReportId] = useState<string>('')
-  const [deckLeadReportId, setDeckLeadReportId] = useState<string>('')
+  const [preferredReportId, setPreferredReportId] = useState<string>(() =>
+    loadPreferredMapReportId()
+  )
+  const [selectedReportId, setSelectedReportId] = useState<string>(() =>
+    loadPreferredMapReportId()
+  )
+  const [deckLeadReportId, setDeckLeadReportId] = useState<string>(() =>
+    loadPreferredMapReportId()
+  )
+  const [reportsSettled, setReportsSettled] = useState<boolean>(false)
   const [overlayCache, setOverlayCache] = useState<Record<string, RouteMapOverlay>>({})
   const [openingReportId, setOpeningReportId] = useState<string>('')
   const [cardScrollLeft, setCardScrollLeft] = useState<number>(0)
@@ -424,6 +437,8 @@ const LiveRiskMapPage: React.FC = () => {
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
   const lastLocRef = useRef<UserGpsLocation | null>(null)
+  const lastNearbyFetchLocRef = useRef<{ wgsLat: number; wgsLon: number } | null>(null)
+  const loadReportsSeqRef = useRef(0)
   const markerToReportRef = useRef<Record<number, string>>({})
   const locationHandlerRef = useRef<((res: { latitude: number; longitude: number }) => void) | null>(
     null
@@ -435,6 +450,12 @@ const LiveRiskMapPage: React.FC = () => {
     localCards.map((c) => `${c.reportId}:${c.generatedAt || 0}`).join('|')
   )
   const lastFramedKeyRef = useRef('')
+
+  const commitPreferredReport = useCallback((reportId: string) => {
+    setSelectedReportId(reportId)
+    setPreferredReportId(reportId)
+    savePreferredMapReportId(reportId)
+  }, [])
 
   const syncLocalCardsIfChanged = useCallback(() => {
     const next = getLocalHistoryMapCards()
@@ -802,9 +823,10 @@ const LiveRiskMapPage: React.FC = () => {
         refLat: userLoc?.wgsLat ?? null,
         refLon: userLoc?.wgsLon ?? null,
         radiusKm: DEFAULT_RADIUS_KM,
-        sourceFilter: 'all'
+        sourceFilter: 'all',
+        overlayById: overlayCache
       }),
-    [publicCards, localCards, userLoc]
+    [publicCards, localCards, userLoc, overlayCache]
   )
 
   const cards = merged.items
@@ -818,8 +840,11 @@ const LiveRiskMapPage: React.FC = () => {
 
   const selectedCard = useMemo(() => {
     if (!cards.length) return null
-    return cards.find((c) => c.reportId === selectedReportId) || cards[0]
-  }, [cards, selectedReportId])
+    const matched = cards.find((c) => c.reportId === selectedReportId)
+    if (matched) return matched
+    if (!reportsSettled && preferredReportId) return null
+    return cards[0]
+  }, [cards, selectedReportId, reportsSettled, preferredReportId])
 
   const activeOverlay: RouteMapOverlay | null = useMemo(() => {
     if (!selectedCard) return null
@@ -856,14 +881,24 @@ const LiveRiskMapPage: React.FC = () => {
   )
 
   useEffect(() => {
-    if (!cards.length) {
-      if (selectedReportId) setSelectedReportId('')
-      return
+    const resolved = resolveActiveMapRouteSelection({
+      cards,
+      preferredReportId,
+      currentSelectedId: selectedReportId,
+      hasLocation: Boolean(userLoc),
+      reportsSettled,
+      radiusKm: DEFAULT_RADIUS_KM
+    })
+    if (resolved.selectedReportId !== selectedReportId) {
+      setSelectedReportId(resolved.selectedReportId)
     }
-    if (!selectedReportId || !cards.some((c) => c.reportId === selectedReportId)) {
-      setSelectedReportId(cards[0].reportId)
+    if (resolved.preferredReportId !== preferredReportId) {
+      setPreferredReportId(resolved.preferredReportId)
     }
-  }, [cards, selectedReportId])
+    if (resolved.shouldPersistPreferred) {
+      savePreferredMapReportId(resolved.preferredReportId)
+    }
+  }, [cards, preferredReportId, selectedReportId, userLoc, reportsSettled])
 
   useEffect(() => {
     if (!selectedCard) return
@@ -901,10 +936,22 @@ const LiveRiskMapPage: React.FC = () => {
 
   const loadReports = useCallback(
     async (latWgs?: number | null, lonWgs?: number | null) => {
+      const seq = ++loadReportsSeqRef.current
+      setReportsSettled(false)
       syncLocalCardsIfChanged()
 
+      const recordFetchLoc = () => {
+        lastNearbyFetchLocRef.current =
+          typeof latWgs === 'number' && typeof lonWgs === 'number'
+            ? { wgsLat: latWgs, wgsLon: lonWgs }
+            : null
+      }
+
       if (!isOpenGeoBackendAvailable()) {
+        if (seq !== loadReportsSeqRef.current) return
+        recordFetchLoc()
         setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
+        setReportsSettled(true)
         return
       }
 
@@ -915,10 +962,16 @@ const LiveRiskMapPage: React.FC = () => {
           radiusKm: DEFAULT_RADIUS_KM,
           limit: 15
         })
+        if (seq !== loadReportsSeqRef.current) return
+        recordFetchLoc()
         setPublicCards(res.items)
+        setReportsSettled(true)
       } catch (err) {
+        if (seq !== loadReportsSeqRef.current) return
         console.warn('[LiveMap] nearby API unavailable, using offline curated public catalog', err)
+        recordFetchLoc()
         setPublicCards(OFFLINE_PUBLIC_MAP_CARDS)
+        setReportsSettled(true)
       }
     },
     [syncLocalCardsIfChanged]
@@ -968,6 +1021,11 @@ const LiveRiskMapPage: React.FC = () => {
       lastLocRef.current = next
       setUserLoc(next)
       setLocationState('locked')
+
+      const lastFetched = lastNearbyFetchLocRef.current
+      if (!lastFetched || haversineKm(lastFetched.wgsLat, lastFetched.wgsLon, wgsLat, wgsLon) >= 3) {
+        loadReports(wgsLat, wgsLon)
+      }
     }
 
     locationHandlerRef.current = handler
@@ -982,10 +1040,11 @@ const LiveRiskMapPage: React.FC = () => {
         trackingActiveRef.current = false
       }
     })
-  }, [])
+  }, [loadReports])
 
   const locateAndRefresh = useCallback(
     async (moveCamera = true): Promise<boolean> => {
+      setReportsSettled(false)
       setLocationState('locating')
 
       if (process.env.TARO_ENV === 'h5') {
@@ -1002,18 +1061,20 @@ const LiveRiskMapPage: React.FC = () => {
                 setUserLoc(next)
                 setLocationState('locked')
                 if (moveCamera) setMapCenter({ latitude: gcjLat, longitude: gcjLon })
-                loadReports(wgsLat, wgsLon)
-                resolve(true)
+                loadReports(wgsLat, wgsLon).finally(() => resolve(true))
               },
               () => {
+                lastLocRef.current = null
+                setUserLoc(null)
                 setLocationState('denied')
-                loadReports()
-                resolve(false)
+                loadReports().finally(() => resolve(false))
               },
               { enableHighAccuracy: true, timeout: 6000 }
             )
           })
         }
+        lastLocRef.current = null
+        setUserLoc(null)
         setLocationState('denied')
         await loadReports()
         return false
@@ -1056,6 +1117,8 @@ const LiveRiskMapPage: React.FC = () => {
         return true
       } catch (err) {
         console.warn('[LiveMap] getLocation failed or denied, falling back to catalog mode', err)
+        lastLocRef.current = null
+        setUserLoc(null)
         setLocationState('denied')
         await loadReports()
         return false
@@ -1085,6 +1148,7 @@ const LiveRiskMapPage: React.FC = () => {
   const applyManualLocation = useCallback(
     async (wgsLat: number, wgsLon: number, label = '自定义坐标') => {
       stopForegroundTracking()
+      setReportsSettled(false)
       const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
       const next: UserGpsLocation = {
         gcjLat,
@@ -1205,8 +1269,6 @@ const LiveRiskMapPage: React.FC = () => {
     setManualLabel('')
     const ok = await locateAndRefresh(true)
     if (!ok) {
-      lastLocRef.current = null
-      setUserLoc(null)
       Taro.showToast({
         title: '真实定位暂不可用，已切换全部路线',
         icon: 'none',
@@ -1223,6 +1285,7 @@ const LiveRiskMapPage: React.FC = () => {
 
   const handleClearManualLocation = useCallback(async () => {
     stopForegroundTracking()
+    setReportsSettled(false)
     lastLocRef.current = null
     setUserLoc(null)
     setManualLabel('')
@@ -1609,7 +1672,7 @@ const LiveRiskMapPage: React.FC = () => {
       const markerId = Number(e.detail?.markerId)
       const rid = Number.isFinite(markerId) ? markerToReportRef.current[markerId] : ''
       if (rid) {
-        setSelectedReportId(rid)
+        commitPreferredReport(rid)
         if (!isDeckExpanded) {
           setDeckLeadReportId(rid)
           setAnimateCardScroll(false)
@@ -1622,7 +1685,7 @@ const LiveRiskMapPage: React.FC = () => {
         }
       }
     },
-    [clearMapTapCollapseTimer, isDeckExpanded, scrollToCardById]
+    [clearMapTapCollapseTimer, commitPreferredReport, isDeckExpanded, scrollToCardById]
   )
 
   const clearDeckSnapTimer = useCallback(() => {
@@ -2234,14 +2297,13 @@ const LiveRiskMapPage: React.FC = () => {
   const handleSelectCard = useCallback(
     (card: NearbyReportCardItem) => {
       if (Date.now() < deckDragClickUntilRef.current) return
+      commitPreferredReport(card.reportId)
       if (card.reportId === selectedReportId) {
         const ov = card.mapOverlay || overlayCache[card.reportId] || null
         frameOverlayOnMap(ov, true)
-        return
       }
-      setSelectedReportId(card.reportId)
     },
-    [selectedReportId, overlayCache, frameOverlayOnMap]
+    [commitPreferredReport, selectedReportId, overlayCache, frameOverlayOnMap]
   )
 
   const handleExpandDeck = useCallback(() => {
@@ -2647,12 +2709,12 @@ const LiveRiskMapPage: React.FC = () => {
         }
       />
 
-      {/* 收起态底部悬浮栏：居中 Liquid Glass iOS 胶囊切换 Tab（风险 / 当前公里数），右侧纯白圆形「▲数量」按钮（无报告时不显示） */}
+      {/* 收起态底部悬浮栏：居中 Liquid Glass iOS 胶囊切换 Tab（风险 / 公里海拔），右侧纯白圆形「▲数量」按钮（无报告时不显示） */}
       {cards.length > 0 && (
         <View
           className={`${styles.collapsedDock} ${isDeckExpanded ? styles.collapsedDockHidden : ''}`}
         >
-          {liveProximity &&
+          {selectedCard &&
             (() => {
               const displayProgress = tabThumbDragging
                 ? tabThumbProgress
@@ -2660,11 +2722,19 @@ const LiveRiskMapPage: React.FC = () => {
                   ? 1
                   : 0
               const isRiskVisual = displayProgress < 0.5
-              const toneKey = liveProximity.riskLabel.startsWith('极高风险')
-                ? 'extreme'
-                : liveProximity.tone
+              const tabRiskLabel =
+                liveProximity?.riskLabel ||
+                selectedCard.overallLevel ||
+                RISK_TONE_SHORT_LABEL[selectedCard.overallTone] ||
+                '通行风险'
+              const tabBaseTone = liveProximity ? liveProximity.tone : selectedCard.overallTone
+              const toneKey = tabRiskLabel.startsWith('极高风险') ? 'extreme' : tabBaseTone
               const activeThumbToneClass = styles[`thumb_${toneKey}`] || styles.thumb_unknown
               const riskTextToneClass = styles[`riskText_${toneKey}`] || styles.riskText_unknown
+              const tabKmText = liveProximity
+                ? `${liveProximity.projectedKm.toFixed(1)} km`
+                : `${selectedCard.distanceKm.toFixed(1)} km`
+              const isLiveDotActive = Boolean(liveProximity) && isNetworkOnline
               return (
                 <View
                   className={`${styles.proximityBanner} ${
@@ -2698,7 +2768,7 @@ const LiveRiskMapPage: React.FC = () => {
                           isRiskVisual ? '' : styles.proximityTabTextIdle
                         }`}
                       >
-                        {liveProximity.riskLabel}
+                        {tabRiskLabel}
                       </Text>
                     </View>
                     <View
@@ -2706,10 +2776,10 @@ const LiveRiskMapPage: React.FC = () => {
                       onClick={(e) => handleTabClick('elevation', e)}
                     >
                       <View className={styles.proximityLiveDotWrap}>
-                        {isNetworkOnline && <View className={styles.proximityLiveHalo} />}
+                        {isLiveDotActive && <View className={styles.proximityLiveHalo} />}
                         <View
                           className={`${styles.proximityLiveDot} ${
-                            isNetworkOnline ? '' : styles.proximityLiveDotOffline
+                            isLiveDotActive ? '' : styles.proximityLiveDotOffline
                           }`}
                         />
                       </View>
@@ -2720,7 +2790,7 @@ const LiveRiskMapPage: React.FC = () => {
                             : styles.proximityKmTextActive
                         }`}
                       >
-                        {`${liveProximity.projectedKm.toFixed(1)} km`}
+                        {tabKmText}
                       </Text>
                     </View>
                   </View>

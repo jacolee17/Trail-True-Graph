@@ -247,6 +247,8 @@ def _compute_recent_trace_discount(
     rec_cov = trace_seg.get("recent_3y_coverage_ratio", 0.0)
     rec_cont = trace_seg.get("recent_3y_continuous_count", 0)
     latest_yr = trace_seg.get("latest_year")
+    user_rec_cnt = int(trace_seg.get("user_recent_3y_trace_count", 0) or 0)
+    user_latest_date = trace_seg.get("user_latest_date")
 
     if rec_cnt < cfg.osm_trace_min_recent_count or rec_cov < cfg.osm_trace_min_recent_coverage:
         if trace_seg.get("distinct_trace_count", 0) > 0 and rec_cnt < cfg.osm_trace_min_recent_count:
@@ -267,14 +269,17 @@ def _compute_recent_trace_discount(
         ),
         2,
     )
+    user_note = f"，含用户实测{user_rec_cnt}条" if user_rec_cnt > 0 else ""
     return {
         "qualified": True,
         "discount": discount,
         "recent_count": rec_cnt,
         "recent_cov_pct": round(rec_cov * 100.0, 1),
         "recent_cont": rec_cont,
+        "user_recent_count": user_rec_cnt,
+        "user_latest_date": user_latest_date,
         "latest_year": latest_yr,
-        "reason": f"近3年有 {rec_cnt} 条真人轨迹重合 {int(rec_cov*100)}%（连续通过{rec_cont}条，最新{latest_yr}年），通险降 {discount} 分",
+        "reason": f"近3年有 {rec_cnt} 条真人轨迹重合 {int(rec_cov*100)}%（连续通过{rec_cont}条{user_note}，最新{latest_yr}年），通险降 {discount} 分",
     }
 
 
@@ -289,6 +294,7 @@ def _format_trace_brief(
     rec_cnt = trace_seg.get("recent_3y_trace_count", 0)
     rec_cov = trace_seg.get("recent_3y_coverage_pct", 0.0)
     rec_cont = trace_seg.get("recent_3y_continuous_count", 0)
+    user_rec_cnt = int(trace_seg.get("user_recent_3y_trace_count", 0) or 0)
     yr = trace_seg.get("latest_year")
     anon = trace_seg.get("has_anonymous_point_cloud", False)
     if cov <= 0.0:
@@ -296,12 +302,13 @@ def _format_trace_brief(
     if cnt == 0 and anon:
         return f"匿名GPS点云覆盖 {cov:.0f}%（无时间戳，无法确认≤3年，不降分）"
     yr_s = f"{yr}年" if yr else "无年份"
+    user_s = f"，含用户实测{user_rec_cnt}条" if user_rec_cnt > 0 else ""
     disc_s = (
         f" → 触发降险 -{discount_info['discount']}"
         if (discount_info and discount_info.get("qualified"))
         else "（未达近3年多条重合降险门槛）"
     )
-    return f"近3年 {rec_cnt}条重合 {rec_cov:.0f}%（连续{rec_cont}条） / 历史共 {cnt}条覆盖 {cov:.0f}% · 最新{yr_s}{disc_s}"
+    return f"近3年 {rec_cnt}条重合 {rec_cov:.0f}%（连续{rec_cont}条{user_s}） / 历史共 {cnt}条覆盖 {cov:.0f}% · 最新{yr_s}{disc_s}"
 
 
 def _score_segment_trail(
@@ -911,6 +918,16 @@ def evaluate_track(
             ),
             "max_trace_distinct": max((s.get("osm_trace") or {}).get("distinct_trace_count", 0) for s in segs_slice),
             "max_recent_3y_distinct": max((s.get("osm_trace") or {}).get("recent_3y_trace_count", 0) for s in segs_slice),
+            "max_user_distinct": max((s.get("osm_trace") or {}).get("user_distinct_trace_count", 0) for s in segs_slice),
+            "max_user_recent_3y_distinct": max((s.get("osm_trace") or {}).get("user_recent_3y_trace_count", 0) for s in segs_slice),
+            "user_latest_date": max(
+                (
+                    (s.get("osm_trace") or {}).get("user_latest_date")
+                    for s in segs_slice
+                    if (s.get("osm_trace") or {}).get("user_latest_date")
+                ),
+                default=None,
+            ),
             "max_recent_3y_cont": max((s.get("osm_trace") or {}).get("recent_3y_continuous_count", 0) for s in segs_slice),
             "max_trace_discount": max(s["route_hazard"].get("recent_trace_discount", 0.0) for s in segs_slice),
             "max_l1_discount": max(s["route_hazard"].get("l1_corroboration_discount", 0.0) for s in segs_slice),
@@ -949,6 +966,7 @@ def evaluate_track(
                     "recent_3y_trace_count": z["max_recent_3y_distinct"],
                     "recent_3y_coverage_pct": z_rec_cov_pct,
                     "recent_3y_continuous_count": z["max_recent_3y_cont"],
+                    "user_recent_3y_trace_count": z.get("max_user_recent_3y_distinct", 0),
                     "continuous_pass_count": z["max_trace_cont"],
                     "latest_year": z["trace_latest_year"],
                     "has_anonymous_point_cloud": z.get("has_anon_cloud", False),

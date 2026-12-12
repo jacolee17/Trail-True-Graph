@@ -890,6 +890,25 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
             _cache_write(cache_dir, cache_key, cached_raw)
 
     traces = cached_raw.get("traces", [])
+    return _match_traces_against_track(
+        track,
+        cfg,
+        traces,
+        provider="OpenStreetMap Public GPS Traces API v0.6",
+        extra_summary={"tiles_queried": cached_raw.get("tile_count", 1)},
+    )
+
+
+def _match_traces_against_track(
+    track: Dict[str, Any],
+    cfg: EngineConfig,
+    traces: List[Dict[str, Any]],
+    *,
+    provider: str,
+    extra_summary: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Spatially match historical GPS trace chunks against track's resampled geometry."""
+    bb = track["summary"]["bbox"]
     lat0 = (bb["min_lat"] + bb["max_lat"]) / 2.0
     lon0 = (bb["min_lon"] + bb["max_lon"]) / 2.0
     cos0 = math.cos(math.radians(lat0))
@@ -901,6 +920,7 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
     grid: Dict[Tuple[int, int], List[Tuple[float, float, float, float, str, Optional[int], bool, bool]]] = {}
     total_raw_pts = 0
     trace_years_map: Dict[str, Optional[int]] = {}
+    trace_dates_map: Dict[str, str] = {}
     for tr in traces:
         raw_id = tr["id"]
         parts = raw_id.split("_")
@@ -910,11 +930,13 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
         max_yr = max(valid_yrs) if valid_yrs else None
         raw_name = (tr.get("name") or "").strip()
         has_specific_name = any(ch.isalnum() for ch in raw_name.replace(".gpx", ""))
-        if has_specific_name and max_yr is not None:
+        if tr.get("parent_id"):
+            parent_trk_id = str(tr["parent_id"])
+        elif has_specific_name and max_yr is not None:
             parent_trk_id = f"file_{raw_name}_{max_yr}"
         else:
             parent_trk_id = "_".join(parts[:3]) if len(parts) >= 3 else raw_id
-        is_identifiable = bool(raw_name or valid_yrs)
+        is_identifiable = bool(tr.get("parent_id") or raw_name or valid_yrs)
         is_recent_3y = max_yr is not None and max_yr >= cfg.osm_trace_recent_min_year
         if is_identifiable:
             prev_yr = trace_years_map.get(parent_trk_id)
@@ -922,8 +944,13 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
                 trace_years_map[parent_trk_id] = max_yr
             elif parent_trk_id not in trace_years_map:
                 trace_years_map[parent_trk_id] = None
+            rec_date = tr.get("recorded_date")
+            if isinstance(rec_date, str) and rec_date.strip():
+                prev_d = trace_dates_map.get(parent_trk_id)
+                if not prev_d or rec_date.strip() > prev_d:
+                    trace_dates_map[parent_trk_id] = rec_date.strip()
         xy_pts = [
-            (to_xy(p[0], p[1]), (p[2] if (p[2] is not None and 2005 <= p[2] <= 2030) else None))
+            (to_xy(p[0], p[1]), (p[2] if (len(p) >= 3 and p[2] is not None and 2005 <= p[2] <= 2030) else None))
             for p in pts
         ]
         for ((x1, y1), y1_yr), ((x2, y2), y2_yr) in zip(xy_pts, xy_pts[1:]):
@@ -945,6 +972,7 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
     r2 = cfg.osm_trace_radius_m ** 2
 
     sample_hits = []
+    compact_sample_hits: List[Tuple[float, bool, bool]] = []
     for i in range(0, len(xs), 2):
         px, py = to_xy(r_lats[i], r_lons[i])
         cx, cy = int(math.floor(px / CELL)), int(math.floor(py / CELL))
@@ -964,20 +992,25 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
                             matched_anon = True
                         if syr is not None:
                             matched_yrs.append(syr)
+        km_val = xs[i] / 1000.0
+        any_hit = bool(matched_id_trks) or matched_anon
+        recent_hit = bool(matched_recent_trks)
         sample_hits.append({
-            "km": xs[i] / 1000.0,
+            "km": km_val,
             "id_trks": matched_id_trks,
             "recent_trks": matched_recent_trks,
-            "any_hit": bool(matched_id_trks) or matched_anon,
-            "recent_hit": bool(matched_recent_trks),
+            "any_hit": any_hit,
+            "recent_hit": recent_hit,
             "anon_hit": matched_anon,
             "max_yr": max(matched_yrs) if matched_yrs else None,
         })
+        compact_sample_hits.append((km_val, any_hit, recent_hit))
 
     by_segment: Dict[int, Dict[str, Any]] = {}
     all_matched_tids = set()
     all_matched_recent_tids = set()
     all_matched_yrs = []
+    all_matched_dates = set()
 
     for seg in track["segments"]:
         s_hits = [h for h in sample_hits if seg["start_km"] <= h["km"] <= seg["end_km"]]
@@ -1002,12 +1035,14 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
         continuous_tids = {tid for tid, cnt in tid_counts.items() if cnt >= max(4, int(0.60 * n))}
         recent_3y_tids = {tid for tid, cnt in recent_tid_counts.items() if cnt >= 3}
         recent_3y_cont_tids = {tid for tid, cnt in recent_tid_counts.items() if cnt >= max(4, int(0.60 * n))}
+        seg_dates = sorted(trace_dates_map[tid] for tid in meaningful_tids if tid in trace_dates_map)
 
         all_matched_tids.update(meaningful_tids)
         all_matched_recent_tids.update(recent_3y_tids)
         all_matched_yrs.extend(seg_yrs)
+        all_matched_dates.update(seg_dates)
 
-        by_segment[seg["seg_idx"]] = {
+        seg_entry: Dict[str, Any] = {
             "sample_points": n,
             "trace_coverage_ratio": round(covered_n / n, 3),
             "trace_coverage_pct": round(100.0 * covered_n / n, 1),
@@ -1020,26 +1055,271 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
             "latest_year": max(seg_yrs) if seg_yrs else None,
             "has_anonymous_point_cloud": anon_only_n >= 3,
         }
+        if seg_dates:
+            seg_entry["latest_date"] = seg_dates[-1]
+            seg_entry["matched_dates"] = seg_dates
+        by_segment[seg["seg_idx"]] = seg_entry
 
     overall_cov = sum(1 for h in sample_hits if h["any_hit"]) / max(1, len(sample_hits))
     overall_rec_cov = sum(1 for h in sample_hits if h["recent_hit"]) / max(1, len(sample_hits))
+    sorted_dates = sorted(all_matched_dates)
+
+    summary: Dict[str, Any] = {
+        **(extra_summary or {}),
+        "raw_trace_segments_fetched": len(traces),
+        "raw_trace_points_fetched": total_raw_pts,
+        "overall_trace_coverage_ratio": round(overall_cov, 3),
+        "overall_trace_coverage_pct": round(overall_cov * 100.0, 1),
+        "overall_recent_3y_coverage_pct": round(overall_rec_cov * 100.0, 1),
+        "matched_distinct_traces": len(all_matched_tids),
+        "matched_recent_3y_traces": len(all_matched_recent_tids),
+        "latest_verified_year": max(all_matched_yrs) if all_matched_yrs else None,
+        "has_anonymous_point_cloud": any(v.get("has_anonymous_point_cloud") for v in by_segment.values()),
+    }
+    if sorted_dates:
+        summary["matched_dates"] = sorted_dates
+        summary["latest_date"] = sorted_dates[-1]
 
     return {
         "valid": True,
-        "provider": "OpenStreetMap Public GPS Traces API v0.6",
+        "provider": provider,
+        "summary": summary,
+        "by_segment": by_segment,
+        "_sample_hits": compact_sample_hits,
+    }
+
+
+def match_user_traces(
+    track: Dict[str, Any],
+    cfg: EngineConfig,
+    user_traces_raw: List[Dict[str, Any]],
+    *,
+    user_pool_total: int = 0,
+) -> Dict[str, Any]:
+    """Spatially match anonymized user-uploaded tracks against track's resampled geometry."""
+    return _match_traces_against_track(
+        track,
+        cfg,
+        user_traces_raw,
+        provider="Crowdsourced User Uploaded Tracks Pool",
+        extra_summary={
+            "user_pool_total_tracks": user_pool_total,
+            "user_candidate_chunks": len(user_traces_raw),
+        },
+    )
+
+
+def strip_internal_trace_fields(traces_res: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Return a serialization-safe shallow copy of trace results without _sample_hits."""
+    if not isinstance(traces_res, dict):
+        return {"valid": False}
+    return {k: v for k, v in traces_res.items() if not str(k).startswith("_")}
+
+
+def merge_l3_traces(
+    track: Dict[str, Any],
+    osm_traces: Optional[Dict[str, Any]],
+    user_traces: Optional[Dict[str, Any]],
+    *,
+    user_traces_enabled: bool = True,
+) -> Dict[str, Any]:
+    """Combine OSM public GPS traces with crowdsourced user tracks losslessly.
+
+    When user_traces_enabled is False, preserves pure OSM trace scoring while still
+    exposing pool observability fields (with user_matched_* = 0 in active scoring).
+    When user_traces_enabled is True, unions exact per-sample coverage masks when
+    available and sums disjoint OSM + user trace counts per segment.
+    """
+    osm_raw = osm_traces if isinstance(osm_traces, dict) else {"valid": False}
+    usr_raw = user_traces if isinstance(user_traces, dict) else {"valid": False}
+    osm_valid = bool(osm_raw.get("valid"))
+    usr_valid = bool(usr_raw.get("valid"))
+    osm_sm = dict(osm_raw.get("summary") or {})
+    usr_sm = dict(usr_raw.get("summary") or {})
+    pool_total = int(usr_sm.get("user_pool_total_tracks") or 0)
+
+    osm_by_seg = osm_raw.get("by_segment") or {}
+    usr_by_seg = usr_raw.get("by_segment") or {}
+
+    if not user_traces_enabled or not usr_valid or int(usr_sm.get("matched_distinct_traces") or 0) == 0:
+        clean_osm = strip_internal_trace_fields(osm_raw)
+        if not osm_valid:
+            clean_osm["valid"] = False
+            clean_osm["summary"] = {
+                **osm_sm,
+                "osm_matched_distinct_traces": 0,
+                "osm_matched_recent_3y_traces": 0,
+                "user_traces_enabled": bool(user_traces_enabled),
+                "user_pool_total_tracks": pool_total,
+                "user_matched_distinct_traces": 0,
+                "user_matched_recent_3y_traces": 0,
+                "user_matched_dates": [],
+                "user_latest_date": None,
+            }
+            return clean_osm
+
+        merged_by_seg: Dict[Any, Dict[str, Any]] = {}
+        for k, v in osm_by_seg.items():
+            merged_by_seg[k] = {
+                **v,
+                "osm_distinct_trace_count": int(v.get("distinct_trace_count") or 0),
+                "osm_recent_3y_trace_count": int(v.get("recent_3y_trace_count") or 0),
+                "user_distinct_trace_count": 0,
+                "user_recent_3y_trace_count": 0,
+                "user_latest_date": None,
+            }
+        clean_osm["by_segment"] = merged_by_seg
+        clean_osm["summary"] = {
+            **osm_sm,
+            "osm_matched_distinct_traces": int(osm_sm.get("matched_distinct_traces") or 0),
+            "osm_matched_recent_3y_traces": int(osm_sm.get("matched_recent_3y_traces") or 0),
+            "user_traces_enabled": bool(user_traces_enabled),
+            "user_pool_total_tracks": pool_total,
+            "user_matched_distinct_traces": 0,
+            "user_matched_recent_3y_traces": 0,
+            "user_matched_dates": [],
+            "user_latest_date": None,
+        }
+        return clean_osm
+
+    osm_hits = osm_raw.get("_sample_hits")
+    usr_hits = usr_raw.get("_sample_hits")
+    can_union_samples = (
+        isinstance(osm_hits, list)
+        and isinstance(usr_hits, list)
+        and len(osm_hits) == len(usr_hits)
+        and len(osm_hits) > 0
+    )
+
+    def _lookup_seg(mapping: Dict[Any, Dict[str, Any]], sidx: int) -> Optional[Dict[str, Any]]:
+        if sidx in mapping:
+            return mapping[sidx]
+        return mapping.get(str(sidx))
+
+    merged_by_seg: Dict[int, Dict[str, Any]] = {}
+    for seg in track.get("segments") or []:
+        sidx = seg["seg_idx"]
+        o_seg = _lookup_seg(osm_by_seg, sidx) if osm_valid else None
+        u_seg = _lookup_seg(usr_by_seg, sidx)
+        if not o_seg and not u_seg:
+            continue
+
+        o_dist = int((o_seg or {}).get("distinct_trace_count") or 0)
+        o_cont = int((o_seg or {}).get("continuous_pass_count") or 0)
+        o_rec = int((o_seg or {}).get("recent_3y_trace_count") or 0)
+        o_rec_cont = int((o_seg or {}).get("recent_3y_continuous_count") or 0)
+        o_yr = (o_seg or {}).get("latest_year")
+        o_anon = bool((o_seg or {}).get("has_anonymous_point_cloud", False))
+
+        u_dist = int((u_seg or {}).get("distinct_trace_count") or 0)
+        u_cont = int((u_seg or {}).get("continuous_pass_count") or 0)
+        u_rec = int((u_seg or {}).get("recent_3y_trace_count") or 0)
+        u_rec_cont = int((u_seg or {}).get("recent_3y_continuous_count") or 0)
+        u_yr = (u_seg or {}).get("latest_year")
+        u_latest_date = (u_seg or {}).get("latest_date")
+
+        if can_union_samples:
+            seg_pairs = [
+                (oh, uh)
+                for oh, uh in zip(osm_hits, usr_hits)
+                if seg["start_km"] <= oh[0] <= seg["end_km"]
+            ]
+            n = max(1, len(seg_pairs))
+            cov_ratio = sum(1 for oh, uh in seg_pairs if (oh[1] or uh[1])) / n
+            rec_cov_ratio = sum(1 for oh, uh in seg_pairs if (oh[2] or uh[2])) / n
+            sample_n = len(seg_pairs)
+        else:
+            sample_n = int((o_seg or u_seg or {}).get("sample_points") or 0)
+            cov_ratio = max(
+                float((o_seg or {}).get("trace_coverage_ratio") or 0.0),
+                float((u_seg or {}).get("trace_coverage_ratio") or 0.0),
+            )
+            rec_cov_ratio = max(
+                float((o_seg or {}).get("recent_3y_coverage_ratio") or 0.0),
+                float((u_seg or {}).get("recent_3y_coverage_ratio") or 0.0),
+            )
+
+        years = [y for y in (o_yr, u_yr) if isinstance(y, int)]
+        merged_by_seg[sidx] = {
+            "sample_points": sample_n,
+            "trace_coverage_ratio": round(cov_ratio, 3),
+            "trace_coverage_pct": round(100.0 * cov_ratio, 1),
+            "distinct_trace_count": o_dist + u_dist,
+            "continuous_pass_count": o_cont + u_cont,
+            "recent_3y_coverage_ratio": round(rec_cov_ratio, 3),
+            "recent_3y_coverage_pct": round(100.0 * rec_cov_ratio, 1),
+            "recent_3y_trace_count": o_rec + u_rec,
+            "recent_3y_continuous_count": o_rec_cont + u_rec_cont,
+            "latest_year": max(years) if years else None,
+            "has_anonymous_point_cloud": o_anon and (o_dist + u_dist == 0),
+            "osm_distinct_trace_count": o_dist,
+            "osm_recent_3y_trace_count": o_rec,
+            "user_distinct_trace_count": u_dist,
+            "user_recent_3y_trace_count": u_rec,
+            "user_latest_date": u_latest_date,
+        }
+
+    if can_union_samples:
+        total_n = max(1, len(osm_hits))
+        overall_cov = sum(1 for oh, uh in zip(osm_hits, usr_hits) if (oh[1] or uh[1])) / total_n
+        overall_rec_cov = sum(1 for oh, uh in zip(osm_hits, usr_hits) if (oh[2] or uh[2])) / total_n
+    else:
+        overall_cov = max(
+            float(osm_sm.get("overall_trace_coverage_ratio") or 0.0) if osm_valid else 0.0,
+            float(usr_sm.get("overall_trace_coverage_ratio") or 0.0),
+        )
+        overall_rec_cov = max(
+            (float(osm_sm.get("overall_recent_3y_coverage_pct") or 0.0) / 100.0) if osm_valid else 0.0,
+            float(usr_sm.get("overall_recent_3y_coverage_pct") or 0.0) / 100.0,
+        )
+
+    osm_matched_dist = int(osm_sm.get("matched_distinct_traces") or 0) if osm_valid else 0
+    osm_matched_rec = int(osm_sm.get("matched_recent_3y_traces") or 0) if osm_valid else 0
+    usr_matched_dist = int(usr_sm.get("matched_distinct_traces") or 0)
+    usr_matched_rec = int(usr_sm.get("matched_recent_3y_traces") or 0)
+    all_yrs = [
+        y
+        for y in (
+            osm_sm.get("latest_verified_year") if osm_valid else None,
+            usr_sm.get("latest_verified_year"),
+        )
+        if isinstance(y, int)
+    ]
+
+    return {
+        "valid": True,
+        "provider": (
+            "OpenStreetMap Public GPS Traces API v0.6 + Crowdsourced User Tracks"
+            if osm_valid
+            else "Crowdsourced User Uploaded Tracks Pool"
+        ),
         "summary": {
-            "tiles_queried": cached_raw.get("tile_count", 1),
-            "raw_trace_segments_fetched": len(traces),
-            "raw_trace_points_fetched": total_raw_pts,
+            "tiles_queried": int(osm_sm.get("tiles_queried") or 0) if osm_valid else 0,
+            "raw_trace_segments_fetched": (
+                (int(osm_sm.get("raw_trace_segments_fetched") or 0) if osm_valid else 0)
+                + int(usr_sm.get("raw_trace_segments_fetched") or 0)
+            ),
+            "raw_trace_points_fetched": (
+                (int(osm_sm.get("raw_trace_points_fetched") or 0) if osm_valid else 0)
+                + int(usr_sm.get("raw_trace_points_fetched") or 0)
+            ),
             "overall_trace_coverage_ratio": round(overall_cov, 3),
             "overall_trace_coverage_pct": round(overall_cov * 100.0, 1),
             "overall_recent_3y_coverage_pct": round(overall_rec_cov * 100.0, 1),
-            "matched_distinct_traces": len(all_matched_tids),
-            "matched_recent_3y_traces": len(all_matched_recent_tids),
-            "latest_verified_year": max(all_matched_yrs) if all_matched_yrs else None,
-            "has_anonymous_point_cloud": any(v.get("has_anonymous_point_cloud") for v in by_segment.values()),
+            "matched_distinct_traces": osm_matched_dist + usr_matched_dist,
+            "matched_recent_3y_traces": osm_matched_rec + usr_matched_rec,
+            "latest_verified_year": max(all_yrs) if all_yrs else None,
+            "has_anonymous_point_cloud": any(v.get("has_anonymous_point_cloud") for v in merged_by_seg.values()),
+            "osm_matched_distinct_traces": osm_matched_dist,
+            "osm_matched_recent_3y_traces": osm_matched_rec,
+            "user_traces_enabled": True,
+            "user_pool_total_tracks": pool_total,
+            "user_matched_distinct_traces": usr_matched_dist,
+            "user_matched_recent_3y_traces": usr_matched_rec,
+            "user_matched_dates": list(usr_sm.get("matched_dates") or []),
+            "user_latest_date": usr_sm.get("latest_date"),
         },
-        "by_segment": by_segment,
+        "by_segment": merged_by_seg,
     }
 
 

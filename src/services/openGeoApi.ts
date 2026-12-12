@@ -203,16 +203,28 @@ const submitAndPollOpenGeo = async (
   return pollOpenGeoJob(jobId, onProgress, shouldCancel)
 }
 
+export interface AnalyzeOpenGeoOptions {
+  useUserTraces?: boolean
+  ingestUserTrack?: boolean
+}
+
 export const analyzeCompactRouteWithOpenGeo = async (
   compactRoute: CompactRoutePayload,
   onProgress?: (percent: number, message: string) => void,
-  shouldCancel?: () => boolean
+  shouldCancel?: () => boolean,
+  options?: AnalyzeOpenGeoOptions
 ): Promise<RiskReport> =>
   submitAndPollOpenGeo(
     {
       file_name: compactRoute.file_name,
       compact_route: compactRoute,
-      model: 'open-geo-v7'
+      model: 'open-geo-v7',
+      ...(typeof options?.useUserTraces === 'boolean'
+        ? { use_user_traces: options.useUserTraces }
+        : {}),
+      ...(typeof options?.ingestUserTrack === 'boolean'
+        ? { ingest_user_track: options.ingestUserTrack }
+        : {})
     },
     onProgress,
     shouldCancel
@@ -222,13 +234,20 @@ export const analyzeRouteWithOpenGeo = async (
   fileName: string,
   content: string,
   onProgress?: (percent: number, message: string) => void,
-  shouldCancel?: () => boolean
+  shouldCancel?: () => boolean,
+  options?: AnalyzeOpenGeoOptions
 ): Promise<RiskReport> =>
   submitAndPollOpenGeo(
     {
       file_name: fileName,
       content,
-      model: 'open-geo-v7'
+      model: 'open-geo-v7',
+      ...(typeof options?.useUserTraces === 'boolean'
+        ? { use_user_traces: options.useUserTraces }
+        : {}),
+      ...(typeof options?.ingestUserTrack === 'boolean'
+        ? { ingest_user_track: options.ingestUserTrack }
+        : {})
     },
     onProgress,
     shouldCancel
