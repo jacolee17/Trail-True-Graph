@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import os
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .config import BASELINE_CONFIG, CANDIDATE_CONFIG, EngineConfig
 from .geo_layers import (
@@ -1188,33 +1191,70 @@ def run_open_geo_pipeline(
     resolved_cache = cache_dir or str(Path(__file__).resolve().parents[2] / ".runtime" / "geo-cache")
     resolved_web_dir = web_evidence_dir or str(Path(__file__).resolve().parents[1] / "web_evidence")
 
-    dem = enrich_with_dem(track, cfg, resolved_cache) if cfg.enable_dem else {"valid": False}
-    emit("dem", "Copernicus DEM ±60m 地形与海拔核验", {
-        "valid": dem.get("valid", False),
-        "summary": dem.get("summary", {}),
-        "reason": dem.get("reason"),
-    })
+    emit_lock = threading.Lock()
 
-    osm = enrich_with_osm(track, cfg, resolved_cache) if cfg.enable_osm else {"valid": False}
-    emit("osm", "OSM 空间路网、下撤公路与崖壁/地标匹配", {
-        "valid": osm.get("valid", False),
-        "mirror_used": osm.get("mirror_used"),
-        "overall_osm_match_ratio": (osm.get("summary") or {}).get("overall_osm_match_ratio"),
-        "max_bailout_drivable_km": (osm.get("summary") or {}).get("max_bailout_drivable_km"),
-        "osm_is_sparse": (osm.get("summary") or {}).get("osm_is_sparse"),
-        "anchored_poi_count": (osm.get("summary") or {}).get("anchored_poi_count"),
-        "reason": osm.get("reason"),
-    })
+    def _emit_safe(kind: str, title: str, data: Dict[str, Any]) -> None:
+        with emit_lock:
+            emit(kind, title, data)
 
-    osm_traces_raw = (
-        enrich_with_osm_traces(track, cfg, resolved_cache)
-        if cfg.enable_osm_traces
-        else {"valid": False}
-    )
-    emit("osm_traces", "OSM 真人历史 GPS 点云 (L3) 重合与近3年降险核验", {
-        "valid": osm_traces_raw.get("valid", False),
-        "summary": osm_traces_raw.get("summary", {}),
-    })
+    def _run_layer(fn: Callable[[], Dict[str, Any]]) -> Tuple[Dict[str, Any], float]:
+        t0 = time.monotonic()
+        res = fn()
+        return res, round(time.monotonic() - t0, 2)
+
+    layer_jobs: Dict[str, Callable[[], Dict[str, Any]]] = {
+        "dem": (lambda: enrich_with_dem(track, cfg, resolved_cache)) if cfg.enable_dem else (lambda: {"valid": False}),
+        "osm": (lambda: enrich_with_osm(track, cfg, resolved_cache)) if cfg.enable_osm else (lambda: {"valid": False}),
+        "osm_traces": (lambda: enrich_with_osm_traces(track, cfg, resolved_cache)) if cfg.enable_osm_traces else (lambda: {"valid": False}),
+        "nominatim": (lambda: enrich_with_nominatim(track, resolved_cache)) if cfg.enable_nominatim else (lambda: {"valid": False}),
+    }
+    layer_results: Dict[str, Dict[str, Any]] = {}
+
+    with ThreadPoolExecutor(max_workers=4) as geo_pool:
+        fut_to_name = {
+            geo_pool.submit(_run_layer, fn): name
+            for name, fn in layer_jobs.items()
+        }
+        for fut in as_completed(fut_to_name):
+            name = fut_to_name[fut]
+            res, layer_s = fut.result()
+            layer_results[name] = res
+            if name == "dem":
+                _emit_safe("dem", "Copernicus DEM ±60m 地形与海拔核验", {
+                    "valid": res.get("valid", False),
+                    "summary": res.get("summary", {}),
+                    "reason": res.get("reason"),
+                    "elapsed_s": layer_s,
+                })
+            elif name == "osm":
+                _emit_safe("osm", "OSM 空间路网、下撤公路与崖壁/地标匹配", {
+                    "valid": res.get("valid", False),
+                    "mirror_used": res.get("mirror_used"),
+                    "overall_osm_match_ratio": (res.get("summary") or {}).get("overall_osm_match_ratio"),
+                    "max_bailout_drivable_km": (res.get("summary") or {}).get("max_bailout_drivable_km"),
+                    "osm_is_sparse": (res.get("summary") or {}).get("osm_is_sparse"),
+                    "anchored_poi_count": (res.get("summary") or {}).get("anchored_poi_count"),
+                    "reason": res.get("reason"),
+                    "elapsed_s": layer_s,
+                })
+            elif name == "osm_traces":
+                _emit_safe("osm_traces", "OSM 真人历史 GPS 点云 (L3) 重合与近3年降险核验", {
+                    "valid": res.get("valid", False),
+                    "summary": res.get("summary", {}),
+                    "elapsed_s": layer_s,
+                })
+            elif name == "nominatim":
+                _emit_safe("nominatim", "Nominatim 坐标逆地理编码（零文件名猜测）", {
+                    "valid": res.get("valid", False),
+                    "provider": res.get("provider"),
+                    "anchor_count": len(res.get("anchors", [])),
+                    "elapsed_s": layer_s,
+                })
+
+    dem = layer_results["dem"]
+    osm = layer_results["osm"]
+    osm_traces_raw = layer_results["osm_traces"]
+    nom = layer_results["nominatim"]
 
     effective_use_user = (
         cfg.enable_user_traces if use_user_traces is None else bool(use_user_traces)
@@ -1255,12 +1295,6 @@ def run_open_geo_pipeline(
         })
     else:
         active_traces = strip_internal_trace_fields(osm_traces_raw)
-
-    nom = enrich_with_nominatim(track, resolved_cache) if cfg.enable_nominatim else {"valid": False}
-    emit("nominatim", "Nominatim 坐标逆地理编码（零文件名猜测）", {
-        "valid": nom.get("valid", False),
-        "anchor_count": len(nom.get("anchors", [])),
-    })
 
     web_ev: Dict[str, Any] = {"valid": False}
     llm_gate_meta: Dict[str, Any] = {

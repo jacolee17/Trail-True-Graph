@@ -551,50 +551,73 @@ def _process_open_geo_job(
 
     t_start = time.monotonic()
     t_prev = [t_start]
+    geo_layers_done = [0]
+    event_lock = threading.Lock()
+    parallel_geo_kinds = {"dem", "osm", "osm_traces", "nominatim"}
+    parallel_progress_steps = (
+        ("evidence_searching", 36, "并发核验地形、路网与真人轨迹"),
+        ("evidence_searching", 52, "并发核验地形、路网与真人轨迹"),
+        ("evidence_validating", 68, "并发核验地形、路网与真人轨迹"),
+        ("evidence_validating", 82, "门控决策与 L1 路况核验"),
+    )
 
     def on_geo_event(kind: str, title: str, data: Dict) -> None:
-        now_t = time.monotonic()
-        delta = now_t - t_prev[0]
-        t_prev[0] = now_t
-        stage_map = {
-            "geometry": ("geometry_analyzing", 28, "Copernicus DEM ±60m 地形核验"),
-            "dem": ("evidence_searching", 48, "OSM 空间路网与下撤公路匹配"),
-            "osm": ("evidence_validating", 68, "OSM 真人历史 GPS (L3) 近3年验证"),
-            "osm_traces": ("evidence_validating", 78, "Nominatim 坐标逆地理编码"),
-            "nominatim": ("evidence_validating", 84, "门控决策与 L1 路况核验"),
-            "llm_gate": ("report_building", 90, "三层正交解耦评分"),
-            "scoring": ("report_building", 95, "生成体检报告"),
-        }
-        if kind in stage_map:
-            status_key, pct, msg = stage_map[kind]
-            _set_job(job_id, status_key)
-            with JOBS_LOCK:
-                JOBS[job_id]["progress"]["percent"] = pct
-                JOBS[job_id]["progress"]["message"] = msg
-        valid_flag = data.get("valid")
-        extra = ""
-        if valid_flag is not None:
-            extra += f" valid={valid_flag}"
-        if data.get("mirror_used"):
-            extra += f" mirror={data['mirror_used']}"
-        if data.get("decision"):
-            extra += f" decision={data['decision']}"
-        if kind == "llm_gate":
-            extra += f" sources={data.get('item_count', 0)}"
-            if data.get("route_traversal_strength"):
-                extra += f" route_traversal={data['route_traversal_strength']}"
-            titles = [t for t in (data.get("source_titles") or []) if t]
-            if titles:
-                extra += " hits=[" + " | ".join(titles[:3]) + "]"
-        if data.get("reason") and not valid_flag:
-            extra += f" reason={str(data['reason'])[:140]}"
-        print(
-            "[{}] [open-geo] {} | {}{} (+{:.1f}s)".format(
-                datetime.now().strftime("%H:%M:%S"), job_id, kind, extra, delta
-            ),
-            flush=True,
-        )
-        _append_ai_log(job_id, kind, title, data)
+        with event_lock:
+            now_t = time.monotonic()
+            delta = now_t - t_prev[0]
+            t_prev[0] = now_t
+            wall_s = now_t - t_start
+            layer_elapsed = data.get("elapsed_s")
+
+            if kind in parallel_geo_kinds:
+                idx = min(len(parallel_progress_steps) - 1, geo_layers_done[0])
+                geo_layers_done[0] += 1
+                status_key, pct, msg = parallel_progress_steps[idx]
+            else:
+                stage_map = {
+                    "geometry": ("geometry_analyzing", 20, "并发核验地形、路网与真人轨迹"),
+                    "llm_gate": ("report_building", 90, "三层正交解耦评分"),
+                    "scoring": ("report_building", 95, "生成体检报告"),
+                }
+                status_key, pct, msg = stage_map.get(kind, (None, None, None))
+
+            if status_key is not None and pct is not None:
+                _set_job(job_id, status_key)
+                with JOBS_LOCK:
+                    cur_pct = int(JOBS[job_id]["progress"].get("percent") or 0)
+                    JOBS[job_id]["progress"]["percent"] = max(cur_pct, pct)
+                    JOBS[job_id]["progress"]["message"] = msg
+            valid_flag = data.get("valid")
+            extra = ""
+            if valid_flag is not None:
+                extra += f" valid={valid_flag}"
+            if data.get("mirror_used"):
+                extra += f" mirror={data['mirror_used']}"
+            if data.get("provider") and kind == "nominatim":
+                extra += f" provider={data['provider']}"
+            if data.get("decision"):
+                extra += f" decision={data['decision']}"
+            if kind == "llm_gate":
+                extra += f" sources={data.get('item_count', 0)}"
+                if data.get("route_traversal_strength"):
+                    extra += f" route_traversal={data['route_traversal_strength']}"
+                titles = [t for t in (data.get("source_titles") or []) if t]
+                if titles:
+                    extra += " hits=[" + " | ".join(titles[:3]) + "]"
+            if data.get("reason") and not valid_flag:
+                extra += f" reason={str(data['reason'])[:140]}"
+            timing_str = (
+                f"(layer={float(layer_elapsed):.1f}s, wall={wall_s:.1f}s)"
+                if isinstance(layer_elapsed, (int, float))
+                else f"(+{delta:.1f}s, wall={wall_s:.1f}s)"
+            )
+            print(
+                "[{}] [open-geo] {} | {}{} {}".format(
+                    datetime.now().strftime("%H:%M:%S"), job_id, kind, extra, timing_str
+                ),
+                flush=True,
+            )
+            _append_ai_log(job_id, kind, title, data)
 
     use_user_traces = (
         ENABLE_USER_TRACES
