@@ -110,7 +110,7 @@
 </template>
 
 <template name="tmpl_0_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -170,7 +170,7 @@
 </template>
 
 <template name="tmpl_1_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -230,7 +230,7 @@
 </template>
 
 <template name="tmpl_2_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -290,7 +290,7 @@
 </template>
 
 <template name="tmpl_3_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -344,7 +344,7 @@
 </template>
 
 <template name="tmpl_4_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -398,7 +398,7 @@
 </template>
 
 <template name="tmpl_5_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -446,7 +446,7 @@
 </template>
 
 <template name="tmpl_6_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -494,7 +494,7 @@
 </template>
 
 <template name="tmpl_7_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -542,7 +542,7 @@
 </template>
 
 <template name="tmpl_8_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -590,7 +590,7 @@
 </template>
 
 <template name="tmpl_9_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -638,7 +638,7 @@
 </template>
 
 <template name="tmpl_10_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -686,7 +686,7 @@
 </template>
 
 <template name="tmpl_11_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -734,7 +734,7 @@
 </template>
 
 <template name="tmpl_12_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -782,7 +782,7 @@
 </template>
 
 <template name="tmpl_13_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>
@@ -830,7 +830,7 @@
 </template>
 
 <template name="tmpl_14_bounce-scroll-x">
-  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.e(15)}}" data="{{i:item,c:c,l:l}}" wx:for="{{i.cn}}" wx:key="sid" />
   </bounce-scroll-x>
 </template>

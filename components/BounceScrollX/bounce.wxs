@@ -314,6 +314,7 @@ function onTouchMove(event, ownerInstance) {
     }
     if (absVal(dy) >= absVal(dx) * DIR_AXIS_RATIO) {
       state.mode = 'rejected'
+      ownerInstance.callMethod('onWxsMoveCancel')
       return
     }
     state.mode = 'dragging'
