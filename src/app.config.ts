@@ -42,5 +42,13 @@ export default defineAppConfig({
       desc: '用于获取您的实时位置，发现附近户外路线并在地图上叠加通险风险'
     }
   },
-  requiredPrivateInfos: ['getLocation', 'startLocationUpdate', 'onLocationChange']
+  requiredPrivateInfos: ['getLocation', 'startLocationUpdate', 'onLocationChange'],
+  supportedMaterials: [
+    {
+      materialType: 'application/*',
+      name: '用${nickname}分析',
+      desc: '分析 GPX/KML 徒步轨迹通险风险',
+      path: 'pages/index/index'
+    }
+  ]
 })

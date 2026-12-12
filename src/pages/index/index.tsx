@@ -3,11 +3,17 @@ import { Image, Text, View } from '@tarojs/components'
 import Taro, { useDidHide, useDidShow, useRouter, useTabItemTap } from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
+import BrowserUploadModal from '@/components/BrowserUploadModal'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
 import {
   canPickLocalOsFileNatively,
   chooseAndParseRoute,
+  consumePendingForwardMaterial,
+  importRouteFromLocalFile,
+  isSupportedRouteFileName,
+  resolveForwardMaterialFileName,
   setPendingImportedRoute,
+  subscribeForwardMaterial,
   type ImportedRouteFile
 } from '@/services/routeImport'
 import {
@@ -17,7 +23,7 @@ import {
   saveReportToHistory,
   type HistoryReportEntry
 } from '@/services/historyStorage'
-import { isWebViewUploadEnabled } from '@/services/openGeoApi'
+import { isOpenGeoBackendAvailable, isWebViewUploadEnabled } from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
 import { useReportStore } from '@/store/reportStore'
 import styles from './index.module.scss'
@@ -62,6 +68,8 @@ const IndexPage: React.FC = () => {
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
   const [externalJobId, setExternalJobId] = useState<string | null>(null)
   const [importErrorOpen, setImportErrorOpen] = useState(false)
+  const [browserUploadOpen, setBrowserUploadOpen] = useState(false)
+  const [resumeTick, setResumeTick] = useState(0)
   const [historyItems, setHistoryItems] = useState<HistoryReportEntry[]>(() =>
     loadHistoryEntries()
   )
@@ -71,11 +79,13 @@ const IndexPage: React.FC = () => {
   const historySigRef = useRef<string>(getHistorySignature(historyItems))
   const wasTabBarHiddenRef = useRef(false)
   const lastImportSourceRef = useRef<'wechat' | 'file'>('wechat')
+  const isImportingForwardRef = useRef(false)
   const setReport = useReportStore((state) => state.setReport)
   const consumePendingOpenReport = useReportStore((state) => state.consumePendingOpenReport)
 
   const isAnalyzingModalOpen =
     analyzingRoute !== null || externalJobId !== null || importErrorOpen
+  const isOverlayModalOpen = isAnalyzingModalOpen || browserUploadOpen
 
   const timelineGroups = useMemo(
     () => groupHistoryByTimeline(historyItems),
@@ -102,9 +112,58 @@ const IndexPage: React.FC = () => {
     return true
   }, [consumePendingOpenReport])
 
+  const consumeForwardMaterialIfAny = useCallback(async (): Promise<boolean> => {
+    if (isImportingForwardRef.current) return false
+    const material = consumePendingForwardMaterial()
+    if (!material) return false
+
+    const resolvedName = resolveForwardMaterialFileName(material)
+    setTimelineOpen(false)
+    setBrowserUploadOpen(false)
+
+    if (!isSupportedRouteFileName(resolvedName)) {
+      Taro.showModal({
+        title: '暂不支持该文件格式',
+        content: `「${resolvedName}」不是 GPX 或 KML 轨迹文件，请在微信聊天中选择 .gpx 或 .kml 轨迹文件打开。`,
+        showCancel: false,
+        confirmText: '知道了'
+      })
+      return true
+    }
+
+    isImportingForwardRef.current = true
+    lastImportSourceRef.current = 'wechat'
+    setIsImporting(true)
+    try {
+      const imported = await importRouteFromLocalFile(
+        material.path,
+        resolvedName,
+        material.size
+      )
+      setPendingImportedRoute(imported)
+      console.info('[IndexPage] chat forwardMaterial ready for analysis', {
+        fileName: imported.name,
+        pointCount: imported.route.points.length
+      })
+      setImportErrorOpen(false)
+      setExternalJobId(null)
+      setAnalyzingRoute(imported)
+    } catch (error) {
+      console.error('[IndexPage] chat forwardMaterial import failed', { material, error })
+      setAnalyzingRoute(null)
+      setExternalJobId(null)
+      setImportErrorOpen(true)
+    } finally {
+      isImportingForwardRef.current = false
+      setIsImporting(false)
+    }
+    return true
+  }, [])
+
   useEffect(() => {
     const incomingJobId = router.params?.jobId ? decodeURIComponent(router.params.jobId) : ''
     if (incomingJobId) {
+      setBrowserUploadOpen(false)
       setExternalJobId(incomingJobId)
       setImportErrorOpen(false)
     }
@@ -115,28 +174,37 @@ const IndexPage: React.FC = () => {
   }, [openQueuedReportIfAny])
 
   useEffect(() => {
-    if (isAnalyzingModalOpen && !wasTabBarHiddenRef.current) {
+    consumeForwardMaterialIfAny()
+    return subscribeForwardMaterial(() => {
+      consumeForwardMaterialIfAny()
+    })
+  }, [consumeForwardMaterialIfAny])
+
+  useEffect(() => {
+    if (isOverlayModalOpen && !wasTabBarHiddenRef.current) {
       navigatingAwayRef.current = false
       wasTabBarHiddenRef.current = true
       syncTabBarVisibility(false, true)
-    } else if (!isAnalyzingModalOpen && wasTabBarHiddenRef.current && !navigatingAwayRef.current) {
+    } else if (!isOverlayModalOpen && wasTabBarHiddenRef.current && !navigatingAwayRef.current) {
       wasTabBarHiddenRef.current = false
       syncTabBarVisibility(true, true)
     }
-  }, [isAnalyzingModalOpen])
+  }, [isOverlayModalOpen])
 
   useDidShow(() => {
     navigatingAwayRef.current = false
+    setResumeTick((prev) => prev + 1)
     const fresh = loadHistoryEntries()
     const nextSig = getHistorySignature(fresh)
     if (nextSig !== historySigRef.current) {
       historySigRef.current = nextSig
       setHistoryItems(fresh)
     }
-    if (wasTabBarHiddenRef.current && !isAnalyzingModalOpen) {
+    if (wasTabBarHiddenRef.current && !isOverlayModalOpen) {
       wasTabBarHiddenRef.current = false
       syncTabBarVisibility(true, false)
     }
+    consumeForwardMaterialIfAny()
     const redirected = openQueuedReportIfAny()
     if (!redirected) {
       setIsRedirectingReport(false)
@@ -153,7 +221,7 @@ const IndexPage: React.FC = () => {
   })
 
   const handleImport = async (source: 'wechat' | 'file', bypassModalGuard = false) => {
-    if (isImporting || (!bypassModalGuard && isAnalyzingModalOpen)) return
+    if (isImporting || (!bypassModalGuard && isOverlayModalOpen)) return
     lastImportSourceRef.current = source
 
     if (source === 'file' && !canPickLocalOsFileNatively()) {
@@ -161,10 +229,14 @@ const IndexPage: React.FC = () => {
         await Taro.navigateTo({ url: '/pages/file-upload/index' })
         return
       }
+      if (isOpenGeoBackendAvailable()) {
+        setBrowserUploadOpen(true)
+        return
+      }
       const res = await Taro.showModal({
-        title: '暂未配置系统文件上传服务',
+        title: '暂未配置上传服务',
         content:
-          '微信小程序需通过已配置的 HTTPS 业务域名桥接拉起手机系统文件选择器。当前可先将轨迹发送到微信「文件传输助手」，再从微信聊天记录选取。',
+          '当前未连接后端上传服务。可先将轨迹发送到微信「文件传输助手」，再从微信聊天记录选取。',
         confirmText: '从微信选取',
         cancelText: '取消'
       })
@@ -195,6 +267,23 @@ const IndexPage: React.FC = () => {
       setIsImporting(false)
     }
   }
+
+  const handleCancelBrowserUpload = useCallback(() => {
+    navigatingAwayRef.current = false
+    setBrowserUploadOpen(false)
+  }, [])
+
+  const handleBrowserUploadFallbackWechat = () => {
+    setBrowserUploadOpen(false)
+    handleImport('wechat', true)
+  }
+
+  const handleBrowserUploadReceived = useCallback((jobId: string) => {
+    setBrowserUploadOpen(false)
+    setAnalyzingRoute(null)
+    setImportErrorOpen(false)
+    setExternalJobId(jobId)
+  }, [])
 
   const handleCancelAnalysis = useCallback(() => {
     navigatingAwayRef.current = false
@@ -378,6 +467,14 @@ const IndexPage: React.FC = () => {
           )}
         </View>
       </View>
+
+      <BrowserUploadModal
+        visible={browserUploadOpen}
+        resumeTick={resumeTick}
+        onCancel={handleCancelBrowserUpload}
+        onFallbackWechat={handleBrowserUploadFallbackWechat}
+        onUploadReceived={handleBrowserUploadReceived}
+      />
 
       <AnalyzingModal
         visible={isAnalyzingModalOpen}

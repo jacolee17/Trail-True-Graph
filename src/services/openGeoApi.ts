@@ -19,7 +19,9 @@ const POLL_INTERVAL_MS = 1200
 // 注意：必须直接写 bare `process.env.TARO_APP_*`，禁止加 `typeof process` 或可选链 `?.`，
 // 否则 Webpack DefinePlugin 只替换局部后会在微信小程序（运行时无 process 全局对象）恒返回空字符串。
 const CONFIGURED_API_BASE = (process.env.TARO_APP_API_BASE || '').trim()
-const CONFIGURED_WEBVIEW_UPLOAD = (process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD || 'true')
+// 个人主体小程序与纯 HTTP 测试包不支持 <web-view> 业务域名，默认关闭，自动走「浏览器临时链接上传」；
+// 企业/个体主体配置好微信业务域名后，可通过 TARO_APP_ENABLE_WEBVIEW_UPLOAD=true 显式开启内嵌 WebView。
+const CONFIGURED_WEBVIEW_UPLOAD = (process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD || 'false')
   .trim()
   .toLowerCase()
 
@@ -34,8 +36,9 @@ export const getOpenGeoApiBase = (): string => {
 export const isOpenGeoBackendAvailable = (): boolean => Boolean(getOpenGeoApiBase())
 
 export const isWebViewUploadEnabled = (): boolean => {
-  if (!isOpenGeoBackendAvailable()) return false
-  return CONFIGURED_WEBVIEW_UPLOAD !== 'false' && CONFIGURED_WEBVIEW_UPLOAD !== '0'
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl || !/^https:\/\//i.test(baseUrl)) return false
+  return CONFIGURED_WEBVIEW_UPLOAD === 'true' || CONFIGURED_WEBVIEW_UPLOAD === '1'
 }
 
 export const fetchOpenGeoReportById = async (reportId: string): Promise<RiskReport> => {
@@ -335,6 +338,124 @@ export const fetchReportMapOverlay = async (reportId: string): Promise<RouteMapO
   const overlay = res.data as RouteMapOverlay
   overlayMemoryCache.set(reportId, overlay)
   return overlay
+}
+
+export interface BrowserUploadSession {
+  token: string
+  status: 'waiting' | 'uploading' | 'uploaded' | 'expired' | 'cancelled'
+  uploadPath: string
+  uploadUrl: string
+  expiresIn: number
+  expiresAt?: string
+  fileName?: string | null
+  jobId?: string | null
+  jobStatus?: string | null
+  reportId?: string | null
+  progress?: { percent?: number; message?: string } | null
+  error?: { code?: string; message?: string } | null
+}
+
+const normalizeBrowserUploadSession = (
+  raw: Record<string, unknown>,
+  baseUrl: string
+): BrowserUploadSession => {
+  const token = String(raw.token || '')
+  const uploadPath = String(raw.upload_path || (token ? `/u/${token}` : ''))
+  const serverUrl = String(raw.upload_url || '')
+  // 优先拼接客户端已知的 baseUrl，确保代理/容器内网 Host 不会污染给手机浏览器的外网链接
+  const uploadUrl =
+    baseUrl && uploadPath
+      ? `${baseUrl.replace(/\/$/, '')}${uploadPath.startsWith('/') ? uploadPath : `/${uploadPath}`}`
+      : serverUrl
+  const rawStatus = String(raw.status || 'waiting')
+  const status: BrowserUploadSession['status'] =
+    rawStatus === 'uploading' ||
+    rawStatus === 'uploaded' ||
+    rawStatus === 'expired' ||
+    rawStatus === 'cancelled'
+      ? rawStatus
+      : 'waiting'
+  return {
+    token,
+    status,
+    uploadPath,
+    uploadUrl,
+    expiresIn: typeof raw.expires_in === 'number' ? raw.expires_in : 0,
+    expiresAt: typeof raw.expires_at === 'string' ? raw.expires_at : undefined,
+    fileName: typeof raw.file_name === 'string' ? raw.file_name : null,
+    jobId: typeof raw.job_id === 'string' ? raw.job_id : null,
+    jobStatus: typeof raw.job_status === 'string' ? raw.job_status : null,
+    reportId: typeof raw.report_id === 'string' ? raw.report_id : null,
+    progress:
+      raw.progress && typeof raw.progress === 'object'
+        ? (raw.progress as { percent?: number; message?: string })
+        : null,
+    error:
+      raw.error && typeof raw.error === 'object'
+        ? (raw.error as { code?: string; message?: string })
+        : null
+  }
+}
+
+export const createBrowserUploadSession = async (): Promise<BrowserUploadSession> => {
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl) {
+    throw new Error('未配置 Open-Geo 后端地址')
+  }
+  const res = await Taro.request({
+    url: `${baseUrl}/api/upload-sessions`,
+    method: 'POST',
+    header: { 'Content-Type': 'application/json' },
+    data: {},
+    timeout: 12000
+  })
+  if (res.statusCode < 200 || res.statusCode >= 300 || !res.data?.token) {
+    throw new Error(res.data?.error?.message || '生成临时上传链接失败')
+  }
+  return normalizeBrowserUploadSession(res.data as Record<string, unknown>, baseUrl)
+}
+
+export const fetchBrowserUploadSession = async (
+  token: string
+): Promise<BrowserUploadSession> => {
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl) {
+    throw new Error('未配置 Open-Geo 后端地址')
+  }
+  const res = await Taro.request({
+    url: `${baseUrl}/api/upload-sessions/${encodeURIComponent(token)}`,
+    method: 'GET',
+    timeout: 10000
+  })
+  if (res.statusCode === 404) {
+    return {
+      token,
+      status: 'expired',
+      uploadPath: `/u/${token}`,
+      uploadUrl: `${baseUrl}/u/${token}`,
+      expiresIn: 0
+    }
+  }
+  if (res.statusCode < 200 || res.statusCode >= 300 || !res.data?.token) {
+    throw new Error(res.data?.error?.message || '查询临时上传状态失败')
+  }
+  return normalizeBrowserUploadSession(res.data as Record<string, unknown>, baseUrl)
+}
+
+export const cancelBrowserUploadSession = async (token: string): Promise<void> => {
+  const baseUrl = getOpenGeoApiBase()
+  if (!baseUrl || !token) return
+  try {
+    await Taro.request({
+      url: `${baseUrl}/api/upload-sessions/${encodeURIComponent(token)}/cancel`,
+      method: 'POST',
+      header: { 'Content-Type': 'application/json' },
+      data: {},
+      timeout: 5000
+    })
+  } catch {
+    // 取消会话失败不阻塞前端关闭
+  }
 }
 
 export const fetchMiniappReportById = fetchOpenGeoReportById

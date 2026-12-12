@@ -101,20 +101,22 @@ curl -fsS https://api.yourdomain.com/api/health
    - 「开发管理 → 开发设置 → 服务器域名」：将 `https://api.yourdomain.com` 加入 **`request 合法域名`** 与 **`uploadFile 合法域名`**。
    - 「开发管理 → 接口设置」：开通 `wx.getLocation`、`wx.startLocationUpdate`、`wx.onLocationChange`。
    - 「设置 → 服务内容声明 → 用户隐私保护指引」：补充位置信息与文件上传用途并提交审核生效。
-   - 若为**企业/个体主体**且希望保留「从手机上传」的 `<WebView>`：在「业务域名」配置 `api.yourdomain.com`，并将微信校验文件 `MP_verify_xxxx.txt` 放到服务器 `/var/www/wechat-verify/`。若为**个人主体小程序**（不支持业务域名），打包时传入 `TARO_APP_ENABLE_WEBVIEW_UPLOAD=false` 即可关闭 `<WebView>` 入口（仍可正常使用「从微信聊天记录上传」）。
+   - **从手机本地上传说明**：
+     - **个人主体小程序（默认推荐）**：无需配置业务域名，默认启用 **「浏览器临时链接上传」**（自动生成 15 分钟单次上传链接 `/u/<token>`，切回微信自动同步分析）以及微信 **「聊天素材打开」**（`supportedMaterials`，聊天内直接用本小程序打开 `.gpx`/`.kml`）。
+     - 若为**企业/个体主体**且希望把「从手机上传」改为小程序内嵌 `<WebView>`：在「业务域名」配置 `api.yourdomain.com`，将微信校验文件 `MP_verify_xxxx.txt` 放到 `/var/www/wechat-verify/`，并在打包时显式传入 `TARO_APP_ENABLE_WEBVIEW_UPLOAD=true`。
 
 2. **本地编译正式小程序包并上传**
 
 ```bash
-# 个人主体小程序（推荐关闭 WebView 手机上传，仅保留微信聊天上传）
+# 个人主体小程序（默认启用浏览器临时链接上传 + 聊天素材打开 + 微信聊天选取）
 WEAPP_APPID=wx你的正式AppID \
 TARO_APP_API_BASE=https://api.yourdomain.com \
-TARO_APP_ENABLE_WEBVIEW_UPLOAD=false \
 npm run build:weapp
 
-# 企业/个体主体（已配置业务域名，同时保留微信聊天 + 手机本地上传）
+# 企业/个体主体（已配置业务域名，启用内嵌 WebView 手机上传）
 WEAPP_APPID=wx你的正式AppID \
 TARO_APP_API_BASE=https://api.yourdomain.com \
+TARO_APP_ENABLE_WEBVIEW_UPLOAD=true \
 npm run build:weapp
 ```
 

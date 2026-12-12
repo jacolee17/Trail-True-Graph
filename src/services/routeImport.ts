@@ -19,9 +19,20 @@ export interface ImportedRouteFile {
 
 export type RouteImportSource = 'wechat' | 'file'
 
+export interface ForwardMaterialItem {
+  type?: string
+  name?: string
+  path: string
+  size?: number
+}
+
 // Module-level pending state (never written to 1 MB-capped Taro Storage).
 let pendingRawRouteContent = ''
 let pendingImportedRoute: ImportedRouteFile | null = null
+let pendingForwardMaterial: ForwardMaterialItem | null = null
+let lastForwardEnqueueKey = ''
+let lastForwardEnqueueAt = 0
+const forwardMaterialListeners = new Set<() => void>()
 let memoryWarningBound = false
 
 const bindMemoryWarningGuard = (): void => {
@@ -59,14 +70,72 @@ export const clearPendingImportedRoute = (): void => {
   pendingRawRouteContent = ''
 }
 
+export const resolveForwardMaterialFileName = (material: ForwardMaterialItem): string => {
+  const rawName = String(material.name || '').trim()
+  const rawPath = String(material.path || '').trim()
+  const pathBase = rawPath.split('/').pop()?.split('?')[0] || ''
+  if (rawName && isSupportedRouteFileName(rawName)) return rawName
+  if (pathBase && isSupportedRouteFileName(pathBase)) return pathBase
+  return rawName || pathBase || 'route'
+}
+
+export const isSupportedRouteFileName = (fileName: string): boolean => {
+  const lowerName = (fileName || '').trim().toLowerCase()
+  return lowerName.endsWith('.gpx') || lowerName.endsWith('.kml')
+}
+
+export const enqueueForwardMaterial = (
+  material: ForwardMaterialItem | null | undefined,
+  dedupeKey?: string
+): boolean => {
+  if (!material || !material.path) return false
+  const normalized: ForwardMaterialItem = {
+    type: material.type,
+    name: material.name,
+    path: String(material.path).trim(),
+    size: typeof material.size === 'number' ? material.size : undefined
+  }
+  if (!normalized.path) return false
+  const now = Date.now()
+  const key =
+    dedupeKey || `${normalized.path}|${normalized.name || ''}|${normalized.size ?? ''}`
+  // Prevent cold-start double dispatch (useLaunch + useDidShow firing back-to-back for the same material)
+  if (key === lastForwardEnqueueKey && now - lastForwardEnqueueAt < 2500) {
+    return false
+  }
+  lastForwardEnqueueKey = key
+  lastForwardEnqueueAt = now
+  pendingForwardMaterial = normalized
+  forwardMaterialListeners.forEach((listener) => {
+    try {
+      listener()
+    } catch (err) {
+      console.error('[RouteImport] forward material listener failed', err)
+    }
+  })
+  return true
+}
+
+export const consumePendingForwardMaterial = (): ForwardMaterialItem | null => {
+  const next = pendingForwardMaterial
+  pendingForwardMaterial = null
+  return next
+}
+
+export const subscribeForwardMaterial = (listener: () => void): (() => void) => {
+  forwardMaterialListeners.add(listener)
+  return () => {
+    forwardMaterialListeners.delete(listener)
+  }
+}
+
 const yieldFrame = (): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, 0)
   })
 
 const validateSelectedRouteFile = (fileName: string, fileSize?: number): void => {
-  const lowerName = (fileName || '').toLowerCase()
-  if (!lowerName.endsWith('.gpx') && !lowerName.endsWith('.kml')) {
+  if (!isSupportedRouteFileName(fileName)) {
     throw new Error('请选择 GPX 或 KML 路线文件')
   }
   if (typeof fileSize === 'number') {
@@ -474,4 +543,15 @@ export const chooseAndParseRoute = async (
     if (error instanceof Error) throw error
     throw new Error('路线文件读取失败')
   }
+}
+
+export const importRouteFromLocalFile = async (
+  filePath: string,
+  fileName: string,
+  fileSize?: number,
+  onReadProgress?: (ratio: number) => void
+): Promise<ImportedRouteFile> => {
+  bindMemoryWarningGuard()
+  validateSelectedRouteFile(fileName, fileSize)
+  return streamCleanWithLoading(filePath, fileName, fileSize, onReadProgress)
 }

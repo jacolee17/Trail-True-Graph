@@ -8,12 +8,13 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import threading
 import time
 import traceback
 import uuid
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -130,6 +131,11 @@ AI_MODE = os.environ.get("TRAIL_AI_MODE", "deepseek").strip().lower()
 ENABLE_USER_TRACES = _env_bool("TRAIL_ENABLE_USER_TRACES", True)
 INGEST_USER_TRACES = _env_bool("TRAIL_INGEST_USER_TRACES", True)
 MAX_BODY_BYTES = 64 * 1024 * 1024
+UPLOAD_SESSION_TTL_SECONDS = int(os.environ.get("TRAIL_UPLOAD_SESSION_TTL", "900") or "900")
+UPLOAD_SESSION_COMPLETED_GRACE_SECONDS = 30 * 60
+MAX_UPLOAD_SESSIONS = 2000
+UPLOAD_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+PUBLIC_BASE_URL = os.environ.get("TRAIL_PUBLIC_BASE_URL", "").strip().rstrip("/")
 MAX_AI_LOG_EVENTS = 120
 MAX_AI_LOG_STRING = 12000
 MAX_AI_LOG_PAYLOAD_BYTES = 120000
@@ -150,6 +156,8 @@ REDACTED_AI_FIELDS = {
 
 JOBS: Dict[str, Dict] = {}
 JOBS_LOCK = threading.Lock()
+UPLOAD_SESSIONS: Dict[str, Dict] = {}
+UPLOAD_SESSIONS_LOCK = threading.Lock()
 MOCK_TRACKS: Dict[str, str] = {}
 OPEN_GEO = OpenGeoProvider()
 DEEPSEEK = (
@@ -1231,6 +1239,127 @@ def _process_job(job_id: str) -> None:
         )
 
 
+def _prune_upload_sessions_locked(now_ts: float) -> None:
+    stale_tokens = []
+    for tok, sess in UPLOAD_SESSIONS.items():
+        if sess.get("status") == "waiting" and now_ts >= float(sess.get("expires_ts", 0)):
+            sess["status"] = "expired"
+        if now_ts >= float(sess.get("retain_until_ts", 0)):
+            stale_tokens.append(tok)
+    for tok in stale_tokens:
+        UPLOAD_SESSIONS.pop(tok, None)
+    if len(UPLOAD_SESSIONS) > MAX_UPLOAD_SESSIONS:
+        ordered = sorted(
+            UPLOAD_SESSIONS.items(),
+            key=lambda item: float(item[1].get("created_ts", 0)),
+        )
+        for tok, _ in ordered[: len(UPLOAD_SESSIONS) - MAX_UPLOAD_SESSIONS]:
+            UPLOAD_SESSIONS.pop(tok, None)
+
+
+def _create_upload_session(public_base_url: str) -> Dict[str, Any]:
+    now_dt = datetime.now(timezone.utc)
+    now_ts = now_dt.timestamp()
+    ttl = max(60, UPLOAD_SESSION_TTL_SECONDS)
+    expires_dt = now_dt + timedelta(seconds=ttl)
+    expires_ts = expires_dt.timestamp()
+    with UPLOAD_SESSIONS_LOCK:
+        _prune_upload_sessions_locked(now_ts)
+        token = secrets.token_urlsafe(12)
+        while token in UPLOAD_SESSIONS:
+            token = secrets.token_urlsafe(12)
+        upload_path = "/u/" + token
+        upload_url = (public_base_url.rstrip("/") + upload_path) if public_base_url else upload_path
+        session = {
+            "token": token,
+            "status": "waiting",
+            "upload_path": upload_path,
+            "upload_url": upload_url,
+            "created_at": now_dt.isoformat(),
+            "created_ts": now_ts,
+            "expires_at": expires_dt.isoformat(),
+            "expires_ts": expires_ts,
+            "retain_until_ts": expires_ts + 300,
+            "file_name": None,
+            "job_id": None,
+            "uploaded_at": None,
+        }
+        UPLOAD_SESSIONS[token] = session
+        return {
+            "token": token,
+            "status": "waiting",
+            "upload_path": upload_path,
+            "upload_url": upload_url,
+            "expires_in": ttl,
+            "expires_at": session["expires_at"],
+            "created_at": session["created_at"],
+            "file_name": None,
+            "job_id": None,
+            "job_status": None,
+            "report_id": None,
+            "progress": None,
+            "error": None,
+        }
+
+
+def _get_upload_session_snapshot(token: str) -> Optional[Dict[str, Any]]:
+    if not UPLOAD_TOKEN_RE.fullmatch(token):
+        return None
+    now_ts = time.time()
+    with UPLOAD_SESSIONS_LOCK:
+        _prune_upload_sessions_locked(now_ts)
+        sess = UPLOAD_SESSIONS.get(token)
+        if not sess:
+            return None
+        if sess["status"] == "waiting" and now_ts >= sess["expires_ts"]:
+            sess["status"] = "expired"
+        snapshot: Dict[str, Any] = {
+            "token": sess["token"],
+            "status": sess["status"],
+            "upload_path": sess["upload_path"],
+            "upload_url": sess["upload_url"],
+            "expires_in": (
+                max(0, int(round(sess["expires_ts"] - now_ts)))
+                if sess["status"] == "waiting"
+                else 0
+            ),
+            "expires_at": sess["expires_at"],
+            "created_at": sess["created_at"],
+            "uploaded_at": sess.get("uploaded_at"),
+            "file_name": sess.get("file_name"),
+            "job_id": sess.get("job_id"),
+            "job_status": None,
+            "report_id": None,
+            "progress": None,
+            "error": None,
+        }
+    job_id = snapshot.get("job_id")
+    if job_id:
+        with JOBS_LOCK:
+            job = JOBS.get(job_id)
+            if job:
+                snapshot["job_status"] = job.get("status")
+                snapshot["report_id"] = job.get("report_id")
+                snapshot["progress"] = deepcopy(job.get("progress"))
+                snapshot["error"] = deepcopy(job.get("error"))
+    return snapshot
+
+
+def _cancel_upload_session(token: str) -> Dict[str, Any]:
+    if not UPLOAD_TOKEN_RE.fullmatch(token):
+        return {"token": token, "status": "cancelled"}
+    now_ts = time.time()
+    with UPLOAD_SESSIONS_LOCK:
+        _prune_upload_sessions_locked(now_ts)
+        sess = UPLOAD_SESSIONS.get(token)
+        if not sess:
+            return {"token": token, "status": "cancelled"}
+        if sess["status"] == "waiting":
+            sess["status"] = "cancelled"
+            sess["retain_until_ts"] = now_ts + 300
+        return {"token": token, "status": sess["status"]}
+
+
 def _build_miniapp_upload_html() -> str:
     return """<!doctype html>
 <html lang="zh-CN">
@@ -1247,7 +1376,7 @@ def _build_miniapp_upload_html() -> str:
     .title { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
     .desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
     .btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; border-radius: 12px; border: 0; background: var(--primary); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
-    .btn:disabled { opacity: 0.6; }
+    .btn.disabled { opacity: 0.6; pointer-events: none; }
     .status { margin-top: 14px; font-size: 13px; color: var(--muted); min-height: 18px; line-height: 1.5; }
     .status.err { color: #a64b42; }
     input[type="file"] { display: none; }
@@ -1257,8 +1386,8 @@ def _build_miniapp_upload_html() -> str:
   <div class="card">
     <h1 class="title">选取手机本地轨迹文件</h1>
     <p class="desc">支持 GPX / KML 格式（最大 50 MB）。选择后将直接提交至 Open-Geo v7 引擎分析并返回小程序报告页。</p>
-    <input id="fileInput" type="file" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,*/*">
-    <button id="pickBtn" class="btn" type="button">选择手机文件</button>
+    <input id="fileInput" type="file">
+    <label id="pickBtn" for="fileInput" class="btn">选择手机文件</label>
     <div id="status" class="status"></div>
   </div>
   <script>
@@ -1271,17 +1400,16 @@ def _build_miniapp_upload_html() -> str:
       statusEl.className = isErr ? 'status err' : 'status';
     }
 
-    btn.addEventListener('click', () => input.click());
-
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
       if (!file) return;
       const lower = (file.name || '').toLowerCase();
       if (!lower.endsWith('.gpx') && !lower.endsWith('.kml')) {
+        input.value = '';
         setStatus('请选择 .gpx 或 .kml 轨迹文件', true);
         return;
       }
-      btn.disabled = true;
+      btn.classList.add('disabled');
       setStatus('正在读取 ' + file.name + ' ...', false);
       try {
         const content = await file.text();
@@ -1323,12 +1451,597 @@ def _build_miniapp_upload_html() -> str:
         }
       } catch (err) {
         setStatus((err && err.message) || '上传失败，请重试', true);
-        btn.disabled = false;
+        input.value = '';
+        btn.classList.remove('disabled');
       }
     });
   </script>
 </body>
 </html>"""
+
+
+def _build_browser_upload_html(token: str, snapshot: Optional[Dict[str, Any]]) -> str:
+    initial_state = {
+        "token": token,
+        "found": snapshot is not None,
+        "status": snapshot["status"] if snapshot else "not_found",
+        "expires_in": snapshot["expires_in"] if snapshot else 0,
+        "file_name": snapshot.get("file_name") if snapshot else None,
+        "job_id": snapshot.get("job_id") if snapshot else None,
+        "job_status": snapshot.get("job_status") if snapshot else None,
+        "report_id": snapshot.get("report_id") if snapshot else None,
+        "progress": snapshot.get("progress") if snapshot else None,
+        "error": snapshot.get("error") if snapshot else None,
+    }
+    safe_json = json.dumps(initial_state, ensure_ascii=False).replace("</", "<\\/")
+    template = """<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="robots" content="noindex,nofollow">
+  <title>上传徒步轨迹 · Trail Intelligence</title>
+  <style>
+    :root {
+      --bg: #f3f5f1;
+      --card: #ffffff;
+      --soft: #e6efe9;
+      --primary: #28483d;
+      --primary-press: #1f3930;
+      --success: #4d7d66;
+      --error: #a64b42;
+      --ink: #1d2924;
+      --secondary: #4e5c55;
+      --muted: #6d7872;
+      --border: #dde3dd;
+      --divider: #edf1ed;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 24px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+    .wrap { width: 100%; max-width: 440px; margin: 0 auto; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+    .dot.pulse { animation: pulse 1.8s ease-in-out infinite; }
+    .dot.err { background: var(--error); animation: none; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: 0 10px 30px rgba(29, 41, 36, 0.08);
+    }
+    .title { font-size: 22px; font-weight: 700; line-height: 1.3; margin: 0 0 8px; }
+    .desc { font-size: 14px; color: var(--muted); line-height: 1.55; margin: 0 0 16px; }
+    .chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--secondary);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .countdown {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    .pick-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 52px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--primary);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+    .pick-btn:active { background: var(--primary-press); transform: scale(0.985); }
+    .pick-btn.disabled { opacity: 0.58; pointer-events: none; }
+    .hint {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .progress-wrap {
+      margin-top: 16px;
+      display: none;
+    }
+    .progress-wrap.show { display: block; }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--secondary);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--divider);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--primary);
+      transition: width 0.22s ease;
+    }
+    .status-msg {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+      min-height: 20px;
+    }
+    .status-msg.err { color: var(--error); font-weight: 500; }
+    .return-banner {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--soft);
+      border: 1px solid #d2dfd6;
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+    .file-pill {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-bottom: 12px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--secondary);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .steps {
+      margin: 16px 0 0;
+      padding: 0;
+      list-style: none;
+      border-top: 1px solid var(--divider);
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--divider);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .step:last-child { border-bottom: 0; padding-bottom: 0; }
+    .step-mark {
+      width: 20px;
+      text-align: center;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .step.done { color: var(--success); font-weight: 500; }
+    .step.active { color: var(--ink); font-weight: 600; }
+    .step.failed { color: var(--error); font-weight: 600; }
+    .hidden { display: none !important; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="badge" class="brand">
+      <span id="badgeDot" class="dot pulse"></span>
+      <span id="badgeText">临时安全上传通道 · 单次有效</span>
+    </div>
+
+    <div id="uploadCard" class="card">
+      <h1 class="title">从手机选取轨迹文件</h1>
+      <p class="desc">选择本地导出的徒步轨迹后将自动提交至 Open-Geo v7 引擎，切回微信小程序即可查看通险报告。</p>
+      <div class="chips">
+        <span class="chip">.gpx</span>
+        <span class="chip">.kml</span>
+        <span class="chip">≤ 50 MB</span>
+        <span id="countdown" class="countdown"></span>
+      </div>
+      <input id="fileInput" type="file">
+      <label id="pickBtn" for="fileInput" class="pick-btn">选择手机本地文件</label>
+      <div id="uploadProgressWrap" class="progress-wrap">
+        <div class="progress-meta">
+          <span id="uploadProgressLabel">正在上传轨迹...</span>
+          <span id="uploadProgressPct">0%</span>
+        </div>
+        <div class="bar"><div id="uploadBarFill" class="bar-fill"></div></div>
+      </div>
+      <div id="statusMsg" class="status-msg"></div>
+      <div class="hint">支持两步路、六只脚、佳明等导出的 GPX / KML 文件。若 iPhone「文件」里看到较多文件，直接点选后缀为 .gpx 或 .kml 的轨迹即可。</div>
+    </div>
+
+    <div id="doneCard" class="card hidden">
+      <h1 id="doneTitle" class="title">已收到轨迹，正在分析</h1>
+      <div id="doneFilePill" class="file-pill hidden"></div>
+      <div id="returnBanner" class="return-banner">现在可切回微信，小程序会自动同步并打开通险报告。</div>
+      <ul id="stepList" class="steps"></ul>
+      <div id="doneError" class="status-msg err hidden"></div>
+    </div>
+
+    <div id="invalidCard" class="card hidden">
+      <h1 id="invalidTitle" class="title">临时上传链接已失效</h1>
+      <p id="invalidDesc" class="desc">该链接已过期或已被取消，请返回微信小程序重新点击「从手机上传」生成新链接。</p>
+    </div>
+  </div>
+  <script>
+    const INITIAL = __INITIAL_STATE__;
+    const STEPS = [
+      '解析轨迹与断崖扫描',
+      'Copernicus DEM 地形核验',
+      'OSM 路网匹配',
+      'OSM 真人历史近 3 年验证',
+      '生成通险报告'
+    ];
+    const MAX_BYTES = 50 * 1024 * 1024;
+
+    const badgeDot = document.getElementById('badgeDot');
+    const badgeText = document.getElementById('badgeText');
+    const uploadCard = document.getElementById('uploadCard');
+    const doneCard = document.getElementById('doneCard');
+    const invalidCard = document.getElementById('invalidCard');
+    const invalidTitle = document.getElementById('invalidTitle');
+    const invalidDesc = document.getElementById('invalidDesc');
+    const countdownEl = document.getElementById('countdown');
+    const fileInput = document.getElementById('fileInput');
+    const pickBtn = document.getElementById('pickBtn');
+    const uploadProgressWrap = document.getElementById('uploadProgressWrap');
+    const uploadProgressLabel = document.getElementById('uploadProgressLabel');
+    const uploadProgressPct = document.getElementById('uploadProgressPct');
+    const uploadBarFill = document.getElementById('uploadBarFill');
+    const statusMsg = document.getElementById('statusMsg');
+    const doneTitle = document.getElementById('doneTitle');
+    const doneFilePill = document.getElementById('doneFilePill');
+    const returnBanner = document.getElementById('returnBanner');
+    const stepList = document.getElementById('stepList');
+    const doneError = document.getElementById('doneError');
+
+    let remainingSec = Math.max(0, Number(INITIAL.expires_in || 0));
+    let countdownTimer = null;
+    let pollTimer = null;
+
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function mapPercentToStep(percent) {
+      if (percent < 25) return 0;
+      if (percent < 45) return 1;
+      if (percent < 65) return 2;
+      if (percent < 88) return 3;
+      return 4;
+    }
+
+    function setUploadStatus(text, isErr) {
+      statusMsg.textContent = text || '';
+      statusMsg.className = isErr ? 'status-msg err' : 'status-msg';
+    }
+
+    function showInvalid(title, desc) {
+      if (countdownTimer) clearInterval(countdownTimer);
+      if (pollTimer) clearInterval(pollTimer);
+      uploadCard.classList.add('hidden');
+      doneCard.classList.add('hidden');
+      invalidCard.classList.remove('hidden');
+      badgeDot.className = 'dot err';
+      badgeText.textContent = '链接已失效';
+      invalidTitle.textContent = title;
+      invalidDesc.textContent = desc;
+    }
+
+    function renderSteps(percent, jobStatus) {
+      const activeIdx = jobStatus === 'succeeded' ? STEPS.length : mapPercentToStep(percent || 10);
+      const isFailed = jobStatus === 'failed';
+      stepList.textContent = '';
+      STEPS.forEach((label, idx) => {
+        const li = document.createElement('li');
+        let cls = 'step';
+        let mark = String(idx + 1);
+        if (isFailed && idx === activeIdx) {
+          cls += ' failed';
+          mark = '✕';
+        } else if (idx < activeIdx || jobStatus === 'succeeded') {
+          cls += ' done';
+          mark = '✓';
+        } else if (idx === activeIdx) {
+          cls += ' active';
+          mark = '•';
+        }
+        li.className = cls;
+        const mSpan = document.createElement('span');
+        mSpan.className = 'step-mark';
+        mSpan.textContent = mark;
+        const tSpan = document.createElement('span');
+        tSpan.textContent = label;
+        li.appendChild(mSpan);
+        li.appendChild(tSpan);
+        stepList.appendChild(li);
+      });
+    }
+
+    function showDone(snapshot) {
+      if (countdownTimer) clearInterval(countdownTimer);
+      uploadCard.classList.add('hidden');
+      invalidCard.classList.add('hidden');
+      doneCard.classList.remove('hidden');
+      const fileName = snapshot.file_name || '';
+      if (fileName) {
+        doneFilePill.textContent = fileName;
+        doneFilePill.classList.remove('hidden');
+      }
+      const jobStatus = snapshot.job_status || 'queued';
+      const pct = (snapshot.progress && typeof snapshot.progress.percent === 'number')
+        ? snapshot.progress.percent
+        : (jobStatus === 'succeeded' ? 100 : 12);
+      renderSteps(pct, jobStatus);
+
+      if (jobStatus === 'succeeded') {
+        badgeDot.className = 'dot';
+        badgeText.textContent = '分析已完成';
+        doneTitle.textContent = '通险报告已生成';
+        returnBanner.textContent = '分析已完成！请直接切回微信，小程序会自动打开完整通险报告。';
+        doneError.classList.add('hidden');
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      } else if (jobStatus === 'failed') {
+        badgeDot.className = 'dot err';
+        badgeText.textContent = '分析未成功';
+        doneTitle.textContent = '轨迹分析失败';
+        returnBanner.textContent = '请返回微信小程序重试或更换其他 GPX / KML 文件。';
+        doneError.textContent = (snapshot.error && snapshot.error.message) || '路线分析未能完成';
+        doneError.classList.remove('hidden');
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      } else {
+        badgeDot.className = 'dot pulse';
+        badgeText.textContent = '正在分析路线 · ' + Math.min(99, Math.max(5, Math.round(pct))) + '%';
+        doneTitle.textContent = '已收到轨迹，正在分析';
+        returnBanner.textContent = '现在可切回微信，小程序会自动同步进度并打开通险报告。';
+        doneError.classList.add('hidden');
+      }
+    }
+
+    function startSessionPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      const tick = async () => {
+        try {
+          const res = await fetch('/api/upload-sessions/' + encodeURIComponent(INITIAL.token), { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status === 'uploaded') {
+            showDone(data);
+          } else if (data.status === 'expired') {
+            showInvalid('临时上传链接已过期', '该链接已超过有效期，请返回微信小程序重新点击「从手机上传」生成新链接。');
+          } else if (data.status === 'cancelled') {
+            showInvalid('临时上传链接已取消', '小程序端已关闭本次上传会话，如需上传请返回小程序重新获取链接。');
+          }
+        } catch (_) {
+          // ignore transient network errors
+        }
+      };
+      pollTimer = setInterval(tick, 1600);
+    }
+
+    function readRouteText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('读取本地文件失败'));
+        reader.onload = () => {
+          try {
+            const bytes = new Uint8Array(reader.result);
+            if (bytes.byteLength >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+              resolve(new TextDecoder('utf-16le').decode(bytes.subarray(2)));
+              return;
+            }
+            if (bytes.byteLength >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+              resolve(new TextDecoder('utf-16be').decode(bytes.subarray(2)));
+              return;
+            }
+            resolve(new TextDecoder('utf-8').decode(bytes));
+          } catch (e) {
+            reject(e);
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function sendUploadXhr(url, body, contentEncoding, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        if (contentEncoding) {
+          xhr.setRequestHeader('Content-Encoding', contentEncoding);
+        }
+        xhr.upload.onprogress = (evt) => {
+          if (evt.lengthComputable && evt.total > 0 && onProgress) {
+            onProgress(Math.min(100, Math.round((evt.loaded / evt.total) * 100)));
+          }
+        };
+        xhr.onerror = () => reject(new Error('网络连接中断，请检查网络后重试'));
+        xhr.ontimeout = () => reject(new Error('上传超时，请重试'));
+        xhr.timeout = 120000;
+        xhr.onload = () => {
+          let data = {};
+          try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+          resolve({ status: xhr.status, ok: xhr.status >= 200 && xhr.status < 300, data: data });
+        };
+        xhr.send(body);
+      });
+    }
+
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const lower = (file.name || '').toLowerCase();
+      if (!lower.endsWith('.gpx') && !lower.endsWith('.kml')) {
+        fileInput.value = '';
+        setUploadStatus('请选择后缀为 .gpx 或 .kml 的轨迹文件', true);
+        return;
+      }
+      if (file.size <= 0) {
+        fileInput.value = '';
+        setUploadStatus('所选轨迹文件为空', true);
+        return;
+      }
+      if (file.size > MAX_BYTES) {
+        fileInput.value = '';
+        setUploadStatus('文件超过 50 MB，请拆分单条路线后上传', true);
+        return;
+      }
+
+      pickBtn.classList.add('disabled');
+      pickBtn.textContent = '正在上传...';
+      uploadProgressWrap.classList.add('show');
+      uploadProgressLabel.textContent = '正在读取 ' + file.name;
+      uploadProgressPct.textContent = '0%';
+      uploadBarFill.style.width = '8%';
+      setUploadStatus('', false);
+
+      try {
+        const content = await readRouteText(file);
+        const payloadStr = JSON.stringify({ file_name: file.name, content: content, model: 'open-geo-v7' });
+        const uploadEndpoint = '/api/upload-sessions/' + encodeURIComponent(INITIAL.token) + '/upload';
+        let body = payloadStr;
+        let encoding = '';
+        if (typeof CompressionStream === 'function' && payloadStr.length >= 32768) {
+          try {
+            uploadProgressLabel.textContent = '正在压缩轨迹...';
+            body = await new Response(
+              new Blob([payloadStr]).stream().pipeThrough(new CompressionStream('gzip'))
+            ).blob();
+            encoding = 'gzip';
+          } catch (_) {
+            body = payloadStr;
+            encoding = '';
+          }
+        }
+        uploadProgressLabel.textContent = '正在上传至分析引擎...';
+        let resp = await sendUploadXhr(uploadEndpoint, body, encoding, (pct) => {
+          uploadProgressPct.textContent = pct + '%';
+          uploadBarFill.style.width = Math.max(12, pct) + '%';
+        });
+        if (encoding && (resp.status === 415 || resp.status === 501)) {
+          resp = await sendUploadXhr(uploadEndpoint, payloadStr, '', (pct) => {
+            uploadProgressPct.textContent = pct + '%';
+            uploadBarFill.style.width = Math.max(12, pct) + '%';
+          });
+        }
+        if (!resp.ok) {
+          const code = resp.data && resp.data.error && resp.data.error.code;
+          const msg = (resp.data && resp.data.error && resp.data.error.message) || '上传失败，请重试';
+          if (code === 'SESSION_EXPIRED' || code === 'SESSION_CANCELLED') {
+            showInvalid('临时上传链接已失效', msg);
+            return;
+          }
+          if (code === 'SESSION_ALREADY_USED') {
+            startSessionPolling();
+            const cur = await fetch('/api/upload-sessions/' + encodeURIComponent(INITIAL.token), { cache: 'no-store' });
+            if (cur.ok) {
+              showDone(await cur.json());
+              return;
+            }
+          }
+          throw new Error(msg);
+        }
+
+        uploadProgressPct.textContent = '100%';
+        uploadBarFill.style.width = '100%';
+        showDone({
+          status: 'uploaded',
+          file_name: resp.data.file_name || file.name,
+          job_id: resp.data.job_id,
+          job_status: (resp.data.job && resp.data.job.status) || 'queued',
+          progress: (resp.data.job && resp.data.job.progress) || { percent: 12 }
+        });
+        startSessionPolling();
+      } catch (err) {
+        uploadProgressWrap.classList.remove('show');
+        pickBtn.classList.remove('disabled');
+        pickBtn.textContent = '重新选择手机本地文件';
+        fileInput.value = '';
+        setUploadStatus((err && err.message) || '上传失败，请重试', true);
+      }
+    });
+
+    if (!INITIAL.found || INITIAL.status === 'not_found') {
+      showInvalid('临时上传链接不存在', '请返回微信小程序点击「从手机上传」重新获取有效链接。');
+    } else if (INITIAL.status === 'expired') {
+      showInvalid('临时上传链接已过期', '该链接已超过有效期，请返回微信小程序重新点击「从手机上传」生成新链接。');
+    } else if (INITIAL.status === 'cancelled') {
+      showInvalid('临时上传链接已取消', '小程序端已关闭本次上传会话，如需上传请返回小程序重新获取链接。');
+    } else if (INITIAL.status === 'uploaded' || INITIAL.status === 'uploading') {
+      showDone(INITIAL);
+      startSessionPolling();
+    } else {
+      countdownEl.textContent = '剩余 ' + formatMMSS(remainingSec);
+      countdownTimer = setInterval(() => {
+        remainingSec = Math.max(0, remainingSec - 1);
+        countdownEl.textContent = '剩余 ' + formatMMSS(remainingSec);
+        if (remainingSec <= 0) {
+          showInvalid('临时上传链接已过期', '该链接已超过有效期，请返回微信小程序重新点击「从手机上传」生成新链接。');
+        }
+      }, 1000);
+    }
+  </script>
+</body>
+</html>"""
+    return template.replace("__INITIAL_STATE__", safe_json)
 
 
 class TrailRequestHandler(BaseHTTPRequestHandler):
@@ -1365,30 +2078,31 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
     def _error(self, status, code: str, message: str) -> None:
         self._json({"error": {"code": code, "message": message}}, status)
 
-    def do_OPTIONS(self) -> None:
-        self.send_response(HTTPStatus.NO_CONTENT)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Content-Encoding")
-        self.send_header("Access-Control-Max-Age", "86400")
-        self.end_headers()
+    def _resolve_public_base_url(self) -> str:
+        if PUBLIC_BASE_URL:
+            return PUBLIC_BASE_URL
+        proto = (self.headers.get("X-Forwarded-Proto") or "http").split(",")[0].strip().lower()
+        if proto not in {"http", "https"}:
+            proto = "http"
+        host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").split(",")[0].strip()
+        if not host:
+            return ""
+        return f"{proto}://{host}"
 
-    def do_POST(self) -> None:
-        parsed = urlparse(self.path)
-        if parsed.path not in {"/api/analyze", "/api/library/tracks"}:
-            self._error(HTTPStatus.NOT_FOUND, "NOT_FOUND", "接口不存在")
-            return
+    def _read_json_payload(self, allow_empty: bool = False) -> Optional[Dict[str, Any]]:
         try:
             content_length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             content_length = 0
+        if content_length == 0 and allow_empty:
+            return {}
         if content_length <= 0 or content_length > MAX_BODY_BYTES:
             self._error(
                 HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                 "INVALID_SIZE",
                 "请求为空或超过 64 MB",
             )
-            return
+            return None
         raw_body = self.rfile.read(content_length)
         content_encoding = (self.headers.get("Content-Encoding") or "").strip().lower()
         if content_encoding in {"gzip", "x-gzip"}:
@@ -1401,23 +2115,33 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                         "INVALID_SIZE",
                         "解压后请求超过 64 MB",
                     )
-                    return
+                    return None
                 raw_body = decompressed
             except OSError:
                 self._error(HTTPStatus.BAD_REQUEST, "INVALID_GZIP", "Gzip 请求体无法解压")
-                return
+                return None
         elif content_encoding and content_encoding != "identity":
             self._error(
                 HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
                 "UNSUPPORTED_ENCODING",
                 "不支持的请求压缩格式",
             )
-            return
+            return None
+        if allow_empty and not raw_body.strip():
+            return {}
         try:
             payload = json.loads(raw_body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             self._error(HTTPStatus.BAD_REQUEST, "INVALID_JSON", "请求 JSON 无法解析")
-            return
+            return None
+        if not isinstance(payload, dict):
+            self._error(HTTPStatus.BAD_REQUEST, "INVALID_JSON", "请求 JSON 须为对象")
+            return None
+        return payload
+
+    def _validate_route_payload(
+        self, payload: Dict[str, Any], validate_model: bool = True
+    ) -> Optional[Dict[str, Any]]:
         file_name = str(payload.get("file_name") or "").strip()
         content = payload.get("content")
         compact_route = payload.get("compact_route")
@@ -1435,7 +2159,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 "UNSUPPORTED_ROUTE_FORMAT",
                 "请选择 GPX 或 KML 路线文件",
             )
-            return
+            return None
         if has_compact_route:
             pts_field = compact_route.get("pts")
             if (
@@ -1449,40 +2173,33 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     "INVALID_COMPACT_ROUTE",
                     "清洗后的轨迹数据格式无效或点数超限",
                 )
-                return
-        if (
-            parsed.path == "/api/analyze"
-            and requested_model not in MODEL_PROVIDERS
-        ):
+                return None
+        if validate_model and requested_model not in MODEL_PROVIDERS:
             self._error(
                 HTTPStatus.BAD_REQUEST,
                 "UNSUPPORTED_MODEL",
                 "不支持所选分析模型",
             )
-            return
+            return None
+        return {
+            "file_name": file_name,
+            "content": content,
+            "compact_route": compact_route,
+            "requested_model": requested_model,
+            "has_raw_content": has_raw_content,
+            "has_compact_route": has_compact_route,
+        }
 
-        if parsed.path == "/api/library/tracks":
-            try:
-                lib_content = content if has_raw_content else compact_route_to_gpx(compact_route)
-                record = TRACK_LIBRARY.import_track(
-                    lib_content,
-                    Path(file_name).name,
-                    activity_date=payload.get("activity_date"),
-                    source_url=payload.get("source_url"),
-                    source_entity_id=payload.get("source_entity_id"),
-                )
-            except ValueError as error:
-                self._error(
-                    HTTPStatus.BAD_REQUEST,
-                    "INVALID_LIBRARY_TRACK",
-                    str(error),
-                )
-                return
-            self._json(record, HTTPStatus.OK if record["duplicate"] else HTTPStatus.CREATED)
-            return
+    def _enqueue_analyze_job(
+        self, payload: Dict[str, Any], validated: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        file_name = validated["file_name"]
+        content = validated["content"]
+        compact_route = validated["compact_route"]
+        requested_model = validated["requested_model"]
+        use_compact = validated["has_compact_route"] and not validated["has_raw_content"]
 
         job_id = "job_" + uuid.uuid4().hex[:16]
-        use_compact = has_compact_route and not has_raw_content
         upload_path = UPLOADS / (
             job_id + (".compact.json" if use_compact else Path(file_name).suffix.lower())
         )
@@ -1501,7 +2218,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 "RUNTIME_WRITE_FAILED",
                 "服务器暂时无法保存路线文件，请稍后重试。",
             )
-            return
+            return None
         raw_use_user_traces = payload.get("use_user_traces")
         job_use_user_traces = (
             raw_use_user_traces if isinstance(raw_use_user_traces, bool) else None
@@ -1530,7 +2247,158 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             JOBS[job_id] = job
         _set_job(job_id, "queued")
         threading.Thread(target=_process_job, args=(job_id,), daemon=True).start()
-        self._json(_public_job(JOBS[job_id]), HTTPStatus.ACCEPTED)
+        return job
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Content-Encoding")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        path = unquote(parsed.path)
+        parts = path.strip("/").split("/")
+
+        if path == "/api/upload-sessions":
+            payload = self._read_json_payload(allow_empty=True)
+            if payload is None:
+                return
+            session = _create_upload_session(self._resolve_public_base_url())
+            self._json(session, HTTPStatus.CREATED)
+            return
+
+        if (
+            len(parts) == 4
+            and parts[:2] == ["api", "upload-sessions"]
+            and parts[3] == "cancel"
+        ):
+            payload = self._read_json_payload(allow_empty=True)
+            if payload is None:
+                return
+            self._json(_cancel_upload_session(parts[2]), HTTPStatus.OK)
+            return
+
+        if (
+            len(parts) == 4
+            and parts[:2] == ["api", "upload-sessions"]
+            and parts[3] == "upload"
+        ):
+            token = parts[2]
+            if not UPLOAD_TOKEN_RE.fullmatch(token):
+                self._error(HTTPStatus.NOT_FOUND, "SESSION_NOT_FOUND", "上传链接不存在或已失效")
+                return
+            payload = self._read_json_payload(allow_empty=False)
+            if payload is None:
+                return
+            validated = self._validate_route_payload(payload, validate_model=True)
+            if validated is None:
+                return
+
+            now_ts = time.time()
+            with UPLOAD_SESSIONS_LOCK:
+                _prune_upload_sessions_locked(now_ts)
+                sess = UPLOAD_SESSIONS.get(token)
+                if not sess:
+                    self._error(HTTPStatus.NOT_FOUND, "SESSION_NOT_FOUND", "上传链接不存在或已失效")
+                    return
+                if sess["status"] == "waiting" and now_ts >= sess["expires_ts"]:
+                    sess["status"] = "expired"
+                if sess["status"] == "expired":
+                    self._error(
+                        HTTPStatus.GONE,
+                        "SESSION_EXPIRED",
+                        "上传链接已过期，请返回小程序重新生成",
+                    )
+                    return
+                if sess["status"] == "cancelled":
+                    self._error(
+                        HTTPStatus.GONE,
+                        "SESSION_CANCELLED",
+                        "上传链接已取消，请返回小程序重新生成",
+                    )
+                    return
+                if sess["status"] in {"uploaded", "uploading"}:
+                    self._error(
+                        HTTPStatus.CONFLICT,
+                        "SESSION_ALREADY_USED",
+                        "该临时链接已完成上传，请直接返回小程序查看",
+                    )
+                    return
+                sess["status"] = "uploading"
+
+            job = self._enqueue_analyze_job(payload, validated)
+            if job is None:
+                with UPLOAD_SESSIONS_LOCK:
+                    sess = UPLOAD_SESSIONS.get(token)
+                    if sess and sess.get("status") == "uploading":
+                        sess["status"] = "waiting"
+                return
+
+            done_ts = time.time()
+            with UPLOAD_SESSIONS_LOCK:
+                sess = UPLOAD_SESSIONS.get(token)
+                if sess:
+                    sess["status"] = "uploaded"
+                    sess["job_id"] = job["job_id"]
+                    sess["file_name"] = job["file_name"]
+                    sess["uploaded_at"] = _now()
+                    sess["retain_until_ts"] = done_ts + UPLOAD_SESSION_COMPLETED_GRACE_SECONDS
+
+            self._json(
+                {
+                    "token": token,
+                    "status": "uploaded",
+                    "job_id": job["job_id"],
+                    "file_name": job["file_name"],
+                    "job": _public_job(job),
+                },
+                HTTPStatus.ACCEPTED,
+            )
+            return
+
+        if path not in {"/api/analyze", "/api/library/tracks"}:
+            self._error(HTTPStatus.NOT_FOUND, "NOT_FOUND", "接口不存在")
+            return
+        payload = self._read_json_payload(allow_empty=False)
+        if payload is None:
+            return
+        validated = self._validate_route_payload(
+            payload, validate_model=(path == "/api/analyze")
+        )
+        if validated is None:
+            return
+
+        if path == "/api/library/tracks":
+            try:
+                lib_content = (
+                    validated["content"]
+                    if validated["has_raw_content"]
+                    else compact_route_to_gpx(validated["compact_route"])
+                )
+                record = TRACK_LIBRARY.import_track(
+                    lib_content,
+                    Path(validated["file_name"]).name,
+                    activity_date=payload.get("activity_date"),
+                    source_url=payload.get("source_url"),
+                    source_entity_id=payload.get("source_entity_id"),
+                )
+            except ValueError as error:
+                self._error(
+                    HTTPStatus.BAD_REQUEST,
+                    "INVALID_LIBRARY_TRACK",
+                    str(error),
+                )
+                return
+            self._json(record, HTTPStatus.OK if record["duplicate"] else HTTPStatus.CREATED)
+            return
+
+        job = self._enqueue_analyze_job(payload, validated)
+        if job is None:
+            return
+        self._json(_public_job(job), HTTPStatus.ACCEPTED)
 
     def do_HEAD(self) -> None:
         parsed = urlparse(self.path)
@@ -1543,6 +2411,13 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         if path in {"/api/library/tracks", "/api/user-tracks"}:
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            return
+        parts = path.strip("/").split("/")
+        if len(parts) == 2 and parts[0] in {"u", "upload"} and UPLOAD_TOKEN_RE.fullmatch(parts[1]):
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             return
         candidate = (ROOT / path.lstrip("/")).resolve()
@@ -1565,6 +2440,28 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
+        parts = path.strip("/").split("/")
+        if len(parts) == 2 and parts[0] in {"u", "upload"}:
+            token = parts[1]
+            snapshot = _get_upload_session_snapshot(token)
+            body = _build_browser_upload_html(token, snapshot).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Robots-Tag", "noindex, nofollow")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if len(parts) == 3 and parts[:2] == ["api", "upload-sessions"]:
+            snapshot = _get_upload_session_snapshot(parts[2])
+            if snapshot is None:
+                self._error(HTTPStatus.NOT_FOUND, "SESSION_NOT_FOUND", "上传链接不存在或已失效")
+            else:
+                self._json(snapshot)
+            return
         if path == "/miniapp-upload":
             body = _build_miniapp_upload_html().encode("utf-8")
             self.send_response(HTTPStatus.OK)
