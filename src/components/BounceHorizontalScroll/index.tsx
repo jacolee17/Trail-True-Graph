@@ -110,6 +110,8 @@ export interface BounceHorizontalScrollProps {
   measureKey?: string | number
   /** Notifies parent when active horizontal drag starts or ends */
   onInteractChange?: (interacting: boolean) => void
+  /** One-shot notification when touch moves past slop in any direction (horizontal or vertical) */
+  onMoveCancel?: () => void
   children: React.ReactNode
 }
 
@@ -124,6 +126,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   lockParentTouch = false,
   measureKey,
   onInteractChange,
+  onMoveCancel,
   children
 }) => {
   const scrollCmdSeqRef = useRef(0)
@@ -140,10 +143,18 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
 
   const handleNativeInteract = useCallback(
     (event: { detail?: { interacting?: boolean } }) => {
-      onInteractChange?.(Boolean(event?.detail?.interacting))
+      const interacting = Boolean(event?.detail?.interacting)
+      if (interacting) {
+        onMoveCancel?.()
+      }
+      onInteractChange?.(interacting)
     },
-    [onInteractChange]
+    [onInteractChange, onMoveCancel]
   )
+
+  const handleNativeMoveCancel = useCallback(() => {
+    onMoveCancel?.()
+  }, [onMoveCancel])
 
   const idRef = useRef<string>('')
   if (!idRef.current) {
@@ -374,6 +385,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
         if (Math.abs(dx) < DIRECTION_SLOP_PX && Math.abs(dy) < DIRECTION_SLOP_PX) {
           return
         }
+        onMoveCancel?.()
         if (Math.abs(dy) >= Math.abs(dx) * 1.08) {
           g.mode = 'rejected'
           return
@@ -408,7 +420,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
         setTranslateX(displayX)
       }
     },
-    [onInteractChange]
+    [onInteractChange, onMoveCancel]
   )
 
   const finishPointer = useCallback(
@@ -594,6 +606,7 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
           scrollseq={scrollCmdSeq}
           measurekey={measureKey === undefined ? '' : String(measureKey)}
           onInteract={handleNativeInteract}
+          onMovecancel={handleNativeMoveCancel}
         >
           <View className={`${styles.track} ${trackClassName}`.trim()}>
             {children}

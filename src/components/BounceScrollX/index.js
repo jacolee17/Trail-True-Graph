@@ -150,6 +150,10 @@ Component({
     onWxsInteract: function (payload) {
       var interacting = !!(payload && payload.interacting)
       this.triggerEvent('interact', { interacting: interacting })
+    },
+
+    onWxsMoveCancel: function () {
+      this.triggerEvent('movecancel')
     }
   }
 })

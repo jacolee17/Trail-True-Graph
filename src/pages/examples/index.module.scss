@@ -686,7 +686,6 @@ $map-ctrl-size: 100rpx;
     margin-right: 0;
   }
 
-  &:active,
   &.historyCardPressed {
     background: $color-bg-hover;
     transform: scale(0.99);
@@ -698,7 +697,6 @@ $map-ctrl-size: 100rpx;
   background: $color-bg-soft;
   box-shadow: 0 10rpx 30rpx rgba(29, 41, 36, 0.14), 0 2rpx 10rpx rgba(29, 41, 36, 0.06);
 
-  &:active,
   &.historyCardPressed {
     background: #dce6df;
     transform: scale(0.99);

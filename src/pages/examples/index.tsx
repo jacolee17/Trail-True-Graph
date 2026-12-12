@@ -12,6 +12,7 @@ import ctrlPinActiveIcon from '@/assets/map/ctrl-pin-active.png'
 import ctrlPinIcon from '@/assets/map/ctrl-pin.png'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
+import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
 import {
   fetchMiniappReportById,
   fetchNearbyReports,
@@ -470,6 +471,13 @@ const LiveRiskMapPage: React.FC = () => {
   const deckInteractingRef = useRef(false)
   const deckTouchUntilRef = useRef(0)
   const deckDragClickUntilRef = useRef(0)
+  const ignoreNextCardPressRef = useRef(false)
+  const {
+    pressedId: pressedCardId,
+    handlePressStart: handleCardPressStart,
+    handlePressEnd: handleCardPressEnd,
+    cancelPress: cancelCardPress
+  } = useDelayedCardPress(100)
   const deckSwipeRef = useRef<DeckSwipeGesture>(createIdleDeckSwipe())
   const deckHeightRef = useRef(DECK_DEFAULT_HEIGHT_PX)
   const deckSnapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1409,6 +1417,7 @@ const LiveRiskMapPage: React.FC = () => {
   })
 
   useDidHide(() => {
+    cancelCardPress()
     stopForegroundTracking()
     stopScalePolling()
     stopScaleWatchdog()
@@ -1742,6 +1751,7 @@ const LiveRiskMapPage: React.FC = () => {
 
   useEffect(() => {
     if (!isCardDeckVisible) {
+      cancelCardPress()
       deckSwipeRef.current = createIdleDeckSwipe()
       setDeckDragging(false)
       return
@@ -1755,7 +1765,7 @@ const LiveRiskMapPage: React.FC = () => {
       clearTimeout(t1)
       clearTimeout(t2)
     }
-  }, [isCardDeckVisible, measureDeckHeight])
+  }, [cancelCardPress, isCardDeckVisible, measureDeckHeight])
 
   const handleRightControlTap = useCallback(
     (action: () => void) => {
@@ -1799,59 +1809,63 @@ const LiveRiskMapPage: React.FC = () => {
     [clearDeckSnapTimer, isCardDeckVisible, measureDeckHeight]
   )
 
-  const handleDeckTouchMove = useCallback((e: ITouchEvent) => {
-    e?.stopPropagation?.()
-    deckInteractingRef.current = true
-    deckTouchUntilRef.current = Date.now() + 800
+  const handleDeckTouchMove = useCallback(
+    (e: ITouchEvent) => {
+      e?.stopPropagation?.()
+      deckInteractingRef.current = true
+      deckTouchUntilRef.current = Date.now() + 800
 
-    const g = deckSwipeRef.current
-    if (g.mode === 'idle' || g.mode === 'rejected') return
+      const g = deckSwipeRef.current
+      if (g.mode === 'idle' || g.mode === 'rejected') return
 
-    const pt = getDeckTouchPoint(e)
-    if (!pt) return
+      const pt = getDeckTouchPoint(e)
+      if (!pt) return
 
-    const dx = pt.x - g.startX
-    const dy = pt.y - g.startY
+      const dx = pt.x - g.startX
+      const dy = pt.y - g.startY
 
-    if (g.mode === 'pending') {
-      if (Math.abs(dx) < DECK_DRAG_SLOP_PX && Math.abs(dy) < DECK_DRAG_SLOP_PX) {
-        return
+      if (g.mode === 'pending') {
+        if (Math.abs(dx) < DECK_DRAG_SLOP_PX && Math.abs(dy) < DECK_DRAG_SLOP_PX) {
+          return
+        }
+        cancelCardPress()
+        // Match BounceHorizontalScroll's 1.08 axis threshold for clean mutual exclusion
+        if (dy <= 0 || dy < Math.abs(dx) * 1.08) {
+          g.mode = 'rejected'
+          return
+        }
+        const lockTs = Date.now()
+        g.mode = 'dragging'
+        g.anchorY = pt.y
+        g.offsetY = 0
+        g.lastRenderedY = 0
+        g.lastRenderTs = 0
+        g.samples = [{ y: pt.y, t: lockTs }]
+        setDeckDragging(true)
       }
-      // Match BounceHorizontalScroll's 1.08 axis threshold for clean mutual exclusion
-      if (dy <= 0 || dy < Math.abs(dx) * 1.08) {
-        g.mode = 'rejected'
-        return
+
+      if (g.mode !== 'dragging') return
+
+      const now = Date.now()
+      const nextOffset = Math.max(0, Math.round(pt.y - g.anchorY))
+      g.offsetY = nextOffset
+      g.samples.push({ y: pt.y, t: now })
+      const cutoff = now - DECK_VELOCITY_WINDOW_MS
+      while (g.samples.length > 2 && g.samples[0].t < cutoff) {
+        g.samples.shift()
       }
-      const lockTs = Date.now()
-      g.mode = 'dragging'
-      g.anchorY = pt.y
-      g.offsetY = 0
-      g.lastRenderedY = 0
-      g.lastRenderTs = 0
-      g.samples = [{ y: pt.y, t: lockTs }]
-      setDeckDragging(true)
-    }
 
-    if (g.mode !== 'dragging') return
-
-    const now = Date.now()
-    const nextOffset = Math.max(0, Math.round(pt.y - g.anchorY))
-    g.offsetY = nextOffset
-    g.samples.push({ y: pt.y, t: now })
-    const cutoff = now - DECK_VELOCITY_WINDOW_MS
-    while (g.samples.length > 2 && g.samples[0].t < cutoff) {
-      g.samples.shift()
-    }
-
-    if (
-      now - g.lastRenderTs >= DECK_RENDER_THROTTLE_MS &&
-      Math.abs(nextOffset - g.lastRenderedY) >= 1
-    ) {
-      g.lastRenderTs = now
-      g.lastRenderedY = nextOffset
-      setDeckDragY(nextOffset)
-    }
-  }, [])
+      if (
+        now - g.lastRenderTs >= DECK_RENDER_THROTTLE_MS &&
+        Math.abs(nextOffset - g.lastRenderedY) >= 1
+      ) {
+        g.lastRenderTs = now
+        g.lastRenderedY = nextOffset
+        setDeckDragY(nextOffset)
+      }
+    },
+    [cancelCardPress]
+  )
 
   const finishDeckSwipe = useCallback(
     (e: ITouchEvent, cancelled: boolean) => {
@@ -1951,6 +1965,7 @@ const LiveRiskMapPage: React.FC = () => {
     (interacting: boolean) => {
       deckInteractingRef.current = interacting
       if (interacting) {
+        cancelCardPress()
         clearDeckSnapTimer()
         deckSwipeRef.current.mode = 'rejected'
         setDeckDragging(false)
@@ -1962,7 +1977,7 @@ const LiveRiskMapPage: React.FC = () => {
         deckDragClickUntilRef.current = Date.now() + 240
       }
     },
-    [clearDeckSnapTimer]
+    [cancelCardPress, clearDeckSnapTimer]
   )
 
   const handleResetCompass = useCallback(() => {
@@ -2879,17 +2894,27 @@ const LiveRiskMapPage: React.FC = () => {
             showScrollbar={false}
             measureKey={`${deckCards.length}-${isDeckExpanded ? 1 : 0}-${deckLeadReportId}`}
             onInteractChange={handleDeckInteractChange}
+            onMoveCancel={cancelCardPress}
           >
             {deckCards.map((card) => {
               const isActive = selectedCard?.reportId === card.reportId
+              const isPressed = pressedCardId === card.reportId
               return (
                 <View
                   key={card.reportId}
                   id={`card-${card.reportId}`}
-                  className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''}`}
-                  hoverClass={styles.historyCardPressed}
-                  hoverStartTime={20}
-                  hoverStayTime={70}
+                  className={`${styles.historyCard} ${isActive ? styles.historyCardActive : ''} ${
+                    isPressed ? styles.historyCardPressed : ''
+                  }`}
+                  onTouchStart={() => {
+                    if (ignoreNextCardPressRef.current) {
+                      ignoreNextCardPressRef.current = false
+                      return
+                    }
+                    handleCardPressStart(card.reportId)
+                  }}
+                  onTouchEnd={handleCardPressEnd}
+                  onTouchCancel={cancelCardPress}
                   onClick={() => handleSelectCard(card)}
                 >
                   <View className={styles.historyTitleRow}>
@@ -2913,6 +2938,9 @@ const LiveRiskMapPage: React.FC = () => {
                       hoverStartTime={0}
                       hoverStayTime={40}
                       hoverStopPropagation
+                      onTouchStart={() => {
+                        ignoreNextCardPressRef.current = true
+                      }}
                       onClick={(ev) => handleOpenFullReport(card, ev)}
                     >
                       <Image

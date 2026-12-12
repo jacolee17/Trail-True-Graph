@@ -43,6 +43,7 @@ declare namespace JSX {
       scrollseq?: number
       measurekey?: string
       onInteract?: (event: { detail?: { interacting?: boolean } }) => void
+      onMovecancel?: () => void
       children?: unknown
     }
   }

@@ -73,11 +73,21 @@
   pointer-events: none;
 }
 
+.zoneHighlightLayer {
+  position: absolute;
+  top: 0;
+  z-index: 3;
+  display: block;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+  will-change: opacity;
+}
+
 .activeOutline {
   position: absolute;
   top: 0;
   height: 156PX;
-  z-index: 3;
+  z-index: 4;
   border: 2PX solid transparent;
   border-radius: 4PX;
   background: transparent;
@@ -89,7 +99,7 @@
   position: absolute;
   top: 0;
   height: 156PX;
-  z-index: 4;
+  z-index: 5;
   background: transparent;
   box-sizing: border-box;
   touch-action: pan-x pan-y;

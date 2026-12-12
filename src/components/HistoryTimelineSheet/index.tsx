@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollView, Text, View, type ITouchEvent } from '@tarojs/components'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
+import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
 import type { HistoryReportEntry, TimelineGroup } from '@/services/historyStorage'
 import styles from './index.module.scss'
 
@@ -90,6 +91,12 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   const wasDraggingRef = useRef(false)
   const gestureRef = useRef<DragGestureState>(createIdleGesture())
   const scrimTouchRef = useRef<{ x: number; y: number; t: number } | null>(null)
+  const {
+    pressedId: pressedCardId,
+    handlePressStart: handleCardPressStart,
+    handlePressEnd: handleCardPressEnd,
+    cancelPress: cancelCardPress
+  } = useDelayedCardPress(100)
 
   const clearTimer = (ref: React.MutableRefObject<ReturnType<typeof setTimeout> | null>) => {
     if (ref.current) {
@@ -109,6 +116,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   useEffect(() => {
     clearTimer(closeTimerRef)
     clearTimer(enterTimerRef)
+    cancelCardPress()
 
     if (visible) {
       closingRef.current = false
@@ -155,10 +163,11 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
         closeTimerRef.current = null
       }, EXIT_ANIMATION_MS)
     }
-  }, [visible])
+  }, [cancelCardPress, visible])
 
   const triggerClose = useCallback(() => {
     if (closingRef.current) return
+    cancelCardPress()
     closingRef.current = true
     clearTimer(enterTimerRef)
     gestureRef.current = createIdleGesture()
@@ -168,7 +177,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
     setHorizontalDragging(false)
     setClosing(true)
     onClose()
-  }, [onClose])
+  }, [cancelCardPress, onClose])
 
   const armClickGuard = useCallback(() => {
     wasDraggingRef.current = true
@@ -287,6 +296,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
         return
       }
       g.mode = 'dragging'
+      cancelCardPress()
       g.dragAnchorY = pt.y
       g.offsetY = 0
       g.lastRenderedOffset = 0
@@ -315,7 +325,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
       g.lastRenderedOffset = nextOffset
       setDragOffsetY(nextOffset)
     }
-  }, [])
+  }, [cancelCardPress])
 
   const finishSheetDrag = useCallback(
     (event: ITouchEvent, cancelled: boolean) => {
@@ -371,10 +381,14 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
     [finishSheetDrag]
   )
 
-  const handleBodyScroll = useCallback((event: { detail?: { scrollTop?: number } }) => {
-    const nextTop = Number(event?.detail?.scrollTop ?? 0)
-    scrollTopRef.current = Number.isFinite(nextTop) ? nextTop : 0
-  }, [])
+  const handleBodyScroll = useCallback(
+    (event: { detail?: { scrollTop?: number } }) => {
+      cancelCardPress()
+      const nextTop = Number(event?.detail?.scrollTop ?? 0)
+      scrollTopRef.current = Number.isFinite(nextTop) ? nextTop : 0
+    },
+    [cancelCardPress]
+  )
 
   const handleBodyScrollToUpper = useCallback(() => {
     scrollTopRef.current = 0
@@ -382,12 +396,15 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
 
   const handleHorizontalInteractChange = useCallback(
     (interacting: boolean) => {
+      if (interacting) {
+        cancelCardPress()
+      }
       setHorizontalDragging(interacting)
       if (!interacting) {
         armClickGuard()
       }
     },
-    [armClickGuard]
+    [armClickGuard, cancelCardPress]
   )
 
   const handleSelectReport = useCallback(
@@ -501,14 +518,17 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                     showScrollbar={false}
                     measureKey={`${visible ? 1 : 0}-${group.key}-${group.items.length}`}
                     onInteractChange={handleHorizontalInteractChange}
+                    onMoveCancel={cancelCardPress}
                   >
                     {group.items.map((item) => (
                       <View
                         key={item.id}
-                        className={styles.reportCard}
-                        hoverClass={styles.reportCardPressed}
-                        hoverStartTime={20}
-                        hoverStayTime={70}
+                        className={`${styles.reportCard} ${
+                          pressedCardId === item.id ? styles.reportCardPressed : ''
+                        }`}
+                        onTouchStart={() => handleCardPressStart(item.id)}
+                        onTouchEnd={handleCardPressEnd}
+                        onTouchCancel={cancelCardPress}
                         onClick={() => handleSelectReport(item)}
                       >
                         <Text className={styles.cardDate}>{item.date}</Text>

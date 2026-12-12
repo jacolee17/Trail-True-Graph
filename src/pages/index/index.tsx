@@ -5,6 +5,7 @@ import AnalyzingModal from '@/components/AnalyzingModal'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import BrowserUploadModal from '@/components/BrowserUploadModal'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
+import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
 import {
   canPickLocalOsFileNatively,
   chooseAndParseRoute,
@@ -82,6 +83,12 @@ const IndexPage: React.FC = () => {
   const isImportingForwardRef = useRef(false)
   const setReport = useReportStore((state) => state.setReport)
   const consumePendingOpenReport = useReportStore((state) => state.consumePendingOpenReport)
+  const {
+    pressedId: pressedHistoryId,
+    handlePressStart: handleHistoryPressStart,
+    handlePressEnd: handleHistoryPressEnd,
+    cancelPress: cancelHistoryPress
+  } = useDelayedCardPress(100)
 
   const isAnalyzingModalOpen =
     analyzingRoute !== null || externalJobId !== null || importErrorOpen
@@ -212,6 +219,7 @@ const IndexPage: React.FC = () => {
   })
 
   useDidHide(() => {
+    cancelHistoryPress()
     setTimelineOpen(false)
     setIsRedirectingReport(false)
   })
@@ -317,13 +325,17 @@ const IndexPage: React.FC = () => {
 
   const historyDragUntilRef = useRef(0)
 
-  const handleHistoryInteractChange = useCallback((interacting: boolean) => {
-    if (interacting) {
-      historyDragUntilRef.current = Date.now() + 600
-    } else {
-      historyDragUntilRef.current = Date.now() + 260
-    }
-  }, [])
+  const handleHistoryInteractChange = useCallback(
+    (interacting: boolean) => {
+      if (interacting) {
+        cancelHistoryPress()
+        historyDragUntilRef.current = Date.now() + 600
+      } else {
+        historyDragUntilRef.current = Date.now() + 260
+      }
+    },
+    [cancelHistoryPress]
+  )
 
   const handleOpenHistory = useCallback(
     async (entry: HistoryReportEntry) => {
@@ -441,14 +453,17 @@ const IndexPage: React.FC = () => {
               showScrollbar={false}
               measureKey={historyItems.length}
               onInteractChange={handleHistoryInteractChange}
+              onMoveCancel={cancelHistoryPress}
             >
               {historyItems.map((item) => (
                 <View
                   key={item.id}
-                  className={styles.historyCard}
-                  hoverClass={styles.historyCardPressed}
-                  hoverStartTime={20}
-                  hoverStayTime={70}
+                  className={`${styles.historyCard} ${
+                    pressedHistoryId === item.id ? styles.historyCardPressed : ''
+                  }`}
+                  onTouchStart={() => handleHistoryPressStart(item.id)}
+                  onTouchEnd={handleHistoryPressEnd}
+                  onTouchCancel={cancelHistoryPress}
                   onClick={() => handleOpenHistory(item)}
                 >
                   <Text className={styles.historyDate}>{item.date}</Text>
