@@ -1,19 +1,21 @@
 var TAP_GLIDE_SMOOTH_TIME = 0.065
-var REBOUND_SMOOTH_TIME = 0.075
 var OUTSIDE_DRAG_SMOOTH_TIME = 0.028
 var CHART_DIR_SLOP_PX = 5
 var MINIMAP_DRAG_SLOP_PX = 3
 var THUMB_HIT_PAD_PX = 4
-var MAX_OVERSCROLL_PX = 64
-var RUBBER_FACTOR = 0.52
-var INERTIA_FRICTION = 3.2
-var VELOCITY_WINDOW_MS = 95
-var MIN_INERTIA_VEL = 90
-var STOP_INERTIA_VEL = 18
-var MAX_INERTIA_VEL = 3200
+var RUBBER_COEFF = 0.55
+var DECEL_K = 2.05
+var SPRING_OMEGA_RELEASE = 11.5
+var SPRING_OMEGA_MOMENTUM = 13.8
+var VELOCITY_WINDOW_MS = 100
+var STALE_PAUSE_MS = 55
+var MIN_INERTIA_VEL = 85
+var STOP_INERTIA_VEL = 16
+var MAX_INERTIA_VEL = 3600
+var MAX_BOUNCE_ENTRY_VEL = 1550
 var STOP_DIST_EPS = 0.12
 var STOP_VEL_EPS = 2.0
-var MIN_DT = 0.008
+var MIN_DT = 0.006
 var MAX_DT = 0.05
 
 function clamp(val, min, max) {
@@ -26,7 +28,7 @@ function absVal(val) {
   return val < 0 ? -val : val
 }
 
-// Critically-damped spring (Game Programming Gems 4 / Unity Mathf.SmoothDamp)
+// Critically-damped spring (Game Programming Gems 4 / Unity Mathf.SmoothDamp) for tap-to-glide
 function smoothDampStep(current, target, velocity, smoothTime, dt) {
   var safeSmooth = smoothTime > 0.0001 ? smoothTime : 0.0001
   var omega = 2.0 / safeSmooth
@@ -53,20 +55,50 @@ function smoothDampStep(current, target, velocity, smoothTime, dt) {
   }
 }
 
-function applyRubberBand(overPx) {
-  if (overPx <= 0) return 0
-  var scaled = overPx * RUBBER_FACTOR
-  return (scaled * MAX_OVERSCROLL_PX) / (scaled + MAX_OVERSCROLL_PX)
+// Analytical critically-damped iOS edge spring (preserves incoming velocity for seamless turnaround)
+function springStep(current, target, velocity, omega, dt) {
+  var u = omega * dt
+  var exp = 1.0 / (1.0 + u + 0.48 * u * u + 0.235 * u * u * u)
+  var x0 = current - target
+  var c2 = velocity + omega * x0
+  return {
+    value: target + (x0 + c2 * dt) * exp,
+    velocity: (velocity - omega * c2 * dt) * exp
+  }
 }
 
-function mapRubberScroll(rawScrollX, maxScroll) {
+function applyRubberBand(overPx, dim) {
+  if (overPx <= 0) return 0
+  var d = dim > 120 ? dim : 359
+  var scaled = overPx * RUBBER_COEFF
+  return (scaled * d) / (scaled + d)
+}
+
+function inverseRubberBand(displayOver, dim) {
+  if (displayOver <= 0) return 0
+  var d = dim > 120 ? dim : 359
+  var safeOver = displayOver < d * 0.88 ? displayOver : d * 0.88
+  return (safeOver * d) / (RUBBER_COEFF * (d - safeOver))
+}
+
+function mapRubberScroll(rawScrollX, maxScroll, dim) {
   if (rawScrollX < 0) {
-    return -applyRubberBand(-rawScrollX)
+    return -applyRubberBand(-rawScrollX, dim)
   }
   if (rawScrollX > maxScroll) {
-    return maxScroll + applyRubberBand(rawScrollX - maxScroll)
+    return maxScroll + applyRubberBand(rawScrollX - maxScroll, dim)
   }
   return rawScrollX
+}
+
+function mapDisplayToRawScroll(displayScrollX, maxScroll, dim) {
+  if (displayScrollX < 0) {
+    return -inverseRubberBand(-displayScrollX, dim)
+  }
+  if (displayScrollX > maxScroll) {
+    return maxScroll + inverseRubberBand(displayScrollX - maxScroll, dim)
+  }
+  return displayScrollX
 }
 
 function getDims(state, ds) {
@@ -180,28 +212,41 @@ function stepAnimation(ownerInstance) {
 
     state.velocity = nextVel
     renderBoth(ownerInstance, win, state, nextX, dims)
+  } else if (state.animMode === 'spring') {
+    var sTgt = clamp(typeof state.targetScrollX === 'number' ? state.targetScrollX : 0, 0, dims.maxScroll)
+    var omega = state.springOmega > 0 ? state.springOmega : SPRING_OMEGA_RELEASE
+    var sVel = typeof state.velocity === 'number' ? state.velocity : 0
+    var sRes = springStep(cur, sTgt, sVel, omega, dt)
+    var sx = sRes.value
+    var sv = sRes.velocity
+
+    if (absVal(sTgt - sx) < STOP_DIST_EPS && absVal(sv) < STOP_VEL_EPS) {
+      stopAnimation(state)
+      renderBoth(ownerInstance, win, state, sTgt, dims)
+      return
+    }
+
+    state.velocity = sv
+    renderBoth(ownerInstance, win, state, sx, dims)
   } else if (state.animMode === 'inertia') {
     var v = typeof state.velocity === 'number' ? state.velocity : 0
     var nextScroll = cur + v * dt
-    var dFac = INERTIA_FRICTION * dt
-    var decay = 1.0 / (1.0 + dFac + 0.5 * dFac * dFac)
+    var u = DECEL_K * dt
+    var decay = 1.0 / (1.0 + u + 0.5 * u * u + 0.1667 * u * u * u)
     var nextV = v * decay
 
-    // If momentum crosses an edge, gently overshoot then hand off to smooth spring rebound
+    // Crossed left or right boundary -> exact sub-frame handoff to critically-damped iOS spring
     if (nextScroll < 0 || nextScroll > dims.maxScroll) {
       var boundary = nextScroll < 0 ? 0 : dims.maxScroll
-      var over = absVal(nextScroll - boundary)
-      if (over > 36 || absVal(nextV) < 260) {
-        var clampedOver = nextScroll < 0 ? -Math.min(36, over) : dims.maxScroll + Math.min(36, over)
-        state.animMode = 'damp'
-        state.targetScrollX = boundary
-        state.smoothTime = REBOUND_SMOOTH_TIME
-        state.velocity = nextV * 0.25
-        renderBoth(ownerInstance, win, state, clampedOver, dims)
-      } else {
-        state.velocity = nextV * 0.55
-        renderBoth(ownerInstance, win, state, nextScroll, dims)
-      }
+      var totalStep = absVal(nextScroll - cur)
+      var remainDt = totalStep > 0.01 ? dt * (absVal(nextScroll - boundary) / totalStep) : 0
+      var entryVel = clamp(nextV, -MAX_BOUNCE_ENTRY_VEL, MAX_BOUNCE_ENTRY_VEL)
+      var handoff = springStep(boundary, boundary, entryVel, SPRING_OMEGA_MOMENTUM, remainDt)
+      state.animMode = 'spring'
+      state.targetScrollX = boundary
+      state.springOmega = SPRING_OMEGA_MOMENTUM
+      state.velocity = handoff.velocity
+      renderBoth(ownerInstance, win, state, handoff.value, dims)
     } else if (absVal(nextV) < STOP_INERTIA_VEL) {
       stopAnimation(state)
       renderBoth(ownerInstance, win, state, clamp(nextScroll, 0, dims.maxScroll), dims)
@@ -222,7 +267,7 @@ function stepAnimation(ownerInstance) {
   if (!scheduled) {
     state.rafScheduled = false
     var fallbackTarget =
-      state.animMode === 'damp'
+      state.animMode === 'damp' || state.animMode === 'spring'
         ? clamp(state.targetScrollX || 0, 0, dims.maxScroll)
         : clamp(state.scrollX || 0, 0, dims.maxScroll)
     stopAnimation(state)
@@ -242,7 +287,7 @@ function ensureRafLoop(ownerInstance, win, state) {
     state.rafScheduled = false
     var dims = getDims(state, null)
     var fallback =
-      state.animMode === 'damp'
+      state.animMode === 'damp' || state.animMode === 'spring'
         ? clamp(state.targetScrollX || 0, 0, dims.maxScroll)
         : clamp(state.scrollX || 0, 0, dims.maxScroll)
     stopAnimation(state)
@@ -262,6 +307,22 @@ function startDampTo(ownerInstance, win, state, targetScrollX, smoothTime) {
   state.animMode = 'damp'
   state.targetScrollX = tgt
   state.smoothTime = smoothTime > 0 ? smoothTime : TAP_GLIDE_SMOOTH_TIME
+  ensureRafLoop(ownerInstance, win, state)
+}
+
+function startSpringTo(ownerInstance, win, state, targetScrollX, initialVel, omega) {
+  var dims = getDims(state, null)
+  var tgt = clamp(targetScrollX, 0, dims.maxScroll)
+  var cur = typeof state.scrollX === 'number' ? state.scrollX : 0
+  if (absVal(tgt - cur) < STOP_DIST_EPS && absVal(initialVel) < STOP_VEL_EPS) {
+    stopAnimation(state)
+    renderBoth(ownerInstance, win, state, tgt, dims)
+    return
+  }
+  state.animMode = 'spring'
+  state.targetScrollX = tgt
+  state.velocity = initialVel
+  state.springOmega = omega > 0 ? omega : SPRING_OMEGA_RELEASE
   ensureRafLoop(ownerInstance, win, state)
 }
 
@@ -321,9 +382,7 @@ function onChartTouchStart(event, ownerInstance) {
 
   stopAnimation(state)
   var curScroll = typeof state.scrollX === 'number' ? state.scrollX : 0
-  if (curScroll < -MAX_OVERSCROLL_PX || curScroll > dims.maxScroll + MAX_OVERSCROLL_PX) {
-    curScroll = clamp(curScroll, 0, dims.maxScroll)
-  }
+  var rawStart = mapDisplayToRawScroll(curScroll, dims.maxScroll, dims.vpW)
 
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
   var clientY = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
@@ -332,7 +391,7 @@ function onChartTouchStart(event, ownerInstance) {
   state.chartMode = 'pending'
   state.chartStartX = clientX
   state.chartStartY = clientY
-  state.chartStartScrollX = curScroll
+  state.chartStartScrollX = rawStart
   state.chartSamples = [{ x: clientX, t: getDate().getTime() }]
 }
 
@@ -350,19 +409,27 @@ function onChartTouchMove(event, ownerInstance) {
 
   var dx = clientX - (state.chartStartX || 0)
   var dy = clientY - (state.chartStartY || 0)
+  var dims = getDims(state, (event.currentTarget && event.currentTarget.dataset) || null)
 
   if (state.chartMode === 'pending') {
     if (absVal(dx) < CHART_DIR_SLOP_PX && absVal(dy) < CHART_DIR_SLOP_PX) {
       return
     }
-    if (absVal(dy) >= absVal(dx) * 1.1) {
+    if (absVal(dy) >= absVal(dx) * 1.08) {
       state.chartMode = 'rejected'
       return
     }
     state.chartMode = 'dragging'
+    state.chartStartX = clientX
+    state.chartStartScrollX = mapDisplayToRawScroll(
+      typeof state.scrollX === 'number' ? state.scrollX : 0,
+      dims.maxScroll,
+      dims.vpW
+    )
+    state.chartSamples = [{ x: clientX, t: getDate().getTime() }]
+    return false
   }
 
-  var dims = getDims(state, (event.currentTarget && event.currentTarget.dataset) || null)
   var now = getDate().getTime()
   var samples = state.chartSamples || []
   samples.push({ x: clientX, t: now })
@@ -372,8 +439,8 @@ function onChartTouchMove(event, ownerInstance) {
   }
   state.chartSamples = samples
 
-  var rawScrollX = (state.chartStartScrollX || 0) - dx
-  var displayScrollX = mapRubberScroll(rawScrollX, dims.maxScroll)
+  var rawScrollX = (state.chartStartScrollX || 0) - (clientX - (state.chartStartX || 0))
+  var displayScrollX = mapRubberScroll(rawScrollX, dims.maxScroll, dims.vpW)
   renderBoth(ownerInstance, win, state, displayScrollX, dims)
   return false
 }
@@ -389,20 +456,15 @@ function finishChartTouch(event, ownerInstance, cancelled) {
 
   if (mode !== 'dragging') {
     if (curScroll < 0 || curScroll > dims.maxScroll) {
-      startDampTo(ownerInstance, win, state, clamp(curScroll, 0, dims.maxScroll), REBOUND_SMOOTH_TIME)
+      startSpringTo(ownerInstance, win, state, clamp(curScroll, 0, dims.maxScroll), 0, SPRING_OMEGA_RELEASE)
     }
-    return
-  }
-
-  if (cancelled || curScroll < 0 || curScroll > dims.maxScroll) {
-    startDampTo(ownerInstance, win, state, clamp(curScroll, 0, dims.maxScroll), REBOUND_SMOOTH_TIME)
     return
   }
 
   var touch = event && event.changedTouches && event.changedTouches[0]
   var now = getDate().getTime()
   var samples = state.chartSamples || []
-  var oldest = samples.length ? samples[0] : null
+  state.chartSamples = []
   var lastSample = samples.length ? samples[samples.length - 1] : null
   var endX =
     touch && typeof touch.clientX === 'number'
@@ -411,9 +473,28 @@ function finishChartTouch(event, ownerInstance, cancelled) {
         ? touch.pageX
         : (lastSample ? lastSample.x : state.chartStartX)
 
-  var dtMs = oldest ? Math.max(16, now - oldest.t) : 1000
-  var velScrollX = oldest ? -((endX - oldest.x) / (dtMs / 1000)) : 0
-  state.chartSamples = []
+  var velScrollX = 0
+  if (!cancelled && samples.length >= 2) {
+    var stalePause = lastSample ? now - lastSample.t : 999
+    if (stalePause <= STALE_PAUSE_MS) {
+      var oldest = samples[0]
+      var dtSec = Math.max(0.016, (now - oldest.t) / 1000)
+      velScrollX = clamp(-((endX - oldest.x) / dtSec), -MAX_INERTIA_VEL, MAX_INERTIA_VEL)
+    }
+  }
+
+  if (cancelled || curScroll < 0 || curScroll > dims.maxScroll) {
+    var carryVel = cancelled ? 0 : clamp(velScrollX * 0.35, -800, 800)
+    startSpringTo(
+      ownerInstance,
+      win,
+      state,
+      clamp(curScroll, 0, dims.maxScroll),
+      carryVel,
+      SPRING_OMEGA_RELEASE
+    )
+    return
+  }
 
   if (absVal(velScrollX) >= MIN_INERTIA_VEL && dims.maxScroll > 0.5) {
     startInertia(ownerInstance, win, state, velScrollX)
