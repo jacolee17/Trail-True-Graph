@@ -30,6 +30,15 @@ const TONE_COLOR: Record<RiskTone, string> = {
   unknown: '#6d726e'
 }
 
+const TONE_COLOR_HIGHLIGHT: Record<RiskTone, string> = {
+  safe: '#1ca36a',
+  caution: '#e59d14',
+  uncertain: '#ef6a2f',
+  critical: '#e0362b',
+  extreme: '#c41414',
+  unknown: '#3d4f47'
+}
+
 const TONE_BG: Record<RiskTone, string> = {
   safe: 'rgba(77, 125, 102, 0.08)',
   caution: 'rgba(181, 139, 60, 0.09)',
@@ -88,6 +97,19 @@ const svgToDataUri = (svg: string): string =>
 
 const f1 = (v: number): string => (Math.round(v * 10) / 10).toString()
 
+const gradePctToDeg = (gradePct: number): number =>
+  Math.round((Math.atan(Math.max(0, gradePct) / 100) * 180) / Math.PI)
+
+const LEGACY_STEEP_GRADE_RE = /(急升|急降)\s*(\d+(?:\.\d+)?)%(?!）)/g
+
+/** Convert legacy "急升 52.0%" copy to unambiguous "急升约 27°（坡度 52.0%）" on render. */
+const formatEvidenceSummary = (summary: string): string =>
+  summary.replace(LEGACY_STEEP_GRADE_RE, (_match, dir: string, pctStr: string) => {
+    const pct = Number(pctStr)
+    if (!Number.isFinite(pct)) return `${dir} ${pctStr}%`
+    return `${dir}约 ${gradePctToDeg(pct)}°（坡度 ${pctStr}%）`
+  })
+
 const getWindowMetrics = (): { pixelRatio: number; windowWidth: number } => {
   try {
     const info =
@@ -109,15 +131,42 @@ const getInitialViewportWidth = (): number => {
   return Math.max(260, Math.round(windowWidth - 16))
 }
 
+const interpolateElevationAtKm = (
+  points: Array<{ distanceKm: number; elevationM: number }>,
+  targetKm: number
+): number => {
+  if (!points.length) return 0
+  if (targetKm <= points[0].distanceKm) return points[0].elevationM
+  const last = points[points.length - 1]
+  if (targetKm >= last.distanceKm) return last.elevationM
+  let lo = 0
+  let hi = points.length - 1
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1
+    if (points[mid].distanceKm <= targetKm) {
+      lo = mid
+    } else {
+      hi = mid
+    }
+  }
+  const p0 = points[lo]
+  const p1 = points[hi]
+  const span = p1.distanceKm - p0.distanceKm
+  if (span <= 1e-6) return p0.elevationM
+  const t = Math.max(0, Math.min(1, (targetKm - p0.distanceKm) / span))
+  return p0.elevationM + (p1.elevationM - p0.elevationM) * t
+}
+
 const buildEndpointBadgeSvg = (
   rawX: number,
   rawY: number,
   canvasWidth: number,
   canvasHeight: number,
-  kind: 'start' | 'finish'
+  kind: 'start' | 'finish',
+  offsetX = 0
 ): string => {
   const r = 12
-  const cx = Math.max(r + 3, Math.min(canvasWidth - r - 3, rawX))
+  const cx = Math.max(r + 3, Math.min(canvasWidth - r - 3, rawX)) - offsetX
   const cy = Math.max(r + 3, Math.min(canvasHeight - r - 3, rawY))
 
   const parts: string[] = [
@@ -163,9 +212,11 @@ const buildEndpointBadgeSvg = (
 
 const buildColoredStrokePaths = (
   segments: Array<{ x1: number; y1: number; x2: number; y2: number; tone: RiskTone }>,
-  strokeWidth: number
+  strokeWidth: number,
+  strokeOpacity = 1
 ): string => {
   if (!segments.length) return ''
+  const opacityAttr = strokeOpacity < 0.999 ? ` stroke-opacity="${strokeOpacity}"` : ''
   const out: string[] = []
   let curTone = segments[0].tone
   let d = `M${f1(segments[0].x1)} ${f1(segments[0].y1)}L${f1(segments[0].x2)} ${f1(segments[0].y2)}`
@@ -183,7 +234,7 @@ const buildColoredStrokePaths = (
     } else {
       const w = curTone === 'extreme' ? strokeWidth + 0.5 : strokeWidth
       out.push(
-        `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
+        `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}"${opacityAttr} stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
       )
       curTone = seg.tone
       d = `M${f1(seg.x1)} ${f1(seg.y1)}L${f1(seg.x2)} ${f1(seg.y2)}`
@@ -193,7 +244,7 @@ const buildColoredStrokePaths = (
   }
   const finalW = curTone === 'extreme' ? strokeWidth + 0.5 : strokeWidth
   out.push(
-    `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}" stroke-width="${finalW}" stroke-linecap="round" stroke-linejoin="round"/>`
+    `<path d="${d}" fill="none" stroke="${TONE_COLOR[curTone]}"${opacityAttr} stroke-width="${finalW}" stroke-linecap="round" stroke-linejoin="round"/>`
   )
   return out.join('')
 }
@@ -389,7 +440,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       currentLeft: number,
       currentViewportW: number,
       commitState = false,
-      smoothTime = 0
+      smoothTime = 0,
+      forceDamp = false
     ) => {
       const visibleRatio = Math.min(1, Math.max(0.14, currentViewportW / trackWidth))
       const maxScroll = Math.max(0, trackWidth - currentViewportW)
@@ -422,7 +474,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           if (
             smoothTime > 0 &&
             damp.initialized &&
-            dist <= 18 &&
+            (forceDamp || dist <= 18) &&
             typeof requestAnimationFrame === 'function'
           ) {
             damp.smoothTime = smoothTime
@@ -430,6 +482,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             if (!damp.rafId) {
               damp.lastFrameAt = nowTs
               if (
+                !forceDamp &&
                 damp.scrollVelocity &&
                 damp.scrollVelocityAt &&
                 nowTs - damp.scrollVelocityAt <= 85 &&
@@ -660,7 +713,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       y2: yOf(lastPt.elevationM),
       tone: segmentToneAtKm(totalKm)
     })
-    layers.push(buildColoredStrokePaths(strokeSegs, 2.8))
+    layers.push(buildColoredStrokePaths(strokeSegs, 2.4, 0.56))
 
     // 4. Bottom tick marks aligned with risk-zone axis labels
     const tickKms = [0, ...riskZones.map((s) => s.endKm)]
@@ -685,6 +738,123 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     hasElevation,
     riskZones,
     segmentToneAtKm,
+    totalKm,
+    trackWidth,
+    validPoints,
+    zoneBoxes
+  ])
+
+  // Precomputed per-zone luminous trajectory highlight overlays (zero dependency on selectedSegment?.id -> instant 0ms switch on tap)
+  const zoneHighlightOverlays = useMemo(() => {
+    const width = trackWidth
+    const height = MAIN_HEIGHT
+    const padTop = 18
+    const curveBottomPad = 16
+    const safePlotW = Math.max(1, width - TRACK_PAD_X * 2)
+    const plotH = Math.max(1, height - padTop - curveBottomPad)
+    const xOf = (km: number) =>
+      TRACK_PAD_X + (Math.min(totalKm, Math.max(0, km)) / totalKm) * safePlotW
+    const yOf = (elev: number) =>
+      hasElevation
+        ? padTop + (1 - (elev - elevationBounds.min) / elevationBounds.span) * plotH
+        : padTop + plotH * 0.55
+
+    const firstPt = validPoints[0]
+    const lastPt = validPoints[validPoints.length - 1]
+    const HALO_PAD_X = 7
+
+    return zoneBoxes.map(({ segment: seg, left, width: bandW }, idx) => {
+      const isFirst = idx === 0
+      const isLast = idx === zoneBoxes.length - 1
+      let svgLeft = Math.max(0, left - HALO_PAD_X)
+      let svgRight = Math.min(width, left + bandW + HALO_PAD_X)
+      if (isFirst) {
+        svgLeft = 0
+        svgRight = Math.min(width, Math.max(svgRight, TRACK_PAD_X + 18))
+      }
+      if (isLast) {
+        svgLeft = Math.max(0, Math.min(svgLeft, width - TRACK_PAD_X - 18))
+        svgRight = width
+      }
+      const svgW = Math.max(1, svgRight - svgLeft)
+
+      const pts: Array<[number, number]> = []
+      if (isFirst) {
+        const y0 = yOf(firstPt.elevationM)
+        pts.push([0, y0])
+        const firstX = xOf(firstPt.distanceKm)
+        if (firstX > 0.2) {
+          pts.push([firstX, y0])
+        }
+      } else {
+        pts.push([xOf(seg.startKm), yOf(interpolateElevationAtKm(validPoints, seg.startKm))])
+      }
+
+      const minInteriorKm = isFirst ? Math.max(seg.startKm, firstPt.distanceKm) : seg.startKm
+      const maxInteriorKm = isLast ? Math.min(seg.endKm, lastPt.distanceKm) : seg.endKm
+      for (let i = 0; i < validPoints.length; i += 1) {
+        const pt = validPoints[i]
+        if (pt.distanceKm > minInteriorKm + 1e-5 && pt.distanceKm < maxInteriorKm - 1e-5) {
+          pts.push([xOf(pt.distanceKm), yOf(pt.elevationM)])
+        }
+      }
+
+      if (isLast) {
+        const yLast = yOf(lastPt.elevationM)
+        const lastX = xOf(lastPt.distanceKm)
+        if (lastX < width - 0.2) {
+          pts.push([lastX, yLast])
+        }
+        pts.push([width, yLast])
+      } else {
+        pts.push([xOf(seg.endKm), yOf(interpolateElevationAtKm(validPoints, seg.endKm))])
+      }
+
+      const d = pts
+        .map(([x, y], pIdx) => `${pIdx === 0 ? 'M' : 'L'}${f1(x - svgLeft)} ${f1(y)}`)
+        .join('')
+
+      const tone = seg.road.tone
+      const color = TONE_COLOR_HIGHLIGHT[tone] || TONE_COLOR_HIGHLIGHT.unknown
+      const coreW = tone === 'extreme' ? 4.4 : 4.0
+      const haloW = tone === 'extreme' ? 9.6 : 9.0
+
+      const parts: string[] = [
+        `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="0.26" stroke-width="${haloW}" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="${d}" fill="none" stroke="${color}" stroke-width="${coreW}" stroke-linecap="round" stroke-linejoin="round"/>`
+      ]
+
+      // Repaint start/finish flag badges on top so the thicker highlighted curve never covers them
+      if (isFirst) {
+        parts.push(
+          buildEndpointBadgeSvg(TRACK_PAD_X, yOf(firstPt.elevationM), width, height, 'start', svgLeft)
+        )
+      }
+      if (isLast) {
+        parts.push(
+          buildEndpointBadgeSvg(
+            width - TRACK_PAD_X,
+            yOf(lastPt.elevationM),
+            width,
+            height,
+            'finish',
+            svgLeft
+          )
+        )
+      }
+
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${height}" viewBox="0 0 ${svgW} ${height}">${parts.join('')}</svg>`
+      return {
+        segId: seg.id,
+        left: svgLeft,
+        width: svgW,
+        uri: svgToDataUri(svg)
+      }
+    })
+  }, [
+    elevationBounds.min,
+    elevationBounds.span,
+    hasElevation,
     totalKm,
     trackWidth,
     validPoints,
@@ -823,8 +993,22 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return () => clearTimeout(timer)
   }, [measureContainers, refreshNonce])
 
+  const [h5ScrollAnim, setH5ScrollAnim] = useState(false)
+  const h5ScrubIgnoreUntilRef = useRef(0)
+  const h5MinimapDragRef = useRef<{
+    active: boolean
+    mode: 'idle' | 'thumb' | 'track'
+    moved: boolean
+    startX: number
+    startLocalX: number
+    grabWinX: number
+  }>({ active: false, mode: 'idle', moved: false, startX: 0, startLocalX: 0, grabWinX: 0 })
+
   const handleScroll = useCallback(
     (event: any) => {
+      if (h5MinimapDragRef.current.active || Date.now() < h5ScrubIgnoreUntilRef.current) {
+        return
+      }
       const nextLeft = event?.detail?.scrollLeft ?? event?.target?.scrollLeft ?? 0
       currentScrollLeftRef.current = nextLeft
       syncDomMinimapTransform(nextLeft, viewportWidth, false, 0.02)
@@ -832,19 +1016,35 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [syncDomMinimapTransform, viewportWidth]
   )
 
+  const applyH5ScrubScrollLeft = useCallback(
+    (nextScrollLeft: number, smoothTap: boolean) => {
+      currentScrollLeftRef.current = nextScrollLeft
+      setH5ScrollAnim(smoothTap)
+      setScrollLeft(nextScrollLeft)
+      if (smoothTap) {
+        h5ScrubIgnoreUntilRef.current = Date.now() + 480
+        syncDomMinimapTransform(nextScrollLeft, viewportWidth, false, 0.065, true)
+      } else {
+        h5ScrubIgnoreUntilRef.current = Date.now() + 320
+        syncDomMinimapTransform(nextScrollLeft, viewportWidth, false, 0, false)
+      }
+    },
+    [syncDomMinimapTransform, viewportWidth]
+  )
+
   const scrubMinimap = useCallback(
-    (clientX: number) => {
+    (clientX: number, smoothTap: boolean) => {
       const { left, width } = minimapRectRef.current
       if (!width) return
       const ratio = Math.max(0, Math.min(1, (clientX - left) / width))
       const maxScroll = Math.max(0, trackWidth - viewportWidth)
       const targetCenter = ratio * trackWidth
-      const nextScrollLeft = Math.max(0, Math.min(maxScroll, targetCenter - viewportWidth / 2))
-      currentScrollLeftRef.current = Math.round(nextScrollLeft)
-      setScrollLeft(Math.round(nextScrollLeft))
-      syncDomMinimapTransform(nextScrollLeft, viewportWidth, false)
+      const nextScrollLeft = Math.round(
+        Math.max(0, Math.min(maxScroll, targetCenter - viewportWidth / 2))
+      )
+      applyH5ScrubScrollLeft(nextScrollLeft, smoothTap)
     },
-    [syncDomMinimapTransform, trackWidth, viewportWidth]
+    [applyH5ScrubScrollLeft, trackWidth, viewportWidth]
   )
 
   const handleSelectSegment = useCallback(
@@ -909,15 +1109,93 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [handleSelectSegment]
   )
 
-  const handleMinimapTouch = useCallback(
+  const getH5ThumbGeometry = useCallback(() => {
+    const { left, width } = minimapRectRef.current
+    const maxScroll = Math.max(0, trackWidth - viewportWidth)
+    const visibleRatio = Math.max(0.14, Math.min(1, viewportWidth / Math.max(1, trackWidth)))
+    const winW = width * visibleRatio
+    const maxWinX = Math.max(0, width - winW)
+    const curWinX =
+      maxScroll > 0.5
+        ? (Math.max(0, Math.min(maxScroll, currentScrollLeftRef.current)) / maxScroll) * maxWinX
+        : 0
+    return { left, width, maxScroll, winW, maxWinX, curWinX }
+  }, [trackWidth, viewportWidth])
+
+  const handleMinimapTouchStart = useCallback(
     (event: any) => {
       const touch = event?.touches?.[0] || event?.changedTouches?.[0]
       const clientX = touch?.clientX ?? event?.detail?.x
-      if (typeof clientX === 'number') {
-        scrubMinimap(clientX)
+      if (typeof clientX !== 'number') return
+      const { left, winW, curWinX } = getH5ThumbGeometry()
+      const localX = clientX - left
+      const inThumb = localX >= curWinX - 4 && localX <= curWinX + winW + 4
+      h5MinimapDragRef.current = {
+        active: true,
+        mode: inThumb ? 'thumb' : 'track',
+        moved: false,
+        startX: clientX,
+        startLocalX: localX,
+        grabWinX: curWinX
       }
     },
-    [scrubMinimap]
+    [getH5ThumbGeometry]
+  )
+
+  const handleMinimapTouchMove = useCallback(
+    (event: any) => {
+      const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+      const clientX = touch?.clientX ?? event?.detail?.x
+      if (typeof clientX !== 'number') return
+      const drag = h5MinimapDragRef.current
+      if (!drag.active || drag.mode === 'idle') return
+      const dx = clientX - drag.startX
+      if (!drag.moved) {
+        if (Math.abs(dx) < 3) return
+        drag.moved = true
+      }
+      if (drag.mode === 'thumb') {
+        const { maxScroll, maxWinX } = getH5ThumbGeometry()
+        if (maxScroll <= 0.5 || maxWinX <= 0.5) return
+        const nextWinX = Math.max(0, Math.min(maxWinX, drag.grabWinX + dx))
+        const nextScrollLeft = Math.round((nextWinX / maxWinX) * maxScroll)
+        applyH5ScrubScrollLeft(nextScrollLeft, false)
+        return
+      }
+      scrubMinimap(clientX, false)
+    },
+    [applyH5ScrubScrollLeft, getH5ThumbGeometry, scrubMinimap]
+  )
+
+  const handleMinimapTouchEnd = useCallback(() => {
+    const drag = h5MinimapDragRef.current
+    const wasTrackTap = drag.active && drag.mode === 'track' && !drag.moved
+    const tapClientX = drag.startX
+    h5MinimapDragRef.current = {
+      active: false,
+      mode: 'idle',
+      moved: false,
+      startX: 0,
+      startLocalX: 0,
+      grabWinX: 0
+    }
+    if (wasTrackTap) {
+      scrubMinimap(tapClientX, true)
+    }
+  }, [scrubMinimap])
+
+  const handleMinimapClick = useCallback(
+    (event: any) => {
+      const clientX = event?.clientX ?? event?.detail?.x
+      if (typeof clientX !== 'number') return
+      const { left, winW, curWinX } = getH5ThumbGeometry()
+      const localX = clientX - left
+      if (localX >= curWinX - 4 && localX <= curWinX + winW + 4) {
+        return
+      }
+      scrubMinimap(clientX, true)
+    },
+    [getH5ThumbGeometry, scrubMinimap]
   )
 
   const boundaryTicks = useMemo(() => {
@@ -953,7 +1231,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         `最大坡度 ${
           selectedSegment.maxSlopePercent === undefined
             ? '未知'
-            : `${selectedSegment.maxSlopePercent}%`
+            : `约 ${gradePctToDeg(selectedSegment.maxSlopePercent)}°（${selectedSegment.maxSlopePercent}%）`
         }`,
         `爬升 ${selectedSegment.ascentM === undefined ? '未知' : `${selectedSegment.ascentM} m`}`,
         `下降 ${selectedSegment.descentM === undefined ? '未知' : `${selectedSegment.descentM} m`}`
@@ -991,19 +1269,61 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
           style={{ width: `${trackWidth}px`, height: `${MAIN_HEIGHT}px` }}
         />
 
-        {/* Layer 3: Crisp active-segment border outline (instant DOM repositioning) */}
+        {/* Layer 3: Pre-decoded selected-segment luminous curve highlight (GPU opacity flip, 0ms decode lag) */}
+        {zoneHighlightOverlays.length <= 20
+          ? zoneHighlightOverlays.map((overlay) => {
+              const isActive = overlay.segId === selectedSegment?.id
+              return (
+                <Image
+                  key={`hl-${overlay.segId}`}
+                  src={overlay.uri}
+                  mode='scaleToFill'
+                  className={styles.zoneHighlightLayer}
+                  style={{
+                    left: `${overlay.left}px`,
+                    width: `${overlay.width}px`,
+                    height: `${MAIN_HEIGHT}px`,
+                    opacity: isActive ? 1 : 0
+                  }}
+                />
+              )
+            })
+          : (() => {
+              const activeOverlay = zoneHighlightOverlays.find(
+                (overlay) => overlay.segId === selectedSegment?.id
+              )
+              if (!activeOverlay) return null
+              return (
+                <Image
+                  key={`hl-${activeOverlay.segId}`}
+                  src={activeOverlay.uri}
+                  mode='scaleToFill'
+                  className={styles.zoneHighlightLayer}
+                  style={{
+                    left: `${activeOverlay.left}px`,
+                    width: `${activeOverlay.width}px`,
+                    height: `${MAIN_HEIGHT}px`,
+                    opacity: 1
+                  }}
+                />
+              )
+            })()}
+
+        {/* Layer 4: Crisp active-segment border outline (instant DOM repositioning) */}
         {activeZoneBox && (
           <View
             className={styles.activeOutline}
             style={{
               left: `${activeZoneBox.left}px`,
               width: `${activeZoneBox.hitWidth}px`,
-              borderColor: TONE_COLOR[activeZoneBox.segment.road.tone]
+              borderColor:
+                TONE_COLOR_HIGHLIGHT[activeZoneBox.segment.road.tone] ||
+                TONE_COLOR[activeZoneBox.segment.road.tone]
             }}
           />
         )}
 
-        {/* Layer 4: Fast-tap segment hit targets (touchend instant + click fallback) */}
+        {/* Layer 5: Fast-tap segment hit targets (touchend instant + click fallback) */}
         {zoneBoxes.map(({ segment: seg, left, hitWidth }) => (
           <View
             key={seg.id}
@@ -1059,6 +1379,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                 className={styles.scroll}
                 scrollX
                 scrollLeft={scrollLeft}
+                scrollWithAnimation={h5ScrollAnim}
                 onScroll={handleScroll}
               >
                 {trackContent}
@@ -1068,9 +1389,11 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             <View
               id={minimapId}
               className={styles.minimap}
-              onTouchStart={handleMinimapTouch}
-              onTouchMove={handleMinimapTouch}
-              onClick={handleMinimapTouch}
+              onTouchStart={handleMinimapTouchStart}
+              onTouchMove={handleMinimapTouchMove}
+              onTouchEnd={handleMinimapTouchEnd}
+              onTouchCancel={handleMinimapTouchEnd}
+              onClick={handleMinimapClick}
             >
               <View className={styles.minimapArt}>
                 <Image
@@ -1135,7 +1458,9 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                     </Text>
                   </View>
                   <View className={styles.evidenceBody}>
-                    <Text className={styles.evidenceSummary}>{item.summary}</Text>
+                    <Text className={styles.evidenceSummary}>
+                      {formatEvidenceSummary(item.summary)}
+                    </Text>
                     {item.source && item.source !== '结构化示例' && (
                       <Text className={styles.evidenceSource}>{item.source}</Text>
                     )}
@@ -1157,4 +1482,4 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   )
 }
 
-export default ElevationProfileWorkbench
+export default React.memo(ElevationProfileWorkbench)

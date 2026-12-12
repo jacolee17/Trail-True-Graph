@@ -5,6 +5,7 @@ import AnalyzingModal from '@/components/AnalyzingModal'
 import BottomTabBar from '@/components/BottomTabBar'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
+import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
 import { chooseAndParseRoute, type ImportedRouteFile } from '@/services/routeImport'
 import {
   groupHistoryByTimeline,
@@ -23,6 +24,9 @@ const WECHAT_ICON_URI =
 const FILE_ICON_URI =
   'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjg0ODNkIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTQgMi44SDcuMkEyLjIgMi4yIDAgMCAwIDUgNXYxNGEyLjIgMi4yIDAgMCAwIDIuMiAyLjJoOS42QTIuMiAyLjIgMCAwIDAgMTkgMTlWNy44TDE0IDIuOFoiLz48cGF0aCBkPSJNMTMuOCAyLjhWOGg1LjIiLz48cGF0aCBkPSJNOSAxMi42aDYiLz48cGF0aCBkPSJNOSAxNi4yaDQiLz48L3N2Zz4='
 
+const getHistorySignature = (items: HistoryReportEntry[]): string =>
+  items.map((item) => `${item.id}:${item.date}:${item.result}`).join('|')
+
 const IndexPage: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false)
   const [analyzingRoute, setAnalyzingRoute] = useState<ImportedRouteFile | null>(null)
@@ -31,20 +35,33 @@ const IndexPage: React.FC = () => {
     loadHistoryEntries()
   )
   const [timelineOpen, setTimelineOpen] = useState(false)
+  const historySigRef = useRef<string>(getHistorySignature(historyItems))
   const setReport = useReportStore((state) => state.setReport)
+  const {
+    pressedId: pressedHistoryId,
+    handlePressStart: handleHistoryPressStart,
+    handlePressEnd: handleHistoryPressEnd,
+    cancelPress: cancelHistoryPress
+  } = useDelayedCardPress(100)
 
   const isAnalyzingModalOpen = analyzingRoute !== null || importErrorOpen
 
   const timelineGroups = useMemo(
-    () => groupHistoryByTimeline(historyItems),
-    [historyItems]
+    () => (timelineOpen ? groupHistoryByTimeline(historyItems) : []),
+    [historyItems, timelineOpen]
   )
 
   useDidShow(() => {
-    setHistoryItems(loadHistoryEntries())
+    const fresh = loadHistoryEntries()
+    const nextSig = getHistorySignature(fresh)
+    if (nextSig !== historySigRef.current) {
+      historySigRef.current = nextSig
+      setHistoryItems(fresh)
+    }
   })
 
   useDidHide(() => {
+    cancelHistoryPress()
     setTimelineOpen(false)
   })
 
@@ -91,6 +108,7 @@ const IndexPage: React.FC = () => {
   const handleCompleteAnalysis = useCallback(
     async (report: RiskReport) => {
       const nextHistory = saveReportToHistory(report)
+      historySigRef.current = getHistorySignature(nextHistory)
       setHistoryItems(nextHistory)
       setReport(report)
       setAnalyzingRoute(null)
@@ -102,20 +120,26 @@ const IndexPage: React.FC = () => {
 
   const historyDragUntilRef = useRef(0)
 
-  const handleHistoryInteractChange = useCallback((interacting: boolean) => {
-    if (interacting) {
-      historyDragUntilRef.current = Date.now() + 600
-    } else {
-      historyDragUntilRef.current = Date.now() + 260
-    }
-  }, [])
+  const handleHistoryInteractChange = useCallback(
+    (interacting: boolean) => {
+      if (interacting) {
+        cancelHistoryPress()
+        historyDragUntilRef.current = Date.now() + 600
+      } else {
+        historyDragUntilRef.current = Date.now() + 260
+      }
+    },
+    [cancelHistoryPress]
+  )
 
   const handleOpenHistory = useCallback(
     async (entry: HistoryReportEntry) => {
       if (Date.now() < historyDragUntilRef.current) return
       const savedReport = loadHistoryReportById(entry.id)
       if (!savedReport) {
-        setHistoryItems(loadHistoryEntries())
+        const fresh = loadHistoryEntries()
+        historySigRef.current = getHistorySignature(fresh)
+        setHistoryItems(fresh)
         setTimelineOpen(false)
         Taro.showToast({
           title: '该历史报告已过期或不可用',
@@ -133,7 +157,11 @@ const IndexPage: React.FC = () => {
 
   const handleOpenTimeline = useCallback(() => {
     const freshEntries = loadHistoryEntries()
-    setHistoryItems(freshEntries)
+    const freshSig = getHistorySignature(freshEntries)
+    if (freshSig !== historySigRef.current) {
+      historySigRef.current = freshSig
+      setHistoryItems(freshEntries)
+    }
     if (freshEntries.length === 0) return
     setTimelineOpen(true)
   }, [])
@@ -229,11 +257,17 @@ const IndexPage: React.FC = () => {
               showScrollbar={false}
               measureKey={historyItems.length}
               onInteractChange={handleHistoryInteractChange}
+              onMoveCancel={cancelHistoryPress}
             >
               {historyItems.map((item) => (
                 <View
                   key={item.id}
-                  className={styles.historyCard}
+                  className={`${styles.historyCard} ${
+                    pressedHistoryId === item.id ? styles.historyCardPressed : ''
+                  }`}
+                  onTouchStart={() => handleHistoryPressStart(item.id)}
+                  onTouchEnd={handleHistoryPressEnd}
+                  onTouchCancel={cancelHistoryPress}
                   onClick={() => handleOpenHistory(item)}
                 >
                   <Text className={styles.historyDate}>{item.date}</Text>

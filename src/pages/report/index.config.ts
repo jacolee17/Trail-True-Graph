@@ -3,6 +3,7 @@ export default definePageConfig({
   backgroundColor: '#f3f5f1',
   enableShareAppMessage: true,
   usingComponents: {
-    'profile-sync-scroller': '../../components/ProfileSyncScroller/index'
+    'profile-sync-scroller': '../../components/ProfileSyncScroller/index',
+    'bounce-scroll-x': '../../components/BounceScrollX/index'
   }
 })

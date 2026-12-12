@@ -58,16 +58,13 @@ Component({
     viewportWidth: initialWidths.viewportWidth,
     minimapWidth: initialWidths.minimapWidth,
     minimapLeft: initialWidths.minimapLeft,
-    innerScrollLeft: 0,
     syncState: {
       trackWidth: 760,
       viewportWidth: initialWidths.viewportWidth,
       minimapWidth: initialWidths.minimapWidth,
       minimapLeft: initialWidths.minimapLeft,
       scrollLeft: 0,
-      cmdSeq: 0,
-      animate: false,
-      realScrollWidth: 0
+      cmdSeq: 0
     }
   },
 
@@ -75,13 +72,8 @@ Component({
     attached: function () {
       this._cmdSeq = 0
       this._lastAppliedFocusSeq = -1
-      this._nudgeFlag = false
       this._readyMeasured = false
       this._measureTimer = null
-      this._settleTimers = []
-      this._scrubActive = false
-      this._chartTouching = false
-      this._scrollEpoch = 0
     },
     ready: function () {
       var self = this
@@ -95,7 +87,6 @@ Component({
         clearTimeout(this._measureTimer)
         this._measureTimer = null
       }
-      this.clearSettleTimers()
     }
   },
 
@@ -105,9 +96,7 @@ Component({
       var isNewFocusCommand = focusseq !== this._lastAppliedFocusSeq
       if (isNewFocusCommand) {
         this._lastAppliedFocusSeq = focusseq
-        this._scrollEpoch = (this._scrollEpoch || 0) + 1
-        this.clearSettleTimers()
-        this.applyFocusScroll(safeTrack, focusx, true)
+        this.applyFocusScroll(safeTrack, focusx)
       } else {
         this.setData({
           syncState: {
@@ -116,9 +105,7 @@ Component({
             minimapWidth: this.data.minimapWidth,
             minimapLeft: this.data.minimapLeft,
             scrollLeft: this.data.syncState.scrollLeft,
-            cmdSeq: this._cmdSeq,
-            animate: false,
-            realScrollWidth: 0
+            cmdSeq: this._cmdSeq
           }
         })
       }
@@ -136,126 +123,18 @@ Component({
   },
 
   methods: {
-    clearSettleTimers: function () {
-      if (!this._settleTimers || !this._settleTimers.length) return
-      for (var i = 0; i < this._settleTimers.length; i += 1) {
-        clearTimeout(this._settleTimers[i])
-      }
-      this._settleTimers = []
-    },
-
-    scheduleSettleChecks: function (delays) {
-      var self = this
-      this.clearSettleTimers()
-      for (var i = 0; i < delays.length; i += 1) {
-        ;(function (delayMs) {
-          var t = setTimeout(function () {
-            self.syncRealScrollOffset()
-          }, delayMs)
-          self._settleTimers.push(t)
-        })(delays[i])
-      }
-    },
-
-    syncRealScrollOffset: function () {
-      if (this._scrubActive || this._chartTouching) return
-      var self = this
-      var epoch = this._scrollEpoch
-      var query = this.createSelectorQuery()
-      query.select('#pss-scroll').scrollOffset()
-      query.select('#pss-vp').boundingClientRect()
-      query.select('#pss-mm').boundingClientRect()
-      query.exec(function (res) {
-        if (self._scrubActive || self._chartTouching || epoch !== self._scrollEpoch) return
-        var scrollInfo = res && res[0]
-        var vpRect = res && res[1]
-        var mmRect = res && res[2]
-        if (!scrollInfo || typeof scrollInfo.scrollLeft !== 'number') return
-
-        var nextVp =
-          vpRect && vpRect.width > 0 ? Math.round(vpRect.width) : self.data.viewportWidth
-        var nextMm =
-          mmRect && mmRect.width > 0 ? Math.round(mmRect.width) : self.data.minimapWidth
-        var nextMmLeft =
-          mmRect && typeof mmRect.left === 'number' ? mmRect.left : self.data.minimapLeft
-        var propTrack = self.properties.trackwidth > 1 ? self.properties.trackwidth : 760
-        var realTrackW =
-          scrollInfo.scrollWidth && scrollInfo.scrollWidth > 1
-            ? Math.round(scrollInfo.scrollWidth)
-            : propTrack
-        var maxScroll = Math.max(0, realTrackW - nextVp)
-        var realLeft = Math.max(0, Math.min(maxScroll, scrollInfo.scrollLeft))
-
-        self._cmdSeq = (self._cmdSeq || 0) + 1
-        var patch = {
-          syncState: {
-            trackWidth: propTrack,
-            viewportWidth: nextVp,
-            minimapWidth: nextMm,
-            minimapLeft: nextMmLeft,
-            scrollLeft: realLeft,
-            cmdSeq: self._cmdSeq,
-            animate: true,
-            realScrollWidth: realTrackW
-          }
-        }
-        var widthChanged =
-          nextVp !== self.data.viewportWidth ||
-          nextMm !== self.data.minimapWidth ||
-          Math.abs(nextMmLeft - self.data.minimapLeft) > 0.5
-        if (widthChanged) {
-          patch.viewportWidth = nextVp
-          patch.minimapWidth = nextMm
-          patch.minimapLeft = nextMmLeft
-        }
-        self.setData(patch)
-        if (widthChanged) {
-          self.triggerEvent('metrics', {
-            viewportWidth: nextVp,
-            minimapWidth: nextMm
-          })
-        }
-      })
-    },
-
-    onWxsChartTouchStart: function () {
-      this._chartTouching = true
-      this._scrollEpoch = (this._scrollEpoch || 0) + 1
-      this.clearSettleTimers()
-    },
-
-    onWxsChartTouchEnd: function () {
-      this._chartTouching = false
-      if (this._scrubActive) return
-      this.scheduleSettleChecks([75, 220])
-    },
-
-    onWxsScrollPulse: function () {
-      if (this._scrubActive || this._chartTouching) return
-      this._scrollEpoch = (this._scrollEpoch || 0) + 1
-      this.scheduleSettleChecks([85, 220])
-    },
-
-    applyFocusScroll: function (trackWidth, focusCenterPx, forceNudge) {
+    applyFocusScroll: function (trackWidth, focusCenterPx) {
       var vpW = this.data.viewportWidth
       var target = computeTargetScrollLeft(focusCenterPx, trackWidth, vpW)
       this._cmdSeq = (this._cmdSeq || 0) + 1
-      var scrollLeftVal = target
-      if (forceNudge && Math.abs(this.data.innerScrollLeft - target) < 0.05) {
-        this._nudgeFlag = !this._nudgeFlag
-        scrollLeftVal = target + (this._nudgeFlag ? 0.01 : 0.02)
-      }
       this.setData({
-        innerScrollLeft: scrollLeftVal,
         syncState: {
           trackWidth: trackWidth,
           viewportWidth: vpW,
           minimapWidth: this.data.minimapWidth,
           minimapLeft: this.data.minimapLeft,
           scrollLeft: target,
-          cmdSeq: this._cmdSeq,
-          animate: false,
-          realScrollWidth: 0
+          cmdSeq: this._cmdSeq
         }
       })
     },
@@ -286,24 +165,21 @@ Component({
           if (shouldApplyInitialFocus) {
             var target = computeTargetScrollLeft(self.properties.focusx, safeTrack, nextVp)
             self._cmdSeq = (self._cmdSeq || 0) + 1
-            self._nudgeFlag = !self._nudgeFlag
             self.setData({
               viewportWidth: nextVp,
               minimapWidth: nextMm,
               minimapLeft: nextMmLeft,
-              innerScrollLeft: target + (self._nudgeFlag ? 0.01 : 0.02),
               syncState: {
                 trackWidth: safeTrack,
                 viewportWidth: nextVp,
                 minimapWidth: nextMm,
                 minimapLeft: nextMmLeft,
                 scrollLeft: target,
-                cmdSeq: self._cmdSeq,
-                animate: false,
-                realScrollWidth: 0
+                cmdSeq: self._cmdSeq
               }
             })
           } else {
+            // Preserve WXS scrollX by keeping cmdSeq unchanged on container measurement updates
             self.setData({
               viewportWidth: nextVp,
               minimapWidth: nextMm,
@@ -314,9 +190,7 @@ Component({
                 minimapWidth: nextMm,
                 minimapLeft: nextMmLeft,
                 scrollLeft: self.data.syncState.scrollLeft,
-                cmdSeq: self._cmdSeq || 0,
-                animate: false,
-                realScrollWidth: 0
+                cmdSeq: self._cmdSeq || 0
               }
             })
           }
@@ -328,28 +202,6 @@ Component({
           }
         }
       })
-    },
-
-    onWxsScrub: function (payload) {
-      if (!payload || typeof payload.scrollLeft !== 'number') return
-      this._scrubActive = true
-      this._scrollEpoch = (this._scrollEpoch || 0) + 1
-      this.clearSettleTimers()
-      var nextLeft = payload.scrollLeft
-      var sameAsLast = Math.abs(nextLeft - this.data.innerScrollLeft) < 0.5
-      if (sameAsLast && !payload.force) return
-      if (sameAsLast) {
-        this._nudgeFlag = !this._nudgeFlag
-        nextLeft = nextLeft + (this._nudgeFlag ? 0.01 : 0.02)
-      }
-      this.setData({
-        innerScrollLeft: nextLeft
-      })
-    },
-
-    onWxsScrubEnd: function () {
-      this._scrubActive = false
-      this.scheduleSettleChecks([380])
     }
   }
 })

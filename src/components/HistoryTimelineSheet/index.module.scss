@@ -22,7 +22,7 @@
   position: fixed;
   top: 0;
   right: 0;
-  bottom: calc(100rpx + env(safe-area-inset-bottom));
+  bottom: 0;
   left: 0;
   z-index: 80;
   overflow: hidden;
@@ -68,8 +68,8 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  height: 82%;
-  max-height: 84%;
+  height: 82vh;
+  max-height: 84vh;
   border-radius: 32rpx 32rpx 0 0;
   background: $color-bg-page;
   box-shadow: 0 -12rpx 40rpx rgba(23, 26, 24, 0.16);
@@ -163,7 +163,7 @@
 .sheetBody {
   width: 100%;
   flex: 1;
-  height: calc(100% - 156rpx);
+  height: calc(82vh - 156rpx);
   box-sizing: border-box;
 }
 
@@ -240,13 +240,15 @@
   overflow: hidden;
   flex-shrink: 0;
   box-sizing: border-box;
+  transition: opacity $transition-fast, transform $transition-fast, background-color $transition-fast;
 
   &:last-child {
     margin-right: 0;
   }
 
-  &:active {
-    opacity: 0.85;
+  &.reportCardPressed {
+    background: $color-bg-hover;
+    transform: scale(0.99);
   }
 }
 

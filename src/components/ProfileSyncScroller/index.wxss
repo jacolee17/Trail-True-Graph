@@ -14,19 +14,16 @@
   background: transparent;
   overflow: hidden;
   box-sizing: content-box;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.pss-scroll {
-  width: 100%;
+.pss-track {
+  position: relative;
+  display: block;
   height: 187PX;
-  white-space: nowrap;
-}
-
-.pss-scroll::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-  color: transparent;
+  will-change: transform;
 }
 
 .pss-minimap {
@@ -37,6 +34,9 @@
   border-radius: 12rpx;
   background: #edf1ed;
   overflow: visible;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .pss-minimap-art {
@@ -47,6 +47,7 @@
   left: 0;
   border-radius: 12rpx;
   overflow: hidden;
+  pointer-events: none;
 }
 
 .pss-mini-canvas {
