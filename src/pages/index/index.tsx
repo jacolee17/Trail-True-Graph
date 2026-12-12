@@ -187,15 +187,15 @@ const IndexPage: React.FC = () => {
   }, [consumeForwardMaterialIfAny])
 
   useEffect(() => {
-    if (isOverlayModalOpen && !wasTabBarHiddenRef.current) {
+    if (isAnalyzingModalOpen && !wasTabBarHiddenRef.current) {
       navigatingAwayRef.current = false
       wasTabBarHiddenRef.current = true
       syncTabBarVisibility(false, true)
-    } else if (!isOverlayModalOpen && wasTabBarHiddenRef.current && !navigatingAwayRef.current) {
+    } else if (!isAnalyzingModalOpen && wasTabBarHiddenRef.current && !navigatingAwayRef.current) {
       wasTabBarHiddenRef.current = false
       syncTabBarVisibility(true, true)
     }
-  }, [isOverlayModalOpen])
+  }, [isAnalyzingModalOpen])
 
   useDidShow(() => {
     navigatingAwayRef.current = false
@@ -205,7 +205,7 @@ const IndexPage: React.FC = () => {
       historySigRef.current = nextSig
       setHistoryItems(fresh)
     }
-    if (wasTabBarHiddenRef.current && !isOverlayModalOpen) {
+    if (wasTabBarHiddenRef.current && !isAnalyzingModalOpen) {
       wasTabBarHiddenRef.current = false
       syncTabBarVisibility(true, false)
     }
