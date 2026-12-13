@@ -78,7 +78,8 @@ const TAB_FLICK_MIN_PX = 14
 const TAB_FLICK_VELOCITY_PX_PER_MS = 0.35
 const TAB_VELOCITY_WINDOW_MS = 110
 const TAB_RENDER_THROTTLE_MS = 16
-const TRACK_MODE_DEFER_MS = 140
+const TRACK_MODE_DEFER_MS = 340
+const TAB_REGION_FALLBACK_MS = 120
 
 interface DeckSwipeGesture {
   mode: 'idle' | 'pending' | 'dragging' | 'rejected'
@@ -523,6 +524,14 @@ const LiveRiskMapPage: React.FC = () => {
   const lastRegionZoomRef = useRef<number | null>(null)
   const lastGetScaleRef = useRef<number | null>(null)
   const lastRegionBoundsRef = useRef<MapRegionBounds | null>(null)
+  const lastRegionBoundsAtRef = useRef(0)
+  const tabTouchStartAtRef = useRef(0)
+  const inFlightTabRegionRef = useRef<{
+    id: number
+    pending: Array<(bounds: MapRegionBounds | null) => void>
+  } | null>(null)
+  const tabRegionReqSeqRef = useRef(0)
+  const tabRegionFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const regionDirtyRef = useRef(true)
   const isRegionChangingRef = useRef(false)
   const regionChangeBeginAtRef = useRef(0)
@@ -563,6 +572,7 @@ const LiveRiskMapPage: React.FC = () => {
     programmaticMoveUntilRef.current = Date.now() + durationMs
     regionDirtyRef.current = true
     framingOverlayRef.current = null
+    tabTouchStartAtRef.current = 0
   }, [])
 
   const updateLiveScale = useCallback((nextZoom?: number, nextLat?: number) => {
@@ -606,6 +616,7 @@ const LiveRiskMapPage: React.FC = () => {
             const parsedBounds = parseRegionBounds(res)
             if (parsedBounds) {
               lastRegionBoundsRef.current = parsedBounds
+              lastRegionBoundsAtRef.current = Date.now()
               const regionActive =
                 isRegionChangingRef.current && Date.now() - regionChangeBeginAtRef.current < 1800
               if (!regionActive && !mapTouchRef.current?.moved) {
@@ -789,6 +800,7 @@ const LiveRiskMapPage: React.FC = () => {
   const handleMapTouchStart = useCallback(
     (e: ITouchEvent) => {
       clearMapTapCollapseTimer()
+      tabTouchStartAtRef.current = 0
       const touchCount = e?.touches?.length || 0
       const pt = getDeckTouchPoint(e)
       const isMulti = touchCount > 1
@@ -1459,6 +1471,11 @@ const LiveRiskMapPage: React.FC = () => {
         clearTimeout(trackModeSyncTimerRef.current)
         trackModeSyncTimerRef.current = null
       }
+      if (tabRegionFallbackTimerRef.current) {
+        clearTimeout(tabRegionFallbackTimerRef.current)
+        tabRegionFallbackTimerRef.current = null
+      }
+      inFlightTabRegionRef.current = null
       clearMapTapCollapseTimer()
     }
   }, [
@@ -1494,6 +1511,11 @@ const LiveRiskMapPage: React.FC = () => {
       clearTimeout(modeToastTimerRef.current)
       modeToastTimerRef.current = null
     }
+    if (tabRegionFallbackTimerRef.current) {
+      clearTimeout(tabRegionFallbackTimerRef.current)
+      tabRegionFallbackTimerRef.current = null
+    }
+    inFlightTabRegionRef.current = null
     if (trackModeSyncTimerRef.current) {
       clearTimeout(trackModeSyncTimerRef.current)
       trackModeSyncTimerRef.current = null
@@ -2180,6 +2202,7 @@ const LiveRiskMapPage: React.FC = () => {
         const regionFromEvt = parseRegionBounds(inner?.region || evt.detail?.region)
         if (regionFromEvt) {
           lastRegionBoundsRef.current = regionFromEvt
+          lastRegionBoundsAtRef.current = Date.now()
           if (!mapTouchRef.current?.moved) {
             regionDirtyRef.current = false
           }
@@ -2229,7 +2252,7 @@ const LiveRiskMapPage: React.FC = () => {
       if (syncMapImmediately || process.env.TARO_ENV === 'h5') {
         commitRenderedTrackMode(nextMode)
       } else if (renderedTrackModeRef.current !== nextMode) {
-        // Defer heavy <map> polyline/markers setData briefly so native includePoints begins immediately
+        // Defer heavy <map> polyline/markers setData until after includePoints camera flight lands
         trackModeSyncTimerRef.current = setTimeout(() => {
           trackModeSyncTimerRef.current = null
           commitRenderedTrackMode(nextMode)
@@ -2270,9 +2293,69 @@ const LiveRiskMapPage: React.FC = () => {
     }
   }, [getMapViewportWidthPx])
 
+  const requestLiveTabRegion = useCallback(
+    (onResolved?: (bounds: MapRegionBounds | null) => void) => {
+      if (process.env.TARO_ENV === 'h5') {
+        onResolved?.(null)
+        return
+      }
+      const existing = inFlightTabRegionRef.current
+      if (existing) {
+        if (onResolved) existing.pending.push(onResolved)
+        return
+      }
+      stopScalePolling()
+      clearScaleSettleTimers()
+      const reqId = ++tabRegionReqSeqRef.current
+      const entry = {
+        id: reqId,
+        pending: onResolved ? [onResolved] : []
+      }
+      inFlightTabRegionRef.current = entry
+
+      const settle = (bounds: MapRegionBounds | null) => {
+        if (inFlightTabRegionRef.current?.id === reqId) {
+          inFlightTabRegionRef.current = null
+        }
+        if (bounds) {
+          lastRegionBoundsRef.current = bounds
+          lastRegionBoundsAtRef.current = Date.now()
+          const regionActive =
+            isRegionChangingRef.current && Date.now() - regionChangeBeginAtRef.current < 1800
+          if (!regionActive && !mapTouchRef.current?.moved) {
+            regionDirtyRef.current = false
+          }
+        }
+        const callbacks = entry.pending.splice(0, entry.pending.length)
+        for (const cb of callbacks) {
+          cb(bounds)
+        }
+      }
+
+      try {
+        const ctx = getMapContext()
+        if (typeof ctx.getRegion !== 'function') {
+          settle(null)
+          return
+        }
+        ctx.getRegion({
+          success: (res) => settle(parseRegionBounds(res)),
+          fail: () => settle(null)
+        })
+      } catch {
+        settle(null)
+      }
+    },
+    [clearScaleSettleTimers, getMapContext, stopScalePolling]
+  )
+
   const handleTabAction = useCallback(
     (targetMode: MapTrackMode) => {
       const seq = ++tabActionSeqRef.current
+      if (tabRegionFallbackTimerRef.current) {
+        clearTimeout(tabRegionFallbackTimerRef.current)
+        tabRegionFallbackTimerRef.current = null
+      }
       const targetOverlay = activeOverlay
       const targetGeom = activeOverlayGcjGeom
 
@@ -2292,86 +2375,59 @@ const LiveRiskMapPage: React.FC = () => {
         return
       }
 
-      const cachedBounds = lastRegionBoundsRef.current
-      const regionChangingActive =
-        isRegionChangingRef.current && Date.now() - regionChangeBeginAtRef.current < 1800
-      const canUseCachedBounds = Boolean(
-        cachedBounds && !regionDirtyRef.current && !regionChangingActive
-      )
-
-      if (canUseCachedBounds && cachedBounds) {
-        if (!hasOverlayVisibleInRegion(targetGeom, cachedBounds)) {
+      const executeWithBounds = (bounds: MapRegionBounds | null) => {
+        if (tabActionSeqRef.current !== seq) return
+        if (tabRegionFallbackTimerRef.current) {
+          clearTimeout(tabRegionFallbackTimerRef.current)
+          tabRegionFallbackTimerRef.current = null
+        }
+        if (bounds && !hasOverlayVisibleInRegion(targetGeom, bounds)) {
           // Zero points/segments of the selected track are on screen:
-          // dispatch native camera jump at 0 ms FIRST before any React setData touches <map>.
+          // dispatch native camera jump at 0 ms FIRST before any React setData touches UI or <map>.
           frameOverlayOnMap(targetOverlay, false)
           applyTabModeUi(targetMode, false)
         } else {
           // Track already has at least one visible point/segment on screen: switch mode in place.
           applyTabModeUi(targetMode, true)
         }
+      }
+
+      const now = Date.now()
+      const cachedBounds = lastRegionBoundsRef.current
+      const regionChangingActive =
+        isRegionChangingRef.current && now - regionChangeBeginAtRef.current < 1800
+      const touchStartTs = tabTouchStartAtRef.current
+      tabTouchStartAtRef.current = 0
+      const prewarmedThisTouch =
+        touchStartTs > 0 &&
+        now - touchStartTs <= 2000 &&
+        lastRegionBoundsAtRef.current >= touchStartTs
+      const canUseCachedBounds = Boolean(
+        cachedBounds &&
+          ((!regionDirtyRef.current && !regionChangingActive) || prewarmedThisTouch)
+      )
+
+      if (canUseCachedBounds && cachedBounds) {
+        executeWithBounds(cachedBounds)
         return
       }
 
-      // Viewport bounds are dirty (tapped mid-pan, right after Locate, or before initial getRegion):
-      // update pill thumb + toast at 0 ms without pushing heavy <map> overlay setData yet.
-      if (targetMode !== mapTrackModeRef.current) {
-        clearTrackModeSyncTimer()
-        mapTrackModeRef.current = targetMode
-        setMapTrackMode(targetMode)
-        showModeSwitchToast(targetMode)
+      // Ultra-fast tap while touchstart getRegion prewarm is still in flight:
+      // never push tab-switch setData ahead of getRegion -> includePoints; piggyback on the
+      // already in-flight request with a 120 ms safety cap.
+      let handled = false
+      const finishOnce = (bounds: MapRegionBounds | null) => {
+        if (handled) return
+        handled = true
+        executeWithBounds(bounds)
       }
-
-      stopScalePolling()
-      clearScaleSettleTimers()
-
-      const fallbackCommit = () => {
-        if (tabActionSeqRef.current !== seq) return
-        commitRenderedTrackMode(targetMode)
-      }
-
-      try {
-        const ctx = getMapContext()
-        if (typeof ctx.getRegion !== 'function') {
-          fallbackCommit()
-          return
-        }
-        ctx.getRegion({
-          success: (res) => {
-            if (tabActionSeqRef.current !== seq) return
-            const liveBounds = parseRegionBounds(res)
-            if (liveBounds) {
-              lastRegionBoundsRef.current = liveBounds
-              const regionActive =
-                isRegionChangingRef.current && Date.now() - regionChangeBeginAtRef.current < 1800
-              if (!regionActive && !mapTouchRef.current?.moved) {
-                regionDirtyRef.current = false
-              }
-              if (!hasOverlayVisibleInRegion(targetGeom, liveBounds)) {
-                frameOverlayOnMap(targetOverlay, false)
-                applyTabModeUi(targetMode, false)
-                return
-              }
-            }
-            commitRenderedTrackMode(targetMode)
-          },
-          fail: fallbackCommit
-        })
-      } catch {
-        fallbackCommit()
-      }
+      tabRegionFallbackTimerRef.current = setTimeout(() => {
+        tabRegionFallbackTimerRef.current = null
+        finishOnce(lastRegionBoundsRef.current)
+      }, TAB_REGION_FALLBACK_MS)
+      requestLiveTabRegion(finishOnce)
     },
-    [
-      activeOverlay,
-      activeOverlayGcjGeom,
-      applyTabModeUi,
-      clearScaleSettleTimers,
-      clearTrackModeSyncTimer,
-      commitRenderedTrackMode,
-      frameOverlayOnMap,
-      getMapContext,
-      showModeSwitchToast,
-      stopScalePolling
-    ]
+    [activeOverlay, activeOverlayGcjGeom, applyTabModeUi, frameOverlayOnMap, requestLiveTabRegion]
   )
 
   const handleTabClick = useCallback(
@@ -2392,10 +2448,19 @@ const LiveRiskMapPage: React.FC = () => {
     (e: ITouchEvent) => {
       e?.stopPropagation?.()
       measureTabTrackWidth()
+      const now = Date.now()
+      tabTouchStartAtRef.current = now
+      if (process.env.TARO_ENV !== 'h5' && activeOverlayGcjGeom) {
+        const regionChangingActive =
+          isRegionChangingRef.current && now - regionChangeBeginAtRef.current < 1800
+        if (!lastRegionBoundsRef.current || regionDirtyRef.current || regionChangingActive) {
+          // Pre-warm live viewport bounds on finger-down (~80-130 ms ahead of touchend)
+          requestLiveTabRegion()
+        }
+      }
       const pt = getDeckTouchPoint(e)
       if (!pt) return
       const startProgress = mapTrackModeRef.current === 'elevation' ? 1 : 0
-      const now = Date.now()
       tabSwipeRef.current = {
         mode: 'pending',
         startX: pt.x,
@@ -2406,7 +2471,7 @@ const LiveRiskMapPage: React.FC = () => {
         samples: [{ x: pt.x, t: now }]
       }
     },
-    [measureTabTrackWidth]
+    [activeOverlayGcjGeom, measureTabTrackWidth, requestLiveTabRegion]
   )
 
   const handleTabTouchMove = useCallback((e: ITouchEvent) => {
