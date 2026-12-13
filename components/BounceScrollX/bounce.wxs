@@ -3,7 +3,8 @@
 // - UIScrollView.DecelerationRate.normal (~0.998/ms => k = 2.05/s) exponential momentum
 // - Analytical critically-damped spring (zero velocity discontinuity at edge turnaround)
 
-var DIR_SLOP_PX = 5
+var DIR_SLOP_PX = 8
+var DRAG_CLICK_SUPPRESS_PX = 16
 var DIR_AXIS_RATIO = 1.08
 var RUBBER_COEFF = 0.55
 var DECEL_K = 2.05
@@ -282,8 +283,10 @@ function onTouchStart(event, ownerInstance) {
   var rawStart = mapDisplayToRawX(curX, maxScroll, dim)
 
   state.mode = 'pending'
+  state.originTouchX = clientX
   state.startTouchX = clientX
   state.startTouchY = clientY
+  state.maxMovedX = 0
   state.startRawX = rawStart
   state.samples = [{ x: clientX, t: getDate().getTime() }]
 
@@ -307,6 +310,10 @@ function onTouchMove(event, ownerInstance) {
 
   var dx = clientX - (state.startTouchX || 0)
   var dy = clientY - (state.startTouchY || 0)
+  var totalDx = absVal(clientX - (state.originTouchX || clientX))
+  if (totalDx > (state.maxMovedX || 0)) {
+    state.maxMovedX = totalDx
+  }
 
   if (state.mode === 'pending') {
     if (absVal(dx) < DIR_SLOP_PX && absVal(dy) < DIR_SLOP_PX) {
@@ -324,7 +331,7 @@ function onTouchMove(event, ownerInstance) {
     state.startTouchX = clientX
     state.startRawX = mapDisplayToRawX(typeof state.x === 'number' ? state.x : 0, maxScroll0, dim0)
     state.samples = [{ x: clientX, t: getDate().getTime() }]
-    ownerInstance.callMethod('onWxsInteract', { interacting: true })
+    ownerInstance.callMethod('onWxsInteract', { interacting: true, suppressClick: false })
     return false
   }
 
@@ -361,8 +368,6 @@ function finishTouch(event, ownerInstance, cancelled) {
     return
   }
 
-  ownerInstance.callMethod('onWxsInteract', { interacting: false })
-
   var touch = event && event.changedTouches && event.changedTouches[0]
   var now = getDate().getTime()
   var samples = state.samples || []
@@ -375,6 +380,11 @@ function finishTouch(event, ownerInstance, cancelled) {
       : touch && typeof touch.pageX === 'number'
         ? touch.pageX
         : (lastSample ? lastSample.x : state.startTouchX)
+
+  var finalMoveX = absVal(endX - (state.originTouchX || endX))
+  var maxMovedX = finalMoveX > (state.maxMovedX || 0) ? finalMoveX : (state.maxMovedX || 0)
+  var suppressClick = maxMovedX >= DRAG_CLICK_SUPPRESS_PX
+  ownerInstance.callMethod('onWxsInteract', { interacting: false, suppressClick: suppressClick })
 
   var dim = state.containerWidth > 0 ? state.containerWidth : 375
   var finalX = mapRawToDisplayX((state.startRawX || 0) + (endX - (state.startTouchX || 0)), maxScroll, dim)
