@@ -139,13 +139,6 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  transition: opacity $transition-fast, transform $transition-fast;
-
-  &:active,
-  &.doneBtnWrapPressed {
-    opacity: 0.7;
-    transform: scale(0.97);
-  }
 }
 
 .doneBtn {
@@ -158,6 +151,36 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  transform: scale(1);
+  transition:
+    transform 420ms cubic-bezier(0.22, 1.85, 0.36, 1),
+    box-shadow 300ms ease,
+    background-color $transition-fast,
+    border-color $transition-fast;
+
+  &:active {
+    background: #dce8e0;
+    transform: scale(1.1);
+    box-shadow:
+      0 8rpx 22rpx rgba(40, 72, 61, 0.2),
+      0 2rpx 8rpx rgba(29, 41, 36, 0.1),
+      inset 0 1rpx 0 rgba(255, 255, 255, 0.85);
+    transition:
+      transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1),
+      box-shadow 150ms ease;
+  }
+}
+
+.doneBtnPressed {
+  background: #dce8e0;
+  transform: scale(1.1);
+  box-shadow:
+    0 8rpx 22rpx rgba(40, 72, 61, 0.2),
+    0 2rpx 8rpx rgba(29, 41, 36, 0.1),
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.85);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    box-shadow 150ms ease;
 }
 
 .doneBtnText {

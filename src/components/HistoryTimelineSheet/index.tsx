@@ -446,16 +446,21 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
           </View>
           {isManaging ? (
             <View
-              className={`${styles.doneBtnWrap} ${
-                pressedAction === 'done' ? styles.doneBtnWrapPressed : ''
-              }`}
+              className={styles.doneBtnWrap}
               onTouchStart={(event) => handleActionTouchStart('done', event)}
               onTouchMove={handleActionTouchMove}
               onTouchEnd={(event) => handleActionTouchEnd('done', event)}
               onTouchCancel={handleActionTouchCancel}
               onClick={handleFinishManaging}
             >
-              <View className={styles.doneBtn}>
+              <View
+                className={`${styles.doneBtn} ${
+                  pressedAction === 'done' ? styles.doneBtnPressed : ''
+                }`}
+                hoverClass={styles.doneBtnPressed}
+                hoverStartTime={0}
+                hoverStayTime={40}
+              >
                 <Text className={styles.doneBtnText}>完成</Text>
               </View>
             </View>
