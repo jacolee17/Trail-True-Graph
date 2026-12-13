@@ -53,6 +53,7 @@ import {
 } from '@/utils/mapRouteSelection'
 import {
   buildOverlayGcjGeometry,
+  computeOverlayFitCamera,
   hasOverlayVisibleInRegion,
   parseRegionBounds,
   type MapRegionBounds,
@@ -74,11 +75,12 @@ const DECK_DEFAULT_HEIGHT_PX = 170
 const DECK_VELOCITY_WINDOW_MS = 110
 const DECK_RENDER_THROTTLE_MS = 16
 const TAB_DRAG_SLOP_PX = 10
+const TAB_INACTIVE_DRAG_SLOP_PX = 18
 const TAB_FLICK_MIN_PX = 14
 const TAB_FLICK_VELOCITY_PX_PER_MS = 0.35
 const TAB_VELOCITY_WINDOW_MS = 110
 const TAB_RENDER_THROTTLE_MS = 16
-const TRACK_MODE_DEFER_MS = 340
+const TRACK_MODE_DEFER_MS = 160
 const TAB_REGION_FALLBACK_MS = 120
 
 interface DeckSwipeGesture {
@@ -499,6 +501,7 @@ const LiveRiskMapPage: React.FC = () => {
   const tabActionSeqRef = useRef(0)
   const tabSwipeRef = useRef<TabThumbGesture>(createIdleTabThumbGesture())
   const tabTrackWidthRef = useRef(210)
+  const tabTrackLeftRef = useRef(0)
   const tabTrackMeasuredRef = useRef(false)
   const tabTapTargetRef = useRef<MapTrackMode | null>(null)
   const lastFastTabTapAtRef = useRef(0)
@@ -520,9 +523,13 @@ const LiveRiskMapPage: React.FC = () => {
   const scaleSettleTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
   const lastUpdatedSyncAtRef = useRef(0)
   const mapWidthPxRef = useRef(0)
+  const mapHeightPxRef = useRef(0)
   const mapCtxRef = useRef<ReturnType<typeof Taro.createMapContext> | null>(null)
   const lastRegionZoomRef = useRef<number | null>(null)
   const lastGetScaleRef = useRef<number | null>(null)
+  const scaleCalibrationOffsetRef = useRef(0)
+  const liveMapRotateRef = useRef(0)
+  const cameraJitterSignRef = useRef(1)
   const lastRegionBoundsRef = useRef<MapRegionBounds | null>(null)
   const lastRegionBoundsAtRef = useRef(0)
   const tabTouchStartAtRef = useRef(0)
@@ -584,8 +591,10 @@ const LiveRiskMapPage: React.FC = () => {
     }
   }, [])
 
-  const getMapViewportWidthPx = useCallback((): number => {
-    if (mapWidthPxRef.current > 0) return mapWidthPxRef.current
+  const getMapViewportSizePx = useCallback((): { width: number; height: number } => {
+    if (mapWidthPxRef.current > 0 && mapHeightPxRef.current > 0) {
+      return { width: mapWidthPxRef.current, height: mapHeightPxRef.current }
+    }
     try {
       const info =
         typeof (Taro as any).getWindowInfo === 'function'
@@ -593,14 +602,24 @@ const LiveRiskMapPage: React.FC = () => {
           : Taro.getSystemInfoSync()
       if (info?.windowWidth && info.windowWidth > 0) {
         mapWidthPxRef.current = info.windowWidth
-        return info.windowWidth
+      }
+      if (info?.windowHeight && info.windowHeight > 0) {
+        mapHeightPxRef.current = info.windowHeight
+      }
+      if (mapWidthPxRef.current > 0 && mapHeightPxRef.current > 0) {
+        return { width: mapWidthPxRef.current, height: mapHeightPxRef.current }
       }
     } catch {
-      // fallback to standard 375 logical px
+      // fallback to standard 375 × 667 logical px
     }
-    mapWidthPxRef.current = 375
-    return 375
+    if (mapWidthPxRef.current <= 0) mapWidthPxRef.current = 375
+    if (mapHeightPxRef.current <= 0) mapHeightPxRef.current = 667
+    return { width: mapWidthPxRef.current, height: mapHeightPxRef.current }
   }, [])
+
+  const getMapViewportWidthPx = useCallback((): number => {
+    return getMapViewportSizePx().width
+  }, [getMapViewportSizePx])
 
   const syncLiveScaleBar = useCallback(() => {
     if (process.env.TARO_ENV === 'h5') return
@@ -609,6 +628,20 @@ const LiveRiskMapPage: React.FC = () => {
       const ctx = getMapContext()
       const viewportWidthPx = getMapViewportWidthPx()
       let regionUpdatedThisTick = false
+      let tickRegionZoom: number | null = null
+      let tickGetScale: number | null = null
+
+      const maybeCalibrateScaleOffset = () => {
+        if (tickRegionZoom === null || tickGetScale === null) return
+        if (Math.abs(liveMapRotateRef.current) >= 3) return
+        const regionActive =
+          isRegionChangingRef.current && Date.now() - regionChangeBeginAtRef.current < 1800
+        if (regionActive || mapTouchRef.current?.moved) return
+        const offset = tickGetScale - tickRegionZoom
+        if (Number.isFinite(offset) && Math.abs(offset) <= 1.5) {
+          scaleCalibrationOffsetRef.current = offset
+        }
+      }
 
       if (typeof ctx.getRegion === 'function') {
         ctx.getRegion({
@@ -641,6 +674,8 @@ const LiveRiskMapPage: React.FC = () => {
               if (lonSpanDeg > 1e-6 && lonSpanDeg < 360) {
                 const regionZoom = Math.log2((viewportWidthPx * 360) / (256 * lonSpanDeg))
                 if (Number.isFinite(regionZoom) && regionZoom >= 3 && regionZoom <= 22) {
+                  tickRegionZoom = regionZoom
+                  maybeCalibrateScaleOffset()
                   const prevRegionZoom = lastRegionZoomRef.current
                   if (prevRegionZoom === null || Math.abs(regionZoom - prevRegionZoom) > 0.03) {
                     regionUpdatedThisTick = true
@@ -662,6 +697,8 @@ const LiveRiskMapPage: React.FC = () => {
         success: (res) => {
           const gs = res?.scale
           if (typeof gs === 'number' && Number.isFinite(gs) && gs >= 3 && gs <= 22) {
+            tickGetScale = gs
+            maybeCalibrateScaleOffset()
             const prevGetScale = lastGetScaleRef.current
             lastGetScaleRef.current = gs
             if (prevGetScale === null) {
@@ -687,6 +724,7 @@ const LiveRiskMapPage: React.FC = () => {
           success: (res) => {
             const rot = res?.rotate
             if (typeof rot === 'number' && Number.isFinite(rot)) {
+              liveMapRotateRef.current = rot
               setLiveMapRotate((prev) => (Math.abs(prev - rot) > 0.5 ? rot : prev))
             }
           }
@@ -944,6 +982,35 @@ const LiveRiskMapPage: React.FC = () => {
         updateLiveScale(estZoom, overlay.center[0])
         return
       }
+      const padding: [number, number, number, number] = [96, 44, deckOpen ? 240 : 120, 44]
+      const vp = getMapViewportSizePx()
+      const fit = computeOverlayFitCamera(
+        overlay,
+        vp.width,
+        vp.height,
+        padding,
+        liveMapRotateRef.current,
+        scaleCalibrationOffsetRef.current
+      )
+      if (fit) {
+        stopScalePolling()
+        clearScaleSettleTimers()
+        markProgrammaticMove(900)
+        framingOverlayRef.current = { overlay, until: Date.now() + 450 }
+        // Alternate an imperceptible micro-jitter (~10 cm / 0.002 zoom) so Taro always emits
+        // latitude/longitude/scale into Frame-0 setData even when re-framing the same route.
+        const jitterSign = (cameraJitterSignRef.current = -cameraJitterSignRef.current)
+        const nextLat = Number((fit.latitude + jitterSign * 1e-6).toFixed(6))
+        const nextLon = Number((fit.longitude + jitterSign * 1e-6).toFixed(6))
+        const nextScale = Number(
+          Math.max(3, Math.min(18, fit.scale + jitterSign * 0.002)).toFixed(3)
+        )
+        setMapCenter({ latitude: nextLat, longitude: nextLon })
+        setMapScale(nextScale)
+        scheduleScaleSync(true)
+        return
+      }
+
       const points = getOverlayGcj02FramePoints(overlay)
       if (points.length < 2) return
       stopScalePolling()
@@ -954,7 +1021,7 @@ const LiveRiskMapPage: React.FC = () => {
         const ctx = getMapContext()
         ctx.includePoints({
           points,
-          padding: [96, 44, deckOpen ? 240 : 120, 44],
+          padding,
           complete: () => {
             scheduleScaleSync(true)
           }
@@ -971,6 +1038,7 @@ const LiveRiskMapPage: React.FC = () => {
     [
       clearScaleSettleTimers,
       getMapContext,
+      getMapViewportSizePx,
       markProgrammaticMove,
       scheduleScaleSync,
       stopScalePolling,
@@ -2112,6 +2180,7 @@ const LiveRiskMapPage: React.FC = () => {
       compassResetTimerRef.current = null
     }
     markProgrammaticMove(600)
+    liveMapRotateRef.current = 0
     if (process.env.TARO_ENV === 'h5') {
       setLiveMapRotate(0)
       setMapRotate(0)
@@ -2184,6 +2253,7 @@ const LiveRiskMapPage: React.FC = () => {
       }
 
       if (typeof rawRotate === 'number' && Number.isFinite(rawRotate)) {
+        liveMapRotateRef.current = rawRotate
         setLiveMapRotate((prev) => (Math.abs(prev - rawRotate) > 0.5 ? rawRotate : prev))
       }
 
@@ -2252,7 +2322,7 @@ const LiveRiskMapPage: React.FC = () => {
       if (syncMapImmediately || process.env.TARO_ENV === 'h5') {
         commitRenderedTrackMode(nextMode)
       } else if (renderedTrackModeRef.current !== nextMode) {
-        // Defer heavy <map> polyline/markers setData until after includePoints camera flight lands
+        // Keep Frame-0 camera+tab setData tiny; commit heavier polyline/markers diff right after
         trackModeSyncTimerRef.current = setTimeout(() => {
           trackModeSyncTimerRef.current = null
           commitRenderedTrackMode(nextMode)
@@ -2264,15 +2334,18 @@ const LiveRiskMapPage: React.FC = () => {
 
   const measureTabTrackWidth = useCallback(() => {
     if (tabTrackMeasuredRef.current && tabTrackWidthRef.current > 60) return
-    const fallbackW = Math.round((420 * getMapViewportWidthPx()) / 750)
-    if (tabTrackWidthRef.current <= 0 && fallbackW > 0) {
+    const vpW = getMapViewportWidthPx()
+    const fallbackW = Math.round((420 * vpW) / 750)
+    if (!tabTrackMeasuredRef.current && fallbackW > 0) {
       tabTrackWidthRef.current = fallbackW
+      tabTrackLeftRef.current = (vpW - fallbackW) * 0.5
     }
     if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
       const el = document.getElementById(TAB_TRACK_ID)
-      const w = el?.getBoundingClientRect().width || 0
-      if (w > 60) {
-        tabTrackWidthRef.current = w
+      const rect = el?.getBoundingClientRect()
+      if (rect && rect.width > 60) {
+        tabTrackWidthRef.current = rect.width
+        tabTrackLeftRef.current = rect.left
         tabTrackMeasuredRef.current = true
       }
       return
@@ -2284,12 +2357,15 @@ const LiveRiskMapPage: React.FC = () => {
           const r = Array.isArray(rect) ? rect[0] : rect
           if (r && typeof r.width === 'number' && r.width > 60) {
             tabTrackWidthRef.current = r.width
+            if (typeof r.left === 'number' && Number.isFinite(r.left)) {
+              tabTrackLeftRef.current = r.left
+            }
             tabTrackMeasuredRef.current = true
           }
         })
         .exec()
     } catch {
-      // fallback width already set
+      // fallback width/left already set
     }
   }, [getMapViewportWidthPx])
 
@@ -2383,7 +2459,7 @@ const LiveRiskMapPage: React.FC = () => {
         }
         if (bounds && !hasOverlayVisibleInRegion(targetGeom, bounds)) {
           // Zero points/segments of the selected track are on screen:
-          // dispatch native camera jump at 0 ms FIRST before any React setData touches UI or <map>.
+          // batch declarative mapCenter/mapScale jump into the exact same Frame-0 setData as tab UI.
           frameOverlayOnMap(targetOverlay, false)
           applyTabModeUi(targetMode, false)
         } else {
@@ -2399,9 +2475,7 @@ const LiveRiskMapPage: React.FC = () => {
       const touchStartTs = tabTouchStartAtRef.current
       tabTouchStartAtRef.current = 0
       const prewarmedThisTouch =
-        touchStartTs > 0 &&
-        now - touchStartTs <= 2000 &&
-        lastRegionBoundsAtRef.current >= touchStartTs
+        touchStartTs > 0 && lastRegionBoundsAtRef.current >= touchStartTs
       const canUseCachedBounds = Boolean(
         cachedBounds &&
           ((!regionDirtyRef.current && !regionChangingActive) || prewarmedThisTouch)
@@ -2413,8 +2487,7 @@ const LiveRiskMapPage: React.FC = () => {
       }
 
       // Ultra-fast tap while touchstart getRegion prewarm is still in flight:
-      // never push tab-switch setData ahead of getRegion -> includePoints; piggyback on the
-      // already in-flight request with a 120 ms safety cap.
+      // piggyback on the already in-flight request with a 120 ms safety cap.
       let handled = false
       const finishOnce = (bounds: MapRegionBounds | null) => {
         if (handled) return
@@ -2484,7 +2557,12 @@ const LiveRiskMapPage: React.FC = () => {
 
     const dx = pt.x - g.startX
     if (g.mode === 'pending') {
-      if (Math.abs(dx) < TAB_DRAG_SLOP_PX) return
+      const tappedTarget = tabTapTargetRef.current
+      const slopPx =
+        tappedTarget && tappedTarget !== mapTrackModeRef.current
+          ? TAB_INACTIVE_DRAG_SLOP_PX
+          : TAB_DRAG_SLOP_PX
+      if (Math.abs(dx) < slopPx) return
       g.mode = 'dragging'
       g.lastRenderTs = 0
       setTabThumbDragging(true)
@@ -2520,13 +2598,17 @@ const LiveRiskMapPage: React.FC = () => {
       tabTapTargetRef.current = null
 
       if (g.mode === 'pending') {
-        if (!cancelled && tappedTarget) {
-          const now = Date.now()
-          const startedAt = g.samples[0]?.t || now
-          if (now - startedAt <= 500) {
-            lastFastTabTapAtRef.current = now
-            handleTabAction(tappedTarget)
-          }
+        const trackW = tabTrackWidthRef.current
+        const resolvedTarget: MapTrackMode | null =
+          tappedTarget ||
+          (trackW > 0
+            ? g.startX < tabTrackLeftRef.current + trackW * 0.5
+              ? 'risk'
+              : 'elevation'
+            : null)
+        if (!cancelled && resolvedTarget) {
+          lastFastTabTapAtRef.current = Date.now()
+          handleTabAction(resolvedTarget)
         }
         return
       }
@@ -2573,9 +2655,7 @@ const LiveRiskMapPage: React.FC = () => {
 
       setTabThumbDragging(false)
       setTabThumbProgress(targetMode === 'elevation' ? 1 : 0)
-      if (targetMode !== mapTrackModeRef.current) {
-        handleTabAction(targetMode)
-      }
+      handleTabAction(targetMode)
     },
     [handleTabAction]
   )
