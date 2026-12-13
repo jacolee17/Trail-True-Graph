@@ -14,6 +14,7 @@ import {
   pollOpenGeoJob
 } from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
+import { computeTrackMd5FromPoints } from '@/utils/md5'
 import styles from './index.module.scss'
 
 // 固定步骤文案（与 Open-Geo v7 后端阶段进度映射对齐）
@@ -215,7 +216,7 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
           throw new Error('未找到可提交的轨迹数据')
         }
 
-        const report = compactRoute
+        const rawReport = compactRoute
           ? await analyzeCompactRouteWithOpenGeo(compactRoute, onBackendProgress, isCancelled)
           : await analyzeRouteWithOpenGeo(
               importedRoute.name,
@@ -225,6 +226,12 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
             )
 
         if (cancelledRef.current) return
+        const resolvedTrackMd5 =
+          (typeof rawReport.trackMd5 === 'string' && rawReport.trackMd5.trim()) ||
+          computeTrackMd5FromPoints(compactRoute?.pts || importedRoute.route.points)
+        const report: RiskReport = resolvedTrackMd5
+          ? { ...rawReport, trackMd5: resolvedTrackMd5.toLowerCase() }
+          : rawReport
         advanceTo(4, 100)
         Taro.removeStorageSync('pendingRoute')
         clearPendingImportedRoute()

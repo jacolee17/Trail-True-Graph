@@ -1,5 +1,6 @@
 import Taro from '@tarojs/taro'
 import type { ProfilePoint, RiskReport, RiskTone } from '@/types/route'
+import { computeLegacyReportGeometryMd5 } from '@/utils/md5'
 
 const HISTORY_INDEX_KEY = 'trail_history_index_v1'
 const HISTORY_REPORT_PREFIX = 'trail_history_report_v1_'
@@ -14,6 +15,13 @@ export interface HistoryReportEntry {
   result: string
   tone: RiskTone
   generatedAt: number
+  trackMd5?: string
+}
+
+const normalizeTrackMd5 = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim().toLowerCase()
+  return trimmed.length > 0 ? trimmed : undefined
 }
 
 export type TimelineBucketKey =
@@ -189,6 +197,7 @@ export const buildHistoryEntry = (report: RiskReport): HistoryReportEntry => {
   const tone: RiskTone = VALID_TONES.has(report.overallTone)
     ? report.overallTone
     : 'unknown'
+  const trackMd5 = normalizeTrackMd5(report.trackMd5)
 
   return {
     id,
@@ -197,7 +206,8 @@ export const buildHistoryEntry = (report: RiskReport): HistoryReportEntry => {
     meta,
     result: report.overallLevel || '待核验',
     tone,
-    generatedAt
+    generatedAt,
+    ...(trackMd5 ? { trackMd5 } : {})
   }
 }
 
@@ -220,6 +230,7 @@ const compactReportForStorage = (
 ): RiskReport => ({
   ...report,
   id: entry.id,
+  ...(entry.trackMd5 ? { trackMd5: entry.trackMd5 } : {}),
   generatedAt: entry.generatedAt,
   profilePoints: downsampleProfilePoints(
     report.profilePoints,
@@ -271,7 +282,7 @@ export const loadHistoryEntries = (now: Date = new Date()): HistoryReportEntry[]
   if (!Array.isArray(raw)) return []
 
   const valid: HistoryReportEntry[] = []
-  const expiredIds: string[] = []
+  const obsoleteIds: string[] = []
   let needsRewrite = false
 
   for (const item of raw) {
@@ -280,27 +291,63 @@ export const loadHistoryEntries = (now: Date = new Date()): HistoryReportEntry[]
       continue
     }
     if (isWithinThreeMonths(item.generatedAt, now)) {
+      const normalizedMd5 = normalizeTrackMd5(item.trackMd5)
+      if (item.trackMd5 !== normalizedMd5) {
+        needsRewrite = true
+      }
       valid.push({
         ...item,
         date: item.date || formatMonthDay(item.generatedAt),
-        tone: VALID_TONES.has(item.tone) ? item.tone : 'unknown'
+        tone: VALID_TONES.has(item.tone) ? item.tone : 'unknown',
+        ...(normalizedMd5 ? { trackMd5: normalizedMd5 } : { trackMd5: undefined })
       })
     } else {
-      expiredIds.push(item.id)
+      obsoleteIds.push(item.id)
       needsRewrite = true
     }
   }
 
   valid.sort((a, b) => b.generatedAt - a.generatedAt)
 
-  if (needsRewrite) {
-    for (const id of expiredIds) {
-      safeRemoveStorage(`${HISTORY_REPORT_PREFIX}${id}`)
+  // Deduplicate by report id and canonical trackMd5 (keep latest generatedAt)
+  const seenIds = new Set<string>()
+  const seenMd5 = new Set<string>()
+  const deduped: HistoryReportEntry[] = []
+  for (const item of valid) {
+    if (seenIds.has(item.id)) {
+      needsRewrite = true
+      continue
     }
-    safeSetStorage(HISTORY_INDEX_KEY, valid)
+    if (item.trackMd5 && seenMd5.has(item.trackMd5)) {
+      obsoleteIds.push(item.id)
+      needsRewrite = true
+      continue
+    }
+    seenIds.add(item.id)
+    if (item.trackMd5) {
+      seenMd5.add(item.trackMd5)
+    }
+    const cleanEntry: HistoryReportEntry = {
+      id: item.id,
+      date: item.date,
+      name: item.name,
+      meta: item.meta,
+      result: item.result,
+      tone: item.tone,
+      generatedAt: item.generatedAt,
+      ...(item.trackMd5 ? { trackMd5: item.trackMd5 } : {})
+    }
+    deduped.push(cleanEntry)
   }
 
-  return valid
+  if (needsRewrite) {
+    for (const id of obsoleteIds) {
+      safeRemoveStorage(`${HISTORY_REPORT_PREFIX}${id}`)
+    }
+    safeSetStorage(HISTORY_INDEX_KEY, deduped)
+  }
+
+  return deduped
 }
 
 export const saveReportToHistory = (
@@ -308,17 +355,59 @@ export const saveReportToHistory = (
   now: Date = new Date()
 ): HistoryReportEntry[] => {
   const entry = buildHistoryEntry(report)
-  const existing = loadHistoryEntries(now).filter((item) => item.id !== entry.id)
+  const currentEntries = loadHistoryEntries(now)
 
   if (!isWithinThreeMonths(entry.generatedAt, now)) {
-    return existing
+    return currentEntries
   }
 
-  const nextEntries = [entry, ...existing]
+  const incomingLegacyGeomMd5 = computeLegacyReportGeometryMd5(report)
+  const kept: HistoryReportEntry[] = []
+  const supersededIds: string[] = []
+  let hasNewerDuplicate = false
+
+  for (const item of currentEntries) {
+    if (item.id === entry.id) {
+      if (item.generatedAt > entry.generatedAt) {
+        hasNewerDuplicate = true
+        kept.push(item)
+      }
+      continue
+    }
+
+    let isSameTrack = false
+    if (entry.trackMd5 && item.trackMd5) {
+      isSameTrack = item.trackMd5 === entry.trackMd5
+    } else if (!item.trackMd5 && incomingLegacyGeomMd5) {
+      const legacyReport = loadHistoryReportById(item.id, now)
+      if (legacyReport && computeLegacyReportGeometryMd5(legacyReport) === incomingLegacyGeomMd5) {
+        isSameTrack = true
+      }
+    }
+
+    if (isSameTrack) {
+      if (item.generatedAt > entry.generatedAt) {
+        hasNewerDuplicate = true
+        kept.push(item)
+      } else {
+        supersededIds.push(item.id)
+      }
+      continue
+    }
+
+    kept.push(item)
+  }
+
+  if (hasNewerDuplicate) {
+    return currentEntries
+  }
+
+  const nextEntries = [entry, ...kept].sort((a, b) => b.generatedAt - a.generatedAt)
+  const evictedOverflowIds: string[] = []
   while (nextEntries.length > MAX_STORED_REPORTS) {
     const removed = nextEntries.pop()
     if (removed) {
-      safeRemoveStorage(`${HISTORY_REPORT_PREFIX}${removed.id}`)
+      evictedOverflowIds.push(removed.id)
     }
   }
 
@@ -340,7 +429,27 @@ export const saveReportToHistory = (
     return loadHistoryEntries(now)
   }
 
+  for (const oldId of [...supersededIds, ...evictedOverflowIds]) {
+    if (oldId && oldId !== entry.id) {
+      safeRemoveStorage(`${HISTORY_REPORT_PREFIX}${oldId}`)
+    }
+  }
+
   safeSetStorage(HISTORY_INDEX_KEY, nextEntries)
+  return nextEntries
+}
+
+export const deleteHistoryReportById = (
+  id: string,
+  now: Date = new Date()
+): HistoryReportEntry[] => {
+  const currentEntries = loadHistoryEntries(now)
+  if (!id) return currentEntries
+  const nextEntries = currentEntries.filter((item) => item.id !== id)
+  safeRemoveStorage(`${HISTORY_REPORT_PREFIX}${id}`)
+  if (nextEntries.length !== currentEntries.length) {
+    safeSetStorage(HISTORY_INDEX_KEY, nextEntries)
+  }
   return nextEntries
 }
 

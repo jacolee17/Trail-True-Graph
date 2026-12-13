@@ -202,6 +202,93 @@ class TestLiveRiskMap(unittest.TestCase):
             with app.JOBS_LOCK:
                 app.JOBS.pop(job_id, None)
 
+    def test_canonical_track_md5_and_geo_index_dedup_keeps_latest(self):
+        from geo_risk.gpx_parser import (
+            compute_canonical_track_md5,
+            parse_and_analyze_compact_route,
+            parse_and_analyze_route_content,
+        )
+
+        gpx_a = """<?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1"><trk><name>Route A</name><trkseg>
+          <trkpt lat="39.9851234" lon="116.1734567"><ele>120.25</ele></trkpt>
+          <trkpt lat="39.9851234" lon="116.1734567"><ele>120.25</ele></trkpt>
+          <trkpt lat="39.9860000" lon="116.1740000"><ele>135.5</ele></trkpt>
+          <trkpt lat="39.9870000" lon="116.1750000"><ele>150.0</ele></trkpt>
+        </trkseg></trk></gpx>"""
+        compact_a = {
+            "schema": "compact-route/1.0",
+            "file_name": "renamed_copy.gpx",
+            "track_name": "Renamed Copy",
+            "track_type": "gpx",
+            "creator": "test",
+            "pts": [
+                [39.9851234, 116.1734567, 120.25],
+                [39.986, 116.174, 135.5],
+                [39.987, 116.175, 150.0],
+            ],
+        }
+        compact_diff = {
+            **compact_a,
+            "pts": [
+                [39.9851234, 116.1734567, 120.25],
+                [39.986, 116.174, 136.0],
+                [39.987, 116.175, 150.0],
+            ],
+        }
+
+        trk_xml = parse_and_analyze_route_content(gpx_a, "orig.gpx", CANDIDATE_CONFIG)
+        trk_compact = parse_and_analyze_compact_route(compact_a, CANDIDATE_CONFIG)
+        trk_diff = parse_and_analyze_compact_route(compact_diff, CANDIDATE_CONFIG)
+
+        self.assertEqual(len(trk_xml["track_md5"]), 32)
+        self.assertEqual(trk_xml["track_md5"], trk_compact["track_md5"])
+        self.assertEqual(
+            trk_xml["track_md5"],
+            compute_canonical_track_md5(compact_a["pts"]),
+        )
+        self.assertNotEqual(trk_xml["track_md5"], trk_diff["track_md5"])
+
+        # ReportGeoIndex merges identical trackMd5 even across different filenames and keeps only latest
+        seed_path = ROOT / "server" / "public_reports_seed.json"
+        seed_data = json.loads(seed_path.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            reports_dir = tmp / "reports"
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            index = ReportGeoIndex(reports_dir, tmp / "reports_geo_index.json")
+
+            older = json.loads(json.dumps(seed_data[0]))
+            older["report_id"] = "rpt_old_md5"
+            older["track_md5"] = trk_xml["track_md5"]
+            older["miniapp_report"]["id"] = "rpt_old_md5"
+            older["miniapp_report"]["trackMd5"] = trk_xml["track_md5"]
+            older["miniapp_report"]["fileName"] = "first_name.gpx"
+            older["miniapp_report"]["routeName"] = "老版本名称"
+            older["miniapp_report"]["generatedAt"] = 1700000001000
+            older["integrity"] = {"status": "passed"}
+            (reports_dir / "rpt_old_md5.json").write_text(json.dumps(older), encoding="utf-8")
+            index.upsert_report(older, source="public", evict_superseded_files=True)
+
+            newer = json.loads(json.dumps(seed_data[0]))
+            newer["report_id"] = "rpt_new_md5"
+            newer["track_md5"] = trk_xml["track_md5"]
+            newer["miniapp_report"]["id"] = "rpt_new_md5"
+            newer["miniapp_report"]["trackMd5"] = trk_xml["track_md5"]
+            newer["miniapp_report"]["fileName"] = "completely_different_name.gpx"
+            newer["miniapp_report"]["routeName"] = "新版本名称"
+            newer["miniapp_report"]["generatedAt"] = 1700000099000
+            newer["integrity"] = {"status": "passed"}
+            (reports_dir / "rpt_new_md5.json").write_text(json.dumps(newer), encoding="utf-8")
+            index.upsert_report(newer, source="public", evict_superseded_files=True)
+
+            res = index.query_nearby()
+            self.assertEqual(len(res["items"]), 1)
+            self.assertEqual(res["items"][0]["reportId"], "rpt_new_md5")
+            self.assertEqual(res["items"][0]["trackMd5"], trk_xml["track_md5"])
+            self.assertFalse((reports_dir / "rpt_old_md5.json").exists())
+            self.assertTrue((reports_dir / "rpt_new_md5.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

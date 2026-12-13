@@ -668,7 +668,7 @@ def _process_open_geo_job(
     _set_job(job_id, "report_building")
     report["provenance"]["generated_at"] = _now()
     _write_json(REPORTS / (report_id + ".json"), report)
-    REPORT_GEO_INDEX.upsert_report(report, source="public")
+    REPORT_GEO_INDEX.upsert_report(report, source="public", evict_superseded_files=True)
 
     user_track_ingest_result: Optional[Dict[str, Any]] = None
     if ingest_user_track:
@@ -707,6 +707,7 @@ def _process_open_geo_job(
         "Open-Geo v7 体检报告生成完成",
         {
             "report_id": report_id,
+            "track_md5": pipeline["track"].get("track_md5"),
             "scores": pipeline["candidate"]["scores"],
             "validity": pipeline["validity"],
             "user_traces_enabled": use_user_traces,

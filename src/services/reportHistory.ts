@@ -41,8 +41,13 @@ export const reportToNearbyCard = (
 ): NearbyReportCardItem | null => {
   const overlay = report.mapOverlay
   if (!overlay?.zones?.length) return null
+  const normalizedMd5 =
+    typeof report.trackMd5 === 'string' && report.trackMd5.trim()
+      ? report.trackMd5.trim().toLowerCase()
+      : null
   return {
     reportId: report.id,
+    trackMd5: normalizedMd5,
     source,
     routeName: report.routeName,
     identifiedName: report.identifiedName ?? null,
@@ -94,10 +99,16 @@ export interface MergedNearbyResult {
   isFallbackCatalog: boolean
 }
 
+const normalizeCardMd5 = (card: NearbyReportCardItem): string => {
+  const raw = card.trackMd5 || card.fullReport?.trackMd5 || ''
+  return typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+}
+
 /**
  * Merges server public/verified report cards with user's locally analyzed 3-month reports
- * (backed by historyStorage), deduplicates by reportId, recomputes WGS-84 distance to track,
- * and strictly filters out reports farther than radiusKm (default 50 km) whenever GPS/bbox is present.
+ * (backed by historyStorage), deduplicates by reportId and canonical trackMd5 (keeping latest),
+ * recomputes WGS-84 distance to track, and strictly filters out reports farther than radiusKm
+ * (default 50 km) whenever GPS/bbox is present.
  */
 export const mergeNearbyAndLocalCards = (
   publicCards: NearbyReportCardItem[],
@@ -114,27 +125,70 @@ export const mergeNearbyAndLocalCards = (
   } = options
 
   const byId = new Map<string, NearbyReportCardItem>()
+  const idByMd5 = new Map<string, string>()
+
+  const upsertCard = (incoming: NearbyReportCardItem, source: 'public' | 'local'): void => {
+    const md5 = normalizeCardMd5(incoming)
+    const normalized: NearbyReportCardItem = {
+      ...incoming,
+      trackMd5: md5 || incoming.trackMd5 || null,
+      source
+    }
+
+    const sameIdExisting = byId.get(normalized.reportId)
+    if (sameIdExisting) {
+      const merged: NearbyReportCardItem =
+        source === 'local'
+          ? {
+              ...sameIdExisting,
+              ...normalized,
+              source: 'local',
+              mapOverlay: normalized.mapOverlay || sameIdExisting.mapOverlay,
+              fullReport: normalized.fullReport || sameIdExisting.fullReport
+            }
+          : (normalized.generatedAt || 0) > (sameIdExisting.generatedAt || 0)
+            ? {
+                ...sameIdExisting,
+                ...normalized,
+                mapOverlay: normalized.mapOverlay || sameIdExisting.mapOverlay,
+                fullReport: normalized.fullReport || sameIdExisting.fullReport
+              }
+            : sameIdExisting
+      byId.set(normalized.reportId, merged)
+      if (md5) idByMd5.set(md5, normalized.reportId)
+      return
+    }
+
+    if (md5) {
+      const prevId = idByMd5.get(md5)
+      if (prevId) {
+        const prevCard = byId.get(prevId)
+        if (prevCard) {
+          const incomingTs = normalized.generatedAt || 0
+          const prevTs = prevCard.generatedAt || 0
+          const shouldReplace =
+            incomingTs > prevTs || (incomingTs === prevTs && source === 'local')
+          if (!shouldReplace) {
+            return
+          }
+          byId.delete(prevId)
+        }
+      }
+      idByMd5.set(md5, normalized.reportId)
+    }
+
+    byId.set(normalized.reportId, normalized)
+  }
 
   if (sourceFilter === 'all' || sourceFilter === 'public') {
     for (const card of publicCards) {
-      byId.set(card.reportId, { ...card, source: 'public' })
+      upsertCard(card, 'public')
     }
   }
 
   if (sourceFilter === 'all' || sourceFilter === 'local') {
     for (const local of localCards) {
-      const existing = byId.get(local.reportId)
-      if (existing) {
-        byId.set(local.reportId, {
-          ...existing,
-          ...local,
-          source: 'local',
-          mapOverlay: local.mapOverlay || existing.mapOverlay,
-          fullReport: local.fullReport || existing.fullReport
-        })
-      } else {
-        byId.set(local.reportId, { ...local, source: 'local' })
-      }
+      upsertCard(local, 'local')
     }
   }
 

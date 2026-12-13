@@ -399,10 +399,27 @@ def build_index_entry_from_report(
         step = (len(all_pts) - 1) / 44.0
         sample_pts = [all_pts[int(round(i * step))] for i in range(45)]
 
+    track_md5 = (
+        str(
+            report.get("track_md5")
+            or (report.get("route") or {}).get("track_md5")
+            or miniapp.get("trackMd5")
+            or ""
+        )
+        .strip()
+        .lower()
+        or None
+    )
+    fallback_dedup_key = (
+        f"{str(miniapp.get('fileName') or miniapp.get('routeName') or report_id).strip().lower()}"
+        f"::{round(float(miniapp.get('distanceKm') or 0.0), 1)}"
+    )
+
     return {
         "reportId": report_id,
+        "trackMd5": track_md5,
         "source": source,
-        "dedupKey": f"{str(miniapp.get('fileName') or miniapp.get('routeName') or report_id).strip().lower()}::{round(float(miniapp.get('distanceKm') or 0.0), 1)}",
+        "dedupKey": f"md5:{track_md5}" if track_md5 else fallback_dedup_key,
         "routeName": str(miniapp.get("routeName") or "未命名路线"),
         "identifiedName": miniapp.get("identifiedName") or None,
         "distanceKm": float(miniapp.get("distanceKm") or 0.0),
@@ -467,6 +484,39 @@ class ReportGeoIndex:
         self._seed_reports: Dict[str, Dict[str, Any]] = {}
         self._load_initial()
 
+    def _prune_duplicate_md5_locked(self, remove_superseded_files: bool = False) -> List[str]:
+        """Keep only the latest runtime report per canonical trackMd5."""
+        best_by_md5: Dict[str, Tuple[int, str]] = {}
+        for rid, entry in self._entries.items():
+            if rid in self._seed_reports:
+                continue
+            md5 = str(entry.get("trackMd5") or "").strip().lower()
+            if not md5:
+                continue
+            gen_at = int(entry.get("generatedAt") or 0)
+            prev = best_by_md5.get(md5)
+            if prev is None or (gen_at, rid) > prev:
+                best_by_md5[md5] = (gen_at, rid)
+
+        evicted: List[str] = []
+        for rid in list(self._entries.keys()):
+            if rid in self._seed_reports:
+                continue
+            entry = self._entries[rid]
+            md5 = str(entry.get("trackMd5") or "").strip().lower()
+            if not md5:
+                continue
+            winner_rid = best_by_md5[md5][1]
+            if rid != winner_rid:
+                self._entries.pop(rid, None)
+                evicted.append(rid)
+                if remove_superseded_files:
+                    try:
+                        (self.reports_dir / f"{rid}.json").unlink(missing_ok=True)
+                    except OSError:
+                        pass
+        return evicted
+
     def _load_initial(self) -> None:
         # 1. Load curated public seed reports (bundled in server/)
         if self.seed_reports_path and self.seed_reports_path.is_file():
@@ -495,8 +545,8 @@ class ReportGeoIndex:
                 pass
 
         # 3. Backfill any runtime report files that already contain map_overlay
+        changed = False
         if self.reports_dir.is_dir():
-            changed = False
             for rpt_file in sorted(self.reports_dir.glob("*.json")):
                 rid = rpt_file.stem
                 if rid in self._entries:
@@ -512,8 +562,11 @@ class ReportGeoIndex:
                 if entry:
                     self._entries[entry["reportId"]] = entry
                     changed = True
-            if changed:
-                self._persist_locked()
+
+        if self._prune_duplicate_md5_locked(remove_superseded_files=False):
+            changed = True
+        if changed:
+            self._persist_locked()
 
     def _persist_locked(self) -> None:
         try:
@@ -530,12 +583,19 @@ class ReportGeoIndex:
         except OSError:
             pass
 
-    def upsert_report(self, report: Dict[str, Any], source: str = "public") -> Optional[Dict[str, Any]]:
+    def upsert_report(
+        self,
+        report: Dict[str, Any],
+        source: str = "public",
+        *,
+        evict_superseded_files: bool = False,
+    ) -> Optional[Dict[str, Any]]:
         entry = build_index_entry_from_report(report, source=source)
         if not entry:
             return None
         with self._lock:
             self._entries[entry["reportId"]] = entry
+            self._prune_duplicate_md5_locked(remove_superseded_files=evict_superseded_files)
             self._persist_locked()
         return entry
 
@@ -560,7 +620,8 @@ class ReportGeoIndex:
     def _deduplicated_entries_locked(self) -> List[Dict[str, Any]]:
         by_key: Dict[str, Dict[str, Any]] = {}
         for entry in self._entries.values():
-            key = entry.get("dedupKey") or entry["reportId"]
+            md5 = str(entry.get("trackMd5") or "").strip().lower()
+            key = f"md5:{md5}" if md5 else (entry.get("dedupKey") or entry["reportId"])
             existing = by_key.get(key)
             if existing is None or int(entry.get("generatedAt", 0)) > int(existing.get("generatedAt", 0)):
                 by_key[key] = entry

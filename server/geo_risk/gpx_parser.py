@@ -4,18 +4,91 @@ from __future__ import annotations
 
 import bisect
 import datetime
+import hashlib
 import math
 import os
 import re
 import statistics
 import xml.etree.ElementTree as ET
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .config import EngineConfig
 
 
 EARTH_R = 6371000.0
 MAX_PROFILE_POINTS = 180
+
+
+def _format_fixed_half_up(value: float, decimals: int) -> str:
+    """Deterministic round-half-away-from-zero formatter matching JS Math.floor(|v|*scale+0.5)."""
+    scale = 10 ** decimals
+    scaled = int(math.floor(abs(value) * scale + 0.5))
+    if scaled == 0:
+        return "0." + ("0" * decimals) if decimals > 0 else "0"
+    sign = "-" if value < 0 else ""
+    whole = scaled // scale
+    if decimals <= 0:
+        return f"{sign}{whole}"
+    frac = str(scaled % scale).zfill(decimals)
+    return f"{sign}{whole}.{frac}"
+
+
+def compute_canonical_track_md5(points: Sequence[Any]) -> str:
+    """Compute canonical 32-char lowercase MD5 hex digest over track geometry (lat, lon, ele).
+
+    Produces identical digests across raw GPX/KML XML, compact_route/1.0 JSON, and frontend TS:
+    - Filters invalid/out-of-range coordinates
+    - Formats lat/lon to 6 decimals (~0.11m) and ele to 1 decimal using deterministic half-up rounding
+    - Collapses strictly identical consecutive formatted points (matching lossless client cleaner)
+    """
+    hasher = hashlib.md5()
+    hasher.update(b"ttg-track-v1")
+    prev_line: Optional[str] = None
+    for item in points:
+        lat_raw: Any = None
+        lon_raw: Any = None
+        ele_raw: Any = None
+        if isinstance(item, dict):
+            lat_raw = item.get("lat")
+            if lat_raw is None:
+                lat_raw = item.get("latitude")
+            lon_raw = item.get("lon")
+            if lon_raw is None:
+                lon_raw = item.get("longitude")
+            ele_raw = item.get("ele")
+            if ele_raw is None:
+                ele_raw = item.get("elevation")
+        elif isinstance(item, (list, tuple)) and len(item) >= 2:
+            lat_raw = item[0]
+            lon_raw = item[1]
+            ele_raw = item[2] if len(item) >= 3 else None
+        else:
+            continue
+
+        try:
+            lat = float(lat_raw)
+            lon = float(lon_raw)
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(lat) and math.isfinite(lon) and -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+            continue
+
+        ele_str = ""
+        if ele_raw is not None:
+            try:
+                ele = float(ele_raw)
+                if math.isfinite(ele):
+                    ele_str = _format_fixed_half_up(ele, 1)
+            except (TypeError, ValueError):
+                ele_str = ""
+
+        line = f"{_format_fixed_half_up(lat, 6)},{_format_fixed_half_up(lon, 6)},{ele_str}"
+        if line == prev_line:
+            continue
+        prev_line = line
+        hasher.update(b"\n")
+        hasher.update(line.encode("ascii"))
+    return hasher.hexdigest()
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -696,6 +769,7 @@ def _analyze_parsed_route(
         "track_name": track_name,
         "track_type": track_type,
         "creator": creator,
+        "track_md5": compute_canonical_track_md5(raw_pts),
         "provenance": {
             **time_audit,
             "raw_point_count": raw_point_count_override if (raw_point_count_override and raw_point_count_override >= len(raw_pts)) else len(raw_pts),

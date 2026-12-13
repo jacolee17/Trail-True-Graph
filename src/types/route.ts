@@ -107,6 +107,7 @@ export interface ProfilePoint {
 
 export interface RiskReport {
   id: string
+  trackMd5?: string
   engineVersion?: string
   routeName: string
   fileName?: string
@@ -187,6 +188,7 @@ export interface ZoneColorBarItem {
 
 export interface NearbyReportCardItem {
   reportId: string
+  trackMd5?: string | null
   source: 'public' | 'local'
   routeName: string
   identifiedName?: string | null

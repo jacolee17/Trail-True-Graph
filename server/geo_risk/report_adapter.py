@@ -637,6 +637,7 @@ def build_miniapp_report(
 
     return {
         "id": report_id or f"geo-{os.path.splitext(track['file_name'])[0]}",
+        "trackMd5": track.get("track_md5") or None,
         "engineVersion": eval_res["config_id"],
         "routeName": display_name,
         "fileName": track["file_name"],
@@ -1004,10 +1005,12 @@ def build_backend_report(
     report = {
         "report_id": report_id,
         "job_id": job_id,
+        "track_md5": track.get("track_md5") or None,
         "delivery_version": delivery_version,
         "route": {
             "name": miniapp["routeName"],
             "file_name": track["file_name"],
+            "track_md5": track.get("track_md5") or None,
             "source_format": os.path.splitext(track["file_name"])[1].lstrip(".").lower() or "gpx",
             "point_count": track["provenance"]["cleaned_point_count"],
             "distance_km": sm["total_km"],

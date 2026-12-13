@@ -130,6 +130,39 @@
   line-height: 1;
 }
 
+.doneBtnWrap {
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  transition: opacity $transition-fast, transform $transition-fast;
+
+  &:active {
+    opacity: 0.7;
+    transform: scale(0.97);
+  }
+}
+
+.doneBtn {
+  height: 56rpx;
+  padding: 0 26rpx;
+  border-radius: $radius-round;
+  background: $color-bg-soft;
+  border: 1rpx solid #d2dfd6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.doneBtnText {
+  color: $color-primary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  line-height: 1;
+}
+
 .sheetBody {
   width: 100%;
   flex: 1;
@@ -162,12 +195,57 @@
   text-align: center;
 }
 
+.footerManageGroup {
+  display: inline-flex;
+  align-items: center;
+}
+
+.footerDivider {
+  margin: 0 12rpx;
+  color: $color-text-disabled;
+  font-size: $type-sm;
+  line-height: 1.4;
+}
+
+.manageActionBtn {
+  padding: 12rpx 8rpx;
+  margin: -12rpx -8rpx;
+  display: inline-flex;
+  align-items: center;
+  transition: opacity $transition-fast;
+
+  &:active {
+    opacity: 0.55;
+  }
+}
+
+.manageActionText {
+  color: $color-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-semibold;
+  line-height: 1.4;
+}
+
 .groupSection {
+  max-height: 520rpx;
   margin-bottom: $space-lg;
+  opacity: 1;
+  transition:
+    max-height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-bottom 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease-out;
 
   &:last-child {
     margin-bottom: 0;
   }
+}
+
+.groupSectionDeleting {
+  max-height: 0;
+  margin-bottom: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .groupHead {
@@ -200,9 +278,32 @@
   padding: 4rpx $space-lg $space-sm;
 }
 
-.reportCard {
+.reportCardSlot {
   width: 496rpx;
+  min-width: 0;
   margin-right: $space-md;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow: visible;
+  transition:
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-right 280ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  &:last-child {
+    margin-right: 0;
+  }
+}
+
+.reportCardSlot.reportCardSlotDeleting {
+  width: 0;
+  margin-right: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reportCard {
+  position: relative;
+  width: 496rpx;
   padding: 30rpx 34rpx;
   border: 1rpx solid $color-border;
   border-radius: 24rpx;
@@ -211,16 +312,69 @@
   overflow: hidden;
   flex-shrink: 0;
   box-sizing: border-box;
-  transition: opacity $transition-fast, transform $transition-fast, background-color $transition-fast;
-
-  &:last-child {
-    margin-right: 0;
-  }
+  transform-origin: center center;
+  transition:
+    opacity 180ms ease-out,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color $transition-fast;
 
   &.reportCardPressed {
     background: $color-bg-hover;
     transform: scale(0.99);
   }
+
+  &.reportCardDeleting {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+
+.deleteBtn {
+  position: absolute;
+  top: 6rpx;
+  right: 6rpx;
+  z-index: 3;
+  width: 72rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.55);
+  pointer-events: none;
+  transition:
+    opacity 0.16s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+
+  &:active .deleteBadge {
+    transform: scale(0.86);
+    opacity: 0.85;
+  }
+}
+
+.deleteBtnVisible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.deleteBadge {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: $radius-round;
+  background: $color-error;
+  box-shadow: 0 2rpx 8rpx rgba(166, 75, 66, 0.26);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.deleteMinus {
+  width: 18rpx;
+  height: 4rpx;
+  border-radius: 2rpx;
+  background: $color-text-white;
 }
 
 .cardDate,

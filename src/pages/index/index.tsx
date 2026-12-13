@@ -18,6 +18,7 @@ import {
   type ImportedRouteFile
 } from '@/services/routeImport'
 import {
+  deleteHistoryReportById,
   groupHistoryByTimeline,
   loadHistoryEntries,
   loadHistoryReportById,
@@ -61,7 +62,9 @@ const syncTabBarVisibility = (visible: boolean, animation: boolean): void => {
 }
 
 const getHistorySignature = (items: HistoryReportEntry[]): string =>
-  items.map((item) => `${item.id}:${item.date}:${item.result}`).join('|')
+  items
+    .map((item) => `${item.id}:${item.generatedAt}:${item.date}:${item.result}:${item.trackMd5 || ''}`)
+    .join('|')
 
 const IndexPage: React.FC = () => {
   const router = useRouter()
@@ -352,6 +355,15 @@ const IndexPage: React.FC = () => {
     setTimelineOpen(false)
   }, [])
 
+  const handleDeleteHistoryReport = useCallback((entry: HistoryReportEntry) => {
+    const nextHistory = deleteHistoryReportById(entry.id)
+    historySigRef.current = getHistorySignature(nextHistory)
+    setHistoryItems(nextHistory)
+    if (nextHistory.length === 0) {
+      setTimelineOpen(false)
+    }
+  }, [])
+
   return (
     <View className={styles.pageWrap}>
       <View className={`${styles.page} ${isRedirectingReport ? styles.pageRedirecting : ''}`}>
@@ -429,7 +441,7 @@ const IndexPage: React.FC = () => {
               className={styles.historyScroll}
               trackClassName={styles.historyTrack}
               showScrollbar={false}
-              measureKey={historyItems.length}
+              measureKey={`${historyItems.length}-${historyItems[0]?.id || ''}`}
               onInteractChange={handleHistoryInteractChange}
               onMoveCancel={cancelHistoryPress}
             >
@@ -485,6 +497,7 @@ const IndexPage: React.FC = () => {
         groups={timelineGroups}
         onClose={handleCloseTimeline}
         onSelectReport={handleOpenHistory}
+        onDeleteReport={handleDeleteHistoryReport}
       />
     </View>
   )
