@@ -97,8 +97,8 @@ const IndexPage: React.FC = () => {
   const isOverlayModalOpen = isAnalyzingModalOpen || phoneUploadNoticeOpen
 
   const timelineGroups = useMemo(
-    () => (timelineOpen ? groupHistoryByTimeline(historyItems) : []),
-    [historyItems, timelineOpen]
+    () => groupHistoryByTimeline(historyItems),
+    [historyItems]
   )
 
   const openQueuedReportIfAny = useCallback((): boolean => {
