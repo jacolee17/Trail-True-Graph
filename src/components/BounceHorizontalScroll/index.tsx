@@ -3,8 +3,8 @@ import { View, type ITouchEvent } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import styles from './index.module.scss'
 
-const DIRECTION_SLOP_PX = 5
-const DRAG_CLICK_SUPPRESS_PX = 8
+const DIRECTION_SLOP_PX = 8
+const DRAG_CLICK_SUPPRESS_PX = 16
 const MAX_OVERSCROLL_PX = 92
 const RUBBER_DAMPING_FACTOR = 0.56
 const RENDER_THROTTLE_MS = 16
@@ -108,8 +108,8 @@ export interface BounceHorizontalScrollProps {
   scrollResetNonce?: number
   /** Pass item count / visibility key so viewport & track widths re-measure */
   measureKey?: string | number
-  /** Notifies parent when active horizontal drag starts or ends */
-  onInteractChange?: (interacting: boolean) => void
+  /** Notifies parent when active horizontal drag starts or ends; suppressClick is true only if travel >= 16px */
+  onInteractChange?: (interacting: boolean, suppressClick?: boolean) => void
   /** One-shot notification when touch moves past slop in any direction (horizontal or vertical) */
   onMoveCancel?: () => void
   children: React.ReactNode
@@ -142,12 +142,13 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
   const scrollCmdSeq = scrollCmdSeqRef.current
 
   const handleNativeInteract = useCallback(
-    (event: { detail?: { interacting?: boolean } }) => {
+    (event: { detail?: { interacting?: boolean; suppressClick?: boolean } }) => {
       const interacting = Boolean(event?.detail?.interacting)
+      const suppressClick = Boolean(event?.detail?.suppressClick)
       if (interacting) {
         onMoveCancel?.()
       }
-      onInteractChange?.(interacting)
+      onInteractChange?.(interacting, suppressClick)
     },
     [onInteractChange, onMoveCancel]
   )
@@ -436,9 +437,10 @@ const BounceHorizontalScroll: React.FC<BounceHorizontalScrollProps> = ({
         return
       }
 
-      onInteractChange?.(false)
+      const suppressClick = g.movedDistance >= DRAG_CLICK_SUPPRESS_PX
+      onInteractChange?.(false, suppressClick)
 
-      if (g.movedDistance >= DRAG_CLICK_SUPPRESS_PX) {
+      if (suppressClick) {
         suppressClickUntilRef.current = Date.now() + 260
       }
 

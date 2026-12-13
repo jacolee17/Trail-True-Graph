@@ -14,6 +14,7 @@ import {
   pollOpenGeoJob
 } from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
+import { useTolerantTap } from '@/hooks/useTolerantTap'
 import { computeTrackMd5FromPoints } from '@/utils/md5'
 import styles from './index.module.scss'
 
@@ -284,7 +285,12 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
     onCancel()
   }
 
+  const { pressedKey, bindTap } = useTolerantTap<'retry' | 'cancel'>({ slopPx: 22 })
+
   if (!visible) return null
+
+  const retryTapHandlers = bindTap('retry', handleRetry, { stopPropagation: true })
+  const cancelTapHandlers = bindTap('cancel', handleCancel, { stopPropagation: true })
 
   return (
     <View className={styles.overlay} catchMove>
@@ -350,26 +356,30 @@ const AnalyzingModal: React.FC<AnalyzingModalProps> = ({
         {hasError ? (
           <View className={styles.actionRow}>
             <View
-              className={styles.retryBtn}
+              className={`${styles.retryBtn} ${
+                pressedKey === 'retry' ? styles.actionBtnPressed : ''
+              }`}
               hoverClass={styles.actionBtnPressed}
               hoverStartTime={0}
               hoverStayTime={40}
-              onClick={handleRetry}
+              {...retryTapHandlers}
             >
               <Text className={styles.retryText}>再试一次</Text>
             </View>
             <View
-              className={styles.cancelBtn}
+              className={`${styles.cancelBtn} ${
+                pressedKey === 'cancel' ? styles.actionBtnPressed : ''
+              }`}
               hoverClass={styles.actionBtnPressed}
               hoverStartTime={0}
               hoverStayTime={40}
-              onClick={handleCancel}
+              {...cancelTapHandlers}
             >
               <Text className={styles.cancelBtnText}>取消上传</Text>
             </View>
           </View>
         ) : (
-          <View className={styles.cancelRow} onClick={handleCancel}>
+          <View className={styles.cancelRow} {...cancelTapHandlers}>
             <Text className={styles.cancelText}>取消分析</Text>
           </View>
         )}

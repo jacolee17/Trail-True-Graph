@@ -149,7 +149,8 @@ Component({
 
     onWxsInteract: function (payload) {
       var interacting = !!(payload && payload.interacting)
-      this.triggerEvent('interact', { interacting: interacting })
+      var suppressClick = !!(payload && payload.suppressClick)
+      this.triggerEvent('interact', { interacting: interacting, suppressClick: suppressClick })
     },
 
     onWxsMoveCancel: function () {

@@ -1093,7 +1093,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     if (!touch) return
     const dx = (touch.clientX ?? touch.pageX ?? 0) - start.x
     const dy = (touch.clientY ?? touch.pageY ?? 0) - start.y
-    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+    if (Math.hypot(dx, dy) > 18) {
       start.moved = true
     }
   }, [])
@@ -1107,9 +1107,8 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       if (touch) {
         const dx = (touch.clientX ?? touch.pageX ?? 0) - start.x
         const dy = (touch.clientY ?? touch.pageY ?? 0) - start.y
-        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return
+        if (Math.hypot(dx, dy) > 18) return
       }
-      if (Date.now() - start.t > 450) return
       lastFastTapAtRef.current = Date.now()
       handleSelectSegment(seg)
     },

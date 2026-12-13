@@ -1,13 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  ScrollView,
-  Text,
-  View,
-  type BaseEventOrig,
-  type ITouchEvent
-} from '@tarojs/components'
+import { ScrollView, Text, View, type ITouchEvent } from '@tarojs/components'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
+import { useTolerantTap } from '@/hooks/useTolerantTap'
 import type { HistoryReportEntry, TimelineGroup } from '@/services/historyStorage'
 import styles from './index.module.scss'
 
@@ -15,21 +10,6 @@ const ENTER_ANIMATION_MS = 260
 const EXIT_ANIMATION_MS = 240
 const CARD_DELETE_ANIMATION_MS = 280
 const LAST_CARD_FADE_MS = 160
-const ACTION_TOUCH_SLOP_PX = 14
-const ACTION_CLICK_DEDUP_MS = 400
-
-type HeaderFooterAction = 'manage' | 'done'
-type TouchEventLike = ITouchEvent | BaseEventOrig<unknown>
-
-const getTouchXY = (event: TouchEventLike): { x: number; y: number } | null => {
-  const touchEvent = event as ITouchEvent
-  const touch = touchEvent?.touches?.[0] || touchEvent?.changedTouches?.[0]
-  if (!touch) return null
-  const x = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
-  const y = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
-  if (typeof x !== 'number' || typeof y !== 'number') return null
-  return { x, y }
-}
 
 interface HistoryTimelineSheetProps {
   visible: boolean
@@ -55,7 +35,6 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   const [deletingIds, setDeletingIds] = useState<Record<string, true>>({})
   const [lastFadeIds, setLastFadeIds] = useState<Record<string, true>>({})
   const [frozenGroups, setFrozenGroups] = useState<TimelineGroup[] | null>(null)
-  const [pressedAction, setPressedAction] = useState<HeaderFooterAction | null>(null)
 
   const mountedRef = useRef(visible)
   const closingRef = useRef(false)
@@ -75,16 +54,13 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const wasDraggingRef = useRef(false)
-  const actionTouchRef = useRef<{
-    target: HeaderFooterAction
-    startX: number
-    startY: number
-    moved: boolean
-  } | null>(null)
-  const lastActionTouchTriggerRef = useRef<{
-    target: HeaderFooterAction | null
-    at: number
-  }>({ target: null, at: 0 })
+
+  const {
+    pressedKey: pressedActionKey,
+    bindTap,
+    wasRecentlyTriggered,
+    resetTap
+  } = useTolerantTap<string>({ slopPx: 22 })
 
   const {
     pressedId: pressedCardId,
@@ -135,6 +111,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   useEffect(() => {
     clearTimer(enterTimerRef)
     cancelCardPress()
+    resetTap()
 
     if (visible) {
       clearTimer(closeTimerRef)
@@ -142,8 +119,6 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
       closingRef.current = false
       isEmptyingLastRef.current = false
       wasDraggingRef.current = false
-      actionTouchRef.current = null
-      setPressedAction(null)
       setClosing(false)
       setIsEmptyingLast(false)
       setLastFadeIds({})
@@ -171,8 +146,6 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
       }
       flushPendingDeletes(!preserveVisualDuringExit)
       closingRef.current = true
-      actionTouchRef.current = null
-      setPressedAction(null)
       setEntering(false)
       setHorizontalDragging(false)
       setClosing(true)
@@ -194,13 +167,12 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
         }, EXIT_ANIMATION_MS)
       }
     }
-  }, [cancelCardPress, flushPendingDeletes, visible])
+  }, [cancelCardPress, flushPendingDeletes, resetTap, visible])
 
   const triggerClose = useCallback(() => {
     if (closingRef.current) return
     cancelCardPress()
-    actionTouchRef.current = null
-    setPressedAction(null)
+    resetTap()
     setFrozenGroups((prev) => prev ?? latestGroupsRef.current)
     flushPendingDeletes(false)
     closingRef.current = true
@@ -209,7 +181,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
     setHorizontalDragging(false)
     setClosing(true)
     onClose()
-  }, [cancelCardPress, flushPendingDeletes, onClose])
+  }, [cancelCardPress, flushPendingDeletes, onClose, resetTap])
 
   const armClickGuard = useCallback(() => {
     wasDraggingRef.current = true
@@ -228,107 +200,21 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
     event?.stopPropagation?.()
   }, [])
 
-  const handleCloseBtnClick = useCallback(
-    (event: ITouchEvent) => {
-      event?.stopPropagation?.()
-      if (
-        lastActionTouchTriggerRef.current.target === 'done' &&
-        Date.now() - lastActionTouchTriggerRef.current.at < ACTION_CLICK_DEDUP_MS
-      ) {
-        return
-      }
-      triggerClose()
-    },
-    [triggerClose]
-  )
+  const startManaging = useCallback(() => {
+    if (closingRef.current || isEmptyingLastRef.current) return
+    cancelCardPress()
+    setIsManaging(true)
+  }, [cancelCardPress])
 
-  const activateHeaderFooterAction = useCallback(
-    (target: HeaderFooterAction) => {
-      if (closingRef.current || isEmptyingLastRef.current) return
-      cancelCardPress()
-      setIsManaging(target === 'manage')
-    },
-    [cancelCardPress]
-  )
+  const finishManaging = useCallback(() => {
+    if (closingRef.current || isEmptyingLastRef.current) return
+    cancelCardPress()
+    setIsManaging(false)
+  }, [cancelCardPress])
 
-  const handleActionTouchStart = useCallback(
-    (target: HeaderFooterAction, event: TouchEventLike) => {
-      event?.stopPropagation?.()
-      if (closingRef.current || isEmptyingLastRef.current) return
-      const pt = getTouchXY(event)
-      actionTouchRef.current = {
-        target,
-        startX: pt?.x ?? 0,
-        startY: pt?.y ?? 0,
-        moved: false
-      }
-      setPressedAction(target)
-    },
-    []
-  )
-
-  const handleActionTouchMove = useCallback((event: TouchEventLike) => {
-    const gesture = actionTouchRef.current
-    if (!gesture || gesture.moved) return
-    const pt = getTouchXY(event)
-    if (!pt) return
-    if (Math.hypot(pt.x - gesture.startX, pt.y - gesture.startY) > ACTION_TOUCH_SLOP_PX) {
-      gesture.moved = true
-      setPressedAction(null)
-    }
-  }, [])
-
-  const handleActionTouchCancel = useCallback(() => {
-    actionTouchRef.current = null
-    setPressedAction(null)
-  }, [])
-
-  const handleActionTouchEnd = useCallback(
-    (target: HeaderFooterAction, event: TouchEventLike) => {
-      event?.stopPropagation?.()
-      const gesture = actionTouchRef.current
-      actionTouchRef.current = null
-      setPressedAction(null)
-      if (!gesture || gesture.target !== target || gesture.moved) return
-      if (closingRef.current || isEmptyingLastRef.current) return
-      lastActionTouchTriggerRef.current = { target, at: Date.now() }
-      activateHeaderFooterAction(target)
-    },
-    [activateHeaderFooterAction]
-  )
-
-  const handleStartManaging = useCallback(
-    (event: ITouchEvent) => {
-      event?.stopPropagation?.()
-      if (
-        lastActionTouchTriggerRef.current.target === 'manage' &&
-        Date.now() - lastActionTouchTriggerRef.current.at < ACTION_CLICK_DEDUP_MS
-      ) {
-        return
-      }
-      activateHeaderFooterAction('manage')
-    },
-    [activateHeaderFooterAction]
-  )
-
-  const handleFinishManaging = useCallback(
-    (event: ITouchEvent) => {
-      event?.stopPropagation?.()
-      if (
-        lastActionTouchTriggerRef.current.target === 'done' &&
-        Date.now() - lastActionTouchTriggerRef.current.at < ACTION_CLICK_DEDUP_MS
-      ) {
-        return
-      }
-      activateHeaderFooterAction('done')
-    },
-    [activateHeaderFooterAction]
-  )
-
-  const handleDeleteBtnClick = useCallback(
-    (event: ITouchEvent, entry: HistoryReportEntry) => {
+  const triggerDeleteReport = useCallback(
+    (entry: HistoryReportEntry) => {
       if (!isManaging) return
-      event?.stopPropagation?.()
       if (closingRef.current || isEmptyingLastRef.current || wasDraggingRef.current) return
       if (pendingDeletesRef.current[entry.id]) return
 
@@ -389,12 +275,12 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   }, [cancelCardPress])
 
   const handleHorizontalInteractChange = useCallback(
-    (interacting: boolean) => {
+    (interacting: boolean, suppressClick = false) => {
       if (interacting) {
         cancelCardPress()
       }
       setHorizontalDragging(interacting)
-      if (!interacting) {
+      if (!interacting && suppressClick) {
         armClickGuard()
       }
     },
@@ -404,16 +290,32 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   const handleSelectReport = useCallback(
     (entry: HistoryReportEntry) => {
       if (closingRef.current || wasDraggingRef.current || isManaging) return
-      if (deletingIds[entry.id]) return
+      if (deletingIds[entry.id] || wasRecentlyTriggered()) return
       onSelectReport(entry)
     },
-    [deletingIds, isManaging, onSelectReport]
+    [deletingIds, isManaging, onSelectReport, wasRecentlyTriggered]
   )
 
   if (!mounted) return null
 
   const displayGroups = frozenGroups ?? groups
   const totalReportCount = displayGroups.reduce((acc, g) => acc + g.items.length, 0)
+
+  const doneTapHandlers = bindTap('done', finishManaging, {
+    stopPropagation: true,
+    disabled: closing || isEmptyingLast
+  })
+
+  const closeTapHandlers = bindTap('close', triggerClose, {
+    stopPropagation: true,
+    disabled: closing,
+    shouldTrigger: () => !wasRecentlyTriggered('done')
+  })
+
+  const manageTapHandlers = bindTap('manage', startManaging, {
+    stopPropagation: true,
+    disabled: closing || isEmptyingLast
+  })
 
   const sheetClassName = [
     styles.sheet,
@@ -445,17 +347,10 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
             <Text className={styles.sheetTitle}>时间线</Text>
           </View>
           {isManaging ? (
-            <View
-              className={styles.doneBtnWrap}
-              onTouchStart={(event) => handleActionTouchStart('done', event)}
-              onTouchMove={handleActionTouchMove}
-              onTouchEnd={(event) => handleActionTouchEnd('done', event)}
-              onTouchCancel={handleActionTouchCancel}
-              onClick={handleFinishManaging}
-            >
+            <View className={styles.doneBtnWrap} {...doneTapHandlers}>
               <View
                 className={`${styles.doneBtn} ${
-                  pressedAction === 'done' ? styles.doneBtnPressed : ''
+                  pressedActionKey === 'done' ? styles.doneBtnPressed : ''
                 }`}
                 hoverClass={styles.doneBtnPressed}
                 hoverStartTime={0}
@@ -465,7 +360,12 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
               </View>
             </View>
           ) : (
-            <View className={styles.closeBtn} onClick={handleCloseBtnClick}>
+            <View
+              className={`${styles.closeBtn} ${
+                pressedActionKey === 'close' ? styles.closeBtnPressed : ''
+              }`}
+              {...closeTapHandlers}
+            >
               <Text className={styles.closeBtnText}>×</Text>
             </View>
           )}
@@ -508,6 +408,21 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                       {group.items.map((item) => {
                         const isDeleting = Boolean(deletingIds[item.id])
                         const shouldCollapseSlot = isDeleting && !lastFadeIds[item.id]
+                        const deleteKey = `delete:${item.id}`
+                        const deleteTapHandlers = bindTap(
+                          deleteKey,
+                          () => triggerDeleteReport(item),
+                          {
+                            slopPx: 18,
+                            stopPropagation: false,
+                            disabled: !isManaging || isDeleting || closing || isEmptyingLast,
+                            shouldTrigger: () =>
+                              isManaging &&
+                              !closingRef.current &&
+                              !isEmptyingLastRef.current &&
+                              !wasDraggingRef.current
+                          }
+                        )
                         return (
                           <View
                             key={item.id}
@@ -531,8 +446,8 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                               <View
                                 className={`${styles.deleteBtn} ${
                                   isManaging && !isDeleting ? styles.deleteBtnVisible : ''
-                                }`}
-                                onClick={(event) => handleDeleteBtnClick(event, item)}
+                                } ${pressedActionKey === deleteKey ? styles.deleteBtnPressed : ''}`}
+                                {...deleteTapHandlers}
                               >
                                 <View className={styles.deleteBadge}>
                                   <View className={styles.deleteMinus} />
@@ -565,13 +480,9 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                   <Text className={styles.footerDivider}>·</Text>
                   <View
                     className={`${styles.manageActionBtn} ${
-                      pressedAction === 'manage' ? styles.manageActionBtnPressed : ''
+                      pressedActionKey === 'manage' ? styles.manageActionBtnPressed : ''
                     }`}
-                    onTouchStart={(event) => handleActionTouchStart('manage', event)}
-                    onTouchMove={handleActionTouchMove}
-                    onTouchEnd={(event) => handleActionTouchEnd('manage', event)}
-                    onTouchCancel={handleActionTouchCancel}
-                    onClick={handleStartManaging}
+                    {...manageTapHandlers}
                   >
                     <Text className={styles.manageActionText}>管理报告</Text>
                   </View>

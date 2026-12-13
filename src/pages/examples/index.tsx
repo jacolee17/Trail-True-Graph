@@ -13,6 +13,7 @@ import ctrlPinIcon from '@/assets/map/ctrl-pin.png'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import { OFFLINE_PUBLIC_MAP_CARDS } from '@/data/mapSeedReports'
 import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
+import { useTolerantTap } from '@/hooks/useTolerantTap'
 import {
   fetchMiniappReportById,
   fetchNearbyReports,
@@ -68,7 +69,7 @@ const DEFAULT_RADIUS_KM = 50
 const DEFAULT_CENTER_GCJ02 = { latitude: 39.985, longitude: 116.173 }
 const MANUAL_SHEET_EXIT_MS = 260
 const USER_MANUAL_PIN_ICON = '/assets/map/pin-user.png'
-const DECK_DRAG_SLOP_PX = 5
+const DECK_DRAG_SLOP_PX = 10
 const DECK_FLICK_MIN_PX = 32
 const DECK_FLICK_VELOCITY_PX_PER_MS = 0.42
 const DECK_DEFAULT_HEIGHT_PX = 170
@@ -491,6 +492,11 @@ const LiveRiskMapPage: React.FC = () => {
     handlePressEnd: handleCardPressEnd,
     cancelPress: cancelCardPress
   } = useDelayedCardPress(100)
+  const {
+    pressedKey: pressedMapBtnKey,
+    bindTap: bindMapTap,
+    wasRecentlyTriggered: wasMapBtnRecentlyTriggered
+  } = useTolerantTap<string>({ slopPx: 22 })
   const deckSwipeRef = useRef<DeckSwipeGesture>(createIdleDeckSwipe())
   const deckHeightRef = useRef(DECK_DEFAULT_HEIGHT_PX)
   const deckSnapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -2072,9 +2078,8 @@ const LiveRiskMapPage: React.FC = () => {
       deckSwipeRef.current = createIdleDeckSwipe()
       if (g.mode !== 'dragging') return
 
-      deckDragClickUntilRef.current = Date.now() + 260
-
       if (cancelled) {
+        deckDragClickUntilRef.current = Date.now() + 260
         setDeckTransitionMs(300)
         setDeckDragging(false)
         setDeckDragY(0)
@@ -2084,6 +2089,9 @@ const LiveRiskMapPage: React.FC = () => {
       const endPt = getDeckTouchPoint(e)
       const now = Date.now()
       const finalOffset = endPt ? Math.max(0, Math.round(endPt.y - g.anchorY)) : g.offsetY
+      if (finalOffset >= 14) {
+        deckDragClickUntilRef.current = Date.now() + 260
+      }
 
       const oldest = g.samples[0]
       const lastSample = g.samples[g.samples.length - 1]
@@ -2156,7 +2164,7 @@ const LiveRiskMapPage: React.FC = () => {
   )
 
   const handleDeckInteractChange = useCallback(
-    (interacting: boolean) => {
+    (interacting: boolean, suppressClick = false) => {
       deckInteractingRef.current = interacting
       if (interacting) {
         cancelCardPress()
@@ -2165,10 +2173,9 @@ const LiveRiskMapPage: React.FC = () => {
         setDeckDragging(false)
         setDeckDragY(0)
         deckTouchUntilRef.current = Date.now() + 800
-        deckDragClickUntilRef.current = Date.now() + 800
       } else {
         deckTouchUntilRef.current = Date.now() + 180
-        deckDragClickUntilRef.current = Date.now() + 240
+        deckDragClickUntilRef.current = suppressClick ? Date.now() + 240 : 0
       }
     },
     [cancelCardPress, clearDeckSnapTimer]
@@ -2747,14 +2754,20 @@ const LiveRiskMapPage: React.FC = () => {
 
   const handleSelectCard = useCallback(
     (card: NearbyReportCardItem) => {
-      if (Date.now() < deckDragClickUntilRef.current) return
+      if (Date.now() < deckDragClickUntilRef.current || wasMapBtnRecentlyTriggered()) return
       commitPreferredReport(card.reportId)
       if (card.reportId === selectedReportId) {
         const ov = card.mapOverlay || overlayCache[card.reportId] || null
         frameOverlayOnMap(ov, true)
       }
     },
-    [commitPreferredReport, selectedReportId, overlayCache, frameOverlayOnMap]
+    [
+      commitPreferredReport,
+      selectedReportId,
+      overlayCache,
+      frameOverlayOnMap,
+      wasMapBtnRecentlyTriggered
+    ]
   )
 
   const handleExpandDeck = useCallback(() => {
@@ -3058,11 +3071,13 @@ const LiveRiskMapPage: React.FC = () => {
       {/* 右上角自定义指北标，与右侧功能按钮列严格居中对齐；点击重置地图正北 */}
       <View className={styles.compassWrap}>
         <View
-          className={styles.compassBtn}
+          className={`${styles.compassBtn} ${
+            pressedMapBtnKey === 'compass' ? styles.compassBtnPressed : ''
+          }`}
           hoverClass={styles.compassBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={handleResetCompass}
+          {...bindMapTap('compass', handleResetCompass, { stopPropagation: true })}
         >
           <Image
             className={styles.compassNeedle}
@@ -3097,11 +3112,17 @@ const LiveRiskMapPage: React.FC = () => {
         className={`${styles.mapControls} ${isCardDeckVisible ? styles.mapControlsBlocked : ''}`}
       >
         <View
-          className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''}`}
+          className={`${styles.ctrlBtn} ${isSatellite ? styles.ctrlBtnActive : ''} ${
+            !isCardDeckVisible && pressedMapBtnKey === 'ctrl-layers' ? styles.ctrlBtnPressed : ''
+          }`}
           hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={() => handleRightControlTap(() => setIsSatellite((prev) => !prev))}
+          {...bindMapTap(
+            'ctrl-layers',
+            () => handleRightControlTap(() => setIsSatellite((prev) => !prev)),
+            { stopPropagation: true }
+          )}
         >
           <Image
             className={styles.ctrlIconImg}
@@ -3112,11 +3133,15 @@ const LiveRiskMapPage: React.FC = () => {
 
         {SHOW_MANUAL_LOCATION_CONTROL && (
           <View
-            className={`${styles.ctrlBtn} ${locationState === 'manual' ? styles.ctrlBtnActive : ''}`}
+            className={`${styles.ctrlBtn} ${locationState === 'manual' ? styles.ctrlBtnActive : ''} ${
+              !isCardDeckVisible && pressedMapBtnKey === 'ctrl-manual' ? styles.ctrlBtnPressed : ''
+            }`}
             hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
             hoverStartTime={0}
             hoverStayTime={40}
-            onClick={() => handleRightControlTap(openManualLocationSheet)}
+            {...bindMapTap('ctrl-manual', () => handleRightControlTap(openManualLocationSheet), {
+              stopPropagation: true
+            })}
           >
             <Image
               className={styles.ctrlIconImg}
@@ -3127,11 +3152,15 @@ const LiveRiskMapPage: React.FC = () => {
         )}
 
         <View
-          className={styles.ctrlBtn}
+          className={`${styles.ctrlBtn} ${
+            !isCardDeckVisible && pressedMapBtnKey === 'ctrl-locate' ? styles.ctrlBtnPressed : ''
+          }`}
           hoverClass={isCardDeckVisible ? 'none' : styles.ctrlBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={() => handleRightControlTap(handleLocateButton)}
+          {...bindMapTap('ctrl-locate', () => handleRightControlTap(handleLocateButton), {
+            stopPropagation: true
+          })}
         >
           <Image className={styles.ctrlIconImg} src={ctrlLocateIcon} mode='aspectFit' />
         </View>
@@ -3271,11 +3300,13 @@ const LiveRiskMapPage: React.FC = () => {
             })()}
 
           <View
-            className={styles.collapsedCountBtn}
+            className={`${styles.collapsedCountBtn} ${
+              pressedMapBtnKey === 'expand-deck' ? styles.collapsedCountBtnPressed : ''
+            }`}
             hoverClass={styles.collapsedCountBtnPressed}
             hoverStartTime={0}
             hoverStayTime={40}
-            onClick={handleExpandDeck}
+            {...bindMapTap('expand-deck', handleExpandDeck, { stopPropagation: true })}
           >
             <Text className={styles.collapsedCountChevron}>▲</Text>
             <Text className={styles.collapsedCountNum}>{cards.length}</Text>
@@ -3330,6 +3361,19 @@ const LiveRiskMapPage: React.FC = () => {
             {deckCards.map((card) => {
               const isActive = selectedCard?.reportId === card.reportId
               const isPressed = pressedCardId === card.reportId
+              const jumpKey = `jump:${card.reportId}`
+              const jumpHandlers = bindMapTap(
+                jumpKey,
+                (ev) => handleOpenFullReport(card, ev),
+                {
+                  slopPx: 18,
+                  stopPropagation: false,
+                  onPressStart: () => {
+                    ignoreNextCardPressRef.current = true
+                  },
+                  shouldTrigger: () => Date.now() >= deckDragClickUntilRef.current
+                }
+              )
               return (
                 <View
                   key={card.reportId}
@@ -3364,15 +3408,14 @@ const LiveRiskMapPage: React.FC = () => {
                       </View>
                     </View>
                     <View
-                      className={styles.reportJumpBtn}
+                      className={`${styles.reportJumpBtn} ${
+                        pressedMapBtnKey === jumpKey ? styles.reportJumpBtnPressed : ''
+                      }`}
                       hoverClass={styles.reportJumpBtnPressed}
                       hoverStartTime={0}
                       hoverStayTime={40}
                       hoverStopPropagation
-                      onTouchStart={() => {
-                        ignoreNextCardPressRef.current = true
-                      }}
-                      onClick={(ev) => handleOpenFullReport(card, ev)}
+                      {...jumpHandlers}
                     >
                       <Image
                         className={styles.reportJumpIcon}

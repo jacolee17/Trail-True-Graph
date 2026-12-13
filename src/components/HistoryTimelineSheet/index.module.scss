@@ -117,9 +117,13 @@
   margin-right: -12rpx;
   border-radius: $radius-round;
   flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: opacity $transition-fast;
 
-  &:active {
+  &:active,
+  &.closeBtnPressed {
     opacity: 0.65;
   }
 }
@@ -379,11 +383,15 @@
   opacity: 0;
   transform: scale(0.55);
   pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition:
     opacity 0.16s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
-  &:active .deleteBadge {
+  &:active .deleteBadge,
+  &.deleteBtnPressed .deleteBadge {
     transform: scale(0.86);
     opacity: 0.85;
   }

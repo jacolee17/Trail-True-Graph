@@ -1,5 +1,6 @@
 import React from 'react'
 import { Text, View } from '@tarojs/components'
+import { useTolerantTap } from '@/hooks/useTolerantTap'
 import styles from './index.module.scss'
 
 interface PhoneUploadNoticeModalProps {
@@ -11,7 +12,11 @@ const PhoneUploadNoticeModal: React.FC<PhoneUploadNoticeModalProps> = ({
   visible,
   onClose
 }) => {
+  const { pressedKey, bindTap } = useTolerantTap<'confirm'>({ slopPx: 22 })
+
   if (!visible) return null
+
+  const confirmHandlers = bindTap('confirm', onClose, { stopPropagation: true })
 
   return (
     <View className={styles.overlay} catchMove>
@@ -22,11 +27,13 @@ const PhoneUploadNoticeModal: React.FC<PhoneUploadNoticeModalProps> = ({
           可在微信聊天里，选择使用本小程序打开轨迹
         </Text>
         <View
-          className={styles.confirmBtn}
+          className={`${styles.confirmBtn} ${
+            pressedKey === 'confirm' ? styles.confirmBtnPressed : ''
+          }`}
           hoverClass={styles.confirmBtnPressed}
           hoverStartTime={0}
           hoverStayTime={40}
-          onClick={onClose}
+          {...confirmHandlers}
         >
           <Text className={styles.confirmText}>我知道了</Text>
         </View>

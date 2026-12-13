@@ -6,6 +6,7 @@ import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
 import PhoneUploadNoticeModal from '@/components/PhoneUploadNoticeModal'
 import { useDelayedCardPress } from '@/hooks/useDelayedCardPress'
+import { useTolerantTap } from '@/hooks/useTolerantTap'
 import {
   canPickLocalOsFileNatively,
   chooseAndParseRoute,
@@ -91,6 +92,11 @@ const IndexPage: React.FC = () => {
     handlePressEnd: handleHistoryPressEnd,
     cancelPress: cancelHistoryPress
   } = useDelayedCardPress(100)
+  const {
+    pressedKey: pressedBtnKey,
+    bindTap: bindPageTap,
+    resetTap: resetPageTap
+  } = useTolerantTap<'upload-wechat' | 'upload-file' | 'timeline'>({ slopPx: 22 })
 
   const isAnalyzingModalOpen =
     analyzingRoute !== null || externalJobId !== null || importErrorOpen
@@ -221,6 +227,7 @@ const IndexPage: React.FC = () => {
 
   useDidHide(() => {
     cancelHistoryPress()
+    resetPageTap()
     setTimelineOpen(false)
     setPhoneUploadNoticeOpen(false)
     setIsRedirectingReport(false)
@@ -307,13 +314,12 @@ const IndexPage: React.FC = () => {
   const historyDragUntilRef = useRef(0)
 
   const handleHistoryInteractChange = useCallback(
-    (interacting: boolean) => {
+    (interacting: boolean, suppressClick = false) => {
       if (interacting) {
         cancelHistoryPress()
-        historyDragUntilRef.current = Date.now() + 600
-      } else {
-        historyDragUntilRef.current = Date.now() + 260
+        return
       }
+      historyDragUntilRef.current = suppressClick ? Date.now() + 260 : 0
     },
     [cancelHistoryPress]
   )
@@ -364,6 +370,10 @@ const IndexPage: React.FC = () => {
     }
   }, [])
 
+  const wechatUploadTapHandlers = bindPageTap('upload-wechat', () => handleImport('wechat'))
+  const fileUploadTapHandlers = bindPageTap('upload-file', () => handleImport('file'))
+  const timelineTapHandlers = bindPageTap('timeline', handleOpenTimeline)
+
   return (
     <View className={styles.pageWrap}>
       <View className={`${styles.page} ${isRedirectingReport ? styles.pageRedirecting : ''}`}>
@@ -390,8 +400,10 @@ const IndexPage: React.FC = () => {
 
         <View className={styles.uploadActions}>
           <View
-            className={styles.uploadBtn}
-            onClick={() => handleImport('wechat')}
+            className={`${styles.uploadBtn} ${
+              pressedBtnKey === 'upload-wechat' ? styles.uploadBtnPressed : ''
+            }`}
+            {...wechatUploadTapHandlers}
           >
             <Image
               className={styles.uploadBtnIcon}
@@ -405,8 +417,10 @@ const IndexPage: React.FC = () => {
           </View>
 
           <View
-            className={styles.uploadBtn}
-            onClick={() => handleImport('file')}
+            className={`${styles.uploadBtn} ${
+              pressedBtnKey === 'upload-file' ? styles.uploadBtnPressed : ''
+            }`}
+            {...fileUploadTapHandlers}
           >
             <Image
               className={styles.uploadBtnIcon}
@@ -428,10 +442,13 @@ const IndexPage: React.FC = () => {
           >
             <Text className={styles.historyTitle}>历史查询</Text>
             {historyItems.length > 0 && (
-              <View className={styles.historyActions}>
-                <Text className={styles.historyActionBtn} onClick={handleOpenTimeline}>
-                  时间线
-                </Text>
+              <View
+                className={`${styles.historyActions} ${
+                  pressedBtnKey === 'timeline' ? styles.historyActionBtnPressed : ''
+                }`}
+                {...timelineTapHandlers}
+              >
+                <Text className={styles.historyActionBtn}>时间线</Text>
               </View>
             )}
           </View>
