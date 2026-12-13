@@ -3,8 +3,7 @@
 // - UIScrollView.DecelerationRate.normal (~0.998/ms => k = 2.05/s) exponential momentum
 // - Analytical critically-damped spring (zero velocity discontinuity at edge turnaround)
 
-var DIR_SLOP_PX = 8
-var DRAG_CLICK_SUPPRESS_PX = 16
+var DIR_SLOP_PX = 5
 var DIR_AXIS_RATIO = 1.08
 var RUBBER_COEFF = 0.55
 var DECEL_K = 2.05
@@ -276,6 +275,7 @@ function onTouchStart(event, ownerInstance) {
   var clientY = typeof touch.clientY === 'number' ? touch.clientY : touch.pageY
   if (typeof clientX !== 'number' || typeof clientY !== 'number') return
 
+  var wasMoving = !!(state.rafRunning && state.animMode && state.animMode !== 'none')
   stopAnim(state)
   var maxScroll = state.maxScroll > 0 ? state.maxScroll : 0
   var dim = state.containerWidth > 0 ? state.containerWidth : 375
@@ -283,12 +283,15 @@ function onTouchStart(event, ownerInstance) {
   var rawStart = mapDisplayToRawX(curX, maxScroll, dim)
 
   state.mode = 'pending'
-  state.originTouchX = clientX
+  state.stoppedMomentum = wasMoving
   state.startTouchX = clientX
   state.startTouchY = clientY
-  state.maxMovedX = 0
   state.startRawX = rawStart
   state.samples = [{ x: clientX, t: getDate().getTime() }]
+
+  if (wasMoving) {
+    ownerInstance.callMethod('onWxsInteract', { interacting: true })
+  }
 
   // Refresh bounds once if not yet measured (throttled in JS so normal touches cost 0 bridge calls)
   if (!state.maxScroll) {
@@ -310,10 +313,6 @@ function onTouchMove(event, ownerInstance) {
 
   var dx = clientX - (state.startTouchX || 0)
   var dy = clientY - (state.startTouchY || 0)
-  var totalDx = absVal(clientX - (state.originTouchX || clientX))
-  if (totalDx > (state.maxMovedX || 0)) {
-    state.maxMovedX = totalDx
-  }
 
   if (state.mode === 'pending') {
     if (absVal(dx) < DIR_SLOP_PX && absVal(dy) < DIR_SLOP_PX) {
@@ -331,7 +330,9 @@ function onTouchMove(event, ownerInstance) {
     state.startTouchX = clientX
     state.startRawX = mapDisplayToRawX(typeof state.x === 'number' ? state.x : 0, maxScroll0, dim0)
     state.samples = [{ x: clientX, t: getDate().getTime() }]
-    ownerInstance.callMethod('onWxsInteract', { interacting: true, suppressClick: false })
+    if (!state.stoppedMomentum) {
+      ownerInstance.callMethod('onWxsInteract', { interacting: true })
+    }
     return false
   }
 
@@ -357,16 +358,23 @@ function finishTouch(event, ownerInstance, cancelled) {
   if (!track) return
   var state = track.getState()
   var mode = state.mode
+  var stoppedMomentum = !!state.stoppedMomentum
   state.mode = 'idle'
+  state.stoppedMomentum = false
   var maxScroll = state.maxScroll > 0 ? state.maxScroll : 0
   var curX = typeof state.x === 'number' ? state.x : 0
 
   if (mode !== 'dragging') {
+    if (stoppedMomentum) {
+      ownerInstance.callMethod('onWxsInteract', { interacting: false })
+    }
     if (curX > 0 || curX < -maxScroll) {
       startSpring(ownerInstance, track, state, clamp(curX, -maxScroll, 0), 0, SPRING_OMEGA_RELEASE)
     }
     return
   }
+
+  ownerInstance.callMethod('onWxsInteract', { interacting: false })
 
   var touch = event && event.changedTouches && event.changedTouches[0]
   var now = getDate().getTime()
@@ -380,11 +388,6 @@ function finishTouch(event, ownerInstance, cancelled) {
       : touch && typeof touch.pageX === 'number'
         ? touch.pageX
         : (lastSample ? lastSample.x : state.startTouchX)
-
-  var finalMoveX = absVal(endX - (state.originTouchX || endX))
-  var maxMovedX = finalMoveX > (state.maxMovedX || 0) ? finalMoveX : (state.maxMovedX || 0)
-  var suppressClick = maxMovedX >= DRAG_CLICK_SUPPRESS_PX
-  ownerInstance.callMethod('onWxsInteract', { interacting: false, suppressClick: suppressClick })
 
   var dim = state.containerWidth > 0 ? state.containerWidth : 375
   var finalX = mapRawToDisplayX((state.startRawX || 0) + (endX - (state.startTouchX || 0)), maxScroll, dim)
