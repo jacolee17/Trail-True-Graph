@@ -55,10 +55,14 @@ class GeoLayersPerformanceTests(unittest.TestCase):
     def setUp(self) -> None:
         with geo_layers._ENDPOINT_HEALTH_LOCK:
             geo_layers._ENDPOINT_HEALTH.clear()
+        with geo_layers._HOST_SEM_LOCK:
+            geo_layers._HOST_SEMAPHORES.clear()
 
     def tearDown(self) -> None:
         with geo_layers._ENDPOINT_HEALTH_LOCK:
             geo_layers._ENDPOINT_HEALTH.clear()
+        with geo_layers._HOST_SEM_LOCK:
+            geo_layers._HOST_SEMAPHORES.clear()
 
     def _clean_geocode_env(self, overrides: dict[str, str] | None = None):
         env = {k: "" for k in _GEOCODE_ENV_KEYS}
@@ -484,6 +488,189 @@ class GeoLayersPerformanceTests(unittest.TestCase):
         self.assertEqual(status["active_china_primary"], "amap")
         self.assertTrue(status["amap_configured"])
         self.assertFalse(status["tencent_configured"])
+
+    def test_select_overpass_mirrors_deduplicated_asia_and_env_override(self) -> None:
+        with mock.patch.dict(os.environ, {"TRAIL_OVERPASS_MIRRORS": ""}, clear=False):
+            # Legacy redirecting aliases must NOT be in default mirrors
+            self.assertNotIn("https://overpass.kumi.systems/api/interpreter", geo_layers.OVERPASS_MIRRORS)
+            self.assertNotIn("https://maps.mail.ru/osm/tools/overpass/api/interpreter", geo_layers.OVERPASS_MIRRORS)
+            # China/Asia bbox auto-adds Asia Overpass mirror
+            asia_mirrors = geo_layers._select_overpass_mirrors(28.7, 120.8, 28.9, 121.0)
+            self.assertIn(geo_layers.OVERPASS_ASIA_MIRROR, asia_mirrors)
+            # Europe bbox skips Asia-only mirror
+            eu_mirrors = geo_layers._select_overpass_mirrors(46.5, 7.8, 46.7, 8.0)
+            self.assertNotIn(geo_layers.OVERPASS_ASIA_MIRROR, eu_mirrors)
+
+        with mock.patch.dict(
+            os.environ,
+            {"TRAIL_OVERPASS_MIRRORS": "https://custom1.example/interpreter, https://custom2.example/interpreter"},
+            clear=False,
+        ):
+            custom = geo_layers._select_overpass_mirrors(28.7, 120.8, 28.9, 121.0)
+            self.assertEqual(
+                custom,
+                ["https://custom1.example/interpreter", "https://custom2.example/interpreter"],
+            )
+
+    def test_overpass_redirect_post_body_drop_recovers_via_get_fallback(self) -> None:
+        class _RedirectResp(io.BytesIO):
+            def __init__(self, payload: bytes, final_url: str) -> None:
+                super().__init__(payload)
+                self._final_url = final_url
+
+            def geturl(self) -> str:
+                return self._final_url
+
+        seen_calls: list[tuple[str, bool]] = []
+        valid_json = json.dumps(
+            {"elements": [{"type": "way", "id": 42, "tags": {"highway": "path"}, "geometry": []}]}
+        ).encode("utf-8")
+
+        def fake_urlopen(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            has_body = getattr(req, "data", None) is not None
+            seen_calls.append((url, has_body))
+            if has_body:
+                # Simulate 301 redirect stripping POST body -> HTML page from target URL
+                return _RedirectResp(
+                    b'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html><html><title>Overpass</title></html>',
+                    "https://overpass.private.coffee/api/interpreter",
+                )
+            self.assertTrue(url.startswith("https://overpass.private.coffee/api/interpreter?data="))
+            return _RedirectResp(valid_json, url)
+
+        with mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen):
+            data = urllib.parse.urlencode({"data": '[out:json][timeout:18];way["highway"](28,120,28.1,120.1);out geom;'}).encode("utf-8")
+            parsed, used = geo_layers._query_single_overpass(
+                "https://old-alias.example/api/interpreter", data, 18
+            )
+
+        self.assertIsNotNone(parsed)
+        self.assertEqual(used, "https://old-alias.example/api/interpreter")
+        self.assertEqual(len(seen_calls), 2)
+        self.assertTrue(seen_calls[0][1])   # First attempt POST
+        self.assertFalse(seen_calls[1][1])  # Automatic retry GET ?data=...
+
+    def test_per_host_semaphore_prevents_concurrent_burst_on_same_mirror(self) -> None:
+        mirror = "https://maps.vk.com/osm/tools/overpass/api/interpreter"
+        state = {"in_flight": 0, "max_in_flight": 0}
+        lock = threading.Lock()
+        body = json.dumps({"elements": []}).encode("utf-8")
+
+        def fake_urlopen(req, timeout=10):
+            with lock:
+                state["in_flight"] += 1
+                state["max_in_flight"] = max(state["max_in_flight"], state["in_flight"])
+            try:
+                time.sleep(0.08)
+                return io.BytesIO(body)
+            finally:
+                with lock:
+                    state["in_flight"] -= 1
+
+        data = urllib.parse.urlencode({"data": "[out:json];out;"}).encode("utf-8")
+        with mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen):
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=3) as ex:
+                futs = [ex.submit(geo_layers._query_single_overpass, mirror, data, 10) for _ in range(3)]
+                results = [f.result() for f in futs]
+
+        self.assertTrue(all(r[0] is not None for r in results))
+        self.assertEqual(state["max_in_flight"], 1)
+
+    def test_fetch_osm_bbox_falls_back_to_wave3_highway_only_query(self) -> None:
+        seen_queries: list[str] = []
+        hw_body = json.dumps(
+            {
+                "elements": [
+                    {
+                        "type": "way",
+                        "id": 99,
+                        "tags": {"highway": "path"},
+                        "geometry": [{"lat": 28.80, "lon": 120.90}, {"lat": 28.81, "lon": 120.91}],
+                    }
+                ]
+            }
+        ).encode("utf-8")
+
+        def fake_urlopen(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "api.openstreetmap.org" in url:
+                raise TimeoutError("osm v0.6 timed out")
+            raw_data = (req.data or b"").decode("utf-8", errors="replace")
+            q = urllib.parse.parse_qs(raw_data).get("data", [""])[0]
+            seen_queries.append(q)
+            if 'node["natural"' in q:
+                # Wave 1 (full) and Wave 2 (lite) fail with 504
+                raise TimeoutError("504 gateway timeout")
+            # Wave 3 (highway-only) succeeds
+            return io.BytesIO(hw_body)
+
+        with (
+            mock.patch.object(geo_layers.time, "sleep", return_value=None),
+            mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen),
+        ):
+            els, info = geo_layers._fetch_osm_bbox_elements(28.80, 120.90, 28.85, 120.95)
+
+        self.assertIsNotNone(els)
+        self.assertEqual(len(els), 1)
+        self.assertIn("(hw-only)", info)
+        self.assertTrue(any('node["natural"' in q for q in seen_queries))
+        self.assertTrue(any('way["highway"]' in q and 'node["natural"' not in q for q in seen_queries))
+
+    def test_enrich_with_osm_preserves_partial_tiles_without_penalizing_uncovered_segments(self) -> None:
+        from geo_risk.gpx_parser import parse_and_analyze_route_content
+
+        # Build a ~35 km track spanning > 0.18 deg so _build_osm_corridor_bboxes produces >= 2 tiles
+        pts = []
+        for i in range(120):
+            lat = 28.8000 + i * 0.0025  # 0.30 deg span (~33 km)
+            lon = 120.9000 + i * 0.0010
+            pts.append(
+                f'<trkpt lat="{lat:.6f}" lon="{lon:.6f}"><ele>{200.0 + i * 5:.1f}</ele>'
+                f'<time>2026-04-01T08:{i // 60:02d}:{i % 60:02d}Z</time></trkpt>'
+            )
+        long_gpx = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<gpx version="1.1"><trk><name>长线测试</name><trkseg>'
+            + "".join(pts)
+            + "</trkseg></trk></gpx>"
+        )
+        track = parse_and_analyze_route_content(long_gpx, "long_partial.gpx", CANDIDATE_CONFIG)
+        boxes = geo_layers._build_osm_corridor_bboxes(track, CANDIDATE_CONFIG.osm_bbox_pad_deg)
+        self.assertGreaterEqual(len(boxes), 2)
+
+        def fake_fetch_bbox(s_lat, w_lon, n_lat, e_lon, **_kwargs):
+            # Only first (southern) tile succeeds with a matching trail; northern tile fails
+            if s_lat <= boxes[0][0] + 1e-4:
+                geom = [
+                    {"lat": 28.8000 + i * 0.0025, "lon": 120.9000 + i * 0.0010}
+                    for i in range(70)
+                ]
+                return (
+                    [{"type": "way", "id": 1, "tags": {"highway": "path", "name": "古道"}, "geometry": geom}],
+                    "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+                )
+            return None, "simulated tile failure"
+
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(geo_layers, "_fetch_osm_bbox_elements", side_effect=fake_fetch_bbox):
+                res = geo_layers.enrich_with_osm(track, CANDIDATE_CONFIG, td)
+                cache_files = list(Path(td).glob("osm_geom_v2_*.json"))
+
+        self.assertTrue(res["valid"])
+        self.assertIn("partial", res["mirror_used"])
+        self.assertEqual(res["summary"].get("partial_tiles"), f"1/{len(boxes)}")
+        # Early segments inside succeeded tile have high road match
+        first_seg_idx = track["segments"][0]["seg_idx"]
+        last_seg_idx = track["segments"][-1]["seg_idx"]
+        self.assertIn(first_seg_idx, res["by_segment"])
+        self.assertGreaterEqual(res["by_segment"][first_seg_idx]["osm_match_ratio"], 0.9)
+        # Uncovered northern segment must NOT be falsely scored as off_osm (omitted -> pending)
+        self.assertNotIn(last_seg_idx, res["by_segment"])
+        # Partial results must NOT poison disk cache
+        self.assertEqual(cache_files, [])
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import statistics
 import threading
 import time
@@ -24,11 +25,11 @@ USER_AGENT = "TrailTrueGraph/2.0 (open geospatial outdoor route risk analyzer)"
 OSM_V06_MAP_URL = "https://api.openstreetmap.org/api/0.6/map.json"
 OSM_V06_MAX_TILE_AREA_DEG2 = 0.16
 OVERPASS_MIRRORS = [
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.vk.com/osm/tools/overpass/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
 ]
+OVERPASS_ASIA_MIRROR = "https://ovp.dresel.systems/api-as/interpreter"
 BIGDATACLOUD_REVERSE_URL = "https://api.bigdatacloud.net/data/reverse-geocode-client"
 AMAP_REGEO_URL = "https://restapi.amap.com/v3/geocode/regeo"
 TENCENT_REGEO_PATH = "/ws/geocoder/v1"
@@ -40,6 +41,55 @@ TENCENT_REGEO_URL = f"https://apis.map.qq.com{TENCENT_REGEO_PATH}"
 _ENDPOINT_HEALTH_LOCK = threading.Lock()
 _ENDPOINT_HEALTH: Dict[str, Dict[str, float]] = {}
 _ENDPOINT_COOLDOWN_S = 300.0
+
+# Per-host concurrency gate so multi-tile corridor queries never self-trigger HTTP 429/504
+# on public Overpass instances (which typically enforce 1-2 concurrent slots per IP).
+_HOST_SEM_LOCK = threading.Lock()
+_HOST_SEMAPHORES: Dict[str, threading.BoundedSemaphore] = {}
+
+
+def _get_host_semaphore(url: str, limit: int = 1) -> threading.BoundedSemaphore:
+    host = (urllib.parse.urlparse(url).netloc or url).lower()
+    cap = max(1, int(limit))
+    key = f"{host}:{cap}"
+    with _HOST_SEM_LOCK:
+        sem = _HOST_SEMAPHORES.get(key)
+        if sem is None:
+            sem = threading.BoundedSemaphore(cap)
+            _HOST_SEMAPHORES[key] = sem
+        return sem
+
+
+def _short_endpoint_label(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    return parsed.netloc or url
+
+
+def _select_overpass_mirrors(
+    s_lat: Optional[float] = None,
+    w_lon: Optional[float] = None,
+    n_lat: Optional[float] = None,
+    e_lon: Optional[float] = None,
+) -> List[str]:
+    env_raw = os.environ.get("TRAIL_OVERPASS_MIRRORS", "").strip()
+    if env_raw:
+        custom = [item.strip() for item in env_raw.split(",") if item.strip()]
+        if custom:
+            return custom
+
+    mirrors = list(OVERPASS_MIRRORS)
+    if (
+        s_lat is not None
+        and w_lon is not None
+        and n_lat is not None
+        and e_lon is not None
+    ):
+        mid_lat = (s_lat + n_lat) * 0.5
+        mid_lon = (w_lon + e_lon) * 0.5
+        if -12.0 <= mid_lat <= 75.0 and 25.0 <= mid_lon <= 180.0:
+            if OVERPASS_ASIA_MIRROR not in mirrors:
+                mirrors.insert(1, OVERPASS_ASIA_MIRROR)
+    return mirrors
 
 
 def _record_endpoint_success(key: str, elapsed_s: float) -> None:
@@ -352,35 +402,118 @@ def _point_to_seg_dist_sq(px: float, py: float, x1: float, y1: float, x2: float,
     return (px - cx) ** 2 + (py - cy) ** 2
 
 
+def _extract_overpass_markup_error(raw_text: str) -> str:
+    """Extract readable Overpass XML/HTML error text if present."""
+    for pat in (
+        r"<remark>\s*([^<]{1,180})\s*</remark>",
+        r"<strong>\s*Error\s*</strong>\s*:?\s*([^<]{1,180})",
+        r"<title>\s*([^<]{1,120})\s*</title>",
+    ):
+        m = re.search(pat, raw_text, flags=re.IGNORECASE | re.DOTALL)
+        if m:
+            cleaned = re.sub(r"\s+", " ", m.group(1)).strip()
+            if cleaned:
+                return cleaned
+    return ""
+
+
+def _is_transient_overpass_error(err: Exception) -> bool:
+    if isinstance(err, urllib.error.HTTPError) and err.code in (429, 502, 503, 504):
+        return True
+    if isinstance(err, TimeoutError):
+        return True
+    msg = str(err).lower()
+    return any(
+        tok in msg
+        for tok in (
+            "timed out",
+            "timeout",
+            "429",
+            "504",
+            "503",
+            "502",
+            "too busy",
+            "rate_limited",
+            "rate limit",
+            "runtime error",
+            "dispatcher",
+            "slot",
+        )
+    )
+
+
 def _query_single_overpass(mirror: str, data: bytes, timeout_s: int) -> Tuple[Optional[Dict[str, Any]], str]:
+    label = _short_endpoint_label(mirror)
+    sem = _get_host_semaphore(mirror, limit=1)
+    wait_budget = min(12.0, max(2.0, float(timeout_s)))
+    if not sem.acquire(timeout=wait_budget):
+        return None, f"{label}: slot-busy"
+
     t0 = time.monotonic()
+    socket_timeout = max(5, int(timeout_s) + 4)
     try:
-        req = urllib.request.Request(mirror, data=data, headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(req, timeout=timeout_s + 2) as r:
+        req = urllib.request.Request(
+            mirror,
+            data=data,
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=socket_timeout) as r:
             raw_text = r.read().decode("utf-8", errors="replace").strip()
+            final_url = r.geturl() if hasattr(r, "geturl") else mirror
+
         if not raw_text.startswith("{"):
-            raise ValueError(f"non-JSON response ({raw_text[:48]!r})")
+            markup_err = _extract_overpass_markup_error(raw_text)
+            looks_like_overload = any(
+                tok in markup_err.lower()
+                for tok in ("runtime error", "too busy", "rate", "timeout", "timed out", "dispatcher")
+            )
+            # Python urllib strips POST body on HTTP 301/302 redirects (e.g. old mirror domains);
+            # retry once via GET ?data=... against the resolved target URL for compact queries.
+            if not looks_like_overload and len(data) <= 1800 and (
+                final_url != mirror
+                or raw_text.startswith("<?xml")
+                or raw_text.lstrip().lower().startswith("<!doctype")
+            ):
+                qs = data.decode("ascii", errors="ignore")
+                sep = "&" if "?" in final_url else "?"
+                get_req = urllib.request.Request(
+                    f"{final_url}{sep}{qs}",
+                    headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                )
+                with urllib.request.urlopen(get_req, timeout=socket_timeout) as r2:
+                    raw_text = r2.read().decode("utf-8", errors="replace").strip()
+                if not raw_text.startswith("{"):
+                    markup_err = _extract_overpass_markup_error(raw_text) or markup_err
+
+            if not raw_text.startswith("{"):
+                detail = markup_err or f"non-JSON ({raw_text[:48]!r})"
+                raise ValueError(detail)
+
         parsed = json.loads(raw_text)
         if not isinstance(parsed, dict) or "elements" not in parsed:
             raise ValueError("missing elements key in Overpass JSON")
         _record_endpoint_success(mirror, time.monotonic() - t0)
         return parsed, mirror
     except Exception as e:
-        _record_endpoint_failure(mirror, cooldown_s=180.0)
-        return None, f"{mirror}: {e}"
+        cd = 25.0 if _is_transient_overpass_error(e) else 120.0
+        _record_endpoint_failure(mirror, cooldown_s=cd)
+        return None, f"{label}: {e}"
+    finally:
+        sem.release()
 
 
 def _query_overpass(
     query: str,
-    timeout_s: int = 12,
+    timeout_s: int = 18,
     rounds: int = 1,
     mirrors: Optional[List[str]] = None,
+    ignore_cooldown: bool = False,
 ) -> Tuple[Optional[Dict[str, Any]], str]:
     data = urllib.parse.urlencode({"data": query}).encode("utf-8")
     errors: List[str] = []
     ranked = _rank_endpoints(list(mirrors or OVERPASS_MIRRORS))
     for round_idx in range(max(1, rounds)):
-        candidates = [m for m in ranked if not _is_endpoint_cooled_down(m)]
+        candidates = ranked if ignore_cooldown else [m for m in ranked if not _is_endpoint_cooled_down(m)]
         if not candidates:
             candidates = ranked
         if len(candidates) == 1:
@@ -452,7 +585,7 @@ def _fetch_osm_v06_map_elements(
     track_pts: Optional[List[Tuple[float, float]]] = None,
     pad: float = 0.012,
     depth: int = 0,
-    timeout_s: int = 12,
+    timeout_s: int = 16,
     attempts: int = 2,
 ) -> Tuple[Optional[List[Dict[str, Any]]], str]:
     """Fetch OSM highways, waterways & named POIs from official OSM v0.6 /api/0.6/map.json.
@@ -479,11 +612,14 @@ def _fetch_osm_v06_map_elements(
             ]
             if active_quads:
                 quads = active_quads
+
         merged: Dict[Tuple[str, Any], Dict[str, Any]] = {}
-        for idx, (qs, qw, qn, qe) in enumerate(quads):
-            if idx > 0:
-                time.sleep(0.1)
-            sub_els, sub_info = _fetch_osm_v06_map_elements(
+        ok_quads = 0
+        last_sub_err = "subdivide failed"
+
+        def _run_quad(q: Tuple[float, float, float, float]) -> Tuple[Optional[List[Dict[str, Any]]], str]:
+            qs, qw, qn, qe = q
+            return _fetch_osm_v06_map_elements(
                 qs,
                 qw,
                 qn,
@@ -494,10 +630,27 @@ def _fetch_osm_v06_map_elements(
                 timeout_s=timeout_s,
                 attempts=attempts,
             )
+
+        if len(quads) <= 1:
+            results = [_run_quad(q) for q in quads]
+        else:
+            ex = ThreadPoolExecutor(max_workers=min(2, len(quads)))
+            try:
+                futs = [ex.submit(_run_quad, q) for q in quads]
+                results = [fut.result() for fut in futs]
+            finally:
+                ex.shutdown(wait=False, cancel_futures=True)
+
+        for sub_els, sub_info in results:
             if sub_els is None:
-                return None, sub_info
+                last_sub_err = sub_info
+                continue
+            ok_quads += 1
             for el in sub_els:
                 merged[(str(el.get("type") or ""), el.get("id"))] = el
+
+        if ok_quads == 0 or ok_quads < max(1, (len(quads) + 1) // 2):
+            return None, last_sub_err
         return list(merged.values()), "api.openstreetmap.org/api/0.6/map"
 
     area = max(0.0, n_lat - s_lat) * max(0.0, e_lon - w_lon)
@@ -506,8 +659,12 @@ def _fetch_osm_v06_map_elements(
 
     url = f"{OSM_V06_MAP_URL}?bbox={w_lon:.5f},{s_lat:.5f},{e_lon:.5f},{n_lat:.5f}"
     last_err = ""
+    last_exc: Optional[Exception] = None
     t0 = time.monotonic()
+    sem = _get_host_semaphore(OSM_V06_MAP_URL, limit=2)
     for attempt in range(max(1, attempts)):
+        if not sem.acquire(timeout=min(10.0, max(2.0, float(timeout_s)))):
+            return None, "osm_v06: slot-busy"
         try:
             req = urllib.request.Request(
                 url,
@@ -524,13 +681,23 @@ def _fetch_osm_v06_map_elements(
             return _convert_osm_v06_elements(parsed["elements"]), "api.openstreetmap.org/api/0.6/map"
         except urllib.error.HTTPError as err:
             if err.code == 400 and depth < 3:
+                sem.release()
+                sem = None  # already released before recursion
                 return _subdivide()
+            last_exc = err
             last_err = f"HTTP {err.code}"
         except Exception as err:
+            last_exc = err
             last_err = str(err)
+        finally:
+            if sem is not None:
+                sem.release()
+                if attempt + 1 < attempts:
+                    sem = _get_host_semaphore(OSM_V06_MAP_URL, limit=2)
         if attempt + 1 < attempts:
-            time.sleep(0.3)
-    _record_endpoint_failure(OSM_V06_MAP_URL, cooldown_s=300.0)
+            time.sleep(0.4)
+    cd = 30.0 if (last_exc is not None and _is_transient_overpass_error(last_exc)) else 120.0
+    _record_endpoint_failure(OSM_V06_MAP_URL, cooldown_s=cd)
     return None, f"osm_v06: {last_err}"
 
 
@@ -582,7 +749,7 @@ def _fetch_osm_bbox_elements(
 ) -> Tuple[Optional[List[Dict[str, Any]]], str]:
     bbox_str = f"{s_lat:.5f},{w_lon:.5f},{n_lat:.5f},{e_lon:.5f}"
     full_query = (
-        f"[out:json][timeout:12];("
+        f"[out:json][timeout:18];("
         f'way["highway"]({bbox_str});'
         f'way["waterway"~"river|stream|canal"]({bbox_str});'
         f'node["natural"~"peak|saddle|cliff|pass"]({bbox_str});'
@@ -592,23 +759,25 @@ def _fetch_osm_bbox_elements(
     )
     full_data = urllib.parse.urlencode({"data": full_query}).encode("utf-8")
 
-    # Wave 1: Race OSM v0.6 (unless cooled down) + ranked Overpass full_query mirrors concurrently.
-    ranked_mirrors = _rank_endpoints(list(OVERPASS_MIRRORS))
+    # Wave 1: Race OSM v0.6 (unless cooled down) + ranked region-aware Overpass mirrors concurrently.
+    selected_mirrors = _select_overpass_mirrors(s_lat, w_lon, n_lat, e_lon)
+    ranked_mirrors = _rank_endpoints(selected_mirrors)
     active_mirrors = [m for m in ranked_mirrors if not _is_endpoint_cooled_down(m)] or ranked_mirrors[:3]
     wave1_tasks: List[Tuple[str, Any]] = []
     if not _is_endpoint_cooled_down(OSM_V06_MAP_URL):
         wave1_tasks.append((
             "v06",
             lambda: _fetch_osm_v06_map_elements(
-                s_lat, w_lon, n_lat, e_lon, track_pts=track_pts, pad=pad, timeout_s=12, attempts=1
+                s_lat, w_lon, n_lat, e_lon, track_pts=track_pts, pad=pad, timeout_s=16, attempts=2
             ),
         ))
     for mirror in active_mirrors:
         wave1_tasks.append((
             mirror,
-            lambda m=mirror: _query_single_overpass(m, full_data, 12),
+            lambda m=mirror: _query_single_overpass(m, full_data, 18),
         ))
 
+    wave1_t0 = time.monotonic()
     wave1_errors: List[str] = []
     ex = ThreadPoolExecutor(max_workers=len(wave1_tasks))
     try:
@@ -623,18 +792,41 @@ def _fetch_osm_bbox_elements(
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
 
-    # Wave 2: Race lightweight Overpass query across all mirrors in parallel
+    # Brief breather after slow Wave-1 failure so remote Overpass rate-limit slots clear
+    if time.monotonic() - wave1_t0 >= 0.5:
+        time.sleep(0.6)
+
+    # Wave 2: Race lightweight Overpass query (highways + peaks + villages) across all selected mirrors
     lite_query = (
-        f"[out:json][timeout:12];("
+        f"[out:json][timeout:20];("
         f'way["highway"]({bbox_str});'
         f'node["natural"~"peak|saddle|cliff|pass"]({bbox_str});'
         f'node["place"~"village|hamlet|town"]({bbox_str});'
         f");out geom;"
     )
-    parsed_lite, mirror_lite = _query_overpass(lite_query, timeout_s=12, rounds=1, mirrors=OVERPASS_MIRRORS)
+    parsed_lite, mirror_lite = _query_overpass(
+        lite_query,
+        timeout_s=20,
+        rounds=1,
+        mirrors=selected_mirrors,
+        ignore_cooldown=True,
+    )
     if parsed_lite is not None:
         return parsed_lite.get("elements", []), f"{mirror_lite} (lite)"
-    return None, f"wave1: {'; '.join(wave1_errors)}; lite: {mirror_lite}"
+
+    # Wave 3: Ultra-light highway-only safety net (smallest & fastest query for road matching)
+    hw_only_query = f'[out:json][timeout:20];way["highway"]({bbox_str});out geom;'
+    parsed_hw, mirror_hw = _query_overpass(
+        hw_only_query,
+        timeout_s=20,
+        rounds=1,
+        mirrors=selected_mirrors,
+        ignore_cooldown=True,
+    )
+    if parsed_hw is not None:
+        return parsed_hw.get("elements", []), f"{mirror_hw} (hw-only)"
+
+    return None, f"w1[{'; '.join(wave1_errors)}] w2[{mirror_lite}] w3[{mirror_hw}]"
 
 
 def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) -> Dict[str, Any]:
@@ -649,6 +841,8 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
     cache_key = _hash_key("osm_geom_v2", f"{s_lat:.4f}_{w_lon:.4f}_{n_lat:.4f}_{e_lon:.4f}")
     raw_osm = _cache_read(cache_dir, cache_key)
     mirror_used = "cache"
+    covered_boxes: Optional[List[Tuple[float, float, float, float]]] = None
+    partial_tile_note: Optional[str] = None
 
     if raw_osm is None:
         corridor_boxes = _build_osm_corridor_bboxes(track, pad)
@@ -664,45 +858,74 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
 
         merged_elements: Dict[Tuple[str, Any], Dict[str, Any]] = {}
         mirrors: List[str] = []
+        succeeded_boxes: List[Tuple[float, float, float, float]] = []
+        failed_reasons: List[str] = []
+
         if len(corridor_boxes) <= 1:
-            for bs, bw, bn, be in corridor_boxes:
+            for box in corridor_boxes:
+                bs, bw, bn, be = box
                 tile_els, tile_mirror = _fetch_osm_bbox_elements(
                     bs, bw, bn, be, track_pts=sampled_pts, pad=pad
                 )
                 if tile_els is None:
-                    return {"valid": False, "reason": tile_mirror, "by_segment": {}, "summary": {}}
+                    failed_reasons.append(tile_mirror)
+                    continue
+                succeeded_boxes.append(box)
                 mirrors.append(tile_mirror)
                 for el in tile_els:
                     ekey = (str(el.get("type") or ""), el.get("id"))
                     merged_elements[ekey] = el
         else:
-            ex = ThreadPoolExecutor(max_workers=min(3, len(corridor_boxes)))
+            # Cap multi-tile workers to 2 (paired with per-host semaphore=1) so tiles spread
+            # across mirrors instead of bursting the same public Overpass endpoint into HTTP 429.
+            ex = ThreadPoolExecutor(max_workers=min(2, len(corridor_boxes)))
             try:
-                futs = [
+                fut_to_box = {
                     ex.submit(
                         _fetch_osm_bbox_elements,
-                        bs,
-                        bw,
-                        bn,
-                        be,
+                        box[0],
+                        box[1],
+                        box[2],
+                        box[3],
                         track_pts=sampled_pts,
                         pad=pad,
-                    )
-                    for bs, bw, bn, be in corridor_boxes
-                ]
-                for fut in as_completed(futs):
+                    ): box
+                    for box in corridor_boxes
+                }
+                for fut in as_completed(fut_to_box):
+                    box = fut_to_box[fut]
                     tile_els, tile_mirror = fut.result()
                     if tile_els is None:
-                        return {"valid": False, "reason": tile_mirror, "by_segment": {}, "summary": {}}
+                        failed_reasons.append(tile_mirror)
+                        continue
+                    succeeded_boxes.append(box)
                     mirrors.append(tile_mirror)
                     for el in tile_els:
                         ekey = (str(el.get("type") or ""), el.get("id"))
                         merged_elements[ekey] = el
             finally:
                 ex.shutdown(wait=False, cancel_futures=True)
+
+        if not succeeded_boxes:
+            return {
+                "valid": False,
+                "reason": "; ".join(failed_reasons) or "all OSM tiles failed",
+                "by_segment": {},
+                "summary": {},
+            }
+
         raw_osm = {"elements": list(merged_elements.values())}
-        mirror_used = mirrors[0] if len(set(mirrors)) == 1 else f"{len(corridor_boxes)} tiles ({mirrors[0]})"
-        _cache_write(cache_dir, cache_key, raw_osm)
+        if failed_reasons:
+            covered_boxes = succeeded_boxes
+            partial_tile_note = f"{len(succeeded_boxes)}/{len(corridor_boxes)}"
+            mirror_used = f"partial {partial_tile_note} ({mirrors[0]})"
+        else:
+            mirror_used = (
+                mirrors[0]
+                if len(set(mirrors)) == 1
+                else f"{len(corridor_boxes)} tiles ({mirrors[0]})"
+            )
+            _cache_write(cache_dir, cache_key, raw_osm)
 
     lat0 = (bb["min_lat"] + bb["max_lat"]) / 2.0
     lon0 = (bb["min_lon"] + bb["max_lon"]) / 2.0
@@ -804,7 +1027,17 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
 
     point_evals = []
     for i in range(0, len(xs), 2):
-        px, py = to_xy(r_lats[i], r_lons[i])
+        pt_lat = r_lats[i]
+        pt_lon = r_lons[i]
+        is_covered = (
+            True
+            if covered_boxes is None
+            else any(
+                bs <= pt_lat <= bn and bw <= pt_lon <= be
+                for bs, bw, bn, be in covered_boxes
+            )
+        )
+        px, py = to_xy(pt_lat, pt_lon)
         cx, cy = int(math.floor(px / CELL)), int(math.floor(py / CELL))
         best_d2 = float("inf")
         best_cat = "off_osm"
@@ -830,6 +1063,7 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
             "km": xs[i] / 1000.0,
             "px": px,
             "py": py,
+            "covered": is_covered,
             "cat": matched_cat,
             "way_name": best_name if matched_cat != "off_osm" else "",
             "water_ids": near_water_ids,
@@ -871,6 +1105,12 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
         evs = [e for e in point_evals if seg["start_km"] <= e["km"] <= seg["end_km"]]
         if not evs:
             continue
+        if covered_boxes is not None:
+            covered_evs = [e for e in evs if e["covered"]]
+            # Do not falsely classify an unqueried tile's segment as off_osm
+            if len(covered_evs) < max(1, int(math.ceil(len(evs) * 0.5))):
+                continue
+            evs = covered_evs
         n = len(evs)
         counts = {"drivable": 0, "dirt_track": 0, "foot_trail": 0, "other_way": 0, "off_osm": 0}
         waters = set()
@@ -918,22 +1158,26 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
             "nearby_cliffs": seg_cliffs,
         }
 
-    overall_match = sum(1 for e in point_evals if e["cat"] != "off_osm") / max(1, len(point_evals))
+    covered_point_evals = [e for e in point_evals if e["covered"]] or point_evals
+    overall_match = sum(1 for e in covered_point_evals if e["cat"] != "off_osm") / max(1, len(covered_point_evals))
+    summary: Dict[str, Any] = {
+        "bbox_area_km2": round(bbox_area_km2, 1),
+        "osm_highway_ways": len(ways_hw),
+        "osm_waterway_ways": len(ways_water),
+        "osm_ways_per_km2": round(ways_per_km2, 2),
+        "osm_is_sparse": osm_is_sparse,
+        "overall_osm_match_ratio": round(overall_match, 3),
+        "max_bailout_drivable_km": round(max(all_bailouts), 2) if all_bailouts else None,
+        "min_bailout_drivable_km": round(min(all_bailouts), 2) if all_bailouts else None,
+        "anchored_poi_count": len(anchored_pois),
+        "top_anchored_pois": anchored_pois[:20],
+    }
+    if partial_tile_note:
+        summary["partial_tiles"] = partial_tile_note
     return {
         "valid": True,
         "mirror_used": mirror_used,
-        "summary": {
-            "bbox_area_km2": round(bbox_area_km2, 1),
-            "osm_highway_ways": len(ways_hw),
-            "osm_waterway_ways": len(ways_water),
-            "osm_ways_per_km2": round(ways_per_km2, 2),
-            "osm_is_sparse": osm_is_sparse,
-            "overall_osm_match_ratio": round(overall_match, 3),
-            "max_bailout_drivable_km": round(max(all_bailouts), 2) if all_bailouts else None,
-            "min_bailout_drivable_km": round(min(all_bailouts), 2) if all_bailouts else None,
-            "anchored_poi_count": len(anchored_pois),
-            "top_anchored_pois": anchored_pois[:20],
-        },
+        "summary": summary,
         "by_segment": by_segment,
     }
 

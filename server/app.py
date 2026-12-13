@@ -610,7 +610,7 @@ def _process_open_geo_job(
                 if titles:
                     extra += " hits=[" + " | ".join(titles[:3]) + "]"
             if data.get("reason") and not valid_flag:
-                extra += f" reason={str(data['reason'])[:140]}"
+                extra += f" reason={str(data['reason'])[:360]}"
             timing_str = (
                 f"(layer={float(layer_elapsed):.1f}s, wall={wall_s:.1f}s)"
                 if isinstance(layer_elapsed, (int, float))
