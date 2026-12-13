@@ -13,8 +13,11 @@ const wait = (ms: number): Promise<void> =>
   })
 
 const REQUEST_TIMEOUT_MS = 30000
+const UPLOAD_TIMEOUT_MS = 60000
 const MAX_POLL_ATTEMPTS = 250
 const POLL_INTERVAL_MS = 1200
+const MAX_CONSECUTIVE_POLL_ERRORS = 6
+const MAX_REPORT_FETCH_ATTEMPTS = 3
 
 // 注意：必须直接写 bare `process.env.TARO_APP_*`，禁止加 `typeof process` 或可选链 `?.`，
 // 否则 Webpack DefinePlugin 只替换局部后会在微信小程序（运行时无 process 全局对象）恒返回空字符串。
@@ -24,6 +27,9 @@ const CONFIGURED_API_BASE = (process.env.TARO_APP_API_BASE || '').trim()
 const CONFIGURED_WEBVIEW_UPLOAD = (process.env.TARO_APP_ENABLE_WEBVIEW_UPLOAD || 'false')
   .trim()
   .toLowerCase()
+
+const isTransientHttpStatus = (statusCode: number): boolean =>
+  statusCode === 0 || statusCode === 408 || statusCode === 429 || statusCode >= 500
 
 export const getOpenGeoApiBase = (): string => {
   if (CONFIGURED_API_BASE) return CONFIGURED_API_BASE.replace(/\/$/, '')
@@ -46,15 +52,29 @@ export const fetchOpenGeoReportById = async (reportId: string): Promise<RiskRepo
   if (!baseUrl) {
     throw new Error('未配置 Open-Geo 后端地址')
   }
-  const reportRes = await Taro.request({
-    url: `${baseUrl}/api/reports/${encodeURIComponent(reportId)}?format=miniapp`,
-    method: 'GET',
-    timeout: REQUEST_TIMEOUT_MS
-  })
-  if (reportRes.statusCode >= 200 && reportRes.statusCode < 300 && reportRes.data?.routeName) {
-    return reportRes.data as RiskReport
+  let lastError: unknown = null
+  for (let attempt = 0; attempt < MAX_REPORT_FETCH_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      await wait(800 * attempt)
+    }
+    try {
+      const reportRes = await Taro.request({
+        url: `${baseUrl}/api/reports/${encodeURIComponent(reportId)}?format=miniapp`,
+        method: 'GET',
+        timeout: REQUEST_TIMEOUT_MS
+      })
+      if (reportRes.statusCode >= 200 && reportRes.statusCode < 300 && reportRes.data?.routeName) {
+        return reportRes.data as RiskReport
+      }
+      if (!isTransientHttpStatus(reportRes.statusCode)) {
+        break
+      }
+      lastError = new Error(`读取结构化体检报告失败（HTTP ${reportRes.statusCode}）`)
+    } catch (err) {
+      lastError = err
+    }
   }
-  throw new Error('读取结构化体检报告失败')
+  throw lastError instanceof Error ? lastError : new Error('读取结构化体检报告失败')
 }
 
 export const pollOpenGeoJob = async (
@@ -67,29 +87,67 @@ export const pollOpenGeoJob = async (
     throw new Error('未配置 Open-Geo 后端地址')
   }
 
+  let consecutiveErrors = 0
+
   for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt += 1) {
     if (shouldCancel?.()) {
       throw new Error('分析已取消')
     }
     if (attempt > 0) {
-      await wait(POLL_INTERVAL_MS)
+      const delayMs =
+        consecutiveErrors > 0
+          ? Math.min(3500, POLL_INTERVAL_MS + consecutiveErrors * 500)
+          : POLL_INTERVAL_MS
+      await wait(delayMs)
       if (shouldCancel?.()) {
         throw new Error('分析已取消')
       }
     }
-    const pollRes = await Taro.request({
-      url: `${baseUrl}/api/jobs/${encodeURIComponent(jobId)}`,
-      method: 'GET',
-      timeout: REQUEST_TIMEOUT_MS
-    })
+
+    let pollRes: Taro.request.SuccessCallbackResult<any>
+    try {
+      pollRes = await Taro.request({
+        url: `${baseUrl}/api/jobs/${encodeURIComponent(jobId)}`,
+        method: 'GET',
+        timeout: REQUEST_TIMEOUT_MS
+      })
+    } catch (err) {
+      if (shouldCancel?.()) {
+        throw new Error('分析已取消')
+      }
+      consecutiveErrors += 1
+      console.warn('[OpenGeoApi] transient poll request error, retrying', {
+        jobId,
+        consecutiveErrors,
+        err
+      })
+      if (consecutiveErrors >= MAX_CONSECUTIVE_POLL_ERRORS) {
+        throw err instanceof Error ? err : new Error('查询分析进度超时，请检查网络后重试')
+      }
+      continue
+    }
+
     if (shouldCancel?.()) {
       throw new Error('分析已取消')
     }
     if (pollRes.statusCode < 200 || pollRes.statusCode >= 300) {
+      if (isTransientHttpStatus(pollRes.statusCode)) {
+        consecutiveErrors += 1
+        console.warn('[OpenGeoApi] transient poll HTTP status, retrying', {
+          jobId,
+          statusCode: pollRes.statusCode,
+          consecutiveErrors
+        })
+        if (consecutiveErrors < MAX_CONSECUTIVE_POLL_ERRORS) {
+          continue
+        }
+      }
       throw new Error(
         pollRes.data?.error?.message || `查询分析进度失败（HTTP ${pollRes.statusCode}）`
       )
     }
+    consecutiveErrors = 0
+
     const job = pollRes.data || {}
     if (job.status === 'failed') {
       const failPercent = job.progress?.percent
@@ -132,7 +190,7 @@ const postAnalyzePayload = async (baseUrl: string, body: Record<string, unknown>
       const gzRes = await Taro.request({
         url: `${baseUrl}/api/analyze`,
         method: 'POST',
-        timeout: REQUEST_TIMEOUT_MS,
+        timeout: UPLOAD_TIMEOUT_MS,
         header: {
           'Content-Type': 'application/json',
           'Content-Encoding': 'gzip'
@@ -169,7 +227,7 @@ const postAnalyzePayload = async (baseUrl: string, body: Record<string, unknown>
     url: `${baseUrl}/api/analyze`,
     method: 'POST',
     header: { 'Content-Type': 'application/json' },
-    timeout: REQUEST_TIMEOUT_MS,
+    timeout: UPLOAD_TIMEOUT_MS,
     data: body
   })
 }

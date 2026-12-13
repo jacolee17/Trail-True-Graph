@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -260,6 +261,9 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
     elif l1_rec_facts:
         rec_type = "indirect"
         rec_summary = l1_rec_facts[0]
+    elif z.get("osm_traces_service_unavailable"):
+        rec_type = "indirect"
+        rec_summary = "公开轨迹服务暂不可用，未能核验真人通行记录"
     else:
         rec_type = "indirect"
         rec_summary = "暂无公开真人通行轨迹"
@@ -427,6 +431,476 @@ def _build_km5_evidence_items(c: Dict[str, Any]) -> List[Dict[str, Any]]:
     return items
 
 
+_TRAD_CHARS = "區陽營嶺峽灣門頭溝鄉鎮縣關雲龍鳳頂埡壩漢廣寧東華麗蘭慶蘇臺暘嶽峯灘橋觀點國園場島巖線環長萬連寶順興義豐邊遠開馬鳥魚黃紅藍綠銀鐵銅聖廟宮殿樓閣棧驛澗澤濕溫湯鹽蘆葦蓮櫻藥樹莊樑崗岡嶴嶼碼"
+_SIMP_CHARS = "区阳营岭峡湾门头沟乡镇县关云龙凤顶垭坝汉广宁东华丽兰庆苏台阳岳峰滩桥观点国园场岛岩线环长万连宝顺兴义丰边远开马鸟鱼黄红蓝绿银铁铜圣庙宫殿楼阁栈驿涧泽湿温汤盐芦苇莲樱药树庄梁岗冈岙屿码"
+_TRAD_TO_SIMP = str.maketrans(_TRAD_CHARS, _SIMP_CHARS)
+
+_CHINESE_PROVINCE_SHORT_NAMES = (
+    "北京", "天津", "上海", "重庆", "河北", "山西", "辽宁", "吉林", "黑龙江",
+    "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "湖北", "湖南",
+    "广东", "海南", "四川", "贵州", "云南", "陕西", "甘肃", "青海", "台湾",
+    "内蒙古", "广西", "西藏", "宁夏", "新疆", "香港", "澳门",
+)
+
+_PLACEHOLDER_TRACK_NAMES = {
+    "导入的 kml 路线", "导入的 gpx 路线", "导入的kml路线", "导入的gpx路线",
+    "未命名", "未命名路线", "默认轨迹", "轨迹", "路线", "户外轨迹", "徒步轨迹",
+    "track", "route", "gpx", "kml", "untitled", "activity", "workout",
+    "linestring", "path", "document", "placemark", "export", "unnamed",
+    "(unnamed)", "unknown", "none", "null",
+}
+
+_GENERIC_ACTIVITY_RE = re.compile(
+    r"(越野跑|徒步|跑步|越野|登山|爬山|骑行|步行|健行|户外|行走|活动|运动|轨迹|路线|打卡|记录|实测|"
+    r"hiking|hike|running|run|walking|walk|cycling|ride|trail|track|route|activity|workout)",
+    re.IGNORECASE,
+)
+
+_GENERIC_LANDMARK_STOPWORDS = {
+    "徒步", "越野", "越野跑", "穿越", "路线", "轨迹", "环线", "大环", "小环", "环穿",
+    "连穿", "户外", "实测", "最终版", "最新", "正式版", "备份", "导出", "营地",
+    "临时营地", "河谷营地", "垭口", "山顶", "山峰", "观景台", "观景点", "打卡点",
+    "补水点", "起点", "终点", "公园", "景区", "森林公园", "风景区", "保护区",
+    "公路", "步道", "山路", "古道", "牧道", "防火道", "村落", "大桥", "水库",
+    "水潭", "瀑布", "溪流", "河流", "山谷", "沟谷", "山脊", "比赛", "赛道", "赛果",
+    "分析", "游记", "攻略", "两步路", "六只脚", "中国", "街道", "地区", "自治州",
+}
+
+_FALLBACK_POI_KINDS = {
+    "peak", "saddle", "pass", "camp_site", "viewpoint", "attraction",
+    "hamlet", "village", "lake", "water", "shelter", "alpine_hut", "locality",
+}
+
+_TRACK_NAME_HIGH_ALIGNMENT_THRESHOLD = 0.55
+
+
+def _simplify_display_label(text: str) -> str:
+    """Normalize common Traditional Chinese geo characters to Simplified for consistent display."""
+    return str(text or "").strip().translate(_TRAD_TO_SIMP)
+
+
+def _normalize_geo_text(text: str) -> str:
+    """Normalize a route/place string for reliable matching (Simplified, lowercase, compact)."""
+    return _simplify_display_label(text).lower()
+
+
+def _strip_admin_suffix(token: str) -> str:
+    t = _normalize_geo_text(token)
+    for suf in ("特别行政区", "自治区", "自治州", "自治县", "自治旗", "地区", "街道", "省", "市", "区", "县", "镇", "乡", "旗", "盟"):
+        if t.endswith(suf) and len(t) - len(suf) >= 2:
+            return t[: -len(suf)]
+    return t
+
+
+def _strip_landmark_suffix(token: str) -> str:
+    t = _normalize_geo_text(token)
+    for suf in ("观景点", "观景台", "打卡点", "补水点", "风景区", "森林公园", "自然保护区", "营地", "垭口", "山脊", "沟谷", "村落"):
+        if t.endswith(suf) and len(t) - len(suf) >= 2:
+            return t[: -len(suf)]
+    return t
+
+
+def _clean_candidate_track_name(raw_name: str) -> str:
+    text = str(raw_name or "").strip()
+    if not text:
+        return ""
+    text = re.sub(r"\.(?:gpx|kml)$", "", text, flags=re.IGNORECASE).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:120]
+
+
+def _extract_candidate_segments(norm_name: str) -> List[str]:
+    """Split a normalized track name into meaningful CJK/alphanumeric tokens (>=2 chars)."""
+    cleaned = re.sub(r"\d{8,14}", " ", norm_name)
+    cleaned = re.sub(r"\b20\d{2}[-/.年]?\d{1,2}[-/.月]?\d{1,2}日?\b", " ", cleaned)
+    raw_parts = re.split(r"[\s_\-—–·/|\\,，、。:：()（）\[\]【】《》]+", cleaned)
+    tokens: List[str] = []
+    for part in raw_parts:
+        p = part.strip()
+        if len(p) < 2:
+            continue
+        # Extract CJK chunks and meaningful mixed chunks
+        cjk_chunks = re.findall(r"[\u4e00-\u9fff]{2,}", p)
+        for ch in cjk_chunks:
+            if ch not in _GENERIC_LANDMARK_STOPWORDS and ch not in tokens:
+                tokens.append(ch)
+            # Also strip trailing generic activity words from compound chunks like "北京香山徒步"
+            stripped = _GENERIC_ACTIVITY_RE.sub("", ch).strip()
+            if len(stripped) >= 2 and stripped not in _GENERIC_LANDMARK_STOPWORDS and stripped not in tokens:
+                tokens.append(stripped)
+        if not cjk_chunks and re.search(r"[a-z]{3,}", p) and p not in _PLACEHOLDER_TRACK_NAMES:
+            if p not in tokens:
+                tokens.append(p)
+    return tokens
+
+
+def _is_generic_or_auto_track_name(candidate: str, admin_tokens: set) -> Tuple[bool, str]:
+    """Detect placeholder, numeric-ID, or device auto-export (<region><sport><timestamp>) names."""
+    norm = _normalize_geo_text(candidate)
+    if not norm or norm in _PLACEHOLDER_TRACK_NAMES:
+        return True, "placeholder"
+
+    # Pure digits / dates / hashes / device codes (e.g. "476222789641077039", "track_001", "2026-05-08")
+    compact = re.sub(r"[\s_\-—–./:()（）]+", "", norm)
+    if len(compact) < 2:
+        return True, "too_short"
+    if re.fullmatch(r"[0-9a-f]{6,}", compact) or re.fullmatch(r"\d+", compact):
+        return True, "numeric_or_hash"
+    if re.fullmatch(r"(?:gpx|kml|trk|track|route|img|file|activity|record|export|untitled|line|path)[0-9_]*", compact):
+        return True, "device_code"
+
+    # Strip timestamps, dates, separators, and generic activity words
+    residual = re.sub(r"\d{8,14}", "", norm)
+    residual = re.sub(r"20\d{2}[-/.年]?\d{1,2}[-/.月]?\d{1,2}日?", "", residual)
+    residual = re.sub(r"\d{1,2}[:.]\d{2}(?:[:.]\d{2})?", "", residual)
+    residual = _GENERIC_ACTIVITY_RE.sub("", residual)
+    residual = re.sub(r"[\s_\-—–·/|\\,，、。:：()（）\[\]【】]+", "", residual)
+
+    if not residual or re.fullmatch(r"\d+", residual):
+        return True, "generic_activity_or_date"
+
+    # Auto-export pattern like "甘孜藏族自治州徒步20260508094811" or "伊犁哈萨克自治州 徒步"
+    # where stripping timestamps & generic sport words leaves ONLY a broad admin unit.
+    if admin_tokens and (residual in admin_tokens or _strip_admin_suffix(residual) in admin_tokens):
+        return True, "auto_region_activity"
+
+    return False, ""
+
+
+def _score_track_name_alignment(
+    candidate: str,
+    track: Dict[str, Any],
+    eval_res: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Score how closely a candidate track/file name aligns with actual track geo & metric data."""
+    sm = track.get("summary") or {}
+    prov = track.get("provenance") or {}
+    osm_sm = eval_res.get("osm_summary") or {}
+    nom_anchors = eval_res.get("nominatim_anchors") or []
+    web_ev = eval_res.get("web_evidence") or {}
+
+    norm = _normalize_geo_text(candidate)
+    cand_segments = _extract_candidate_segments(norm)
+
+    # Collect reference geo tokens from actual track data
+    broad_tokens: set = set()
+    county_tokens: set = set()
+    specific_tokens: set = set()
+    actual_china_provinces: set = set()
+
+    for a in nom_anchors:
+        if not isinstance(a, dict):
+            continue
+        for field in ("province", "city"):
+            val = _normalize_geo_text(a.get(field) or "")
+            if len(val) >= 2:
+                broad_tokens.add(val)
+                stem = _strip_admin_suffix(val)
+                if len(stem) >= 2:
+                    broad_tokens.add(stem)
+        county_val = _normalize_geo_text(a.get("county") or "")
+        if len(county_val) >= 2:
+            county_tokens.add(county_val)
+            c_stem = _strip_admin_suffix(county_val)
+            if len(c_stem) >= 2:
+                county_tokens.add(c_stem)
+        for field in ("village_or_road", "name"):
+            val = _normalize_geo_text(a.get(field) or "")
+            if len(val) >= 2 and val not in broad_tokens and val not in county_tokens:
+                specific_tokens.add(val)
+                s_stem = _strip_admin_suffix(val)
+                if len(s_stem) >= 2 and s_stem not in broad_tokens and s_stem not in county_tokens:
+                    specific_tokens.add(s_stem)
+        hay_addr = _normalize_geo_text(
+            " ".join(str(a.get(k) or "") for k in ("province", "city", "county", "display_name"))
+        )
+        for prov_name in _CHINESE_PROVINCE_SHORT_NAMES:
+            if prov_name in hay_addr:
+                actual_china_provinces.add(prov_name)
+
+    for poi in osm_sm.get("top_anchored_pois") or []:
+        if not isinstance(poi, dict):
+            continue
+        pname = _normalize_geo_text(poi.get("name") or "")
+        if len(pname) >= 2 and pname not in _GENERIC_LANDMARK_STOPWORDS:
+            specific_tokens.add(pname)
+            pstem = _strip_landmark_suffix(pname)
+            if len(pstem) >= 2 and pstem not in _GENERIC_LANDMARK_STOPWORDS:
+                specific_tokens.add(pstem)
+
+    for wpt in track.get("waypoints") or []:
+        if not isinstance(wpt, dict):
+            continue
+        wname = _normalize_geo_text(wpt.get("name") or "")
+        if len(wname) >= 2 and not re.fullmatch(r"\d+", wname) and wname not in _GENERIC_LANDMARK_STOPWORDS:
+            specific_tokens.add(wname)
+            wstem = _strip_landmark_suffix(wname)
+            if len(wstem) >= 2 and wstem not in _GENERIC_LANDMARK_STOPWORDS:
+                specific_tokens.add(wstem)
+
+    admin_only_tokens = broad_tokens | county_tokens
+    is_generic, generic_reason = _is_generic_or_auto_track_name(candidate, admin_only_tokens)
+    if is_generic:
+        return {"candidate": candidate, "score": 0.0, "aligned": False, "reason": generic_reason, "hits": []}
+
+    # Hard contradiction 1: candidate explicitly mentions Chinese province(s) completely contradicting actual region
+    if actual_china_provinces:
+        mentioned_provinces = [p for p in _CHINESE_PROVINCE_SHORT_NAMES if p in norm]
+        if mentioned_provinces and not any(p in actual_china_provinces for p in mentioned_provinces):
+            return {
+                "candidate": candidate,
+                "score": 0.0,
+                "aligned": False,
+                "reason": f"region_contradiction:{mentioned_provinces}",
+                "hits": [],
+            }
+
+    # Distance check (explicit units can both reward & reject; bare race numbers only reward)
+    actual_km = float(sm.get("total_km") or 0.0)
+    dist_bonus = 0.0
+    hits: List[str] = []
+    if actual_km > 0.5:
+        explicit_kms = [
+            float(m.group(1))
+            for m in re.finditer(r"(?<![a-z0-9])(\d+(?:\.\d+)?)\s*(?:km|公里|千米|k(?![a-z]))", norm, re.IGNORECASE)
+            if 0.5 <= float(m.group(1)) <= 1000.0
+        ]
+        if explicit_kms:
+            any_match = any(
+                (0.65 <= v / actual_km <= 1.45) or abs(v - actual_km) <= 5.0
+                for v in explicit_kms
+            )
+            if any_match:
+                dist_bonus = 0.30
+                hits.append("metric:distance")
+            else:
+                all_contradict = all(
+                    (v / actual_km < 0.45 or v / actual_km > 2.2) and abs(v - actual_km) > 10.0
+                    for v in explicit_kms
+                )
+                if all_contradict:
+                    return {
+                        "candidate": candidate,
+                        "score": 0.0,
+                        "aligned": False,
+                        "reason": f"distance_contradiction:{explicit_kms}_vs_{actual_km:.1f}",
+                        "hits": [],
+                    }
+        elif actual_km >= 10.0:
+            # Bare race/distance number like "柴古105" or "雪如意70" (strip 8+ digit timestamps & years first)
+            no_dates = re.sub(r"\d{8,14}", " ", norm)
+            no_dates = re.sub(r"\b20\d{2}\b", " ", no_dates)
+            bare_nums = [
+                float(m.group(1))
+                for m in re.finditer(r"(?<![\d\-/.年月日#vVdD])([1-9]\d{1,2})(?![\d\-/.年月日米mM])", no_dates)
+                if 15.0 <= float(m.group(1)) <= 350.0
+            ]
+            if any((0.72 <= v / actual_km <= 1.38) or abs(v - actual_km) <= 5.0 for v in bare_nums):
+                dist_bonus = 0.30
+                hits.append("metric:distance_num")
+
+    # Positive geo matching
+    specific_hits: List[str] = []
+    for tok in sorted(specific_tokens, key=len, reverse=True):
+        if tok in norm:
+            if not any(tok in prev for prev in specific_hits):
+                specific_hits.append(tok)
+    for seg in cand_segments:
+        if len(seg) < 2 or seg in _GENERIC_LANDMARK_STOPWORDS:
+            continue
+        if any(seg in tok for tok in specific_tokens):
+            if not any(seg in prev or prev in seg for prev in specific_hits):
+                specific_hits.append(seg)
+
+    geo_score = 0.0
+    if specific_hits:
+        geo_score += min(0.85, 0.55 + 0.20 * (len(specific_hits) - 1))
+        hits.extend(f"poi:{h}" for h in specific_hits[:3])
+
+    county_hits = [tok for tok in county_tokens if tok in norm]
+    if county_hits:
+        geo_score += 0.35
+        hits.append(f"county:{max(county_hits, key=len)}")
+
+    broad_hits = [tok for tok in broad_tokens if tok in norm]
+    if broad_hits:
+        geo_score += 0.20
+        hits.append(f"region:{max(broad_hits, key=len)}")
+
+    # L1 web-evidence name / source title overlap
+    l1_score = 0.0
+    l1_id_norm = _normalize_geo_text(web_ev.get("track_identified_name") or "")
+    l1_titles_norm = " ".join(
+        _normalize_geo_text(item.get("title") or "")
+        for item in (web_ev.get("items") or [])
+        if isinstance(item, dict)
+    )
+    if l1_id_norm:
+        matched_l1 = [
+            seg for seg in cand_segments
+            if len(seg) >= 2 and seg not in _GENERIC_LANDMARK_STOPWORDS and seg in l1_id_norm
+        ]
+        if matched_l1:
+            l1_score = 0.55
+            hits.append(f"l1_name:{matched_l1[0]}")
+    if l1_score == 0.0 and l1_titles_norm:
+        matched_titles = [
+            seg for seg in cand_segments
+            if len(seg) >= 2 and seg not in _GENERIC_LANDMARK_STOPWORDS and seg in l1_titles_norm
+        ]
+        if matched_titles:
+            l1_score = 0.45
+            hits.append(f"l1_title:{matched_titles[0]}")
+
+    # Secondary metric bonuses
+    metric_bonus = dist_bonus
+    gain_m = float(sm.get("gain_smooth_m") or 0.0)
+    if gain_m >= 100.0:
+        ascent_m = re.search(r"(?:爬升|累计爬升|d\+)\s*(\d{3,5})", norm, re.IGNORECASE)
+        if ascent_m:
+            av = float(ascent_m.group(1))
+            if 0.65 <= av / gain_m <= 1.50:
+                metric_bonus += 0.15
+                hits.append("metric:ascent")
+    if prov.get("route_shape") == "loop" and re.search(r"(环线|大环|小环|环穿|环路|loop)", norm, re.IGNORECASE):
+        metric_bonus += 0.15
+        hits.append("metric:loop")
+    days_spanned = prov.get("days_spanned")
+    if isinstance(days_spanned, int) and days_spanned >= 1:
+        dm = re.search(r"([1-9])\s*[天日]", norm)
+        if dm and abs(int(dm.group(1)) - days_spanned) <= 1:
+            metric_bonus += 0.10
+            hits.append("metric:days")
+
+    total_score = round(min(1.0, geo_score + l1_score + metric_bonus), 3)
+    return {
+        "candidate": candidate,
+        "score": total_score,
+        "aligned": total_score >= _TRACK_NAME_HIGH_ALIGNMENT_THRESHOLD,
+        "reason": "high_alignment" if total_score >= _TRACK_NAME_HIGH_ALIGNMENT_THRESHOLD else "low_alignment",
+        "hits": hits,
+    }
+
+
+def _build_fallback_geo_name(eval_res: Dict[str, Any]) -> str:
+    """Build a clean, simplified geographic name from Nominatim anchors and close on-route POIs."""
+    nom_anchors = eval_res.get("nominatim_anchors") or []
+    osm_sm = eval_res.get("osm_summary") or {}
+
+    dedup_names: List[str] = []
+    for a in nom_anchors:
+        if not isinstance(a, dict):
+            continue
+        raw = a.get("name") or a.get("county") or a.get("city")
+        nm = _simplify_display_label(raw or "")
+        if nm and nm not in dedup_names:
+            dedup_names.append(nm)
+
+    if not dedup_names:
+        return ""
+
+    base = " — ".join(dedup_names[:3])
+
+    # When Nominatim only yields a single broad county/district (e.g. "稻城县"),
+    # enrich it with up to 2 close on-route OSM landmarks (e.g. "稻城县 · 松多垭口 — 蛇湖营地").
+    if len(dedup_names) == 1:
+        poi_labels: List[str] = []
+        base_norm = _normalize_geo_text(dedup_names[0])
+        for poi in osm_sm.get("top_anchored_pois") or []:
+            if not isinstance(poi, dict):
+                continue
+            dist_m = poi.get("dist_m")
+            if isinstance(dist_m, (int, float)) and dist_m > 800:
+                continue
+            kind = str(poi.get("kind") or "").lower()
+            if kind and kind not in _FALLBACK_POI_KINDS:
+                continue
+            pname = _simplify_display_label(poi.get("name") or "")
+            pnorm = _normalize_geo_text(pname)
+            if (
+                len(pname) < 2
+                or len(pname) > 14
+                or pnorm in _GENERIC_LANDMARK_STOPWORDS
+                or pnorm == base_norm
+                or pname in poi_labels
+            ):
+                continue
+            poi_labels.append(pname)
+            if len(poi_labels) >= 2:
+                break
+        if poi_labels:
+            return f"{dedup_names[0]} · {' — '.join(poi_labels)}"
+
+    return base
+
+
+def resolve_report_display_name(
+    track: Dict[str, Any],
+    eval_res: Dict[str, Any],
+) -> Tuple[str, str, Dict[str, Any]]:
+    """Resolve (display_name, identified_name, meta) with track-name priority when alignment is high.
+
+    Priority:
+    1. Track name (internal <name> or file stem) when its alignment score with actual
+       track geometry/POIs/anchors/L1 evidence is high (>= 0.55) with no contradiction.
+    2. L1 web-verified trail name (`web_evidence.track_identified_name`).
+    3. Enriched geographic anchor name from Nominatim + close on-route OSM POIs.
+    4. Fallback to cleaned track name / file stem / "未命名路线".
+    """
+    web_ev = eval_res.get("web_evidence") or {}
+    l1_identified = _simplify_display_label(web_ev.get("track_identified_name") or "")
+    geo_fallback = _build_fallback_geo_name(eval_res)
+    identified_name = l1_identified or geo_fallback
+
+    raw_candidates: List[Tuple[str, str]] = []
+    seen_norm: set = set()
+    for source_kind, raw_val in (
+        ("track_name", track.get("track_name") or ""),
+        ("file_name", os.path.splitext(os.path.basename(track.get("file_name") or ""))[0]),
+    ):
+        cleaned = _clean_candidate_track_name(raw_val)
+        norm = _normalize_geo_text(cleaned)
+        if cleaned and norm not in seen_norm:
+            seen_norm.add(norm)
+            raw_candidates.append((source_kind, cleaned))
+
+    best_eval: Optional[Dict[str, Any]] = None
+    best_source = ""
+    for source_kind, cand in raw_candidates:
+        scored = _score_track_name_alignment(cand, track, eval_res)
+        if best_eval is None or scored["score"] > best_eval["score"] + 0.05:
+            best_eval = scored
+            best_source = source_kind
+
+    if best_eval and best_eval["aligned"]:
+        return best_eval["candidate"], identified_name, {
+            "chosen_source": best_source,
+            "alignment_score": best_eval["score"],
+            "hits": best_eval["hits"],
+            "reason": best_eval["reason"],
+        }
+
+    if identified_name:
+        return identified_name, identified_name, {
+            "chosen_source": "l1_identified" if l1_identified else "geo_anchors",
+            "alignment_score": best_eval["score"] if best_eval else 0.0,
+            "hits": best_eval["hits"] if best_eval else [],
+            "reason": best_eval["reason"] if best_eval else "no_track_name",
+        }
+
+    # Degraded offline case where neither L1 nor Nominatim/OSM returned any geo anchors
+    fallback_raw = next(
+        (cand for _, cand in raw_candidates if _normalize_geo_text(cand) not in _PLACEHOLDER_TRACK_NAMES),
+        raw_candidates[0][1] if raw_candidates else "未命名路线",
+    )
+    return fallback_raw, "", {
+        "chosen_source": "fallback_raw",
+        "alignment_score": best_eval["score"] if best_eval else 0.0,
+        "hits": best_eval["hits"] if best_eval else [],
+        "reason": "geo_unavailable",
+    }
+
+
 def build_miniapp_report(
     track: Dict[str, Any],
     eval_res: Dict[str, Any],
@@ -440,21 +914,7 @@ def build_miniapp_report(
     tr_sm = eval_res.get("osm_traces_summary") or {}
     web_ev = eval_res.get("web_evidence") or {}
 
-    identified_name = web_ev.get("track_identified_name") or ""
-    if not identified_name:
-        nom_names = [
-            a.get("name") or a.get("county") or a.get("city")
-            for a in (eval_res.get("nominatim_anchors") or [])
-            if a.get("name") or a.get("county") or a.get("city")
-        ]
-        dedup_names = []
-        for nm in nom_names:
-            if nm not in dedup_names:
-                dedup_names.append(nm)
-        if dedup_names:
-            identified_name = " — ".join(dedup_names[:3])
-
-    display_name = identified_name or track.get("track_name") or os.path.splitext(track["file_name"])[0]
+    display_name, identified_name, _name_meta = resolve_report_display_name(track, eval_res)
     overall_badge = "🔴🔴" if sc["coupled_danger_segments"] >= 1 else sc["primary_hazard_badge"]
     overall_tone = _badge_to_tone(overall_badge)
     overall_level = _overall_display_label(overall_badge, sc["coupled_danger_segments"])
@@ -1253,6 +1713,7 @@ def run_open_geo_pipeline(
                 _emit_safe("osm_traces", "OSM 真人历史 GPS 点云 (L3) 重合与近3年降险核验", {
                     "valid": res.get("valid", False),
                     "summary": res.get("summary", {}),
+                    "reason": res.get("reason"),
                     "elapsed_s": layer_s,
                 })
             elif name == "nominatim":
@@ -1267,6 +1728,7 @@ def run_open_geo_pipeline(
                     "valid": res.get("valid", False),
                     "provider": prov,
                     "anchor_count": len(res.get("anchors", [])),
+                    "fallback_reason": res.get("fallback_reason"),
                     "elapsed_s": layer_s,
                 })
 

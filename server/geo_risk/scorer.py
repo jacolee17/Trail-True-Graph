@@ -958,6 +958,11 @@ def evaluate_track(
             "qualified": z["max_trace_discount"] > 0,
             "discount": z["max_trace_discount"],
         }
+        z["osm_traces_valid"] = bool(osm_traces.get("valid"))
+        z["osm_traces_service_unavailable"] = bool(
+            (osm_traces.get("summary") or {}).get("osm_service_unavailable")
+            or (osm_traces.get("summary") or {}).get("service_unavailable")
+        )
         z["trace_summary_text"] = (
             _format_trace_brief(
                 {
@@ -974,7 +979,11 @@ def evaluate_track(
                 discount_info=z_disc_info,
             )
             if osm_traces.get("valid")
-            else "未查询"
+            else (
+                "公开轨迹服务暂不可用（未核验）"
+                if z["osm_traces_service_unavailable"]
+                else "未查询"
+            )
         )
         z_intensity = z["effort_km"] / max(0.2, z["length_km"])
         z_rel_ratio = round(z_intensity / max(1e-6, track_mean_intensity), 2)
@@ -1080,7 +1089,12 @@ def evaluate_track(
         "km5_cards": km5_cards,
         "dem_summary": dem.get("summary", {}) if dem.get("valid") else {},
         "osm_summary": osm.get("summary", {}) if osm.get("valid") else {},
-        "osm_traces_summary": osm_traces.get("summary", {}) if osm_traces.get("valid") else {},
+        "osm_traces_valid": bool(osm_traces.get("valid")),
+        "osm_traces_summary": (
+            osm_traces.get("summary", {})
+            if osm_traces.get("valid")
+            else dict(osm_traces.get("summary") or {})
+        ),
         "nominatim_anchors": nom_anchors,
         "web_evidence": web_ev if web_ev.get("valid") else {},
     }

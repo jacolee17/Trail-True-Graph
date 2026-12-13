@@ -405,12 +405,14 @@ class TestUserTrackPoolAndFeedback(unittest.TestCase):
                     self.assertEqual(pool_res["count"], 2)
 
                     rpt_on = post_analyze("target.gpx", gpx_target, use_user_traces=True)
+                    mini_on = get_json(f"/api/reports/{rpt_on}?format=miniapp")
+                    ab_api = get_json(f"/api/reports/{rpt_on}/user-track-comparison")
+
                     rpt_off = post_analyze("target.gpx", gpx_target, use_user_traces=False)
 
                     # Planned route should NOT be ingested into the user track pool
                     self.assertEqual(get_json("/api/user-tracks")["count"], 2)
 
-                    mini_on = get_json(f"/api/reports/{rpt_on}?format=miniapp")
                     mini_off = get_json(f"/api/reports/{rpt_off}?format=miniapp")
                     self.assertLess(mini_on["overallScore"], mini_off["overallScore"])
                     self.assertTrue(mini_on["geoSummary"]["userTracesEnabled"])
@@ -418,7 +420,6 @@ class TestUserTrackPoolAndFeedback(unittest.TestCase):
                     self.assertFalse(mini_off["geoSummary"]["userTracesEnabled"])
                     self.assertEqual(mini_off["geoSummary"]["userRecent3yTraceCount"], 0)
 
-                    ab_api = get_json(f"/api/reports/{rpt_on}/user-track-comparison")
                     self.assertTrue(ab_api["available"])
                     self.assertTrue(ab_api["comparison"]["impact_detected"])
                     self.assertEqual(ab_api["comparison"]["matched_recent_3y_user_tracks"], 2)

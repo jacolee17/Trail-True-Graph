@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import math
@@ -23,6 +24,7 @@ from .gpx_parser import haversine_m
 
 USER_AGENT = "TrailTrueGraph/2.0 (open geospatial outdoor route risk analyzer)"
 OSM_V06_MAP_URL = "https://api.openstreetmap.org/api/0.6/map.json"
+OSM_TRACES_ENDPOINT = "https://api.openstreetmap.org/api/0.6/trackpoints"
 OSM_V06_MAX_TILE_AREA_DEG2 = 0.16
 OVERPASS_MIRRORS = [
     "https://maps.vk.com/osm/tools/overpass/api/interpreter",
@@ -1188,33 +1190,66 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
 
 def _fetch_osm_trace_tile(
     s_lat: float, w_lon: float, n_lat: float, e_lon: float, max_pages: int
-) -> List[Dict[str, Any]]:
-    """Fetch public human-recorded GPS trace segments from OSM v0.6 trackpoints API."""
+) -> Tuple[List[Dict[str, Any]], bool, Optional[str]]:
+    """Fetch public human-recorded GPS trace segments from OSM v0.6 trackpoints API.
+
+    Returns (traces, ok, error_reason). ``ok`` is True only if page 0 actually
+    returned a valid HTTP 200 GPX XML payload (even when 0 tracks exist in the bbox),
+    preventing network timeouts from being mistaken for "zero real human traces"
+    or poisoning the local disk cache.
+    """
+    if _is_endpoint_cooled_down(OSM_TRACES_ENDPOINT):
+        return [], False, "osm_traces_cooldown"
+
     traces: List[Dict[str, Any]] = []
     bbox = f"{w_lon:.5f},{s_lat:.5f},{e_lon:.5f},{n_lat:.5f}"
+    any_page_ok = False
+    last_err: Optional[str] = None
+
     for page in range(max_pages):
-        url = f"https://api.openstreetmap.org/api/0.6/trackpoints?bbox={bbox}&page={page}"
-        raw = None
+        url = f"{OSM_TRACES_ENDPOINT}?bbox={bbox}&page={page}"
+        raw: Optional[bytes] = None
+        page_err: Optional[str] = None
         for attempt in range(2):
+            t0 = time.monotonic()
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=9) as r:
-                    raw = r.read()
+                req = urllib.request.Request(
+                    url,
+                    headers={
+                        "User-Agent": USER_AGENT,
+                        "Accept-Encoding": "gzip",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=14) as r:
+                    body = r.read()
+                    if (r.headers.get("Content-Encoding") or "").lower().strip() == "gzip":
+                        body = gzip.decompress(body)
+                    raw = body
+                _record_endpoint_success(OSM_TRACES_ENDPOINT, time.monotonic() - t0)
                 break
-            except TimeoutError:
+            except TimeoutError as err:
+                page_err = f"timeout:{err}"
                 break
             except Exception as err:
+                page_err = f"{type(err).__name__}:{err}"
                 if "timed out" in str(err).lower():
                     break
                 if attempt == 0:
-                    time.sleep(0.3)
-        if not raw:
+                    time.sleep(0.4)
+        if raw is None:
+            last_err = page_err or "empty_response"
+            if page == 0:
+                _record_endpoint_failure(OSM_TRACES_ENDPOINT, cooldown_s=180.0)
             break
         try:
             root = ET.fromstring(raw)
-        except Exception:
+        except Exception as err:
+            last_err = f"xml_parse_error:{err}"
+            if page == 0:
+                _record_endpoint_failure(OSM_TRACES_ENDPOINT, cooldown_s=180.0)
             break
 
+        any_page_ok = True
         page_pts = 0
         for trk_idx, trk in enumerate(el for el in root if el.tag.endswith("trk")):
             trk_name = ""
@@ -1268,7 +1303,7 @@ def _fetch_osm_trace_tile(
         if page_pts < 4950:
             break
         time.sleep(0.15)
-    return traces
+    return traces, any_page_ok, (None if any_page_ok else (last_err or "osm_traces_unreachable"))
 
 
 def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) -> Dict[str, Any]:
@@ -1314,22 +1349,29 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
         if active_tiles:
             all_tiles = active_tiles
 
+    # v2 cache key invalidates legacy v1 entries that may have cached empty [] on timeouts
     cache_key = _hash_key(
-        "osm_traces_v1",
+        "osm_traces_v2",
         f"{s_lat:.4f}_{w_lon:.4f}_{n_lat:.4f}_{e_lon:.4f}_p{cfg.osm_trace_max_pages_per_tile}",
     )
     cached_raw = _cache_read(cache_dir, cache_key)
     if cached_raw is None:
         all_traces: List[Dict[str, Any]] = []
         timed_out = False
-        completed_tiles = 0
+        succeeded_tiles = 0
+        last_error: Optional[str] = None
         if len(all_tiles) <= 1:
             for tile_idx, (la0, lo0, la1, lo1) in enumerate(all_tiles):
-                t_list = _fetch_osm_trace_tile(la0, lo0, la1, lo1, cfg.osm_trace_max_pages_per_tile)
-                for tr in t_list:
-                    tr["id"] = f"tile{tile_idx}_{tr['id']}"
-                    all_traces.append(tr)
-                completed_tiles += 1
+                t_list, tile_ok, tile_err = _fetch_osm_trace_tile(
+                    la0, lo0, la1, lo1, cfg.osm_trace_max_pages_per_tile
+                )
+                if tile_ok:
+                    succeeded_tiles += 1
+                    for tr in t_list:
+                        tr["id"] = f"tile{tile_idx}_{tr['id']}"
+                        all_traces.append(tr)
+                elif tile_err:
+                    last_error = tile_err
         else:
             ex = ThreadPoolExecutor(max_workers=min(3, len(all_tiles)))
             try:
@@ -1340,18 +1382,42 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
                     for tile_idx, (la0, lo0, la1, lo1) in enumerate(all_tiles)
                 }
                 try:
-                    for fut in as_completed(fut_to_idx, timeout=22.0):
+                    for fut in as_completed(fut_to_idx, timeout=26.0):
                         tile_idx = fut_to_idx[fut]
-                        t_list = fut.result()
-                        for tr in t_list:
-                            tr["id"] = f"tile{tile_idx}_{tr['id']}"
-                            all_traces.append(tr)
-                        completed_tiles += 1
+                        t_list, tile_ok, tile_err = fut.result()
+                        if tile_ok:
+                            succeeded_tiles += 1
+                            for tr in t_list:
+                                tr["id"] = f"tile{tile_idx}_{tr['id']}"
+                                all_traces.append(tr)
+                        elif tile_err:
+                            last_error = tile_err
                 except TimeoutError:
                     timed_out = True
+                    last_error = last_error or "osm_traces_batch_timeout"
             finally:
                 ex.shutdown(wait=False, cancel_futures=True)
-        cached_raw = {"tile_count": completed_tiles or len(all_tiles), "traces": all_traces}
+
+        if succeeded_tiles == 0:
+            return {
+                "valid": False,
+                "provider": "OpenStreetMap Public GPS Traces API v0.6",
+                "reason": last_error or "osm_traces_unreachable",
+                "summary": {
+                    "tiles_queried": len(all_tiles),
+                    "tiles_succeeded": 0,
+                    "raw_trace_segments_fetched": 0,
+                    "raw_trace_points_fetched": 0,
+                    "service_unavailable": True,
+                },
+                "by_segment": {},
+            }
+
+        cached_raw = {
+            "tile_count": len(all_tiles),
+            "tiles_succeeded": succeeded_tiles,
+            "traces": all_traces,
+        }
         if not timed_out or all_traces:
             _cache_write(cache_dir, cache_key, cached_raw)
 
@@ -1361,7 +1427,11 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
         cfg,
         traces,
         provider="OpenStreetMap Public GPS Traces API v0.6",
-        extra_summary={"tiles_queried": cached_raw.get("tile_count", 1)},
+        extra_summary={
+            "tiles_queried": cached_raw.get("tile_count", 1),
+            "tiles_succeeded": cached_raw.get("tiles_succeeded", cached_raw.get("tile_count", 1)),
+            "service_unavailable": False,
+        },
     )
 
 
@@ -1613,6 +1683,7 @@ def merge_l3_traces(
             clean_osm["valid"] = False
             clean_osm["summary"] = {
                 **osm_sm,
+                "osm_service_unavailable": True,
                 "osm_matched_distinct_traces": 0,
                 "osm_matched_recent_3y_traces": 0,
                 "user_traces_enabled": bool(user_traces_enabled),
@@ -1637,6 +1708,7 @@ def merge_l3_traces(
         clean_osm["by_segment"] = merged_by_seg
         clean_osm["summary"] = {
             **osm_sm,
+            "osm_service_unavailable": False,
             "osm_matched_distinct_traces": int(osm_sm.get("matched_distinct_traces") or 0),
             "osm_matched_recent_3y_traces": int(osm_sm.get("matched_recent_3y_traces") or 0),
             "user_traces_enabled": bool(user_traces_enabled),
@@ -1776,6 +1848,7 @@ def merge_l3_traces(
             "matched_recent_3y_traces": osm_matched_rec + usr_matched_rec,
             "latest_verified_year": max(all_yrs) if all_yrs else None,
             "has_anonymous_point_cloud": any(v.get("has_anonymous_point_cloud") for v in merged_by_seg.values()),
+            "osm_service_unavailable": not osm_valid,
             "osm_matched_distinct_traces": osm_matched_dist,
             "osm_matched_recent_3y_traces": osm_matched_rec,
             "user_traces_enabled": True,
@@ -2228,6 +2301,7 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
     anchors: List[Dict[str, Any]] = []
     provider_used = "nominatim"
     valid = False
+    fallback_reasons: List[str] = []
 
     if is_china_route and domestic_order:
         amap_key = os.environ.get("AMAP_WEB_KEY", "").strip()
@@ -2243,6 +2317,8 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
                     provider_used = "amap"
                     valid = True
                     break
+                err0 = next((str(a.get("error")) for a in cand if a.get("error")), "empty")
+                fallback_reasons.append(f"amap:{err0}")
             elif prov == "tencent" and tencent_key:
                 cand = _reverse_geocode_tencent(targets, tencent_key, sk=tencent_sk, timeout_s=5)
                 if any(bool(a.get("display_name")) for a in cand):
@@ -2250,6 +2326,8 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
                     provider_used = "tencent"
                     valid = True
                     break
+                err0 = next((str(a.get("error")) for a in cand if a.get("error")), "cooldown_or_empty")
+                fallback_reasons.append(f"tencent:{err0}")
 
     if not valid and not _is_endpoint_cooled_down(NOMINATIM_REVERSE_HOST):
         provider_used = "nominatim"
@@ -2302,7 +2380,9 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
             valid = True
             provider_used = "bigdatacloud"
 
-    result = {"valid": valid, "provider": provider_used, "anchors": anchors}
+    result: Dict[str, Any] = {"valid": valid, "provider": provider_used, "anchors": anchors}
+    if fallback_reasons:
+        result["fallback_reason"] = "; ".join(fallback_reasons)
     if valid:
         _cache_write(cache_dir, cache_key, result)
     return result

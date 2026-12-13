@@ -915,6 +915,155 @@ class TestGeoRiskEngine(unittest.TestCase):
         items_65 = _build_zone_evidence_items({**base_z, "min_osm_match": 0.65})
         self.assertEqual(next(it for it in items_65 if it["category"] == "路网")["type"], "partial")
 
+        # 4. When OSM trace service is unavailable (vs queried 0 traces), wording must distinguish it
+        items_unavail = _build_zone_evidence_items({
+            **base_z,
+            "web_record_facts": [],
+            "web_strengths": [],
+            "osm_traces_valid": False,
+            "osm_traces_service_unavailable": True,
+            "min_osm_match": 0.9,
+        })
+        rec_unavail = next(it for it in items_unavail if it["category"] == "记录")
+        self.assertIn("暂不可用", rec_unavail["summary"])
+        self.assertNotIn("暂无公开真人通行轨迹", rec_unavail["summary"])
+
+        items_zero = _build_zone_evidence_items({
+            **base_z,
+            "web_record_facts": [],
+            "web_strengths": [],
+            "osm_traces_valid": True,
+            "osm_traces_service_unavailable": False,
+            "min_osm_match": 0.9,
+        })
+        rec_zero = next(it for it in items_zero if it["category"] == "记录")
+        self.assertEqual(rec_zero["summary"], "暂无公开真人通行轨迹")
+
+    def test_report_name_prioritizes_high_alignment_track_name_and_rejects_junk_or_contradiction(self):
+        from geo_risk.report_adapter import resolve_report_display_name
+
+        # 1. Real Beijing Sanfeng KML: track name matches POIs/anchors (even with Traditional chars) -> use track name!
+        sanfeng_track = {
+            "track_name": "导入的 KML 路线",
+            "file_name": "三峰连穿_大觉寺—北尖—阳台山—妙峰山—涧沟村—大觉寺.kml",
+            "summary": {"total_km": 21.73, "gain_smooth_m": 1841},
+            "provenance": {"route_shape": "loop", "days_spanned": 1},
+            "waypoints": [],
+        }
+        sanfeng_eval = {
+            "nominatim_anchors": [
+                {"name": "海淀區", "province": "北京市", "city": "北京市", "county": "海淀區", "village_or_road": "苏家坨镇"},
+                {"name": "门头沟区", "province": "北京市", "city": "北京市", "county": "门头沟区", "village_or_road": "妙峰山镇"},
+            ],
+            "osm_summary": {
+                "top_anchored_pois": [
+                    {"name": "旸台山清水院藏经记碑", "kind": "attraction", "dist_m": 116},
+                    {"name": "李子峪", "kind": "locality", "dist_m": 11},
+                ]
+            },
+            "web_evidence": {},
+        }
+        name, ident, meta = resolve_report_display_name(sanfeng_track, sanfeng_eval)
+        self.assertEqual(name, "三峰连穿_大觉寺—北尖—阳台山—妙峰山—涧沟村—大觉寺")
+        self.assertEqual(ident, "海淀区 — 门头沟区")
+        self.assertEqual(meta["chosen_source"], "file_name")
+        self.assertGreaterEqual(meta["alignment_score"], 0.55)
+
+        # 2. High-alignment track name beats L1 identified name when track name matches L1 + distance
+        chaigu_track = {
+            "track_name": "2025 柴古105 最终版",
+            "file_name": "2025 柴古105 最终版.gpx",
+            "summary": {"total_km": 104.2, "gain_smooth_m": 6200},
+            "provenance": {"route_shape": "loop", "days_spanned": 2},
+            "waypoints": [],
+        }
+        chaigu_eval = {
+            "nominatim_anchors": [
+                {"name": "临海市", "province": "浙江省", "city": "台州市", "county": "临海市", "village_or_road": "括苍镇"},
+            ],
+            "osm_summary": {"top_anchored_pois": []},
+            "web_evidence": {"track_identified_name": "柴古唐斯括苍越野赛105K", "items": []},
+        }
+        name, ident, meta = resolve_report_display_name(chaigu_track, chaigu_eval)
+        self.assertEqual(name, "2025 柴古105 最终版")
+        self.assertEqual(ident, "柴古唐斯括苍越野赛105K")
+        self.assertEqual(meta["chosen_source"], "track_name")
+
+        # 3. Pure numeric filename -> rejected, falls back to simplified geo name
+        num_track = {
+            "track_name": "476222789641077039",
+            "file_name": "476222789641077039.gpx",
+            "summary": {"total_km": 25.37, "gain_smooth_m": 36},
+            "provenance": {"route_shape": "loop", "days_spanned": 1},
+            "waypoints": [],
+        }
+        num_eval = {
+            "nominatim_anchors": [
+                {"name": "朝陽區", "province": "北京市", "city": "北京市", "county": "朝陽區", "village_or_road": "麦子店街道"},
+            ],
+            "osm_summary": {"top_anchored_pois": []},
+            "web_evidence": {},
+        }
+        name, _, meta = resolve_report_display_name(num_track, num_eval)
+        self.assertEqual(name, "朝阳区")
+        self.assertEqual(meta["chosen_source"], "geo_anchors")
+
+        # 4. Device auto-export "<prefecture>徒步<timestamp>" -> rejected, falls back to enriched county + close POIs
+        ganzi_track = {
+            "track_name": "甘孜藏族自治州 徒步",
+            "file_name": "甘孜藏族自治州徒步20260508094811.kml",
+            "summary": {"total_km": 22.65, "gain_smooth_m": 1180},
+            "provenance": {"route_shape": "point_to_point", "days_spanned": None},
+            "waypoints": [],
+        }
+        ganzi_eval = {
+            "nominatim_anchors": [
+                {"name": "稻城县", "province": "四川省", "city": "甘孜藏族自治州", "county": "稻城县", "village_or_road": "稻城县"},
+            ],
+            "osm_summary": {
+                "top_anchored_pois": [
+                    {"name": "央迈勇", "kind": "peak", "dist_m": 2105},
+                    {"name": "松多垭口", "kind": "saddle", "dist_m": 4},
+                    {"name": "蛇湖營地", "kind": "camp_site", "dist_m": 9},
+                ]
+            },
+            "web_evidence": {},
+        }
+        name, _, meta = resolve_report_display_name(ganzi_track, ganzi_eval)
+        self.assertEqual(name, "稻城县 · 松多垭口 — 蛇湖营地")
+        self.assertEqual(meta["chosen_source"], "geo_anchors")
+
+        # 5. Geographic contradiction (mislabeled province) -> rejected
+        wrong_geo_track = {
+            "track_name": "西藏珠峰大本营穿越",
+            "file_name": "西藏珠峰大本营穿越.gpx",
+            "summary": {"total_km": 16.0, "gain_smooth_m": 900},
+            "provenance": {"route_shape": "loop", "days_spanned": 1},
+            "waypoints": [],
+        }
+        beijing_eval = {
+            "nominatim_anchors": [
+                {"name": "海淀区", "province": "北京市", "city": "北京市", "county": "海淀区", "village_or_road": "香山街道"},
+            ],
+            "osm_summary": {"top_anchored_pois": [{"name": "香山", "kind": "peak", "dist_m": 120}]},
+            "web_evidence": {"track_identified_name": "北京香山SN线", "items": []},
+        }
+        name, _, meta = resolve_report_display_name(wrong_geo_track, beijing_eval)
+        self.assertEqual(name, "北京香山SN线")
+        self.assertIn("region_contradiction", meta["reason"])
+
+        # 6. Explicit distance contradiction -> rejected
+        wrong_dist_track = {
+            "track_name": "北京香山100K挑战赛",
+            "file_name": "北京香山100K挑战赛.gpx",
+            "summary": {"total_km": 10.5, "gain_smooth_m": 600},
+            "provenance": {"route_shape": "loop", "days_spanned": 1},
+            "waypoints": [],
+        }
+        name, _, meta = resolve_report_display_name(wrong_dist_track, beijing_eval)
+        self.assertEqual(name, "北京香山SN线")
+        self.assertIn("distance_contradiction", meta["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

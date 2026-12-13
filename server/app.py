@@ -600,6 +600,8 @@ def _process_open_geo_job(
                 extra += f" mirror={data['mirror_used']}"
             if data.get("provider") and kind == "nominatim":
                 extra += f" provider={data['provider']}"
+                if data.get("fallback_reason"):
+                    extra += f" fallback=({str(data['fallback_reason'])[:180]})"
             if data.get("decision"):
                 extra += f" decision={data['decision']}"
             if kind == "llm_gate":

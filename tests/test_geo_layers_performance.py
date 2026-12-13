@@ -672,6 +672,55 @@ class GeoLayersPerformanceTests(unittest.TestCase):
         # Partial results must NOT poison disk cache
         self.assertEqual(cache_files, [])
 
+    def test_osm_traces_timeout_marks_service_unavailable_without_poisoning_cache(self) -> None:
+        from geo_risk.gpx_parser import parse_and_analyze_route_content
+
+        gpx = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<gpx version="1.1"><trk><name>亚丁测试</name><trkseg>'
+            '<trkpt lat="28.3900" lon="100.3500"><ele>4100</ele></trkpt>'
+            '<trkpt lat="28.3950" lon="100.3520"><ele>4200</ele></trkpt>'
+            '<trkpt lat="28.4000" lon="100.3540"><ele>4300</ele></trkpt>'
+            '</trkseg></trk></gpx>'
+        )
+        track = parse_and_analyze_route_content(gpx, "yading_test.gpx", CANDIDATE_CONFIG)
+        fake_trace = {
+            "id": "p0_t0_s0_c0",
+            "name": "yading_2025.gpx",
+            "years": [2025],
+            "pts": [[28.3900, 100.3500, 2025], [28.3950, 100.3520, 2025], [28.4000, 100.3540, 2025]],
+        }
+
+        with tempfile.TemporaryDirectory() as td:
+            # First call: network timeout -> valid=False, service_unavailable=True, NO cache written
+            with mock.patch.object(
+                geo_layers,
+                "_fetch_osm_trace_tile",
+                return_value=([], False, "timeout:timed out"),
+            ):
+                res_fail = geo_layers.enrich_with_osm_traces(track, CANDIDATE_CONFIG, td)
+                cache_after_fail = list(Path(td).glob("osm_traces_v2_*.json"))
+
+            self.assertFalse(res_fail["valid"])
+            self.assertTrue(res_fail["summary"].get("service_unavailable"))
+            self.assertIn("timeout", str(res_fail.get("reason") or ""))
+            self.assertEqual(cache_after_fail, [])
+
+            # Second call: service recovers -> succeeds and writes v2 cache
+            with mock.patch.object(
+                geo_layers,
+                "_fetch_osm_trace_tile",
+                return_value=([dict(fake_trace)], True, None),
+            ):
+                res_ok = geo_layers.enrich_with_osm_traces(track, CANDIDATE_CONFIG, td)
+                cache_after_ok = list(Path(td).glob("osm_traces_v2_*.json"))
+
+            self.assertTrue(res_ok["valid"])
+            self.assertFalse(res_ok["summary"].get("service_unavailable"))
+            self.assertEqual(res_ok["summary"].get("raw_trace_segments_fetched"), 1)
+            self.assertGreater(res_ok["summary"].get("overall_trace_coverage_pct", 0.0), 0.0)
+            self.assertEqual(len(cache_after_ok), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
