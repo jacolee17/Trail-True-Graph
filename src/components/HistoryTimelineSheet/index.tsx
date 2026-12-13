@@ -189,7 +189,7 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
     clickGuardTimerRef.current = setTimeout(() => {
       wasDraggingRef.current = false
       clickGuardTimerRef.current = null
-    }, 140)
+    }, 200)
   }, [])
 
   const handleBackdropClick = useCallback(() => {
@@ -275,12 +275,14 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   }, [cancelCardPress])
 
   const handleHorizontalInteractChange = useCallback(
-    (interacting: boolean, suppressClick = false) => {
+    (interacting: boolean) => {
       if (interacting) {
         cancelCardPress()
+        wasDraggingRef.current = true
+        clearTimer(clickGuardTimerRef)
       }
       setHorizontalDragging(interacting)
-      if (!interacting && suppressClick) {
+      if (!interacting) {
         armClickGuard()
       }
     },
@@ -290,10 +292,19 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
   const handleSelectReport = useCallback(
     (entry: HistoryReportEntry) => {
       if (closingRef.current || wasDraggingRef.current || isManaging) return
-      if (deletingIds[entry.id] || wasRecentlyTriggered()) return
+      if (deletingIds[entry.id]) return
       onSelectReport(entry)
     },
-    [deletingIds, isManaging, onSelectReport, wasRecentlyTriggered]
+    [deletingIds, isManaging, onSelectReport]
+  )
+
+  const handleDeleteBtnClick = useCallback(
+    (event: ITouchEvent, entry: HistoryReportEntry) => {
+      if (!isManaging) return
+      event?.stopPropagation?.()
+      triggerDeleteReport(entry)
+    },
+    [isManaging, triggerDeleteReport]
   )
 
   if (!mounted) return null
@@ -408,21 +419,6 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                       {group.items.map((item) => {
                         const isDeleting = Boolean(deletingIds[item.id])
                         const shouldCollapseSlot = isDeleting && !lastFadeIds[item.id]
-                        const deleteKey = `delete:${item.id}`
-                        const deleteTapHandlers = bindTap(
-                          deleteKey,
-                          () => triggerDeleteReport(item),
-                          {
-                            slopPx: 18,
-                            stopPropagation: false,
-                            disabled: !isManaging || isDeleting || closing || isEmptyingLast,
-                            shouldTrigger: () =>
-                              isManaging &&
-                              !closingRef.current &&
-                              !isEmptyingLastRef.current &&
-                              !wasDraggingRef.current
-                          }
-                        )
                         return (
                           <View
                             key={item.id}
@@ -446,8 +442,8 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
                               <View
                                 className={`${styles.deleteBtn} ${
                                   isManaging && !isDeleting ? styles.deleteBtnVisible : ''
-                                } ${pressedActionKey === deleteKey ? styles.deleteBtnPressed : ''}`}
-                                {...deleteTapHandlers}
+                                }`}
+                                onClick={(event) => handleDeleteBtnClick(event, item)}
                               >
                                 <View className={styles.deleteBadge}>
                                   <View className={styles.deleteMinus} />

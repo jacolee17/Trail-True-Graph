@@ -314,12 +314,13 @@ const IndexPage: React.FC = () => {
   const historyDragUntilRef = useRef(0)
 
   const handleHistoryInteractChange = useCallback(
-    (interacting: boolean, suppressClick = false) => {
+    (interacting: boolean) => {
       if (interacting) {
         cancelHistoryPress()
-        return
+        historyDragUntilRef.current = Date.now() + 600
+      } else {
+        historyDragUntilRef.current = Date.now() + 260
       }
-      historyDragUntilRef.current = suppressClick ? Date.now() + 260 : 0
     },
     [cancelHistoryPress]
   )

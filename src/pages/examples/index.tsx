@@ -69,7 +69,7 @@ const DEFAULT_RADIUS_KM = 50
 const DEFAULT_CENTER_GCJ02 = { latitude: 39.985, longitude: 116.173 }
 const MANUAL_SHEET_EXIT_MS = 260
 const USER_MANUAL_PIN_ICON = '/assets/map/pin-user.png'
-const DECK_DRAG_SLOP_PX = 10
+const DECK_DRAG_SLOP_PX = 5
 const DECK_FLICK_MIN_PX = 32
 const DECK_FLICK_VELOCITY_PX_PER_MS = 0.42
 const DECK_DEFAULT_HEIGHT_PX = 170
@@ -492,11 +492,9 @@ const LiveRiskMapPage: React.FC = () => {
     handlePressEnd: handleCardPressEnd,
     cancelPress: cancelCardPress
   } = useDelayedCardPress(100)
-  const {
-    pressedKey: pressedMapBtnKey,
-    bindTap: bindMapTap,
-    wasRecentlyTriggered: wasMapBtnRecentlyTriggered
-  } = useTolerantTap<string>({ slopPx: 22 })
+  const { pressedKey: pressedMapBtnKey, bindTap: bindMapTap } = useTolerantTap<string>({
+    slopPx: 22
+  })
   const deckSwipeRef = useRef<DeckSwipeGesture>(createIdleDeckSwipe())
   const deckHeightRef = useRef(DECK_DEFAULT_HEIGHT_PX)
   const deckSnapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -2078,8 +2076,9 @@ const LiveRiskMapPage: React.FC = () => {
       deckSwipeRef.current = createIdleDeckSwipe()
       if (g.mode !== 'dragging') return
 
+      deckDragClickUntilRef.current = Date.now() + 260
+
       if (cancelled) {
-        deckDragClickUntilRef.current = Date.now() + 260
         setDeckTransitionMs(300)
         setDeckDragging(false)
         setDeckDragY(0)
@@ -2089,9 +2088,6 @@ const LiveRiskMapPage: React.FC = () => {
       const endPt = getDeckTouchPoint(e)
       const now = Date.now()
       const finalOffset = endPt ? Math.max(0, Math.round(endPt.y - g.anchorY)) : g.offsetY
-      if (finalOffset >= 14) {
-        deckDragClickUntilRef.current = Date.now() + 260
-      }
 
       const oldest = g.samples[0]
       const lastSample = g.samples[g.samples.length - 1]
@@ -2164,7 +2160,7 @@ const LiveRiskMapPage: React.FC = () => {
   )
 
   const handleDeckInteractChange = useCallback(
-    (interacting: boolean, suppressClick = false) => {
+    (interacting: boolean) => {
       deckInteractingRef.current = interacting
       if (interacting) {
         cancelCardPress()
@@ -2173,9 +2169,10 @@ const LiveRiskMapPage: React.FC = () => {
         setDeckDragging(false)
         setDeckDragY(0)
         deckTouchUntilRef.current = Date.now() + 800
+        deckDragClickUntilRef.current = Date.now() + 800
       } else {
         deckTouchUntilRef.current = Date.now() + 180
-        deckDragClickUntilRef.current = suppressClick ? Date.now() + 240 : 0
+        deckDragClickUntilRef.current = Date.now() + 240
       }
     },
     [cancelCardPress, clearDeckSnapTimer]
@@ -2684,6 +2681,7 @@ const LiveRiskMapPage: React.FC = () => {
   const handleOpenFullReport = useCallback(
     async (card: NearbyReportCardItem, e?: { stopPropagation?: () => void }) => {
       if (e?.stopPropagation) e.stopPropagation()
+      if (Date.now() < deckDragClickUntilRef.current) return
       if (openingReportId) return
 
       const openOverMap = async (report: RiskReport, overlayOverride?: RouteMapOverlay | null) => {
@@ -2754,20 +2752,14 @@ const LiveRiskMapPage: React.FC = () => {
 
   const handleSelectCard = useCallback(
     (card: NearbyReportCardItem) => {
-      if (Date.now() < deckDragClickUntilRef.current || wasMapBtnRecentlyTriggered()) return
+      if (Date.now() < deckDragClickUntilRef.current) return
       commitPreferredReport(card.reportId)
       if (card.reportId === selectedReportId) {
         const ov = card.mapOverlay || overlayCache[card.reportId] || null
         frameOverlayOnMap(ov, true)
       }
     },
-    [
-      commitPreferredReport,
-      selectedReportId,
-      overlayCache,
-      frameOverlayOnMap,
-      wasMapBtnRecentlyTriggered
-    ]
+    [commitPreferredReport, selectedReportId, overlayCache, frameOverlayOnMap]
   )
 
   const handleExpandDeck = useCallback(() => {
@@ -3361,19 +3353,6 @@ const LiveRiskMapPage: React.FC = () => {
             {deckCards.map((card) => {
               const isActive = selectedCard?.reportId === card.reportId
               const isPressed = pressedCardId === card.reportId
-              const jumpKey = `jump:${card.reportId}`
-              const jumpHandlers = bindMapTap(
-                jumpKey,
-                (ev) => handleOpenFullReport(card, ev),
-                {
-                  slopPx: 18,
-                  stopPropagation: false,
-                  onPressStart: () => {
-                    ignoreNextCardPressRef.current = true
-                  },
-                  shouldTrigger: () => Date.now() >= deckDragClickUntilRef.current
-                }
-              )
               return (
                 <View
                   key={card.reportId}
@@ -3408,14 +3387,15 @@ const LiveRiskMapPage: React.FC = () => {
                       </View>
                     </View>
                     <View
-                      className={`${styles.reportJumpBtn} ${
-                        pressedMapBtnKey === jumpKey ? styles.reportJumpBtnPressed : ''
-                      }`}
+                      className={styles.reportJumpBtn}
                       hoverClass={styles.reportJumpBtnPressed}
                       hoverStartTime={0}
                       hoverStayTime={40}
                       hoverStopPropagation
-                      {...jumpHandlers}
+                      onTouchStart={() => {
+                        ignoreNextCardPressRef.current = true
+                      }}
+                      onClick={(ev) => handleOpenFullReport(card, ev)}
                     >
                       <Image
                         className={styles.reportJumpIcon}
