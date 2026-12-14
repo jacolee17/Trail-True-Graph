@@ -721,6 +721,84 @@ class GeoLayersPerformanceTests(unittest.TestCase):
             self.assertGreater(res_ok["summary"].get("overall_trace_coverage_pct", 0.0), 0.0)
             self.assertEqual(len(cache_after_ok), 1)
 
+    def test_direct_openstreetmap_timeout_is_60s_and_supports_gzip(self) -> None:
+        import gzip
+
+        seen_timeouts: dict[str, list[int]] = {"traces": [], "map": []}
+
+        class _FakeGzipResp:
+            def __init__(self, payload: bytes, gzipped: bool = False) -> None:
+                self._data = gzip.compress(payload) if gzipped else payload
+                self.headers = {"Content-Encoding": "gzip"} if gzipped else {}
+
+            def read(self) -> bytes:
+                return self._data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        map_payload = json.dumps(
+            {
+                "elements": [
+                    {"type": "node", "id": 1, "lat": 28.80, "lon": 120.90},
+                    {"type": "node", "id": 2, "lat": 28.81, "lon": 120.91},
+                    {"type": "way", "id": 10, "nodes": [1, 2], "tags": {"highway": "path"}},
+                ]
+            }
+        ).encode("utf-8")
+        gpx_payload = (
+            b'<?xml version="1.0" encoding="UTF-8"?>'
+            b'<gpx version="1.0"><trk><name>t</name><trkseg>'
+            b'<trkpt lat="28.800" lon="120.900"><time>2025-05-01T00:00:00Z</time></trkpt>'
+            b'<trkpt lat="28.801" lon="120.901"><time>2025-05-01T00:01:00Z</time></trkpt>'
+            b'<trkpt lat="28.802" lon="120.902"><time>2025-05-01T00:02:00Z</time></trkpt>'
+            b'</trkseg></trk></gpx>'
+        )
+
+        def fake_urlopen_ok(req, timeout=None):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "/api/0.6/trackpoints" in url:
+                seen_timeouts["traces"].append(timeout)
+                return _FakeGzipResp(gpx_payload, gzipped=True)
+            if "/api/0.6/map.json" in url:
+                seen_timeouts["map"].append(timeout)
+                return _FakeGzipResp(map_payload, gzipped=True)
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        with (
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_ok),
+        ):
+            os.environ.pop("TRAIL_OSM_DIRECT_TIMEOUT_S", None)
+            traces, ok, err = geo_layers._fetch_osm_trace_tile(28.80, 120.90, 28.82, 120.92, max_pages=1)
+            els, info = geo_layers._fetch_osm_v06_map_elements(28.80, 120.90, 28.82, 120.92)
+
+        self.assertTrue(ok)
+        self.assertIsNone(err)
+        self.assertEqual(len(traces), 1)
+        self.assertEqual(seen_timeouts["traces"], [60])
+        self.assertIsNotNone(els)
+        self.assertEqual(info, "api.openstreetmap.org/api/0.6/map")
+        self.assertEqual(seen_timeouts["map"], [60])
+
+        # TimeoutError must not trigger a second 60s retry on OSM v0.6 map
+        timeout_calls = 0
+
+        def fake_urlopen_timeout(req, timeout=None):
+            nonlocal timeout_calls
+            timeout_calls += 1
+            raise TimeoutError("timed out")
+
+        with mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_timeout):
+            els2, err2 = geo_layers._fetch_osm_v06_map_elements(28.80, 120.90, 28.82, 120.92, attempts=2)
+
+        self.assertIsNone(els2)
+        self.assertIn("timed out", err2)
+        self.assertEqual(timeout_calls, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

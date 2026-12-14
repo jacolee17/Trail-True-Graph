@@ -26,6 +26,22 @@ USER_AGENT = "TrailTrueGraph/2.0 (open geospatial outdoor route risk analyzer)"
 OSM_V06_MAP_URL = "https://api.openstreetmap.org/api/0.6/map.json"
 OSM_TRACES_ENDPOINT = "https://api.openstreetmap.org/api/0.6/trackpoints"
 OSM_V06_MAX_TILE_AREA_DEG2 = 0.16
+OSM_DIRECT_TIMEOUT_S = 60
+OSM_TRACES_BATCH_TIMEOUT_S = 75.0
+
+
+def _get_osm_direct_timeout_s() -> int:
+    raw = os.environ.get("TRAIL_OSM_DIRECT_TIMEOUT_S", "").strip()
+    if raw:
+        try:
+            val = int(float(raw))
+            if val >= 5:
+                return val
+        except ValueError:
+            pass
+    return OSM_DIRECT_TIMEOUT_S
+
+
 OVERPASS_MIRRORS = [
     "https://maps.vk.com/osm/tools/overpass/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
@@ -587,7 +603,7 @@ def _fetch_osm_v06_map_elements(
     track_pts: Optional[List[Tuple[float, float]]] = None,
     pad: float = 0.012,
     depth: int = 0,
-    timeout_s: int = 16,
+    timeout_s: Optional[int] = None,
     attempts: int = 2,
 ) -> Tuple[Optional[List[Dict[str, Any]]], str]:
     """Fetch OSM highways, waterways & named POIs from official OSM v0.6 /api/0.6/map.json.
@@ -595,6 +611,8 @@ def _fetch_osm_v06_map_elements(
     Automatically subdivides tiles exceeding the safe area budget or hitting HTTP 400
     (>50,000 nodes in dense urban areas), pruning empty quadrants away from the track.
     """
+    eff_timeout_s = _get_osm_direct_timeout_s() if timeout_s is None else int(timeout_s)
+
     def _subdivide() -> Tuple[Optional[List[Dict[str, Any]]], str]:
         mlat = (s_lat + n_lat) / 2.0
         mlon = (w_lon + e_lon) / 2.0
@@ -629,7 +647,7 @@ def _fetch_osm_v06_map_elements(
                 track_pts=track_pts,
                 pad=pad,
                 depth=depth + 1,
-                timeout_s=timeout_s,
+                timeout_s=eff_timeout_s,
                 attempts=attempts,
             )
 
@@ -665,15 +683,25 @@ def _fetch_osm_v06_map_elements(
     t0 = time.monotonic()
     sem = _get_host_semaphore(OSM_V06_MAP_URL, limit=2)
     for attempt in range(max(1, attempts)):
-        if not sem.acquire(timeout=min(10.0, max(2.0, float(timeout_s)))):
+        if not sem.acquire(timeout=max(10.0, float(eff_timeout_s))):
             return None, "osm_v06: slot-busy"
+        timed_out_attempt = False
         try:
             req = urllib.request.Request(
                 url,
-                headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept": "application/json",
+                    "Accept-Encoding": "gzip",
+                },
             )
-            with urllib.request.urlopen(req, timeout=timeout_s) as r:
-                raw_text = r.read().decode("utf-8", errors="replace").strip()
+            with urllib.request.urlopen(req, timeout=eff_timeout_s) as r:
+                raw_bytes = r.read()
+                hdrs = getattr(r, "headers", None)
+                enc = (hdrs.get("Content-Encoding") if hdrs else "") or ""
+                if enc.lower().strip() == "gzip":
+                    raw_bytes = gzip.decompress(raw_bytes)
+                raw_text = raw_bytes.decode("utf-8", errors="replace").strip()
             if not raw_text.startswith("{"):
                 raise ValueError(f"non-JSON response ({raw_text[:48]!r})")
             parsed = json.loads(raw_text)
@@ -688,14 +716,22 @@ def _fetch_osm_v06_map_elements(
                 return _subdivide()
             last_exc = err
             last_err = f"HTTP {err.code}"
+        except TimeoutError as err:
+            last_exc = err
+            last_err = str(err) or "timed out"
+            timed_out_attempt = True
         except Exception as err:
             last_exc = err
             last_err = str(err)
+            if "timed out" in last_err.lower():
+                timed_out_attempt = True
         finally:
             if sem is not None:
                 sem.release()
-                if attempt + 1 < attempts:
+                if attempt + 1 < attempts and not timed_out_attempt:
                     sem = _get_host_semaphore(OSM_V06_MAP_URL, limit=2)
+        if timed_out_attempt:
+            break
         if attempt + 1 < attempts:
             time.sleep(0.4)
     cd = 30.0 if (last_exc is not None and _is_transient_overpass_error(last_exc)) else 120.0
@@ -767,10 +803,18 @@ def _fetch_osm_bbox_elements(
     active_mirrors = [m for m in ranked_mirrors if not _is_endpoint_cooled_down(m)] or ranked_mirrors[:3]
     wave1_tasks: List[Tuple[str, Any]] = []
     if not _is_endpoint_cooled_down(OSM_V06_MAP_URL):
+        osm_direct_timeout = _get_osm_direct_timeout_s()
         wave1_tasks.append((
             "v06",
             lambda: _fetch_osm_v06_map_elements(
-                s_lat, w_lon, n_lat, e_lon, track_pts=track_pts, pad=pad, timeout_s=16, attempts=2
+                s_lat,
+                w_lon,
+                n_lat,
+                e_lon,
+                track_pts=track_pts,
+                pad=pad,
+                timeout_s=osm_direct_timeout,
+                attempts=2,
             ),
         ))
     for mirror in active_mirrors:
@@ -1220,9 +1264,11 @@ def _fetch_osm_trace_tile(
                         "Accept-Encoding": "gzip",
                     },
                 )
-                with urllib.request.urlopen(req, timeout=14) as r:
+                with urllib.request.urlopen(req, timeout=_get_osm_direct_timeout_s()) as r:
                     body = r.read()
-                    if (r.headers.get("Content-Encoding") or "").lower().strip() == "gzip":
+                    hdrs = getattr(r, "headers", None)
+                    enc = (hdrs.get("Content-Encoding") if hdrs else "") or ""
+                    if enc.lower().strip() == "gzip":
                         body = gzip.decompress(body)
                     raw = body
                 _record_endpoint_success(OSM_TRACES_ENDPOINT, time.monotonic() - t0)
@@ -1382,7 +1428,11 @@ def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: 
                     for tile_idx, (la0, lo0, la1, lo1) in enumerate(all_tiles)
                 }
                 try:
-                    for fut in as_completed(fut_to_idx, timeout=26.0):
+                    batch_timeout_s = max(
+                        OSM_TRACES_BATCH_TIMEOUT_S,
+                        float(_get_osm_direct_timeout_s()) + 15.0,
+                    )
+                    for fut in as_completed(fut_to_idx, timeout=batch_timeout_s):
                         tile_idx = fut_to_idx[fut]
                         t_list, tile_ok, tile_err = fut.result()
                         if tile_ok:
