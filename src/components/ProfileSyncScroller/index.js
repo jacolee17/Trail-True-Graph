@@ -48,6 +48,22 @@ Component({
       type: Number,
       value: 0
     },
+    revealleft: {
+      type: Number,
+      value: 0
+    },
+    revealright: {
+      type: Number,
+      value: 0
+    },
+    revealdir: {
+      type: Number,
+      value: 0
+    },
+    revealseq: {
+      type: Number,
+      value: 0
+    },
     refresh: {
       type: Number,
       value: 0
@@ -64,6 +80,10 @@ Component({
       minimapWidth: initialWidths.minimapWidth,
       minimapLeft: initialWidths.minimapLeft,
       scrollLeft: 0,
+      cmdMode: 'focus',
+      boxLeft: 0,
+      boxRight: 0,
+      dir: 0,
       cmdSeq: 0
     }
   },
@@ -72,6 +92,7 @@ Component({
     attached: function () {
       this._cmdSeq = 0
       this._lastAppliedFocusSeq = -1
+      this._lastAppliedRevealSeq = 0
       this._readyMeasured = false
       this._measureTimer = null
     },
@@ -105,10 +126,39 @@ Component({
             minimapWidth: this.data.minimapWidth,
             minimapLeft: this.data.minimapLeft,
             scrollLeft: this.data.syncState.scrollLeft,
+            cmdMode: 'focus',
+            boxLeft: 0,
+            boxRight: 0,
+            dir: 0,
             cmdSeq: this._cmdSeq
           }
         })
       }
+    },
+    'revealleft, revealright, revealdir, revealseq': function (
+      revealleft,
+      revealright,
+      revealdir,
+      revealseq
+    ) {
+      if (!revealseq || revealseq === this._lastAppliedRevealSeq) return
+      this._lastAppliedRevealSeq = revealseq
+      var safeTrack = this.properties.trackwidth > 1 ? this.properties.trackwidth : 760
+      this._cmdSeq = (this._cmdSeq || 0) + 1
+      this.setData({
+        syncState: {
+          trackWidth: safeTrack,
+          viewportWidth: this.data.viewportWidth,
+          minimapWidth: this.data.minimapWidth,
+          minimapLeft: this.data.minimapLeft,
+          scrollLeft: this.data.syncState.scrollLeft,
+          cmdMode: 'reveal',
+          boxLeft: typeof revealleft === 'number' ? revealleft : 0,
+          boxRight: typeof revealright === 'number' ? revealright : 0,
+          dir: typeof revealdir === 'number' ? revealdir : 0,
+          cmdSeq: this._cmdSeq
+        }
+      })
     },
     refresh: function () {
       var self = this
@@ -134,6 +184,10 @@ Component({
           minimapWidth: this.data.minimapWidth,
           minimapLeft: this.data.minimapLeft,
           scrollLeft: target,
+          cmdMode: 'focus',
+          boxLeft: 0,
+          boxRight: 0,
+          dir: 0,
           cmdSeq: this._cmdSeq
         }
       })
@@ -175,6 +229,10 @@ Component({
                 minimapWidth: nextMm,
                 minimapLeft: nextMmLeft,
                 scrollLeft: target,
+                cmdMode: 'focus',
+                boxLeft: 0,
+                boxRight: 0,
+                dir: 0,
                 cmdSeq: self._cmdSeq
               }
             })
@@ -190,6 +248,10 @@ Component({
                 minimapWidth: nextMm,
                 minimapLeft: nextMmLeft,
                 scrollLeft: self.data.syncState.scrollLeft,
+                cmdMode: 'focus',
+                boxLeft: 0,
+                boxRight: 0,
+                dir: 0,
                 cmdSeq: self._cmdSeq || 0
               }
             })

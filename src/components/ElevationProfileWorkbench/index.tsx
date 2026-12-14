@@ -1110,6 +1110,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         if (Math.hypot(dx, dy) > 18) return
       }
       lastFastTapAtRef.current = Date.now()
+      setDetailEnter((prev) => (prev.dir === 'none' ? prev : { dir: 'none', seq: prev.seq }))
       handleSelectSegment(seg)
     },
     [handleSelectSegment]
@@ -1122,6 +1123,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   const handleHitClick = useCallback(
     (seg: RouteSegment) => {
       if (Date.now() - lastFastTapAtRef.current < 400) return
+      setDetailEnter((prev) => (prev.dir === 'none' ? prev : { dir: 'none', seq: prev.seq }))
       handleSelectSegment(seg)
     },
     [handleSelectSegment]
@@ -1243,6 +1245,214 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     visible.push(lastTick)
     return visible
   }, [plotW, riskZones, totalKm])
+
+  const selectedZoneIndex = useMemo(
+    () => riskZones.findIndex((seg) => seg.id === selectedSegment?.id),
+    [riskZones, selectedSegment?.id]
+  )
+
+  const [revealCommand, setRevealCommand] = useState({
+    left: 0,
+    right: 0,
+    dir: 0,
+    seq: 0
+  })
+  const [detailDragX, setDetailDragX] = useState(0)
+  const [detailDragging, setDetailDragging] = useState(false)
+  const [detailEnter, setDetailEnter] = useState<{ dir: 'none' | 'next' | 'prev'; seq: number }>({
+    dir: 'none',
+    seq: 0
+  })
+
+  useEffect(() => {
+    setDetailDragging(false)
+    setDetailDragX(0)
+    setDetailEnter((prev) => (prev.dir === 'none' ? prev : { dir: 'none', seq: prev.seq }))
+  }, [routeSignature])
+
+  const detailSwipeRef = useRef<{
+    active: boolean
+    mode: 'pending' | 'horizontal' | 'vertical'
+    startX: number
+    startY: number
+    lastX: number
+    startT: number
+    lastPaintedX: number
+  }>({
+    active: false,
+    mode: 'pending',
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    startT: 0,
+    lastPaintedX: 0
+  })
+
+  const revealZoneInProfile = useCallback(
+    (targetBox: { left: number; hitWidth: number }, dir: number) => {
+      const boxLeft = Math.max(0, targetBox.left)
+      const boxRight = Math.min(trackWidth, targetBox.left + targetBox.hitWidth)
+      if (IS_WEAPP) {
+        setRevealCommand((prev) => ({
+          left: boxLeft,
+          right: boxRight,
+          dir,
+          seq: prev.seq + 1
+        }))
+        return
+      }
+      const vpW = viewportWidthRef.current
+      const maxScroll = Math.max(0, trackWidth - vpW)
+      if (maxScroll <= 0.5) return
+      const cur = Math.max(0, Math.min(maxScroll, currentScrollLeftRef.current))
+      const boxW = boxRight - boxLeft
+      const eps = 1
+      let target = cur
+      let needMove = false
+
+      if (boxW > vpW) {
+        target =
+          dir < 0
+            ? Math.max(0, Math.min(maxScroll, boxRight - vpW))
+            : Math.max(0, Math.min(maxScroll, boxLeft))
+        needMove = Math.abs(target - cur) > eps
+      } else if (boxLeft < cur - eps) {
+        target = Math.max(0, Math.min(maxScroll, boxLeft))
+        needMove = Math.abs(target - cur) > eps
+      } else if (boxRight > cur + vpW + eps) {
+        target = Math.max(0, Math.min(maxScroll, boxRight - vpW))
+        needMove = Math.abs(target - cur) > eps
+      }
+
+      if (needMove) {
+        applyH5ScrubScrollLeft(Math.round(target), true)
+      }
+    },
+    [applyH5ScrubScrollLeft, trackWidth]
+  )
+
+  const stepSegmentBySwipe = useCallback(
+    (dir: 1 | -1) => {
+      if (selectedZoneIndex < 0 || riskZones.length <= 1) return false
+      const nextIdx = selectedZoneIndex + dir
+      if (nextIdx < 0 || nextIdx >= riskZones.length) return false
+      const nextSeg = riskZones[nextIdx]
+      const nextBox = zoneBoxes[nextIdx]
+      if (!nextSeg || !nextBox) return false
+      handleSelectSegment(nextSeg)
+      setDetailEnter((prev) => ({
+        dir: dir > 0 ? 'next' : 'prev',
+        seq: prev.seq + 1
+      }))
+      revealZoneInProfile(nextBox, dir)
+      return true
+    },
+    [handleSelectSegment, revealZoneInProfile, riskZones, selectedZoneIndex, zoneBoxes]
+  )
+
+  const handleDetailTouchStart = useCallback((event: any) => {
+    if (riskZones.length <= 1) return
+    const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+    if (!touch) return
+    const x = touch.clientX ?? touch.pageX
+    const y = touch.clientY ?? touch.pageY
+    if (typeof x !== 'number' || typeof y !== 'number') return
+    detailSwipeRef.current = {
+      active: true,
+      mode: 'pending',
+      startX: x,
+      startY: y,
+      lastX: x,
+      startT: Date.now(),
+      lastPaintedX: 0
+    }
+  }, [riskZones.length])
+
+  const handleDetailTouchMove = useCallback(
+    (event: any) => {
+      const swipe = detailSwipeRef.current
+      if (!swipe.active || swipe.mode === 'vertical') return
+      const touch = event?.touches?.[0] || event?.changedTouches?.[0]
+      if (!touch) return
+      const x = touch.clientX ?? touch.pageX
+      const y = touch.clientY ?? touch.pageY
+      if (typeof x !== 'number' || typeof y !== 'number') return
+      swipe.lastX = x
+      const dx = x - swipe.startX
+      const dy = y - swipe.startY
+
+      if (swipe.mode === 'pending') {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+        if (Math.abs(dy) >= Math.abs(dx) * 1.1) {
+          swipe.mode = 'vertical'
+          return
+        }
+        swipe.mode = 'horizontal'
+        setDetailEnter((prev) => (prev.dir === 'none' ? prev : { dir: 'none', seq: prev.seq }))
+        setDetailDragging(true)
+      }
+
+      const canStepLeft = selectedZoneIndex < riskZones.length - 1
+      const canStepRight = selectedZoneIndex > 0
+      const canStep = dx < 0 ? canStepLeft : canStepRight
+      const factor = canStep ? 0.26 : 0.1
+      const nextOffset = Math.max(-38, Math.min(38, dx * factor))
+      if (Math.abs(nextOffset - swipe.lastPaintedX) >= 1.5) {
+        swipe.lastPaintedX = nextOffset
+        setDetailDragX(nextOffset)
+      }
+    },
+    [riskZones.length, selectedZoneIndex]
+  )
+
+  const finishDetailTouch = useCallback(
+    (event: any, cancelled: boolean) => {
+      const swipe = detailSwipeRef.current
+      if (!swipe.active) return
+      const mode = swipe.mode
+      const startX = swipe.startX
+      const startT = swipe.startT
+      const fallbackLastX = swipe.lastX
+      detailSwipeRef.current = {
+        active: false,
+        mode: 'pending',
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        startT: 0,
+        lastPaintedX: 0
+      }
+
+      setDetailDragging(false)
+      setDetailDragX(0)
+
+      if (cancelled || mode !== 'horizontal') return
+      const touch = event?.changedTouches?.[0]
+      const endX =
+        typeof touch?.clientX === 'number'
+          ? touch.clientX
+          : typeof touch?.pageX === 'number'
+            ? touch.pageX
+            : fallbackLastX
+      const dx = endX - startX
+      const dt = Math.max(16, Date.now() - startT)
+      const vx = dx / dt
+      const triggered = Math.abs(dx) >= 36 || (Math.abs(dx) >= 18 && Math.abs(vx) >= 0.28)
+      if (!triggered) return
+      stepSegmentBySwipe(dx < 0 ? 1 : -1)
+    },
+    [stepSegmentBySwipe]
+  )
+
+  const handleDetailTouchEnd = useCallback(
+    (event: any) => finishDetailTouch(event, false),
+    [finishDetailTouch]
+  )
+
+  const handleDetailTouchCancel = useCallback(
+    (event: any) => finishDetailTouch(event, true),
+    [finishDetailTouch]
+  )
 
   const metricLine = selectedSegment
     ? [
@@ -1399,6 +1609,10 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
             minisvg={miniSvgUri}
             focusx={scrollCommand.centerPx}
             focusseq={scrollCommand.seq}
+            revealleft={revealCommand.left}
+            revealright={revealCommand.right}
+            revealdir={revealCommand.dir}
+            revealseq={revealCommand.seq}
             refresh={refreshNonce}
             onMetrics={handleNativeMetrics}
           >
@@ -1449,64 +1663,92 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       </View>
 
       {selectedSegment && (
-        <View className={styles.detailCard}>
-          <Text className={styles.detailRange}>{selectedSegment.label}</Text>
-          <View className={styles.detailBadgeWrap}>
-            <Text
-              className={classnames(
-                styles.detailBadge,
-                styles[
-                  selectedSegment.coupledDanger && selectedSegment.road.tone !== 'extreme'
-                    ? 'extreme'
-                    : selectedSegment.road.tone
-                ]
+        <View
+          className={styles.detailCard}
+          onTouchStart={handleDetailTouchStart}
+          onTouchMove={handleDetailTouchMove}
+          onTouchEnd={handleDetailTouchEnd}
+          onTouchCancel={handleDetailTouchCancel}
+        >
+          <View
+            key={`detail-swipe-${detailEnter.seq}`}
+            className={classnames(
+              styles.detailCardInner,
+              detailDragging && styles.detailCardInnerDragging,
+              !detailDragging && detailEnter.dir === 'next' && styles.detailEnterNext,
+              !detailDragging && detailEnter.dir === 'prev' && styles.detailEnterPrev
+            )}
+            style={
+              detailDragX !== 0
+                ? { transform: `translate3d(${detailDragX.toFixed(1)}px, 0, 0)` }
+                : undefined
+            }
+          >
+            <View className={styles.detailHeadRow}>
+              <Text className={styles.detailRange}>{selectedSegment.label}</Text>
+              {riskZones.length > 1 && selectedZoneIndex >= 0 && (
+                <Text className={styles.detailPager}>
+                  {selectedZoneIndex + 1} / {riskZones.length}
+                </Text>
               )}
-            >
-              {selectedSegment.road.level}
-            </Text>
-          </View>
+            </View>
+            <View className={styles.detailBadgeWrap}>
+              <Text
+                className={classnames(
+                  styles.detailBadge,
+                  styles[
+                    selectedSegment.coupledDanger && selectedSegment.road.tone !== 'extreme'
+                      ? 'extreme'
+                      : selectedSegment.road.tone
+                  ]
+                )}
+              >
+                {selectedSegment.road.level}
+              </Text>
+            </View>
 
-          <Text className={styles.detailConclusion}>{selectedSegment.conclusion}</Text>
-          <Text className={styles.inlineMetrics}>{metricLine}</Text>
+            <Text className={styles.detailConclusion}>{selectedSegment.conclusion}</Text>
+            <Text className={styles.inlineMetrics}>{metricLine}</Text>
 
-          <View className={styles.evidenceSection}>
-            {selectedSegment.evidence.length > 0 ? (
-              selectedSegment.evidence.map((item) => (
-                <View key={item.id} className={styles.evidenceRow}>
-                  <View
-                    className={classnames(
-                      styles.evidencePill,
-                      styles[`pill_${item.type}`]
-                    )}
-                  >
+            <View className={styles.evidenceSection}>
+              {selectedSegment.evidence.length > 0 ? (
+                selectedSegment.evidence.map((item) => (
+                  <View key={item.id} className={styles.evidenceRow}>
                     <View
                       className={classnames(
-                        styles.evidenceDot,
-                        styles[`dot_${item.type}`]
+                        styles.evidencePill,
+                        styles[`pill_${item.type}`]
                       )}
-                    />
-                    <Text className={styles.evidenceTagText}>
-                      {getEvidenceCategory(item)}
-                    </Text>
+                    >
+                      <View
+                        className={classnames(
+                          styles.evidenceDot,
+                          styles[`dot_${item.type}`]
+                        )}
+                      />
+                      <Text className={styles.evidenceTagText}>
+                        {getEvidenceCategory(item)}
+                      </Text>
+                    </View>
+                    <View className={styles.evidenceBody}>
+                      <Text className={styles.evidenceSummary}>
+                        {formatEvidenceSummary(item.summary)}
+                      </Text>
+                      {item.source && item.source !== '结构化示例' && (
+                        <Text className={styles.evidenceSource}>{item.source}</Text>
+                      )}
+                    </View>
                   </View>
-                  <View className={styles.evidenceBody}>
-                    <Text className={styles.evidenceSummary}>
-                      {formatEvidenceSummary(item.summary)}
-                    </Text>
-                    {item.source && item.source !== '结构化示例' && (
-                      <Text className={styles.evidenceSource}>{item.source}</Text>
-                    )}
-                  </View>
+                ))
+              ) : (
+                <View className={styles.emptyEvidence}>
+                  <Text className={styles.emptyTitle}>历史轨迹证据未接入</Text>
+                  <Text className={styles.emptyText}>
+                    不能确认该段是否真实可通，请人工补充近期通过记录。
+                  </Text>
                 </View>
-              ))
-            ) : (
-              <View className={styles.emptyEvidence}>
-                <Text className={styles.emptyTitle}>历史轨迹证据未接入</Text>
-                <Text className={styles.emptyText}>
-                  不能确认该段是否真实可通，请人工补充近期通过记录。
-                </Text>
-              </View>
-            )}
+              )}
+            </View>
           </View>
         </View>
       )}

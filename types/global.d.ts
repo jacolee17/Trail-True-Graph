@@ -33,6 +33,10 @@ declare namespace JSX {
       minisvg: string
       focusx: number
       focusseq: number
+      revealleft?: number
+      revealright?: number
+      revealdir?: number
+      revealseq?: number
       refresh: number
       onMetrics?: (event: { detail?: { viewportWidth?: number; minimapWidth?: number } }) => void
       children?: unknown

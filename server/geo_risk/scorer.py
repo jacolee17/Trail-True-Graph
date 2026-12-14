@@ -383,9 +383,12 @@ def _score_segment_trail(
     if web_seg_note:
         strength = web_seg_note.get("corroboration", "none")
         latest_yr = web_seg_note.get("latest_year")
+        is_route_wide = web_seg_note.get("scope") == "route_traversal"
         web_note_text = web_seg_note.get("note")
         web_record_fact = web_seg_note.get("record_fact")
-        web_condition_fact = web_seg_note.get("condition_fact")
+        # Route-wide condition summaries (e.g. "4 passes, road at end") describe the whole route
+        # and must NEVER be pasted into an individual segment's road-condition row.
+        web_condition_fact = None if is_route_wide else web_seg_note.get("condition_fact")
         if not web_record_fact and strength in ("strong", "medium", "weak"):
             if isinstance(web_note_text, str) and web_note_text.strip():
                 web_record_fact = web_note_text.strip()[:34]
@@ -892,6 +895,38 @@ def evaluate_track(
             if s["trail"].get("web_strength") and s["trail"]["web_strength"] not in web_strengths:
                 web_strengths.append(s["trail"]["web_strength"])
 
+        osm_len = sum(s["length_km"] for s in segs_slice if s.get("osm") is not None)
+        drivable_ratio = (
+            round(
+                sum(float((s["osm"] or {}).get("drivable_ratio") or 0.0) * s["length_km"] for s in segs_slice if s.get("osm") is not None)
+                / max(0.1, osm_len),
+                3,
+            )
+            if osm_len > 0
+            else 0.0
+        )
+        dirt_track_ratio = (
+            round(
+                sum(float((s["osm"] or {}).get("dirt_track_ratio") or 0.0) * s["length_km"] for s in segs_slice if s.get("osm") is not None)
+                / max(0.1, osm_len),
+                3,
+            )
+            if osm_len > 0
+            else 0.0
+        )
+        foot_trail_ratio = (
+            round(
+                sum(float((s["osm"] or {}).get("foot_trail_ratio") or 0.0) * s["length_km"] for s in segs_slice if s.get("osm") is not None)
+                / max(0.1, osm_len),
+                3,
+            )
+            if osm_len > 0
+            else 0.0
+        )
+        waterway_near_count = sum(
+            int((s.get("osm") or {}).get("waterway_near_count") or 0) for s in segs_slice
+        )
+
         risk_zone_cards.append({
             "zone_id": zone_id,
             "start_km": start_km,
@@ -908,6 +943,10 @@ def evaluate_track(
             "max_fwd_grade": max(s["terrain"]["forward_50m_max_pct"] for s in segs_slice),
             "max_cross": max((s["dem"] or {}).get("dem_cross_max_pct", 0.0) for s in segs_slice),
             "min_osm_match": min(osm_vals) if osm_vals else None,
+            "drivable_ratio": drivable_ratio,
+            "dirt_track_ratio": dirt_track_ratio,
+            "foot_trail_ratio": foot_trail_ratio,
+            "waterway_near_count": waterway_near_count,
             "trace_cov_weighted": sum(
                 (s.get("osm_trace") or {}).get("trace_coverage_ratio", 0.0) * s["length_km"]
                 for s in segs_slice

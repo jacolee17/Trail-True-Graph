@@ -209,6 +209,53 @@
   border-radius: $radius-xl;
   background: $color-bg-card;
   box-shadow: $shadow-card;
+  overflow: hidden;
+}
+
+.detailCardInner {
+  will-change: transform, opacity;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.detailCardInnerDragging {
+  transition: none;
+}
+
+.detailEnterNext {
+  animation: detailSlideFromRight 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.detailEnterPrev {
+  animation: detailSlideFromLeft 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes detailSlideFromRight {
+  0% {
+    opacity: 0.55;
+    transform: translate3d(20PX, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes detailSlideFromLeft {
+  0% {
+    opacity: 0.55;
+    transform: translate3d(-20PX, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.detailHeadRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $space-sm;
 }
 
 .detailRange {
@@ -216,6 +263,14 @@
   color: #8c8c8c;
   font-size: $type-md;
   font-weight: $font-weight-semibold;
+}
+
+.detailPager {
+  flex-shrink: 0;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  font-variant-numeric: tabular-nums;
 }
 
 .detailBadgeWrap {

@@ -30,6 +30,10 @@ DATE_Y_RE = re.compile(r"(20[12]\d)\s*年?")
 KEYWORD_HINT_RE = re.compile(
     r"(断崖|塌方|路迹|牧道|走通|封山|断路|管控|穿越|碎石|陡坡|营地|垭口|防火道|机耕道|轨迹)"
 )
+ROUTE_WIDE_CONDITION_RE = re.compile(
+    r"(全程|全线|整条|整线|末段接|起终点|\d+\s*天(?:横穿|穿越|重装|徒步)|(?:共|翻越)?\s*[2-9两三四五六七八九十]\s*个垭口)"
+)
+CLOSURE_OVERRIDE_RE = re.compile(r"(封山|管控|禁行|封闭|关闭|塌方断路)")
 INVALID_ROUTE_NAMES = {"未知", "未知路线", "无", "暂无", "null", "none", "route", "track"}
 
 SYSTEM_PROMPT_EXTRACT = """你是户外路线通行证据结构化抽取器。你只能基于输入 JSON 中 `sources` 给出的文本做事实抽取，严格输出一个 JSON 对象，不输出任何 Markdown 围栏或额外解释。
@@ -43,7 +47,7 @@ SYSTEM_PROMPT_EXTRACT = """你是户外路线通行证据结构化抽取器。�
    - "medium"：近 3 年有同路线全程走通、同区域走通或局部经过记录，可旁证存在可通行路径。
    - "weak"：仅有超过 3 年的旧记录、仅覆盖邻近短线未及该段、信息模糊或存在争议。
    - "none"：无对应证据，或仅有封山/管控通告而无实地通行证据。
-5. `record_fact` 和 `condition_fact` 只回答“路是否有”与“路能否走通”，每条不超过 30 个汉字，禁止写体能、装备、天气、景色、劝退或建议。不要带“记录：”“路况：”前缀；若来源明确来自两步路或六只脚，可在 `record_fact` 中自然写明平台与年份。
+5. `record_fact` 和 `condition_fact` 只回答“路是否有”与“路能否走通”，每条不超过 30 个汉字，禁止写体能、装备、天气、景色、劝退或建议。不要带“记录：”“路况：”前缀；若来源明确来自两步路或六只脚，可在 `record_fact` 中自然写明平台与年份。**分段 `zones[].condition_fact` 只能写该分段自身对应地标/里程的具体路况（如碎石坡、河谷、林道、塌方、涉水），严禁把整条路线的概况（如“全程56公里/4个垭口/末段接公路”）照搬进单个分段；若来源未细化到该段具体路况，必须填 `null`。**
 6. 每一条非 `"none"` 的判断必须在 `source_ids` 中列出实际引用的 `sources[].id`。
 7. `route_name` 仅在 `sources` 中出现清晰公认路线名时填写（<=18字），否则填 `null`。
 
@@ -64,7 +68,7 @@ SYSTEM_PROMPT_EXTRACT = """你是户外路线通行证据结构化抽取器。�
       "corroboration": "strong|medium|weak|none",
       "latest_year": 2025,
       "record_fact": "不超过30字或null",
-      "condition_fact": "不超过30字或null",
+      "condition_fact": "仅写该分段具体路况，不超过30字或null",
       "source_ids": ["src_1"]
     }
   ]
@@ -80,7 +84,7 @@ SYSTEM_PROMPT_SEARCH_AND_EXTRACT = """你是户外路线通行证据联网核实
 硬性规则：
 1. 只能基于本次联网搜索实际查到的公开网页内容做事实抽取，严禁凭记忆脑补年份、通行记录或路况。
 2. 整线通穿记录（`route_traversal`）：当两步路、六只脚或公开游记明确记录了**同一条完整路线**（路线名吻合，或起终点 `start_anchor`/`end_anchor` 吻合，且总里程与 `route_skeleton.distance_km` 接近，约 0.7×–1.65×）时，必须如实填写 `route_traversal`（`corroboration` 最高填 `"medium"`，填入 `latest_year`、`matched_distance_km`、`record_fact`、`condition_fact`、`source_ids`）；若查到的仅是明显更短的邻近经典线/景区短途，**严禁外推**，`route_traversal.corroboration` 只能填 `"weak"` 或 `"none"`。
-3. 分段抽取（`zones`）：若来源明确提及某 `zone_id` 的具体村落/垭口/营地，可按实证给 `"strong"`/`"medium"` 并写该段具体事实；若仅有整线通行记录而未细化到该段小地名，该段 `corroboration` 可填 `"none"`（系统会用校验通过的 `route_traversal` 自动承接），切勿把短线主线硬套成该段 `"strong"`。
+3. 分段抽取（`zones`）：若来源明确提及某 `zone_id` 的具体村落/垭口/营地/里程段路况，必须填入该分段专属的 `condition_fact`（只描述该段自身路况，如碎石坡/河谷牧道/输水管道步道/塌方）与对应 `corroboration`；若来源只有整线通行记录而未细化到该段小地名，该段 `corroboration` 填 `"none"` 且 `condition_fact` 必须填 `null`（**严禁把整条路线的概况照搬进单个分段**）。
 4. `sources` 数组最多保留 8 条最相关且真实检索到的网页来源（优先保留两步路、六只脚、近 3 年真实穿越游记及官方封山通告），每条包含 `id`（如 `src_1`）、`date`（`YYYY-MM` 或 `YYYY`，未知填 `null`）、`title`、`url`、`snippet`（<=120字关键事实摘录，尽量保留里程、起终点、年份与路况）。
 5. `corroboration` 枚举定义：
    - "strong"：近 3 年（>= current_year - 2）有明确完整走通记录，且来源明确提及该争议段的具体地标与走向（仅用于 `zones`）。
@@ -616,6 +620,14 @@ def parse_and_validate_llm_output(
 
         rec_fact = _sanitize_fact(item.get("record_fact"), max_len=34) if corr != "none" else None
         cond_fact = _sanitize_fact(item.get("condition_fact"), max_len=34) if src_ids else None
+        if cond_fact and not CLOSURE_OVERRIDE_RE.search(cond_fact):
+            rt_cond_val = (
+                validated_route_traversal.get("condition_fact")
+                if isinstance(validated_route_traversal, dict)
+                else None
+            )
+            if (rt_cond_val and cond_fact == rt_cond_val) or ROUTE_WIDE_CONDITION_RE.search(cond_fact):
+                cond_fact = None
 
         validated_zones[zid] = {
             "corroboration": corr,

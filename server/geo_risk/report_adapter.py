@@ -315,12 +315,49 @@ def _build_zone_evidence_items(z: Dict[str, Any]) -> List[Dict[str, Any]]:
             kw in cond_summary for kw in ("封山", "管控", "禁行", "断路", "塌方", "滑坡", "核实", "防滑", "陡")
         )
         cond_type = "partial" if (max_grade >= 35.0 or has_cond_caution) else "direct"
-    elif max_grade >= 35.0:
-        cond_type = "direct"
-        cond_summary = "局部坡度较陡，但前方无急坎或断崖"
     else:
-        cond_type = "direct"
-        cond_summary = "坡度平缓，前方无急坎或断崖"
+        drivable_r = float(z.get("drivable_ratio") or 0.0)
+        dirt_r = float(z.get("dirt_track_ratio") or 0.0)
+        foot_r = float(z.get("foot_trail_ratio") or 0.0)
+        mapped_r = drivable_r + dirt_r + foot_r
+        gain_m = float(z.get("gain_m") or 0.0)
+        loss_m = float(z.get("loss_m") or 0.0)
+        len_km = max(0.3, float(z.get("length_km") or 1.0))
+        max_cross = float(z.get("max_cross") or 0.0)
+        water_cnt = int(z.get("waterway_near_count") or 0)
+
+        surface_tag = ""
+        if mapped_r >= 0.50:
+            if drivable_r >= 0.65:
+                surface_tag = "以车行/铺装路为主"
+            elif dirt_r >= 0.55:
+                surface_tag = "以土路/林道为主"
+            elif foot_r >= 0.55:
+                surface_tag = "以山野步道为主"
+            else:
+                surface_tag = "步道与土路交替"
+
+        if max_grade >= 35.0:
+            deg = int(round(math.degrees(math.atan(max(0.0, float(max_grade)) / 100.0))))
+            slope_tag = f"本段局部坡度较陡（约 {deg}°），前方无断崖"
+            cond_type = "partial" if max_grade >= 45.0 else "direct"
+        elif gain_m / len_km >= 120.0 and gain_m >= 150.0 and gain_m >= loss_m * 1.4:
+            slope_tag = "本段以连续爬升为主，前方无急坎或断崖"
+            cond_type = "direct"
+        elif loss_m / len_km >= 120.0 and loss_m >= 150.0 and loss_m >= gain_m * 1.4:
+            slope_tag = "本段以连续下降为主，前方无急坎或断崖"
+            cond_type = "direct"
+        elif max_cross >= 75.0:
+            slope_tag = "本段山坡横坡较陡，前方无断崖阻断"
+            cond_type = "partial"
+        else:
+            slope_tag = "坡度平缓，前方无急坎或断崖"
+            cond_type = "direct"
+
+        parts = [p for p in (surface_tag, slope_tag) if p]
+        cond_summary = "，".join(parts)
+        if water_cnt >= 2 and len(cond_summary) <= 24:
+            cond_summary += "，沿线局部临溪"
     items.append({
         "id": f"{prefix}-condition",
         "type": cond_type,

@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "server"))
 from geo_risk.config import CANDIDATE_CONFIG  # noqa: E402
 from geo_risk.l1_extractor import (  # noqa: E402
     clean_source_snippet,
+    convert_validated_to_web_evidence,
     extract_l1_evidence_with_flash,
     parse_and_validate_llm_output,
     prepare_sources,
@@ -25,7 +26,8 @@ from geo_risk.llm_gate import (  # noqa: E402
     save_l2_cache,
     select_disputed_zones,
 )
-from geo_risk.scorer import _score_segment_trail, _synthesize_route_hazard  # noqa: E402
+from geo_risk.report_adapter import _build_zone_evidence_items  # noqa: E402
+from geo_risk.scorer import _score_segment_trail, _synthesize_route_hazard, evaluate_track  # noqa: E402
 
 
 class TestLlmGateAndExtractor(unittest.TestCase):
@@ -506,6 +508,145 @@ class TestLlmGateAndExtractor(unittest.TestCase):
             self.assertTrue(saved.name.startswith(f"{L1_CACHE_VERSION}_"))
             hit = load_l2_cache(tmp, fp)
             self.assertEqual(hit["track_identified_name"], "新版v2")
+
+    def test_route_traversal_condition_fact_never_leaks_to_segment_road_condition(self) -> None:
+        from geo_risk.report_adapter import _build_zone_evidence_items
+
+        # 1. LLM puts whole-route summary in route_traversal AND mistakenly repeats it in zone-2
+        raw = json.dumps({
+            "route_name": "外伊犁西天山横穿",
+            "sources": [
+                {
+                    "id": "src_1",
+                    "date": "2026-07",
+                    "title": "外伊犁西天山横穿5天56公里实录",
+                    "snippet": "5天全程56.55公里，4个垭口翻越，乱石流沙坡，末段接国家公园公路，大阿拉木图湖输水管道步道可走。",
+                }
+            ],
+            "route_traversal": {
+                "corroboration": "medium",
+                "latest_year": 2026,
+                "matched_distance_km": 56.5,
+                "record_fact": "2026年8264有5天全程56.55公里重装横穿实录",
+                "condition_fact": "4个垭口翻越，乱石流沙坡，末段接国家公园公路可走通",
+                "source_ids": ["src_1"],
+            },
+            "zones": [
+                {
+                    "zone_id": "zone-1",
+                    "corroboration": "none",
+                    "latest_year": None,
+                    "record_fact": None,
+                    "condition_fact": None,
+                    "source_ids": [],
+                },
+                {
+                    "zone_id": "zone-2",
+                    "corroboration": "medium",
+                    "latest_year": 2026,
+                    "record_fact": "2026年8264横穿记录经过",
+                    "condition_fact": "4个垭口翻越，乱石流沙坡，末段接国家公园公路可走通",
+                    "source_ids": ["src_1"],
+                },
+                {
+                    "zone_id": "zone-3",
+                    "corroboration": "medium",
+                    "latest_year": 2026,
+                    "record_fact": "2026年游记确认可通行",
+                    "condition_fact": "沿输水管道步道出山，路迹清晰",
+                    "source_ids": ["src_1"],
+                },
+            ],
+        }, ensure_ascii=False)
+        validated = parse_and_validate_llm_output(
+            raw,
+            allowed_zone_ids={"zone-1", "zone-2", "zone-3"},
+            allowed_source_ids=None,
+            current_year=2026,
+            route_distance_km=55.6,
+        )
+        self.assertTrue(validated["valid"])
+        # Whole-route condition copied into zone-2 is stripped; true segment condition on zone-3 is kept
+        self.assertIsNone(validated["zones"]["zone-2"]["condition_fact"])
+        self.assertEqual(validated["zones"]["zone-3"]["condition_fact"], "沿输水管道步道出山，路迹清晰")
+
+        # 2. When evaluated through scorer, route_traversal gives record_fact but NEVER leaks condition_fact
+        web_ev = convert_validated_to_web_evidence(
+            validated,
+            [
+                {"zone_id": "zone-1", "start_km": 0.0, "end_km": 5.0},
+                {"zone_id": "zone-2", "start_km": 5.0, "end_km": 10.0},
+                {"zone_id": "zone-3", "start_km": 10.0, "end_km": 15.0},
+            ],
+            validated.get("sources") or [],
+            {"decision": "llm_extracted"},
+        )
+
+        def _seg(idx: int, s_km: float, e_km: float, gain: float = 120.0) -> dict:
+            return {
+                "seg_idx": idx,
+                "label": f"{s_km}–{e_km} km",
+                "start_km": s_km,
+                "end_km": e_km,
+                "length_km": e_km - s_km,
+                "gain_smooth_m": gain,
+                "loss_smooth_m": 40.0,
+                "grade_p95_pct": 18.0,
+                "grade_max_pct": 24.0,
+                "steep_pct_ge35": 0.0,
+                "forward_50m_max_pct": 24.0,
+                "forward_50m_max_vert_m": 12.0,
+                "forward_50m_p95_pct": 18.0,
+                "forward_cliff_events": [],
+                "steep_50m_pct_ge35": 0.0,
+                "waypoints": [],
+                "ele_start_m": 2500.0,
+                "ele_end_m": 2620.0,
+                "ele_max_m": 2650.0,
+                "ele_min_m": 2500.0,
+            }
+
+        track = {
+            "file_name": "哈萨克斯坦-外伊犁西天山.kml",
+            "summary": {
+                "total_km": 15.0,
+                "gain_smooth_m": 360.0,
+                "loss_smooth_m": 120.0,
+                "ele_max_m": 2650.0,
+                "ele_min_m": 2500.0,
+                "forward_cliff_events": [],
+                "forward_cliff_event_count": 0,
+                "forward_50m_max_pct": 24.0,
+            },
+            "provenance": {"has_trackpoint_timestamps": False, "waypoint_count": 0, "jump_anomalies": []},
+            "segments": [_seg(0, 0.0, 5.0), _seg(1, 5.0, 10.0, gain=400.0), _seg(2, 10.0, 15.0)],
+        }
+        osm = {
+            "valid": True,
+            "summary": {"osm_is_sparse": False, "top_anchored_pois": []},
+            "by_segment": {
+                0: {"osm_match_ratio": 0.9, "drivable_ratio": 0.0, "dirt_track_ratio": 0.1, "foot_trail_ratio": 0.8, "off_osm_ratio": 0.1, "bailout_drivable_max_km": 4.0, "waterway_near_count": 0, "osm_cliffs": []},
+                1: {"osm_match_ratio": 0.1, "drivable_ratio": 0.0, "dirt_track_ratio": 0.0, "foot_trail_ratio": 0.1, "off_osm_ratio": 0.9, "bailout_drivable_max_km": 9.0, "waterway_near_count": 0, "osm_cliffs": []},
+                2: {"osm_match_ratio": 0.95, "drivable_ratio": 0.0, "dirt_track_ratio": 0.0, "foot_trail_ratio": 0.95, "off_osm_ratio": 0.05, "bailout_drivable_max_km": 2.0, "waterway_near_count": 0, "osm_cliffs": []},
+            },
+        }
+        ev = evaluate_track(track, {"valid": False}, osm, {"valid": False}, web_ev, CANDIDATE_CONFIG)
+        # Seg 0 inherits route_traversal record_fact, NOT its whole-route condition_fact
+        self.assertIn("56.55公里", ev["segments"][0]["trail"]["web_record_fact"])
+        self.assertIsNone(ev["segments"][0]["trail"]["web_condition_fact"])
+        # Seg 2 keeps its true segment-specific condition_fact
+        self.assertEqual(ev["segments"][2]["trail"]["web_condition_fact"], "沿输水管道步道出山，路迹清晰")
+
+        # Zone evidence items for zone 1 & zone 2 never mention "4个垭口" or "末段接"
+        self.assertGreaterEqual(len(ev["risk_zone_cards"]), 2)
+        for z in ev["risk_zone_cards"]:
+            items = _build_zone_evidence_items(z)
+            cond_item = next(it for it in items if it["category"] == "路况")
+            self.assertNotIn("4个垭口", cond_item["summary"])
+            self.assertNotIn("末段接", cond_item["summary"])
+        # Zone covering seg 0 (foot_trail_ratio 0.8) renders segment-specific trail surface copy
+        z0_cond = next(it for it in _build_zone_evidence_items(ev["risk_zone_cards"][0]) if it["category"] == "路况")
+        self.assertIn("山野步道", z0_cond["summary"])
 
 
 if __name__ == "__main__":
