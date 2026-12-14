@@ -52,6 +52,7 @@ from search_cache import (
     merge_candidates,
 )
 from similarity_engine import apply_library_matches, match_library
+from audit_store import AuditStore, render_admin_reports_html
 from track_library import TrackLibrary
 from geo_risk import (
     CANDIDATE_CONFIG as OPEN_GEO_CONFIG,
@@ -118,6 +119,7 @@ RUNTIME_LOCATION = resolve_runtime_root(ROOT)
 RUNTIME = RUNTIME_LOCATION.path
 UPLOADS = RUNTIME / "uploads"
 REPORTS = RUNTIME / "reports"
+REPORTS_ARCHIVE = RUNTIME / "reports-archive"
 AUDIT = RUNTIME / "audit"
 TRACK_LIBRARY_ROOT = RUNTIME / "track-library"
 USER_TRACK_POOL_ROOT = RUNTIME / "user-track-pool"
@@ -181,7 +183,27 @@ REPORT_GEO_INDEX = ReportGeoIndex(
     REPORTS,
     RUNTIME / "reports_geo_index.json",
     PUBLIC_REPORTS_SEED,
+    archive_dir=REPORTS_ARCHIVE,
 )
+_AUDIT_STORE_LOCK = threading.Lock()
+_AUDIT_STORE_CACHE: Dict[Tuple[str, str, str, str], AuditStore] = {}
+
+
+def _get_audit_store() -> AuditStore:
+    default_reports = RUNTIME / "reports"
+    default_archive = RUNTIME / "reports-archive"
+    archive_dir = (
+        REPORTS.parent / "reports-archive"
+        if REPORTS != default_reports and REPORTS_ARCHIVE == default_archive
+        else REPORTS_ARCHIVE
+    )
+    key = (str(AUDIT), str(REPORTS), str(archive_dir), str(UPLOADS))
+    with _AUDIT_STORE_LOCK:
+        store = _AUDIT_STORE_CACHE.get(key)
+        if store is None:
+            store = AuditStore(AUDIT, REPORTS, archive_dir, UPLOADS)
+            _AUDIT_STORE_CACHE[key] = store
+        return store
 MODEL_PROVIDERS = {
     "open-geo-v7": OPEN_GEO,
     "open-geo": OPEN_GEO,
@@ -557,6 +579,7 @@ def _process_open_geo_job(
     t_start = time.monotonic()
     t_prev = [t_start]
     geo_layers_done = [0]
+    layer_timings: Dict[str, float] = {}
     event_lock = threading.Lock()
     parallel_geo_kinds = {"dem", "osm", "osm_traces", "nominatim"}
     parallel_progress_steps = (
@@ -573,6 +596,10 @@ def _process_open_geo_job(
             t_prev[0] = now_t
             wall_s = now_t - t_start
             layer_elapsed = data.get("elapsed_s")
+            layer_timings[kind] = round(
+                float(layer_elapsed) if isinstance(layer_elapsed, (int, float)) else delta,
+                2,
+            )
 
             if kind in parallel_geo_kinds:
                 idx = min(len(parallel_progress_steps) - 1, geo_layers_done[0])
@@ -718,9 +745,23 @@ def _process_open_geo_job(
             "warning": warning,
         },
     )
+    try:
+        with JOBS_LOCK:
+            job_snap = deepcopy(JOBS.get(job_id) or job)
+        _get_audit_store().record_job_outcome(
+            job_snap,
+            report=report,
+            validity=pipeline.get("validity"),
+            layer_timings=layer_timings,
+            name_resolution=(report.get("geo_risk") or {}).get("name_resolution"),
+            elapsed_s=time.monotonic() - t_start,
+        )
+    except Exception:
+        traceback.print_exc()
 
 
 def _process_job(job_id: str) -> None:
+    job_t0 = time.monotonic()
     try:
         with JOBS_LOCK:
             job = dict(JOBS[job_id])
@@ -1251,7 +1292,18 @@ def _process_job(job_id: str) -> None:
             "报告生成完成",
             {"report_id": report_id, "warning": warning},
         )
+        try:
+            with JOBS_LOCK:
+                job_snap = deepcopy(JOBS.get(job_id) or job)
+            _get_audit_store().record_job_outcome(
+                job_snap,
+                report=report,
+                elapsed_s=time.monotonic() - job_t0,
+            )
+        except Exception:
+            traceback.print_exc()
     except Exception as error:
+        tb_text = traceback.format_exc()
         traceback.print_exc()
         _set_job(
             job_id,
@@ -1268,6 +1320,16 @@ def _process_job(job_id: str) -> None:
             "任务失败",
             {"error_type": type(error).__name__, "message": str(error)},
         )
+        try:
+            with JOBS_LOCK:
+                job_snap = deepcopy(JOBS.get(job_id) or {"job_id": job_id, "status": "failed"})
+            _get_audit_store().record_job_outcome(
+                job_snap,
+                error_traceback=tb_text,
+                elapsed_s=time.monotonic() - job_t0,
+            )
+        except Exception:
+            traceback.print_exc()
 
 
 def _prune_upload_sessions_locked(now_ts: float) -> None:
@@ -2102,7 +2164,10 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Content-Encoding")
+        self.send_header(
+            "Access-Control-Allow-Headers",
+            "Content-Type, Content-Encoding, Authorization, X-Admin-Token",
+        )
         self.end_headers()
         self.wfile.write(body)
 
@@ -2258,6 +2323,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         job_ingest_user_track = (
             raw_ingest_user_track if isinstance(raw_ingest_user_track, bool) else None
         )
+        now_iso = _now()
         job = {
             "job_id": job_id,
             "file_name": Path(file_name).name,
@@ -2272,7 +2338,8 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             "error": None,
             "warning": None,
             "ai_logs": [],
-            "updated_at": _now(),
+            "created_at": now_iso,
+            "updated_at": now_iso,
         }
         with JOBS_LOCK:
             JOBS[job_id] = job
@@ -2280,11 +2347,51 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         threading.Thread(target=_process_job, args=(job_id,), daemon=True).start()
         return job
 
+    def _authorize_admin(self, query_params: Dict[str, List[str]]) -> bool:
+        expected = os.environ.get("TRAIL_ADMIN_TOKEN", "").strip()
+        if not expected:
+            loopback = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
+            client_ip = str(self.client_address[0] if self.client_address else "")
+            fwd_raw = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            real_ip = (self.headers.get("X-Real-IP") or "").strip()
+            forwarded_ok = (not fwd_raw or fwd_raw in loopback) and (
+                not real_ip or real_ip in loopback
+            )
+            if client_ip in loopback and forwarded_ok:
+                return True
+            self._error(
+                HTTPStatus.FORBIDDEN,
+                "ADMIN_TOKEN_NOT_CONFIGURED",
+                "管理复盘接口未配置口令：请先在 server.env 设置 TRAIL_ADMIN_TOKEN 后重启服务",
+            )
+            return False
+
+        provided = (self.headers.get("X-Admin-Token") or "").strip()
+        if not provided:
+            auth_hdr = (self.headers.get("Authorization") or "").strip()
+            if auth_hdr.lower().startswith("bearer "):
+                provided = auth_hdr[7:].strip()
+        if not provided:
+            provided = (query_params.get("token", [""])[0] or "").strip()
+
+        if provided and secrets.compare_digest(provided, expected):
+            return True
+
+        self._error(
+            HTTPStatus.UNAUTHORIZED,
+            "ADMIN_UNAUTHORIZED",
+            "管理口令无效或未提供，请输入 TRAIL_ADMIN_TOKEN",
+        )
+        return False
+
     def do_OPTIONS(self) -> None:
         self.send_response(HTTPStatus.NO_CONTENT)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Content-Encoding")
+        self.send_header(
+            "Access-Control-Allow-Headers",
+            "Content-Type, Content-Encoding, Authorization, X-Admin-Token",
+        )
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
@@ -2502,6 +2609,129 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path in {"/admin/reports", "/admin/reports/"}:
+            auth_required = bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip())
+            body = render_admin_reports_html(auth_required=auth_required).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Robots-Tag", "noindex, nofollow")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path == "/api/admin/audit":
+            qs = parse_qs(parsed.query)
+            if not self._authorize_admin(qs):
+                return
+            try:
+                limit = int((qs.get("limit", ["100"])[0] or "100").strip())
+            except ValueError:
+                limit = 100
+            status_filter = (qs.get("status", ["all"])[0] or "all").strip()
+            q_text = (qs.get("q", [""])[0] or "").strip()
+            md5_filter = (qs.get("track_md5", [""])[0] or "").strip()
+            with JOBS_LOCK:
+                active_snaps = [deepcopy(j) for j in JOBS.values()]
+            payload = _get_audit_store().list_records(
+                limit=limit,
+                status=status_filter,
+                query=q_text,
+                track_md5=md5_filter,
+                active_jobs=active_snaps,
+            )
+            self._json(payload)
+            return
+        if len(parts) == 4 and parts[:3] == ["api", "admin", "jobs"]:
+            qs = parse_qs(parsed.query)
+            if not self._authorize_admin(qs):
+                return
+            job_id = parts[3]
+            record = _get_audit_store().get_job_record(job_id)
+            if record is None:
+                with JOBS_LOCK:
+                    mem_job = JOBS.get(job_id)
+                    record = deepcopy(mem_job) if mem_job else None
+            if record is None:
+                self._error(HTTPStatus.NOT_FOUND, "AUDIT_JOB_NOT_FOUND", "未找到该任务日志")
+            else:
+                record.pop("report", None)
+                self._json(record)
+            return
+        if len(parts) == 4 and parts[:3] == ["api", "admin", "reports"]:
+            qs = parse_qs(parsed.query)
+            if not self._authorize_admin(qs):
+                return
+            report_id = parts[3]
+            rpath, archive_state = _get_audit_store().resolve_report_path(report_id)
+            seed_report = REPORT_GEO_INDEX.get_seed_report(report_id)
+            if rpath is None and seed_report is None:
+                self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
+                return
+            report = (
+                json.loads(rpath.read_text(encoding="utf-8"))
+                if rpath is not None
+                else deepcopy(seed_report)
+            )
+            fmt = (qs.get("format", ["json"])[0] or "json").strip().lower()
+            want_download = (qs.get("download", [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+            if fmt == "markdown":
+                md_text = str((report.get("geo_risk") or {}).get("markdown_report") or "")
+                if not md_text:
+                    md_text = json.dumps(report.get("overall") or report, ensure_ascii=False, indent=2)
+                body = md_text.encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/markdown; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                if want_download:
+                    self.send_header(
+                        "Content-Disposition",
+                        f'attachment; filename="{report_id}.md"',
+                    )
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if fmt == "miniapp" and isinstance(report.get("miniapp_report"), dict):
+                out_obj: Any = report["miniapp_report"]
+            else:
+                out_obj = {**report, "_archive_state": archive_state or "seed"}
+            if want_download:
+                body = json.dumps(out_obj, ensure_ascii=False, indent=2).encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header(
+                    "Content-Disposition",
+                    f'attachment; filename="{report_id}.json"',
+                )
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self._json(out_obj)
+            return
+        if len(parts) == 4 and parts[:3] == ["api", "admin", "uploads"]:
+            qs = parse_qs(parsed.query)
+            if not self._authorize_admin(qs):
+                return
+            upload_name = parts[3]
+            upath = _get_audit_store().resolve_upload_path(upload_name)
+            if upath is None:
+                self._error(HTTPStatus.NOT_FOUND, "UPLOAD_NOT_FOUND", "原始轨迹文件不存在")
+                return
+            body = upath.read_bytes()
+            safe_dl_name = re.sub(r'[^A-Za-z0-9._-]+', '_', upath.name)
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Disposition", f'attachment; filename="{safe_dl_name}"')
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/api/health":
             self._json(
                 {
@@ -2511,6 +2741,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     "ai_configured": AI_MODE == "mock"
                     or any(item.configured for item in MODEL_PROVIDERS.values()),
                     "l1_web_search_enabled": bool(os.environ.get("ARK_API_KEY", "").strip()),
+                    "admin_token_configured": bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip()),
                     "reverse_geocode": get_reverse_geocode_status(),
                     "model": MODEL_PROVIDERS[DEFAULT_MODEL_ALIAS].model,
                     "default_model": DEFAULT_MODEL_ALIAS,
@@ -2570,6 +2801,15 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 )
                 status = job.get("status") if job else None
             if events is None:
+                persisted = _get_audit_store().get_job_record(job_id)
+                if persisted is not None:
+                    events = [
+                        event
+                        for event in (persisted.get("events") or [])
+                        if isinstance(event, dict) and int(event.get("id") or 0) > after
+                    ]
+                    status = persisted.get("status")
+            if events is None:
                 self._error(HTTPStatus.NOT_FOUND, "JOB_NOT_FOUND", "任务不存在")
             else:
                 self._json({"job_id": job_id, "status": status, "events": events})
@@ -2579,6 +2819,19 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             with JOBS_LOCK:
                 job = JOBS.get(job_id)
                 response = _public_job(job) if job else None
+            if response is None:
+                persisted = _get_audit_store().get_job_record(job_id)
+                if persisted is not None:
+                    response = {
+                        "job_id": persisted.get("job_id") or job_id,
+                        "model": persisted.get("model"),
+                        "status": persisted.get("status"),
+                        "progress": persisted.get("progress"),
+                        "report_id": persisted.get("report_id"),
+                        "error": persisted.get("error"),
+                        "warning": persisted.get("warning"),
+                        "updated_at": persisted.get("finished_at") or persisted.get("created_at"),
+                    }
             if response is None:
                 self._error(HTTPStatus.NOT_FOUND, "JOB_NOT_FOUND", "任务不存在")
             else:
@@ -2636,14 +2889,14 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 .removesuffix("/user-track-comparison")
                 .strip("/")
             )
-            report_path = REPORTS / (report_id + ".json")
+            report_path, _ = _get_audit_store().resolve_report_path(report_id)
             seed_report = REPORT_GEO_INDEX.get_seed_report(report_id)
-            if not report_path.exists() and seed_report is None:
+            if report_path is None and seed_report is None:
                 self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
                 return
             report = (
                 json.loads(report_path.read_text(encoding="utf-8"))
-                if report_path.exists()
+                if report_path is not None
                 else deepcopy(seed_report)
             )
             comparison = (report.get("geo_risk") or {}).get("user_track_ab_comparison")
@@ -2665,18 +2918,17 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             return
         if path.startswith("/api/reports/"):
             report_id = path.rsplit("/", 1)[-1]
-            report_path = (
-                EXAMPLES / "example.json"
-                if report_id == "example"
-                else REPORTS / (report_id + ".json")
-            )
+            if report_id == "example":
+                report_path: Optional[Path] = EXAMPLES / "example.json"
+            else:
+                report_path, _ = _get_audit_store().resolve_report_path(report_id)
             seed_report = REPORT_GEO_INDEX.get_seed_report(report_id)
-            if not report_path.exists() and seed_report is None:
+            if (report_path is None or not report_path.exists()) and seed_report is None:
                 self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
             else:
                 report = (
                     json.loads(report_path.read_text(encoding="utf-8"))
-                    if report_path.exists()
+                    if (report_path is not None and report_path.exists())
                     else deepcopy(seed_report)
                 )
                 prepared = _prepare_report_for_delivery(report)
@@ -2746,7 +2998,9 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
 def main() -> None:
     UPLOADS.mkdir(parents=True, exist_ok=True)
     REPORTS.mkdir(parents=True, exist_ok=True)
+    REPORTS_ARCHIVE.mkdir(parents=True, exist_ok=True)
     AUDIT.mkdir(parents=True, exist_ok=True)
+    (AUDIT / "jobs").mkdir(parents=True, exist_ok=True)
     TRACK_LIBRARY_ROOT.mkdir(parents=True, exist_ok=True)
     USER_TRACK_POOL_ROOT.mkdir(parents=True, exist_ok=True)
     SEARCH_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
@@ -2759,12 +3013,13 @@ def main() -> None:
     )
     geo_status = get_reverse_geocode_status()
     print(
-        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | providers: {}".format(
+        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | admin_token={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | providers: {}".format(
             AI_MODE,
             DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
             or any(item.configured for item in MODEL_PROVIDERS.values()),
             bool(os.environ.get("ARK_API_KEY", "").strip()),
+            bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip()),
             geo_status["active_china_primary"],
             geo_status["amap_configured"],
             geo_status["tencent_configured"],

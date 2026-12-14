@@ -1572,6 +1572,7 @@ def build_backend_report(
             "osm_traces_summary": eval_res["osm_traces_summary"],
             "nominatim_anchors": eval_res["nominatim_anchors"],
             "web_evidence": eval_res["web_evidence"],
+            "name_resolution": resolve_report_display_name(track, eval_res)[2],
             "user_track_ab_comparison": user_track_ab,
             "markdown_report": render_report_md(track, eval_res, baseline_res=baseline_res),
         },

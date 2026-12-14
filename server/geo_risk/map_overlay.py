@@ -475,17 +475,23 @@ class ReportGeoIndex:
         reports_dir: Path,
         index_path: Path,
         seed_reports_path: Optional[Path] = None,
+        archive_dir: Optional[Path] = None,
     ) -> None:
         self.reports_dir = Path(reports_dir)
         self.index_path = Path(index_path)
         self.seed_reports_path = Path(seed_reports_path) if seed_reports_path else None
+        self.archive_dir = Path(archive_dir) if archive_dir else None
         self._lock = threading.Lock()
         self._entries: Dict[str, Dict[str, Any]] = {}
         self._seed_reports: Dict[str, Dict[str, Any]] = {}
         self._load_initial()
 
     def _prune_duplicate_md5_locked(self, remove_superseded_files: bool = False) -> List[str]:
-        """Keep only the latest runtime report per canonical trackMd5."""
+        """Keep only the latest runtime report per canonical trackMd5.
+
+        When ``archive_dir`` is configured, superseded report files are moved to
+        ``archive_dir`` for post-mortem version comparison instead of being deleted.
+        """
         best_by_md5: Dict[str, Tuple[int, str]] = {}
         for rid, entry in self._entries.items():
             if rid in self._seed_reports:
@@ -511,10 +517,23 @@ class ReportGeoIndex:
                 self._entries.pop(rid, None)
                 evicted.append(rid)
                 if remove_superseded_files:
-                    try:
-                        (self.reports_dir / f"{rid}.json").unlink(missing_ok=True)
-                    except OSError:
-                        pass
+                    src = self.reports_dir / f"{rid}.json"
+                    if src.is_file():
+                        if self.archive_dir is not None:
+                            try:
+                                self.archive_dir.mkdir(parents=True, exist_ok=True)
+                                dst = self.archive_dir / f"{rid}.json"
+                                src.replace(dst)
+                            except OSError:
+                                try:
+                                    src.unlink(missing_ok=True)
+                                except OSError:
+                                    pass
+                        else:
+                            try:
+                                src.unlink(missing_ok=True)
+                            except OSError:
+                                pass
         return evicted
 
     def _load_initial(self) -> None:
@@ -609,6 +628,8 @@ class ReportGeoIndex:
         if seed is not None:
             return seed.get("map_overlay") or (seed.get("miniapp_report") or {}).get("mapOverlay")
         rpt_file = self.reports_dir / f"{report_id}.json"
+        if not rpt_file.is_file() and self.archive_dir is not None:
+            rpt_file = self.archive_dir / f"{report_id}.json"
         if not rpt_file.is_file():
             return None
         try:
