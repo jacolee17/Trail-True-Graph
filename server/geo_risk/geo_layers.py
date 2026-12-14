@@ -42,6 +42,8 @@ def _get_osm_direct_timeout_s() -> int:
     return OSM_DIRECT_TIMEOUT_S
 
 
+OPEN_METEO_ELEVATION_URL = "https://api.open-meteo.com/v1/elevation"
+NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 OVERPASS_MIRRORS = [
     "https://maps.vk.com/osm/tools/overpass/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
@@ -52,6 +54,123 @@ BIGDATACLOUD_REVERSE_URL = "https://api.bigdatacloud.net/data/reverse-geocode-cl
 AMAP_REGEO_URL = "https://restapi.amap.com/v3/geocode/regeo"
 TENCENT_REGEO_PATH = "/ws/geocoder/v1"
 TENCENT_REGEO_URL = f"https://apis.map.qq.com{TENCENT_REGEO_PATH}"
+
+
+def _get_geo_proxy_base() -> str:
+    raw = os.environ.get("TRAIL_GEO_PROXY_BASE", "").strip()
+    return raw.rstrip("/") if raw else ""
+
+
+def _get_osm_api_base() -> str:
+    raw = os.environ.get("TRAIL_OSM_API_BASE", "").strip()
+    return raw.rstrip("/") if raw else ""
+
+
+def _get_geo_proxy_key() -> str:
+    return os.environ.get("TRAIL_GEO_PROXY_KEY", "").strip()
+
+
+def get_geo_proxy_status() -> Dict[str, Any]:
+    proxy_base = _get_geo_proxy_base()
+    osm_base = _get_osm_api_base()
+    return {
+        "configured": bool(proxy_base or osm_base),
+        "geo_proxy_base_configured": bool(proxy_base),
+        "osm_api_base_configured": bool(osm_base),
+        "proxy_key_configured": bool(_get_geo_proxy_key()),
+    }
+
+
+def _resolve_osm_traces_url() -> str:
+    osm_base = _get_osm_api_base()
+    if osm_base:
+        return f"{osm_base}/api/0.6/trackpoints"
+    proxy = _get_geo_proxy_base()
+    if proxy:
+        return f"{proxy}/osm/api/0.6/trackpoints"
+    return OSM_TRACES_ENDPOINT
+
+
+def _resolve_osm_v06_map_url() -> str:
+    osm_base = _get_osm_api_base()
+    if osm_base:
+        return f"{osm_base}/api/0.6/map.json"
+    proxy = _get_geo_proxy_base()
+    if proxy:
+        return f"{proxy}/osm/api/0.6/map.json"
+    return OSM_V06_MAP_URL
+
+
+def _resolve_dem_elevation_url() -> str:
+    proxy = _get_geo_proxy_base()
+    if proxy:
+        return f"{proxy}/dem/v1/elevation"
+    return OPEN_METEO_ELEVATION_URL
+
+
+def _resolve_nominatim_reverse_url() -> str:
+    proxy = _get_geo_proxy_base()
+    if proxy:
+        return f"{proxy}/nominatim/reverse"
+    return NOMINATIM_REVERSE_URL
+
+
+def _build_request_headers(
+    url: str, extra: Optional[Dict[str, str]] = None
+) -> Dict[str, str]:
+    headers: Dict[str, str] = {"User-Agent": USER_AGENT}
+    if extra:
+        headers.update(extra)
+    proxy_key = _get_geo_proxy_key()
+    if proxy_key:
+        proxy_base = _get_geo_proxy_base()
+        osm_base = _get_osm_api_base()
+        if (proxy_base and url.startswith(proxy_base)) or (
+            osm_base and url.startswith(osm_base)
+        ):
+            headers["X-Proxy-Key"] = proxy_key
+    return headers
+
+
+def _is_non_retryable_network_error(
+    err: Exception, elapsed_s: float, timeout_s: float
+) -> bool:
+    """Stop retrying immediately on TLS/SNI RST, IPv6-masked timeout, or long stalls.
+
+    Inside Docker without IPv6, urllib/socket.create_connection waits the full timeout on
+    a dropped IPv4 address and then immediately falls through to IPv6, raising
+    ``OSError: [Errno 101] Network is unreachable`` which masks the IPv4 TimeoutError.
+    """
+    if isinstance(err, urllib.error.HTTPError):
+        return err.code in {400, 401, 403, 404}
+    if isinstance(err, (TimeoutError, ConnectionResetError, BrokenPipeError)):
+        return True
+    if elapsed_s >= min(8.0, max(1.0, float(timeout_s) * 0.5)):
+        return True
+    msg = str(err).lower()
+    return any(
+        tok in msg
+        for tok in (
+            "timed out",
+            "connection reset",
+            "network is unreachable",
+            "eof occurred in violation of protocol",
+            "errno 101",
+            "errno 104",
+        )
+    )
+
+
+def _format_network_error(err: Exception, elapsed_s: float, timeout_s: float) -> str:
+    msg = str(err)
+    low = msg.lower()
+    if (
+        ("network is unreachable" in low or "errno 101" in low)
+        and elapsed_s >= max(4.0, float(timeout_s) * 0.5)
+    ):
+        return f"timeout_or_rst_masked_by_ipv6({elapsed_s:.1f}s):{type(err).__name__}:{msg}"
+    return f"{type(err).__name__}:{msg}"
+
 
 # Process-wide adaptive endpoint health memory (thread-safe).
 # Tracks recent latency on success and short cooldowns on timeout/unreachable hosts
@@ -67,7 +186,13 @@ _HOST_SEMAPHORES: Dict[str, threading.BoundedSemaphore] = {}
 
 
 def _get_host_semaphore(url: str, limit: int = 1) -> threading.BoundedSemaphore:
-    host = (urllib.parse.urlparse(url).netloc or url).lower()
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.netloc or url).lower()
+    proxy_base = _get_geo_proxy_base()
+    if proxy_base and url.startswith(proxy_base):
+        first_seg = (parsed.path or "").strip("/").split("/", 1)[0]
+        if first_seg:
+            host = f"{host}/{first_seg}"
     cap = max(1, int(limit))
     key = f"{host}:{cap}"
     with _HOST_SEM_LOCK:
@@ -80,6 +205,11 @@ def _get_host_semaphore(url: str, limit: int = 1) -> threading.BoundedSemaphore:
 
 def _short_endpoint_label(url: str) -> str:
     parsed = urllib.parse.urlparse(url)
+    proxy_base = _get_geo_proxy_base()
+    if proxy_base and url.startswith(proxy_base):
+        first_seg = (parsed.path or "").strip("/").split("/", 1)[0]
+        if first_seg:
+            return f"{parsed.netloc}/{first_seg}"
     return parsed.netloc or url
 
 
@@ -107,6 +237,13 @@ def _select_overpass_mirrors(
         if -12.0 <= mid_lat <= 75.0 and 25.0 <= mid_lon <= 180.0:
             if OVERPASS_ASIA_MIRROR not in mirrors:
                 mirrors.insert(1, OVERPASS_ASIA_MIRROR)
+    proxy_base = _get_geo_proxy_base()
+    if proxy_base:
+        proxied = [
+            f"{proxy_base}/overpass/api/interpreter",
+            f"{proxy_base}/overpass-coffee/api/interpreter",
+        ]
+        mirrors = proxied + [m for m in mirrors if m not in proxied]
     return mirrors
 
 
@@ -212,13 +349,22 @@ def _quantile(vals: List[float], q: float) -> float:
 def _fetch_open_meteo_batch(lats: List[float], lons: List[float]) -> List[Optional[float]]:
     lat_str = ",".join(f"{v:.5f}" for v in lats)
     lon_str = ",".join(f"{v:.5f}" for v in lons)
-    url = f"https://api.open-meteo.com/v1/elevation?latitude={lat_str}&longitude={lon_str}"
+    base_url = _resolve_dem_elevation_url()
+    url = f"{base_url}?latitude={lat_str}&longitude={lon_str}"
     last_err = None
     for attempt in range(3):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            req = urllib.request.Request(
+                url,
+                headers=_build_request_headers(url, {"Accept-Encoding": "gzip"}),
+            )
             with urllib.request.urlopen(req, timeout=12) as r:
-                obj = json.loads(r.read().decode("utf-8"))
+                raw_bytes = r.read()
+                hdrs = getattr(r, "headers", None)
+                enc = (hdrs.get("Content-Encoding") if hdrs else "") or ""
+                if enc.lower().strip() == "gzip":
+                    raw_bytes = gzip.decompress(raw_bytes)
+                obj = json.loads(raw_bytes.decode("utf-8"))
                 return obj.get("elevation", [])
         except urllib.error.HTTPError as e:
             last_err = e
@@ -226,6 +372,8 @@ def _fetch_open_meteo_batch(lats: List[float], lons: List[float]) -> List[Option
                 retry_after = e.headers.get("Retry-After") if e.headers else None
                 wait_s = float(retry_after) if (retry_after and retry_after.isdigit()) else min(8.0, 1.5 * (2 ** attempt))
                 time.sleep(wait_s)
+            elif e.code in {400, 401, 403, 404}:
+                break
             else:
                 time.sleep(0.6 * (attempt + 1))
         except Exception as e:
@@ -473,7 +621,7 @@ def _query_single_overpass(mirror: str, data: bytes, timeout_s: int) -> Tuple[Op
         req = urllib.request.Request(
             mirror,
             data=data,
-            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+            headers=_build_request_headers(mirror, {"Accept": "application/json"}),
         )
         with urllib.request.urlopen(req, timeout=socket_timeout) as r:
             raw_text = r.read().decode("utf-8", errors="replace").strip()
@@ -494,9 +642,10 @@ def _query_single_overpass(mirror: str, data: bytes, timeout_s: int) -> Tuple[Op
             ):
                 qs = data.decode("ascii", errors="ignore")
                 sep = "&" if "?" in final_url else "?"
+                get_url = f"{final_url}{sep}{qs}"
                 get_req = urllib.request.Request(
-                    f"{final_url}{sep}{qs}",
-                    headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                    get_url,
+                    headers=_build_request_headers(get_url, {"Accept": "application/json"}),
                 )
                 with urllib.request.urlopen(get_req, timeout=socket_timeout) as r2:
                     raw_text = r2.read().decode("utf-8", errors="replace").strip()
@@ -677,23 +826,31 @@ def _fetch_osm_v06_map_elements(
     if area > OSM_V06_MAX_TILE_AREA_DEG2 and depth < 3:
         return _subdivide()
 
-    url = f"{OSM_V06_MAP_URL}?bbox={w_lon:.5f},{s_lat:.5f},{e_lon:.5f},{n_lat:.5f}"
+    v06_base_url = _resolve_osm_v06_map_url()
+    v06_label = (
+        f"{_short_endpoint_label(v06_base_url)}/api/0.6/map"
+        if v06_base_url != OSM_V06_MAP_URL
+        else "api.openstreetmap.org/api/0.6/map"
+    )
+    url = f"{v06_base_url}?bbox={w_lon:.5f},{s_lat:.5f},{e_lon:.5f},{n_lat:.5f}"
     last_err = ""
     last_exc: Optional[Exception] = None
-    t0 = time.monotonic()
-    sem = _get_host_semaphore(OSM_V06_MAP_URL, limit=2)
+    sem = _get_host_semaphore(v06_base_url, limit=2)
     for attempt in range(max(1, attempts)):
         if not sem.acquire(timeout=max(10.0, float(eff_timeout_s))):
             return None, "osm_v06: slot-busy"
-        timed_out_attempt = False
+        stop_retrying = False
+        attempt_t0 = time.monotonic()
         try:
             req = urllib.request.Request(
                 url,
-                headers={
-                    "User-Agent": USER_AGENT,
-                    "Accept": "application/json",
-                    "Accept-Encoding": "gzip",
-                },
+                headers=_build_request_headers(
+                    url,
+                    {
+                        "Accept": "application/json",
+                        "Accept-Encoding": "gzip",
+                    },
+                ),
             )
             with urllib.request.urlopen(req, timeout=eff_timeout_s) as r:
                 raw_bytes = r.read()
@@ -707,8 +864,8 @@ def _fetch_osm_v06_map_elements(
             parsed = json.loads(raw_text)
             if not isinstance(parsed, dict) or "elements" not in parsed:
                 raise ValueError("missing elements key in OSM v0.6 JSON")
-            _record_endpoint_success(OSM_V06_MAP_URL, time.monotonic() - t0)
-            return _convert_osm_v06_elements(parsed["elements"]), "api.openstreetmap.org/api/0.6/map"
+            _record_endpoint_success(v06_base_url, time.monotonic() - attempt_t0)
+            return _convert_osm_v06_elements(parsed["elements"]), v06_label
         except urllib.error.HTTPError as err:
             if err.code == 400 and depth < 3:
                 sem.release()
@@ -716,26 +873,25 @@ def _fetch_osm_v06_map_elements(
                 return _subdivide()
             last_exc = err
             last_err = f"HTTP {err.code}"
-        except TimeoutError as err:
-            last_exc = err
-            last_err = str(err) or "timed out"
-            timed_out_attempt = True
+            if err.code in {401, 403, 404}:
+                stop_retrying = True
         except Exception as err:
+            attempt_elapsed = time.monotonic() - attempt_t0
             last_exc = err
-            last_err = str(err)
-            if "timed out" in last_err.lower():
-                timed_out_attempt = True
+            last_err = _format_network_error(err, attempt_elapsed, eff_timeout_s)
+            if _is_non_retryable_network_error(err, attempt_elapsed, eff_timeout_s):
+                stop_retrying = True
         finally:
             if sem is not None:
                 sem.release()
-                if attempt + 1 < attempts and not timed_out_attempt:
-                    sem = _get_host_semaphore(OSM_V06_MAP_URL, limit=2)
-        if timed_out_attempt:
+                if attempt + 1 < attempts and not stop_retrying:
+                    sem = _get_host_semaphore(v06_base_url, limit=2)
+        if stop_retrying:
             break
         if attempt + 1 < attempts:
             time.sleep(0.4)
     cd = 30.0 if (last_exc is not None and _is_transient_overpass_error(last_exc)) else 120.0
-    _record_endpoint_failure(OSM_V06_MAP_URL, cooldown_s=cd)
+    _record_endpoint_failure(v06_base_url, cooldown_s=cd)
     return None, f"osm_v06: {last_err}"
 
 
@@ -802,7 +958,8 @@ def _fetch_osm_bbox_elements(
     ranked_mirrors = _rank_endpoints(selected_mirrors)
     active_mirrors = [m for m in ranked_mirrors if not _is_endpoint_cooled_down(m)] or ranked_mirrors[:3]
     wave1_tasks: List[Tuple[str, Any]] = []
-    if not _is_endpoint_cooled_down(OSM_V06_MAP_URL):
+    v06_endpoint = _resolve_osm_v06_map_url()
+    if not _is_endpoint_cooled_down(v06_endpoint):
         osm_direct_timeout = _get_osm_direct_timeout_s()
         wave1_tasks.append((
             "v06",
@@ -1242,16 +1399,18 @@ def _fetch_osm_trace_tile(
     preventing network timeouts from being mistaken for "zero real human traces"
     or poisoning the local disk cache.
     """
-    if _is_endpoint_cooled_down(OSM_TRACES_ENDPOINT):
+    traces_endpoint = _resolve_osm_traces_url()
+    if _is_endpoint_cooled_down(traces_endpoint):
         return [], False, "osm_traces_cooldown"
 
     traces: List[Dict[str, Any]] = []
     bbox = f"{w_lon:.5f},{s_lat:.5f},{e_lon:.5f},{n_lat:.5f}"
     any_page_ok = False
     last_err: Optional[str] = None
+    timeout_s = _get_osm_direct_timeout_s()
 
     for page in range(max_pages):
-        url = f"{OSM_TRACES_ENDPOINT}?bbox={bbox}&page={page}"
+        url = f"{traces_endpoint}?bbox={bbox}&page={page}"
         raw: Optional[bytes] = None
         page_err: Optional[str] = None
         for attempt in range(2):
@@ -1259,40 +1418,35 @@ def _fetch_osm_trace_tile(
             try:
                 req = urllib.request.Request(
                     url,
-                    headers={
-                        "User-Agent": USER_AGENT,
-                        "Accept-Encoding": "gzip",
-                    },
+                    headers=_build_request_headers(url, {"Accept-Encoding": "gzip"}),
                 )
-                with urllib.request.urlopen(req, timeout=_get_osm_direct_timeout_s()) as r:
+                with urllib.request.urlopen(req, timeout=timeout_s) as r:
                     body = r.read()
                     hdrs = getattr(r, "headers", None)
                     enc = (hdrs.get("Content-Encoding") if hdrs else "") or ""
                     if enc.lower().strip() == "gzip":
                         body = gzip.decompress(body)
                     raw = body
-                _record_endpoint_success(OSM_TRACES_ENDPOINT, time.monotonic() - t0)
-                break
-            except TimeoutError as err:
-                page_err = f"timeout:{err}"
+                _record_endpoint_success(traces_endpoint, time.monotonic() - t0)
                 break
             except Exception as err:
-                page_err = f"{type(err).__name__}:{err}"
-                if "timed out" in str(err).lower():
+                elapsed = time.monotonic() - t0
+                page_err = _format_network_error(err, elapsed, timeout_s)
+                if _is_non_retryable_network_error(err, elapsed, timeout_s):
                     break
                 if attempt == 0:
                     time.sleep(0.4)
         if raw is None:
             last_err = page_err or "empty_response"
             if page == 0:
-                _record_endpoint_failure(OSM_TRACES_ENDPOINT, cooldown_s=180.0)
+                _record_endpoint_failure(traces_endpoint, cooldown_s=180.0)
             break
         try:
             root = ET.fromstring(raw)
         except Exception as err:
             last_err = f"xml_parse_error:{err}"
             if page == 0:
-                _record_endpoint_failure(OSM_TRACES_ENDPOINT, cooldown_s=180.0)
+                _record_endpoint_failure(traces_endpoint, cooldown_s=180.0)
             break
 
         any_page_ok = True
@@ -2198,8 +2352,14 @@ def _reverse_geocode_tencent(
     try:
         anchors_by_idx[0] = _fetch_one(0, targets[0])
     except Exception as e:
-        _record_endpoint_failure(TENCENT_REGEO_URL, cooldown_s=300.0)
-        return [{"label": targets[0][0], "km": targets[0][1], "error": str(e)}]
+        err_str = str(e)
+        is_quota_or_auth = any(
+            f"tencent_status_{code}" in err_str for code in (121, 110, 111, 199)
+        )
+        _record_endpoint_failure(
+            TENCENT_REGEO_URL, cooldown_s=3600.0 if is_quota_or_auth else 300.0
+        )
+        return [{"label": targets[0][0], "km": targets[0][1], "error": err_str}]
 
     if len(targets) > 1:
         ex = ThreadPoolExecutor(max_workers=min(3, len(targets) - 1))
@@ -2312,7 +2472,7 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
     Inside Mainland China, prioritizes configured domestic native APIs (Amap WebService
     batch regeo and/or Tencent Location Service WebService regeo, controlled via
     AMAP_WEB_KEY, TENCENT_MAP_KEY, and TRAIL_GEOCODE_PROVIDER=auto|amap|tencent|nominatim)
-    with WGS-84 -> GCJ-02 conversion, then falls back to Nominatim -> BigDataCloud.
+    with WGS-84 -> GCJ-02 conversion, then falls back to BigDataCloud / Nominatim.
     Overseas routes skip domestic providers and use Nominatim -> BigDataCloud directly.
     """
     xs = track["resampled"]["xs"]
@@ -2335,15 +2495,31 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
     china_pts = sum(1 for _, _, la, lo in targets if not _is_out_of_china(float(la), float(lo)))
     is_china_route = china_pts >= max(1, (len(targets) + 1) // 2)
 
+    def _domestic_ready(prov: str) -> bool:
+        if prov == "amap":
+            return not _is_endpoint_cooled_down(AMAP_REGEO_URL)
+        if prov == "tencent":
+            return not _is_endpoint_cooled_down(TENCENT_REGEO_URL)
+        return False
+
     cache_key = _hash_key("nom_v1", f"{track['file_name']}_{r_lats[0]:.4f}_{r_lons[-1]:.4f}")
     cached = _cache_read(cache_dir, cache_key)
     if cached is not None and cached.get("valid"):
         cached_provider = str(cached.get("provider") or "")
         should_upgrade = False
         if is_china_route and domestic_order:
-            if pref in {"amap", "tencent"} and pref in domestic_order and cached_provider != pref:
+            if (
+                pref in {"amap", "tencent"}
+                and pref in domestic_order
+                and cached_provider != pref
+                and _domestic_ready(pref)
+            ):
                 should_upgrade = True
-            elif pref == "auto" and cached_provider == "bigdatacloud":
+            elif (
+                pref == "auto"
+                and cached_provider == "bigdatacloud"
+                and any(_domestic_ready(p) for p in domestic_order)
+            ):
                 should_upgrade = True
         if not should_upgrade:
             return cached
@@ -2379,17 +2555,38 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
                 err0 = next((str(a.get("error")) for a in cand if a.get("error")), "cooldown_or_empty")
                 fallback_reasons.append(f"tencent:{err0}")
 
-    if not valid and not _is_endpoint_cooled_down(NOMINATIM_REVERSE_HOST):
+    # When a domestic China provider was configured & failed (e.g. Tencent daily quota 121)
+    # and no geo proxy is configured, try fast BigDataCloud BEFORE overseas Nominatim so
+    # Mainland China servers don't burn 10s hitting blocked nominatim.openstreetmap.org.
+    prefer_bdc_first = (
+        not valid
+        and is_china_route
+        and bool(fallback_reasons)
+        and not _get_geo_proxy_base()
+        and pref != "nominatim"
+    )
+    if prefer_bdc_first:
+        bdc_anchors = _reverse_geocode_bigdatacloud(targets, timeout_s=5)
+        if any(bool(a.get("display_name")) for a in bdc_anchors):
+            anchors = bdc_anchors
+            valid = True
+            provider_used = "bigdatacloud"
+
+    nom_base_url = _resolve_nominatim_reverse_url()
+    nom_health_key = (
+        NOMINATIM_REVERSE_HOST if nom_base_url == NOMINATIM_REVERSE_URL else nom_base_url
+    )
+    if not valid and not _is_endpoint_cooled_down(nom_health_key):
         provider_used = "nominatim"
         consecutive_failures = 0
         for idx, (label, km, lat, lon) in enumerate(targets):
             url = (
-                f"https://nominatim.openstreetmap.org/reverse?format=jsonv2"
+                f"{nom_base_url}?format=jsonv2"
                 f"&lat={lat:.6f}&lon={lon:.6f}&zoom=14&accept-language=zh-CN"
             )
             t0 = time.monotonic()
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+                req = urllib.request.Request(url, headers=_build_request_headers(url))
                 with urllib.request.urlopen(req, timeout=5) as r:
                     obj = json.loads(r.read().decode("utf-8"))
                     addr = obj.get("address") or {}
@@ -2411,7 +2608,7 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
                             or ""
                         ),
                     })
-                _record_endpoint_success(NOMINATIM_REVERSE_HOST, time.monotonic() - t0)
+                _record_endpoint_success(nom_health_key, time.monotonic() - t0)
                 consecutive_failures = 0
                 if idx + 1 < len(targets):
                     time.sleep(1.05)  # Respect Nominatim 1 req/sec policy
@@ -2419,11 +2616,11 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
                 anchors.append({"label": label, "km": km, "error": str(e)})
                 consecutive_failures += 1
                 if consecutive_failures >= 2:
-                    _record_endpoint_failure(NOMINATIM_REVERSE_HOST, cooldown_s=600.0)
+                    _record_endpoint_failure(nom_health_key, cooldown_s=600.0)
                     break
         valid = any(bool(a.get("display_name")) for a in anchors)
 
-    if not valid:
+    if not valid and not prefer_bdc_first:
         bdc_anchors = _reverse_geocode_bigdatacloud(targets, timeout_s=5)
         if any(bool(a.get("display_name")) for a in bdc_anchors):
             anchors = bdc_anchors

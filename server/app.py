@@ -61,6 +61,7 @@ from geo_risk import (
     UserTrackPool,
     build_backend_report as build_open_geo_backend_report,
     compact_route_to_gpx,
+    get_geo_proxy_status,
     get_reverse_geocode_status,
     run_open_geo_pipeline,
 )
@@ -2742,6 +2743,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     or any(item.configured for item in MODEL_PROVIDERS.values()),
                     "l1_web_search_enabled": bool(os.environ.get("ARK_API_KEY", "").strip()),
                     "admin_token_configured": bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip()),
+                    "geo_proxy": get_geo_proxy_status(),
                     "reverse_geocode": get_reverse_geocode_status(),
                     "model": MODEL_PROVIDERS[DEFAULT_MODEL_ALIAS].model,
                     "default_model": DEFAULT_MODEL_ALIAS,
@@ -3012,14 +3014,16 @@ def main() -> None:
         flush=True,
     )
     geo_status = get_reverse_geocode_status()
+    proxy_status = get_geo_proxy_status()
     print(
-        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | admin_token={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | providers: {}".format(
+        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | admin_token={} | geo_proxy={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | providers: {}".format(
             AI_MODE,
             DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
             or any(item.configured for item in MODEL_PROVIDERS.values()),
             bool(os.environ.get("ARK_API_KEY", "").strip()),
             bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip()),
+            proxy_status["configured"],
             geo_status["active_china_primary"],
             geo_status["amap_configured"],
             geo_status["tencent_configured"],

@@ -799,6 +799,145 @@ class GeoLayersPerformanceTests(unittest.TestCase):
         self.assertIn("timed out", err2)
         self.assertEqual(timeout_calls, 1)
 
+    def test_osm_traces_does_not_retry_on_ipv6_network_unreachable_or_sni_rst(self) -> None:
+        calls = 0
+
+        def fake_urlopen_enetunreach(req, timeout=None):
+            nonlocal calls
+            calls += 1
+            raise urllib.error.URLError(OSError(101, "Network is unreachable"))
+
+        with (
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_enetunreach),
+        ):
+            os.environ.pop("TRAIL_GEO_PROXY_BASE", None)
+            os.environ.pop("TRAIL_OSM_API_BASE", None)
+            traces, ok, err = geo_layers._fetch_osm_trace_tile(28.80, 120.90, 28.82, 120.92, max_pages=1)
+
+        self.assertFalse(ok)
+        self.assertEqual(traces, [])
+        self.assertEqual(calls, 1)
+        self.assertIn("Network is unreachable", str(err))
+
+        # Reset cooldown and verify ConnectionResetError (SNI RST) also fails in 1 attempt
+        geo_layers._ENDPOINT_HEALTH.clear()
+        rst_calls = 0
+
+        def fake_urlopen_rst(req, timeout=None):
+            nonlocal rst_calls
+            rst_calls += 1
+            raise ConnectionResetError(104, "Connection reset by peer")
+
+        with mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_rst):
+            traces2, ok2, err2 = geo_layers._fetch_osm_trace_tile(28.80, 120.90, 28.82, 120.92, max_pages=1)
+
+        self.assertFalse(ok2)
+        self.assertEqual(traces2, [])
+        self.assertEqual(rst_calls, 1)
+        self.assertIn("Connection reset", str(err2))
+
+    def test_tencent_status_121_skips_nominatim_for_bigdatacloud_and_keeps_cache(self) -> None:
+        from geo_risk.gpx_parser import parse_and_analyze_route_content
+
+        calls = {"tencent": 0, "nominatim": 0, "bigdatacloud": 0}
+        calls_lock = threading.Lock()
+
+        def fake_urlopen(req, timeout=5):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "apis.map.qq.com" in url:
+                with calls_lock:
+                    calls["tencent"] += 1
+                return io.BytesIO(
+                    json.dumps({"status": 121, "message": "此key每日调用量已达到上限"}).encode("utf-8")
+                )
+            if "nominatim.openstreetmap.org" in url:
+                with calls_lock:
+                    calls["nominatim"] += 1
+                raise AssertionError("Nominatim must be skipped when domestic key fails and BigDataCloud works")
+            if "api.bigdatacloud.net" in url:
+                with calls_lock:
+                    calls["bigdatacloud"] += 1
+                payload = {
+                    "principalSubdivision": "浙江省",
+                    "city": "台州市",
+                    "locality": "临海市",
+                    "localityInfo": {"administrative": [{"adminLevel": 6, "name": "临海市"}]},
+                }
+                return io.BytesIO(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+            raise AssertionError(f"unexpected url: {url}")
+
+        track = parse_and_analyze_route_content(_make_sample_gpx(), "tx_121.gpx", CANDIDATE_CONFIG)
+        with tempfile.TemporaryDirectory() as td:
+            with (
+                self._clean_geocode_env(),
+                mock.patch.dict(os.environ, {"TENCENT_MAP_KEY": "TX-QUOTA-KEY"}, clear=False),
+                mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen),
+            ):
+                os.environ.pop("TRAIL_GEO_PROXY_BASE", None)
+                res1 = geo_layers.enrich_with_nominatim(track, td)
+                # Second call while Tencent is cooled down should return cached BigDataCloud with 0 new network calls
+                prev_bdc = calls["bigdatacloud"]
+                res2 = geo_layers.enrich_with_nominatim(track, td)
+
+        self.assertTrue(res1["valid"])
+        self.assertEqual(res1["provider"], "bigdatacloud")
+        self.assertEqual(calls["tencent"], 1)
+        self.assertEqual(calls["nominatim"], 0)
+        self.assertGreaterEqual(prev_bdc, 5)
+        self.assertTrue(geo_layers._is_endpoint_cooled_down(geo_layers.TENCENT_REGEO_URL))
+        self.assertTrue(res2["valid"])
+        self.assertEqual(calls["bigdatacloud"], prev_bdc)
+
+    def test_geo_proxy_base_routes_overseas_layers_with_key_scoped_to_proxy(self) -> None:
+        seen: list[tuple[str, str]] = []
+
+        def fake_urlopen(req, timeout=None):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            key = req.get_header("X-proxy-key") or ""
+            seen.append((url, key))
+            if "/dem/v1/elevation" in url:
+                return io.BytesIO(json.dumps({"elevation": [123.4]}).encode("utf-8"))
+            if "/osm/api/0.6/trackpoints" in url:
+                return io.BytesIO(b'<?xml version="1.0"?><gpx version="1.0"></gpx>')
+            if "/osm/api/0.6/map.json" in url:
+                return io.BytesIO(json.dumps({"elements": []}).encode("utf-8"))
+            raise AssertionError(f"unexpected url: {url}")
+
+        with (
+            mock.patch.dict(
+                os.environ,
+                {
+                    "TRAIL_GEO_PROXY_BASE": "https://geo-proxy.youlume.cn/",
+                    "TRAIL_GEO_PROXY_KEY": "proxy-secret-xyz",
+                },
+                clear=False,
+            ),
+            mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen),
+        ):
+            os.environ.pop("TRAIL_OSM_API_BASE", None)
+            os.environ.pop("TRAIL_OVERPASS_MIRRORS", None)
+
+            mirrors = geo_layers._select_overpass_mirrors(28.8, 121.0, 28.9, 121.1)
+            self.assertEqual(mirrors[0], "https://geo-proxy.youlume.cn/overpass/api/interpreter")
+            self.assertEqual(mirrors[1], "https://geo-proxy.youlume.cn/overpass-coffee/api/interpreter")
+            # Proxy secret must never be attached to third-party direct mirrors
+            direct_hdrs = geo_layers._build_request_headers("https://maps.vk.com/osm/tools/overpass/api/interpreter")
+            self.assertNotIn("X-Proxy-Key", direct_hdrs)
+
+            eles = geo_layers._fetch_open_meteo_batch([28.8], [121.0])
+            self.assertEqual(eles, [123.4])
+            _, ok_tr, _ = geo_layers._fetch_osm_trace_tile(28.8, 121.0, 28.82, 121.02, max_pages=1)
+            self.assertTrue(ok_tr)
+            els_map, label_map = geo_layers._fetch_osm_v06_map_elements(28.8, 121.0, 28.82, 121.02)
+            self.assertEqual(els_map, [])
+            self.assertEqual(label_map, "geo-proxy.youlume.cn/osm/api/0.6/map")
+
+        self.assertEqual(len(seen), 3)
+        for u, k in seen:
+            self.assertTrue(u.startswith("https://geo-proxy.youlume.cn/"))
+            self.assertEqual(k, "proxy-secret-xyz")
+
 
 if __name__ == "__main__":
     unittest.main()
