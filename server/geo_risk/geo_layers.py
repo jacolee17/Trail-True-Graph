@@ -1389,10 +1389,71 @@ def enrich_with_osm(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) ->
 # Layer 3b: OpenStreetMap Public GPS Traces (Level-3 Real Human Historical GPS)
 # ---------------------------------------------------------------------------
 
+def _parse_osm_trace_gpx_page(raw: bytes, page: int) -> Tuple[List[Dict[str, Any]], int]:
+    """Parse one GPX XML page returned by OSM v0.6 /trackpoints into trace segments."""
+    root = ET.fromstring(raw)
+    page_traces: List[Dict[str, Any]] = []
+    page_pts = 0
+    for trk_idx, trk in enumerate(el for el in root if el.tag.endswith("trk")):
+        trk_name = ""
+        for ch in trk:
+            if ch.tag.endswith("name") and ch.text:
+                trk_name = ch.text.strip()
+        for seg_idx, seg in enumerate(ch for ch in trk if ch.tag.endswith("trkseg")):
+            pts = []
+            for pt in seg:
+                if not pt.tag.endswith("trkpt"):
+                    continue
+                lat = float(pt.attrib["lat"])
+                lon = float(pt.attrib["lon"])
+                yr = None
+                for pc in pt:
+                    if pc.tag.endswith("time") and pc.text and len(pc.text.strip()) >= 4:
+                        try:
+                            yr = int(pc.text.strip()[:4])
+                        except ValueError:
+                            pass
+                pts.append((lat, lon, yr))
+                page_pts += 1
+            if len(pts) < 3:
+                continue
+            sub_start = 0
+            sub_id = 0
+            for k in range(1, len(pts)):
+                d = haversine_m(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1])
+                if d > 350.0:
+                    chunk = pts[sub_start:k]
+                    if len(chunk) >= 3:
+                        c_yrs = sorted({p[2] for p in chunk if p[2] is not None})
+                        page_traces.append({
+                            "id": f"p{page}_t{trk_idx}_s{seg_idx}_c{sub_id}",
+                            "name": trk_name,
+                            "years": c_yrs,
+                            "pts": [[round(p[0], 6), round(p[1], 6), p[2]] for p in chunk],
+                        })
+                        sub_id += 1
+                    sub_start = k
+            tail = pts[sub_start:]
+            if len(tail) >= 3:
+                c_yrs = sorted({p[2] for p in tail if p[2] is not None})
+                page_traces.append({
+                    "id": f"p{page}_t{trk_idx}_s{seg_idx}_c{sub_id}",
+                    "name": trk_name,
+                    "years": c_yrs,
+                    "pts": [[round(p[0], 6), round(p[1], 6), p[2]] for p in tail],
+                })
+    return page_traces, page_pts
+
+
 def _fetch_osm_trace_tile(
     s_lat: float, w_lon: float, n_lat: float, e_lon: float, max_pages: int
 ) -> Tuple[List[Dict[str, Any]], bool, Optional[str]]:
     """Fetch public human-recorded GPS trace segments from OSM v0.6 trackpoints API.
+
+    Fetches page 0 first to validate endpoint health and skip extra calls on low-density
+    tiles (<4,950 points). When page 0 is full, remaining pages 1..max_pages-1 are fetched
+    concurrently (bounded to 3 concurrent slots per endpoint host) with early-stop skipping
+    if an earlier page finishes short.
 
     Returns (traces, ok, error_reason). ``ok`` is True only if page 0 actually
     returned a valid HTTP 200 GPX XML payload (even when 0 tracks exist in the bbox),
@@ -1403,18 +1464,21 @@ def _fetch_osm_trace_tile(
     if _is_endpoint_cooled_down(traces_endpoint):
         return [], False, "osm_traces_cooldown"
 
-    traces: List[Dict[str, Any]] = []
+    max_pages = max(1, int(max_pages))
     bbox = f"{w_lon:.5f},{s_lat:.5f},{e_lon:.5f},{n_lat:.5f}"
-    any_page_ok = False
-    last_err: Optional[str] = None
     timeout_s = _get_osm_direct_timeout_s()
+    sem = _get_host_semaphore(traces_endpoint, limit=3)
 
-    for page in range(max_pages):
+    def _fetch_one_page(page: int) -> Tuple[List[Dict[str, Any]], int, bool, Optional[str]]:
         url = f"{traces_endpoint}?bbox={bbox}&page={page}"
         raw: Optional[bytes] = None
         page_err: Optional[str] = None
         for attempt in range(2):
+            if not sem.acquire(timeout=max(10.0, float(timeout_s))):
+                page_err = "osm_traces_slot_busy"
+                break
             t0 = time.monotonic()
+            stop_retrying = False
             try:
                 req = urllib.request.Request(
                     url,
@@ -1433,77 +1497,67 @@ def _fetch_osm_trace_tile(
                 elapsed = time.monotonic() - t0
                 page_err = _format_network_error(err, elapsed, timeout_s)
                 if _is_non_retryable_network_error(err, elapsed, timeout_s):
-                    break
-                if attempt == 0:
-                    time.sleep(0.4)
+                    stop_retrying = True
+            finally:
+                sem.release()
+            if stop_retrying:
+                break
+            if attempt == 0:
+                time.sleep(0.4)
+
         if raw is None:
-            last_err = page_err or "empty_response"
-            if page == 0:
-                _record_endpoint_failure(traces_endpoint, cooldown_s=180.0)
-            break
+            return [], 0, False, (page_err or "empty_response")
         try:
-            root = ET.fromstring(raw)
+            page_traces, page_pts = _parse_osm_trace_gpx_page(raw, page)
         except Exception as err:
-            last_err = f"xml_parse_error:{err}"
-            if page == 0:
-                _record_endpoint_failure(traces_endpoint, cooldown_s=180.0)
-            break
+            return [], 0, False, f"xml_parse_error:{err}"
+        return page_traces, page_pts, True, None
 
-        any_page_ok = True
-        page_pts = 0
-        for trk_idx, trk in enumerate(el for el in root if el.tag.endswith("trk")):
-            trk_name = ""
-            for ch in trk:
-                if ch.tag.endswith("name") and ch.text:
-                    trk_name = ch.text.strip()
-            for seg_idx, seg in enumerate(ch for ch in trk if ch.tag.endswith("trkseg")):
-                pts = []
-                for pt in seg:
-                    if not pt.tag.endswith("trkpt"):
-                        continue
-                    lat = float(pt.attrib["lat"])
-                    lon = float(pt.attrib["lon"])
-                    yr = None
-                    for pc in pt:
-                        if pc.tag.endswith("time") and pc.text and len(pc.text.strip()) >= 4:
-                            try:
-                                yr = int(pc.text.strip()[:4])
-                            except ValueError:
-                                pass
-                    pts.append((lat, lon, yr))
-                    page_pts += 1
-                if len(pts) < 3:
-                    continue
-                sub_start = 0
-                sub_id = 0
-                for k in range(1, len(pts)):
-                    d = haversine_m(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1])
-                    if d > 350.0:
-                        chunk = pts[sub_start:k]
-                        if len(chunk) >= 3:
-                            c_yrs = sorted({p[2] for p in chunk if p[2] is not None})
-                            traces.append({
-                                "id": f"p{page}_t{trk_idx}_s{seg_idx}_c{sub_id}",
-                                "name": trk_name,
-                                "years": c_yrs,
-                                "pts": [[round(p[0], 6), round(p[1], 6), p[2]] for p in chunk],
-                            })
-                            sub_id += 1
-                        sub_start = k
-                tail = pts[sub_start:]
-                if len(tail) >= 3:
-                    c_yrs = sorted({p[2] for p in tail if p[2] is not None})
-                    traces.append({
-                        "id": f"p{page}_t{trk_idx}_s{seg_idx}_c{sub_id}",
-                        "name": trk_name,
-                        "years": c_yrs,
-                        "pts": [[round(p[0], 6), round(p[1], 6), p[2]] for p in tail],
-                    })
+    # Probe page 0 first: trips cooldown in 1 call on outage and exits immediately on sparse tiles.
+    p0_traces, p0_pts, p0_ok, p0_err = _fetch_one_page(0)
+    if not p0_ok:
+        _record_endpoint_failure(traces_endpoint, cooldown_s=180.0)
+        return [], False, (p0_err or "osm_traces_unreachable")
 
-        if page_pts < 4950:
-            break
-        time.sleep(0.15)
-    return traces, any_page_ok, (None if any_page_ok else (last_err or "osm_traces_unreachable"))
+    by_page: Dict[int, List[Dict[str, Any]]] = {0: p0_traces}
+    if p0_pts >= 4950 and max_pages > 1:
+        remaining_pages = list(range(1, max_pages))
+        short_lock = threading.Lock()
+        min_short_page: List[Optional[int]] = [None]
+
+        def _worker(pg: int) -> Tuple[int, List[Dict[str, Any]], int, bool]:
+            with short_lock:
+                cutoff = min_short_page[0]
+            if cutoff is not None and pg > cutoff:
+                return pg, [], 0, False
+            p_traces, p_pts, p_ok, _ = _fetch_one_page(pg)
+            if p_ok and p_pts < 4950:
+                with short_lock:
+                    if min_short_page[0] is None or pg < min_short_page[0]:
+                        min_short_page[0] = pg
+            return pg, p_traces, p_pts, p_ok
+
+        workers = min(3, len(remaining_pages))
+        if workers <= 1:
+            for pg in remaining_pages:
+                _, p_traces, _, p_ok = _worker(pg)
+                if p_ok:
+                    by_page[pg] = p_traces
+        else:
+            ex = ThreadPoolExecutor(max_workers=workers)
+            try:
+                futs = [ex.submit(_worker, pg) for pg in remaining_pages]
+                for fut in as_completed(futs):
+                    pg, p_traces, _, p_ok = fut.result()
+                    if p_ok:
+                        by_page[pg] = p_traces
+            finally:
+                ex.shutdown(wait=False, cancel_futures=True)
+
+    traces: List[Dict[str, Any]] = []
+    for pg in sorted(by_page.keys()):
+        traces.extend(by_page[pg])
+    return traces, True, None
 
 
 def enrich_with_osm_traces(track: Dict[str, Any], cfg: EngineConfig, cache_dir: str) -> Dict[str, Any]:

@@ -938,6 +938,95 @@ class GeoLayersPerformanceTests(unittest.TestCase):
             self.assertTrue(u.startswith("https://geo-proxy.youlume.cn/"))
             self.assertEqual(k, "proxy-secret-xyz")
 
+    def test_osm_traces_parallel_pages_after_full_page0_and_early_stop(self) -> None:
+        # 1. Dense 6-page tile: pages 1..5 run concurrently (3 workers) and preserve ascending page order
+        in_flight = 0
+        max_in_flight = 0
+        lock = threading.Lock()
+
+        def fake_parse_dense(raw: bytes, page: int):
+            tr = {
+                "id": f"p{page}_t0_s0_c0",
+                "name": f"page-{page}",
+                "years": [2025],
+                "pts": [[28.80, 120.90, 2025], [28.801, 120.901, 2025], [28.802, 120.902, 2025]],
+            }
+            return [tr], 5000
+
+        def fake_urlopen_dense(req, timeout=None):
+            nonlocal in_flight, max_in_flight
+            with lock:
+                in_flight += 1
+                max_in_flight = max(max_in_flight, in_flight)
+            try:
+                time.sleep(0.12)
+                return io.BytesIO(b"<gpx/>")
+            finally:
+                with lock:
+                    in_flight -= 1
+
+        with (
+            mock.patch.object(geo_layers, "_parse_osm_trace_gpx_page", side_effect=fake_parse_dense),
+            mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_dense),
+        ):
+            t0 = time.monotonic()
+            traces, ok, err = geo_layers._fetch_osm_trace_tile(28.80, 120.90, 28.82, 120.92, max_pages=6)
+            elapsed = time.monotonic() - t0
+
+        self.assertTrue(ok)
+        self.assertIsNone(err)
+        self.assertEqual([t["id"] for t in traces], [f"p{i}_t0_s0_c0" for i in range(6)])
+        # Page 0 (~0.12s) + 5 pages across 3 workers (~0.24s) should finish well under serial 0.72s
+        self.assertLess(elapsed, 0.58)
+        self.assertGreaterEqual(max_in_flight, 2)
+        self.assertLessEqual(max_in_flight, 3)
+
+        # 2. Sparse tile (<4950 pts on page 0): stops immediately after 1 request
+        sparse_pages: list[int] = []
+
+        def fake_urlopen_sparse(req, timeout=None):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            pg = int(urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["page"][0])
+            sparse_pages.append(pg)
+            return io.BytesIO(b"<gpx/>")
+
+        with (
+            mock.patch.object(geo_layers, "_parse_osm_trace_gpx_page", return_value=([], 42)),
+            mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_sparse),
+        ):
+            _, ok_s, _ = geo_layers._fetch_osm_trace_tile(28.80, 120.90, 28.82, 120.92, max_pages=6)
+
+        self.assertTrue(ok_s)
+        self.assertEqual(sparse_pages, [0])
+
+        # 3. Early-stop skip: page 0 is full, page 1 finishes short quickly -> queued pages 4 & 5 skipped
+        seen_pages_early: list[int] = []
+        early_lock = threading.Lock()
+
+        def fake_urlopen_early(req, timeout=None):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            pg = int(urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["page"][0])
+            with early_lock:
+                seen_pages_early.append(pg)
+            if pg == 1:
+                time.sleep(0.01)
+            elif pg in {2, 3}:
+                time.sleep(0.12)
+            return io.BytesIO(b"<gpx/>")
+
+        def fake_parse_early(raw: bytes, page: int):
+            return ([], 5000 if page == 0 else 10)
+
+        with (
+            mock.patch.object(geo_layers, "_parse_osm_trace_gpx_page", side_effect=fake_parse_early),
+            mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_early),
+        ):
+            _, ok_e, _ = geo_layers._fetch_osm_trace_tile(28.80, 120.90, 28.82, 120.92, max_pages=6)
+
+        self.assertTrue(ok_e)
+        self.assertNotIn(4, seen_pages_early)
+        self.assertNotIn(5, seen_pages_early)
+
 
 if __name__ == "__main__":
     unittest.main()
