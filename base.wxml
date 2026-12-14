@@ -116,7 +116,7 @@
 </template>
   
 <template name="tmpl_0_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -176,7 +176,7 @@
 </template>
   
 <template name="tmpl_1_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -236,7 +236,7 @@
 </template>
   
 <template name="tmpl_2_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -296,7 +296,7 @@
 </template>
   
 <template name="tmpl_3_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -350,7 +350,7 @@
 </template>
   
 <template name="tmpl_4_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -404,7 +404,7 @@
 </template>
   
 <template name="tmpl_5_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -452,7 +452,7 @@
 </template>
   
 <template name="tmpl_6_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -500,7 +500,7 @@
 </template>
   
 <template name="tmpl_7_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -548,7 +548,7 @@
 </template>
   
 <template name="tmpl_8_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -596,7 +596,7 @@
 </template>
   
 <template name="tmpl_9_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -644,7 +644,7 @@
 </template>
   
 <template name="tmpl_10_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -692,7 +692,7 @@
 </template>
   
 <template name="tmpl_11_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -740,7 +740,7 @@
 </template>
   
 <template name="tmpl_12_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -788,7 +788,7 @@
 </template>
   
 <template name="tmpl_13_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>
@@ -836,7 +836,7 @@
 </template>
   
 <template name="tmpl_14_profile-sync-scroller">
-  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+  <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.e(15)}}" data="{{i:item,c:c,l:l}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
 </template>

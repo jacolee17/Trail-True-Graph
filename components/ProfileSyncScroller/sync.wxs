@@ -304,6 +304,9 @@ function startDampTo(ownerInstance, win, state, targetScrollX, smoothTime) {
     renderBoth(ownerInstance, win, state, tgt, dims)
     return
   }
+  if (state.animMode !== 'damp') {
+    state.velocity = 0
+  }
   state.animMode = 'damp'
   state.targetScrollX = tgt
   state.smoothTime = smoothTime > 0 ? smoothTime : TAP_GLIDE_SMOOTH_TIME
@@ -354,6 +357,44 @@ function onPropChange(newVal, oldVal, ownerInstance, instance) {
 
   if (hasNewCmd || !state.initialized) {
     state.lastCmdSeq = newVal.cmdSeq
+    if (newVal.cmdMode === 'reveal' && state.initialized) {
+      if (state.animMode === 'inertia') {
+        stopAnimation(state)
+      }
+      var cur = clamp(typeof state.scrollX === 'number' ? state.scrollX : 0, 0, dims.maxScroll)
+      var refCur =
+        state.animMode === 'damp' && typeof state.targetScrollX === 'number'
+          ? clamp(state.targetScrollX, 0, dims.maxScroll)
+          : cur
+      var bLeft = clamp(typeof newVal.boxLeft === 'number' ? newVal.boxLeft : 0, 0, dims.trackW)
+      var bRight = clamp(typeof newVal.boxRight === 'number' ? newVal.boxRight : bLeft, bLeft, dims.trackW)
+      var bW = bRight - bLeft
+      var dir = typeof newVal.dir === 'number' ? newVal.dir : 0
+      var eps = 1
+      var target = refCur
+      var needMove = false
+
+      if (bW > dims.vpW) {
+        // Segment wider than viewport: align start (left) when moving forward, end (right) when moving backward
+        target = dir < 0 ? clamp(bRight - dims.vpW, 0, dims.maxScroll) : clamp(bLeft, 0, dims.maxScroll)
+        needMove = absVal(target - refCur) > eps
+      } else if (bLeft < refCur - eps) {
+        // Overflowed past left edge -> left-align box to viewport left
+        target = clamp(bLeft, 0, dims.maxScroll)
+        needMove = absVal(target - refCur) > eps
+      } else if (bRight > refCur + dims.vpW + eps) {
+        // Overflowed past right edge -> right-align box to viewport right
+        target = clamp(bRight - dims.vpW, 0, dims.maxScroll)
+        needMove = absVal(target - refCur) > eps
+      }
+
+      if (needMove) {
+        startDampTo(ownerInstance, win, state, target, TAP_GLIDE_SMOOTH_TIME)
+      } else if (typeof state.scrollX === 'number' && (state.scrollX < 0 || state.scrollX > dims.maxScroll)) {
+        startDampTo(ownerInstance, win, state, cur, TAP_GLIDE_SMOOTH_TIME)
+      }
+      return
+    }
     state.initialized = true
     stopAnimation(state)
     var cmdScroll = typeof newVal.scrollLeft === 'number' ? newVal.scrollLeft : 0
