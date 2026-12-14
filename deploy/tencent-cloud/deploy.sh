@@ -14,8 +14,36 @@ fi
 mkdir -p "${SCRIPT_DIR}/runtime"
 
 if [ "${SKIP_GIT_PULL:-0}" != "1" ]; then
-  echo "[deploy] 拉取最新代码..."
-  git -C "${REPO_ROOT}" pull --ff-only
+  BRANCH="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD)"
+  ORIGIN_URL="$(git -C "${REPO_ROOT}" remote get-url origin)"
+  echo "[deploy] 拉取最新代码 (${BRANCH})..."
+  PULLED=0
+  CANDIDATES=("${ORIGIN_URL}")
+  if [[ "${ORIGIN_URL}" == *"https://github.com/"* ]]; then
+    GITHUB_URL="https://github.com/${ORIGIN_URL#*https://github.com/}"
+    CANDIDATES=(
+      "https://gh-proxy.org/${GITHUB_URL}"
+      "https://ghfast.top/${GITHUB_URL}"
+      "${GITHUB_URL}"
+    )
+  fi
+  for FETCH_URL in "${CANDIDATES[@]}"; do
+    echo "[deploy] 尝试源: ${FETCH_URL}"
+    if git -C "${REPO_ROOT}" \
+      -c http.version=HTTP/1.1 \
+      -c http.lowSpeedLimit=1000 \
+      -c http.lowSpeedTime=15 \
+      fetch --progress "${FETCH_URL}" "${BRANCH}"; then
+      git -C "${REPO_ROOT}" merge --ff-only FETCH_HEAD
+      PULLED=1
+      break
+    fi
+    echo "[deploy] 该源超时或失败，切换下一个源..."
+  done
+  if [ "${PULLED}" != "1" ]; then
+    echo "[deploy] 拉取失败，请检查网络或手动拉取后使用 SKIP_GIT_PULL=1 ./deploy.sh" >&2
+    exit 1
+  fi
 fi
 
 echo "[deploy] 构建并启动 Trail-True-Graph 后端容器..."
