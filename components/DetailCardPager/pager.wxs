@@ -3,19 +3,19 @@
 // - Native vertical page scroll yields automatically when |dy| >= |dx| * 1.15
 // - Apple WWDC rubber-band resistance at first/last segment boundaries
 // - Analytical critically-damped spring with finger velocity carry-over and zero overshoot
-// - Atomic zero-flash swap synced directly to WXML activekey prop change
+// - Atomic zero-flash swap synced directly via standard change:prop on activekey
 
 var DIR_SLOP_PX = 6
 var DIR_AXIS_RATIO = 1.15
 var RUBBER_COEFF = 0.45
 var VELOCITY_WINDOW_MS = 100
 var STALE_PAUSE_MS = 60
-var COMMIT_DIST_RATIO = 0.24
-var FLICK_MIN_DIST_PX = 24
-var FLICK_MIN_VEL = 260
+var COMMIT_DIST_RATIO = 0.22
+var FLICK_MIN_DIST_PX = 22
+var FLICK_MIN_VEL = 240
 var MAX_RELEASE_VEL = 2600
-var COMMIT_OMEGA = 19.5
-var CANCEL_OMEGA = 15.5
+var COMMIT_OMEGA = 16.5
+var CANCEL_OMEGA = 15.0
 var COMMIT_DONE_EPS = 1.2
 var CANCEL_DONE_EPS = 0.35
 var STOP_VEL_EPS = 8.0
@@ -34,7 +34,7 @@ function absVal(val) {
 
 function applyRubberBand(overPx, dim) {
   if (overPx <= 0) return 0
-  var d = dim > 120 ? dim : 365
+  var d = dim > 120 ? dim : 361
   var scaled = overPx * RUBBER_COEFF
   return (scaled * d) / (scaled + d)
 }
@@ -82,18 +82,6 @@ function scheduleNextFrame(ownerInstance, track, fn) {
   return false
 }
 
-function readDataset(event, state) {
-  var ds = (event && event.currentTarget && event.currentTarget.dataset) || null
-  if (ds) {
-    if (ds.step > 60) state.stepPx = ds.step * 1
-    state.canPrev = ds.canprev ? 1 : 0
-    state.canNext = ds.cannext ? 1 : 0
-  }
-  if (!(state.stepPx > 60)) {
-    state.stepPx = 365
-  }
-}
-
 function computeReleaseVelocity(samples) {
   if (!samples || samples.length < 2) return 0
   var last = samples[samples.length - 1]
@@ -125,7 +113,6 @@ function stepAnimation(ownerInstance) {
   var res = springStep(cur, target, vel, omega, dt)
 
   if (state.animMode === 'commit') {
-    // Prevent any overshoot past the adjacent card center
     var prevDiff = target - cur
     var nextDiff = target - res.value
     if ((prevDiff > 0 && nextDiff <= 0) || (prevDiff < 0 && nextDiff >= 0)) {
@@ -133,7 +120,7 @@ function stepAnimation(ownerInstance) {
       res.velocity = 0
     }
     var elapsed = now - (state.commitStartedAt || now)
-    if (absVal(target - res.value) <= COMMIT_DONE_EPS || elapsed >= 280) {
+    if (absVal(target - res.value) <= COMMIT_DONE_EPS || elapsed >= 320) {
       var commitDir = state.commitDir || 1
       stopAnim(state)
       renderTrack(track, state, target)
@@ -211,11 +198,40 @@ function startSpring(ownerInstance, track, state, mode, targetX, initialVel, ome
   }
 }
 
+function onMetaChange(newVal, oldVal, ownerInstance) {
+  if (!newVal) return
+  var track = ownerInstance.selectComponent('.dcp-track')
+  if (!track) return
+  var state = track.getState()
+  if (!state) return
+
+  if (typeof newVal.stepPx === 'number' && newVal.stepPx > 60) {
+    state.stepPx = newVal.stepPx
+  }
+  state.canPrev = newVal.canPrev > 0 ? 1 : 0
+  state.canNext = newVal.canNext > 0 ? 1 : 0
+
+  var nextResetSeq = typeof newVal.resetSeq === 'number' ? newVal.resetSeq : 0
+  if (typeof state.lastResetSeq === 'number' && nextResetSeq !== state.lastResetSeq) {
+    state.lastResetSeq = nextResetSeq
+    state.awaitingSwap = false
+    state.mode = 'idle'
+    stopAnim(state)
+    renderTrack(track, state, 0)
+    return
+  }
+  state.lastResetSeq = nextResetSeq
+}
+
 function onActiveKeyChange(newVal, oldVal, ownerInstance, instance) {
   var track = instance || ownerInstance.selectComponent('.dcp-track')
   if (!track) return
   var state = track.getState()
   if (!state) return
+  if (newVal === state.lastActiveKey && typeof state.lastActiveKey !== 'undefined') {
+    return
+  }
+  state.lastActiveKey = newVal
   state.awaitingSwap = false
   state.mode = 'idle'
   stopAnim(state)
@@ -230,12 +246,9 @@ function onTouchStart(event, ownerInstance) {
   var state = track.getState()
   if (!state) return
 
-  // Do not interrupt an in-flight commit glide or its 1-frame atomic card swap
   if (state.animMode === 'commit' || state.awaitingSwap) {
     return
   }
-
-  readDataset(event, state)
   if (!state.canPrev && !state.canNext) return
 
   var clientX = typeof touch.clientX === 'number' ? touch.clientX : touch.pageX
@@ -282,7 +295,6 @@ function onTouchMove(event, ownerInstance) {
       return
     }
     state.mode = 'dragging'
-    // Re-anchor origin at axis lock so the card glides smoothly from 0 without a jump
     state.startTouchX = clientX
     state.startTrackX = typeof state.x === 'number' ? state.x : 0
     state.samples = [{ x: clientX, t: getDate().getTime() }]
@@ -298,7 +310,7 @@ function onTouchMove(event, ownerInstance) {
   }
   state.samples = samples
 
-  var stepPx = state.stepPx > 60 ? state.stepPx : 365
+  var stepPx = state.stepPx > 60 ? state.stepPx : 361
   var rawX = (state.startTrackX || 0) + (clientX - (state.startTouchX || 0))
   var displayX = rawX
   if (rawX > 0 && !state.canPrev) {
@@ -322,7 +334,7 @@ function finishTouch(event, ownerInstance, cancelled) {
   state.mode = 'idle'
   if (mode !== 'dragging') return
 
-  var stepPx = state.stepPx > 60 ? state.stepPx : 365
+  var stepPx = state.stepPx > 60 ? state.stepPx : 361
   var curX = typeof state.x === 'number' ? state.x : 0
   var vel = cancelled ? 0 : computeReleaseVelocity(state.samples)
   var distThreshold = stepPx * COMMIT_DIST_RATIO
@@ -344,7 +356,6 @@ function finishTouch(event, ownerInstance, cancelled) {
 
   if (commitDir !== 0) {
     var targetX = commitDir > 0 ? -stepPx : stepPx
-    // Keep release velocity pointing smoothly toward target card without overshoot
     var directedVel = commitDir > 0 ? (vel < 0 ? vel : 0) : (vel > 0 ? vel : 0)
     ownerInstance.callMethod('onWxsPreview', { dir: commitDir })
     startSpring(ownerInstance, track, state, 'commit', targetX, directedVel, COMMIT_OMEGA, commitDir)
@@ -362,6 +373,7 @@ function onTouchCancel(event, ownerInstance) {
 }
 
 module.exports = {
+  onMetaChange: onMetaChange,
   onActiveKeyChange: onActiveKeyChange,
   onTouchStart: onTouchStart,
   onTouchMove: onTouchMove,
