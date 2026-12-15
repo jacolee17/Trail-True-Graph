@@ -89,21 +89,27 @@ Component({
   },
 
   lifetimes: {
-    attached: function () {
+    created: function () {
       this._cmdSeq = 0
       this._lastAppliedFocusSeq = -1
       this._lastAppliedRevealSeq = 0
       this._readyMeasured = false
       this._measureTimer = null
+      this._isAttached = false
+    },
+    attached: function () {
+      this._isAttached = true
     },
     ready: function () {
       var self = this
       this.measureContainers(true)
       this._measureTimer = setTimeout(function () {
+        if (!self._isAttached) return
         self.measureContainers(false)
       }, 240)
     },
     detached: function () {
+      this._isAttached = false
       if (this._measureTimer) {
         clearTimeout(this._measureTimer)
         this._measureTimer = null
@@ -130,7 +136,7 @@ Component({
             boxLeft: 0,
             boxRight: 0,
             dir: 0,
-            cmdSeq: this._cmdSeq
+            cmdSeq: this._cmdSeq || 0
           }
         })
       }
@@ -162,8 +168,10 @@ Component({
     },
     refresh: function () {
       var self = this
+      if (!this._isAttached) return
       if (typeof wx.nextTick === 'function') {
         wx.nextTick(function () {
+          if (!self._isAttached) return
           self.measureContainers(false)
         })
       } else {
@@ -195,10 +203,12 @@ Component({
 
     measureContainers: function (isInitialReady) {
       var self = this
+      if (!this._isAttached) return
       var query = this.createSelectorQuery()
       query.select('#pss-vp').boundingClientRect()
       query.select('#pss-mm').boundingClientRect()
       query.exec(function (res) {
+        if (!self._isAttached) return
         var vpRect = res && res[0]
         var mmRect = res && res[1]
         var nextVp = vpRect && vpRect.width > 0 ? Math.round(vpRect.width) : self.data.viewportWidth

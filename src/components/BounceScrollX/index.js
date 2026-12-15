@@ -40,7 +40,7 @@ Component({
   },
 
   lifetimes: {
-    attached: function () {
+    created: function () {
       this._cmdSeq = 0
       this._lastScrollSeq = -1
       this._containerWidth = getDefaultViewportWidth()
@@ -48,11 +48,19 @@ Component({
       this._measured = false
       this._timers = []
       this._lastRefreshAt = 0
+      this._isAttached = false
+    },
+    attached: function () {
+      this._isAttached = true
+      if (!Array.isArray(this._timers)) {
+        this._timers = []
+      }
     },
     ready: function () {
       this.scheduleMeasurements()
     },
     detached: function () {
+      this._isAttached = false
       this.clearTimers()
     }
   },
@@ -72,18 +80,22 @@ Component({
           cmdSeq: this._cmdSeq
         }
       })
-      if (!this._measured) {
+      if (this._isAttached && !this._measured) {
         this.measureBounds()
       }
     },
     measurekey: function () {
+      if (!this._isAttached) return
       this.scheduleMeasurements()
     }
   },
 
   methods: {
     clearTimers: function () {
-      if (!this._timers || !this._timers.length) return
+      if (!Array.isArray(this._timers)) {
+        this._timers = []
+        return
+      }
       for (var i = 0; i < this._timers.length; i += 1) {
         clearTimeout(this._timers[i])
       }
@@ -93,10 +105,12 @@ Component({
     scheduleMeasurements: function () {
       var self = this
       this.clearTimers()
+      if (!this._isAttached) return
       var delays = [24, 160, 420]
       for (var i = 0; i < delays.length; i += 1) {
         ;(function (d) {
           var t = setTimeout(function () {
+            if (!self._isAttached) return
             self.measureBounds()
           }, d)
           self._timers.push(t)
@@ -106,10 +120,12 @@ Component({
 
     measureBounds: function () {
       var self = this
+      if (!this._isAttached) return
       var query = this.createSelectorQuery()
       query.select('#bsx-vp').boundingClientRect()
       query.select('#bsx-track').boundingClientRect()
       query.exec(function (res) {
+        if (!self._isAttached) return
         var vpRect = res && res[0]
         var trRect = res && res[1]
         var cw = vpRect && vpRect.width > 0 ? vpRect.width : 0
