@@ -297,7 +297,7 @@
 
 .detailHeadRow {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: $space-sm;
 }
@@ -307,6 +307,7 @@
   color: #8c8c8c;
   font-size: $type-md;
   font-weight: $font-weight-semibold;
+  line-height: 1.3;
 }
 
 .detailPager {
@@ -314,7 +315,7 @@
   color: $color-text-disabled;
   font-size: $type-sm;
   font-weight: $font-weight-normal;
-  line-height: 1.2;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
