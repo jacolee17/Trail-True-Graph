@@ -302,21 +302,44 @@
   gap: $space-sm;
 }
 
+.detailRangeWrap {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .detailRange {
   display: block;
   color: #8c8c8c;
   font-size: $type-md;
   font-weight: $font-weight-semibold;
-  line-height: 1.3;
+  line-height: 1.2;
 }
 
 .detailPager {
+  display: inline-flex;
+  align-items: center;
   flex-shrink: 0;
+  transform: translateY(-1rpx);
+}
+
+.detailPagerNum {
+  display: block;
   color: $color-text-disabled;
   font-size: $type-sm;
   font-weight: $font-weight-normal;
-  line-height: 1.3;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.detailPagerSlash {
+  display: block;
+  margin: 0 6rpx;
+  color: $color-text-disabled;
+  font-size: $type-sm;
+  font-weight: $font-weight-normal;
+  line-height: 1;
+  transform: translateY(-2rpx);
 }
 
 .detailBadgeWrap {

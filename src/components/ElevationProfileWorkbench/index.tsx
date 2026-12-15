@@ -1572,11 +1572,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return (
       <View className={styles.detailCard}>
         <View className={styles.detailHeadRow}>
-          <Text className={styles.detailRange}>{seg.label}</Text>
+          <View className={styles.detailRangeWrap}>
+            <Text className={styles.detailRange}>{seg.label}</Text>
+          </View>
           {riskZones.length > 1 && zoneIdx >= 0 && (
-            <Text className={styles.detailPager}>
-              {zoneIdx + 1} / {riskZones.length}
-            </Text>
+            <View className={styles.detailPager}>
+              <Text className={styles.detailPagerNum}>{zoneIdx + 1}</Text>
+              <Text className={styles.detailPagerSlash}>/</Text>
+              <Text className={styles.detailPagerNum}>{riskZones.length}</Text>
+            </View>
           )}
         </View>
         <View className={styles.detailBadgeWrap}>
