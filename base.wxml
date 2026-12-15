@@ -81,6 +81,18 @@
   </scroll-view>
 </template>
 
+<template name="tmpl_0_75">
+  <swiper indicator-dots="{{xs.b(i.p10,!1)}}" indicator-color="{{i.p9||'rgba(0, 0, 0, .3)'}}" indicator-active-color="{{i.p7||'#000000'}}" autoplay="{{xs.b(i.p0,!1)}}" current="{{xs.b(i.p3,0)}}" interval="{{xs.b(i.p18,5000)}}" duration="{{xs.b(i.p5,500)}}" circular="{{xs.b(i.p2,!1)}}" vertical="{{xs.b(i.p25,!1)}}" previous-margin="{{i.p21||'0px'}}" next-margin="{{i.p20||'0px'}}" display-multiple-items="{{xs.b(i.p4,1)}}" bindchange="eh" bindtransition="eh" bindanimationfinish="eh" bindtouchstart="eh" bindtouchmove="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" snap-to-edge="{{xs.b(i.p23,false)}}" easing-function="{{i.p6||'default'}}" layout-type="{{i.p19||'normal'}}" transformer-type="{{i.p24||'scaleAndFade'}}" indicator-type="{{i.p16||'normal'}}" indicator-margin="{{xs.b(i.p12,10)}}" indicator-spacing="{{xs.b(i.p15,4)}}" indicator-radius="{{xs.b(i.p14,4)}}" indicator-width="{{xs.b(i.p17,8)}}" indicator-height="{{xs.b(i.p11,8)}}" indicator-alignment="{{i.p8||'auto'}}" indicator-offset="{{i.p13||[0, 0]}}" scroll-with-animation="{{xs.b(i.p22,true)}}" cache-extent="{{xs.b(i.p1,0)}}" style="{{i.st}}" class="{{i.cl}}" bindtap="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </swiper>
+</template>
+
+<template name="tmpl_0_76">
+  <swiper-item item-id="{{i.p0}}" skip-hidden-item-layout="{{xs.b(i.p1,false)}}" class="{{i.cl}}" bindtap="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </swiper-item>
+</template>
+
 <template name="tmpl_0_4">
   <image src="{{i.p4}}" mode="{{i.p2||'scaleToFill'}}" lazy-load="{{xs.b(i.p1,!1)}}" webp="{{xs.b(i.p5,false)}}" show-menu-by-longpress="{{xs.b(i.p3,false)}}" fade-in="{{xs.b(i.p0,false)}}" style="{{i.st}}" class="{{i.cl}}"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -119,12 +131,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_0_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_1_0">
@@ -175,6 +181,18 @@
   </scroll-view>
 </template>
 
+<template name="tmpl_1_75">
+  <swiper indicator-dots="{{xs.b(i.p10,!1)}}" indicator-color="{{i.p9||'rgba(0, 0, 0, .3)'}}" indicator-active-color="{{i.p7||'#000000'}}" autoplay="{{xs.b(i.p0,!1)}}" current="{{xs.b(i.p3,0)}}" interval="{{xs.b(i.p18,5000)}}" duration="{{xs.b(i.p5,500)}}" circular="{{xs.b(i.p2,!1)}}" vertical="{{xs.b(i.p25,!1)}}" previous-margin="{{i.p21||'0px'}}" next-margin="{{i.p20||'0px'}}" display-multiple-items="{{xs.b(i.p4,1)}}" bindchange="eh" bindtransition="eh" bindanimationfinish="eh" bindtouchstart="eh" bindtouchmove="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" snap-to-edge="{{xs.b(i.p23,false)}}" easing-function="{{i.p6||'default'}}" layout-type="{{i.p19||'normal'}}" transformer-type="{{i.p24||'scaleAndFade'}}" indicator-type="{{i.p16||'normal'}}" indicator-margin="{{xs.b(i.p12,10)}}" indicator-spacing="{{xs.b(i.p15,4)}}" indicator-radius="{{xs.b(i.p14,4)}}" indicator-width="{{xs.b(i.p17,8)}}" indicator-height="{{xs.b(i.p11,8)}}" indicator-alignment="{{i.p8||'auto'}}" indicator-offset="{{i.p13||[0, 0]}}" scroll-with-animation="{{xs.b(i.p22,true)}}" cache-extent="{{xs.b(i.p1,0)}}" style="{{i.st}}" class="{{i.cl}}" bindtap="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </swiper>
+</template>
+
+<template name="tmpl_1_76">
+  <swiper-item item-id="{{i.p0}}" skip-hidden-item-layout="{{xs.b(i.p1,false)}}" class="{{i.cl}}" bindtap="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </swiper-item>
+</template>
+
 <template name="tmpl_1_bounce-scroll-x">
   <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -185,12 +203,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_1_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_2_0">
@@ -241,6 +253,18 @@
   </scroll-view>
 </template>
 
+<template name="tmpl_2_75">
+  <swiper indicator-dots="{{xs.b(i.p10,!1)}}" indicator-color="{{i.p9||'rgba(0, 0, 0, .3)'}}" indicator-active-color="{{i.p7||'#000000'}}" autoplay="{{xs.b(i.p0,!1)}}" current="{{xs.b(i.p3,0)}}" interval="{{xs.b(i.p18,5000)}}" duration="{{xs.b(i.p5,500)}}" circular="{{xs.b(i.p2,!1)}}" vertical="{{xs.b(i.p25,!1)}}" previous-margin="{{i.p21||'0px'}}" next-margin="{{i.p20||'0px'}}" display-multiple-items="{{xs.b(i.p4,1)}}" bindchange="eh" bindtransition="eh" bindanimationfinish="eh" bindtouchstart="eh" bindtouchmove="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" snap-to-edge="{{xs.b(i.p23,false)}}" easing-function="{{i.p6||'default'}}" layout-type="{{i.p19||'normal'}}" transformer-type="{{i.p24||'scaleAndFade'}}" indicator-type="{{i.p16||'normal'}}" indicator-margin="{{xs.b(i.p12,10)}}" indicator-spacing="{{xs.b(i.p15,4)}}" indicator-radius="{{xs.b(i.p14,4)}}" indicator-width="{{xs.b(i.p17,8)}}" indicator-height="{{xs.b(i.p11,8)}}" indicator-alignment="{{i.p8||'auto'}}" indicator-offset="{{i.p13||[0, 0]}}" scroll-with-animation="{{xs.b(i.p22,true)}}" cache-extent="{{xs.b(i.p1,0)}}" style="{{i.st}}" class="{{i.cl}}" bindtap="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </swiper>
+</template>
+
+<template name="tmpl_2_76">
+  <swiper-item item-id="{{i.p0}}" skip-hidden-item-layout="{{xs.b(i.p1,false)}}" class="{{i.cl}}" bindtap="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </swiper-item>
+</template>
+
 <template name="tmpl_2_bounce-scroll-x">
   <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -251,12 +275,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_2_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_3_0">
@@ -307,6 +325,18 @@
   </scroll-view>
 </template>
 
+<template name="tmpl_3_75">
+  <swiper indicator-dots="{{xs.b(i.p10,!1)}}" indicator-color="{{i.p9||'rgba(0, 0, 0, .3)'}}" indicator-active-color="{{i.p7||'#000000'}}" autoplay="{{xs.b(i.p0,!1)}}" current="{{xs.b(i.p3,0)}}" interval="{{xs.b(i.p18,5000)}}" duration="{{xs.b(i.p5,500)}}" circular="{{xs.b(i.p2,!1)}}" vertical="{{xs.b(i.p25,!1)}}" previous-margin="{{i.p21||'0px'}}" next-margin="{{i.p20||'0px'}}" display-multiple-items="{{xs.b(i.p4,1)}}" bindchange="eh" bindtransition="eh" bindanimationfinish="eh" bindtouchstart="eh" bindtouchmove="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" snap-to-edge="{{xs.b(i.p23,false)}}" easing-function="{{i.p6||'default'}}" layout-type="{{i.p19||'normal'}}" transformer-type="{{i.p24||'scaleAndFade'}}" indicator-type="{{i.p16||'normal'}}" indicator-margin="{{xs.b(i.p12,10)}}" indicator-spacing="{{xs.b(i.p15,4)}}" indicator-radius="{{xs.b(i.p14,4)}}" indicator-width="{{xs.b(i.p17,8)}}" indicator-height="{{xs.b(i.p11,8)}}" indicator-alignment="{{i.p8||'auto'}}" indicator-offset="{{i.p13||[0, 0]}}" scroll-with-animation="{{xs.b(i.p22,true)}}" cache-extent="{{xs.b(i.p1,0)}}" style="{{i.st}}" class="{{i.cl}}" bindtap="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </swiper>
+</template>
+
+<template name="tmpl_3_76">
+  <swiper-item item-id="{{i.p0}}" skip-hidden-item-layout="{{xs.b(i.p1,false)}}" class="{{i.cl}}" bindtap="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
+    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
+  </swiper-item>
+</template>
+
 <template name="tmpl_3_bounce-scroll-x">
   <bounce-scroll-x  scrollleft="{{i.scrollleft}}" scrollanim="{{i.scrollanim}}" scrollseq="{{i.scrollseq}}" measurekey="{{i.measurekey}}" bindinteract="eh" bindmovecancel="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -317,12 +347,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_3_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_4_0">
@@ -379,12 +403,6 @@
   </profile-sync-scroller>
 </template>
   
-<template name="tmpl_4_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
-</template>
-  
 <template name="tmpl_5_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -439,12 +457,6 @@
   </profile-sync-scroller>
 </template>
   
-<template name="tmpl_5_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
-</template>
-  
 <template name="tmpl_6_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -491,12 +503,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_6_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_7_0">
@@ -547,12 +553,6 @@
   </profile-sync-scroller>
 </template>
   
-<template name="tmpl_7_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
-</template>
-  
 <template name="tmpl_8_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -599,12 +599,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_8_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_9_0">
@@ -655,12 +649,6 @@
   </profile-sync-scroller>
 </template>
   
-<template name="tmpl_9_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
-</template>
-  
 <template name="tmpl_10_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -707,12 +695,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_10_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_11_0">
@@ -763,12 +745,6 @@
   </profile-sync-scroller>
 </template>
   
-<template name="tmpl_11_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
-</template>
-  
 <template name="tmpl_12_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -815,12 +791,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_12_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_13_0">
@@ -871,12 +841,6 @@
   </profile-sync-scroller>
 </template>
   
-<template name="tmpl_13_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.a(c, item.nn, l)}}" data="{{i:item,c:c+1,l:xs.f(l,item.nn)}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
-</template>
-  
 <template name="tmpl_14_0">
   <view hover-class="{{i.p1||'none'}}" hover-stop-propagation="{{xs.b(i.p4,!1)}}" hover-start-time="{{xs.b(i.p2,50)}}" hover-stay-time="{{xs.b(i.p3,400)}}" bindtouchstart="eh" bindtouchend="eh" bindtouchcancel="eh" bindlongpress="eh" animation="{{i.p0}}" bindanimationstart="eh" bindanimationiteration="eh" bindanimationend="eh" bindtransitionend="eh" style="{{i.st}}" class="{{i.cl}}" bindtap="eh" catchtouchmove="eh"  id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.e(15)}}" data="{{i:item,c:c,l:l}}" wx:for="{{i.cn}}" wx:key="sid" />
@@ -923,12 +887,6 @@
   <profile-sync-scroller  trackwidth="{{i.trackwidth}}" minisvg="{{i.minisvg}}" focusx="{{i.focusx}}" focusseq="{{i.focusseq}}" revealleft="{{i.revealleft}}" revealright="{{i.revealright}}" revealdir="{{i.revealdir}}" revealseq="{{i.revealseq}}" refresh="{{i.refresh}}" bindmetrics="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
     <template is="{{xs.e(15)}}" data="{{i:item,c:c,l:l}}" wx:for="{{i.cn}}" wx:key="sid" />
   </profile-sync-scroller>
-</template>
-  
-<template name="tmpl_14_detail-card-pager">
-  <detail-card-pager  activekey="{{i.activekey}}" canprev="{{i.canprev}}" cannext="{{i.cannext}}" gap="{{i.gap}}" refresh="{{i.refresh}}" bindpreview="eh" bindcommit="eh" id="{{i.uid||i.sid}}" data-sid="{{i.sid}}">
-    <template is="{{xs.e(15)}}" data="{{i:item,c:c,l:l}}" wx:for="{{i.cn}}" wx:key="sid" />
-  </detail-card-pager>
 </template>
   
 <template name="tmpl_15_container">

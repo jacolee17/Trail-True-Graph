@@ -4,7 +4,7 @@
   "description": "Trail True Graph 户外轨迹通险评估",
   "appid": "touristappid",
   "setting": {
-    "urlCheck": true,
+    "urlCheck": false,
     "es6": false,
     "enhance": false,
     "compileHotReLoad": false,
@@ -24,5 +24,17 @@
   "compileType": "miniprogram",
   "simulatorType": "wechat",
   "simulatorPluginLibVersion": {},
-  "condition": {}
+  "condition": {
+    "miniprogram": {
+      "list": [
+        {
+          "name": "直达报告页调试（预设9段）",
+          "pathName": "pages/report/index",
+          "query": "preset=1",
+          "launchMode": "default",
+          "scene": null
+        }
+      ]
+    }
+  }
 }
