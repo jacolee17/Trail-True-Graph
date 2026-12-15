@@ -201,24 +201,36 @@
   }
 }
 
-// Bottom detail card stage: full card (including white backdrop, border & shadow) slides horizontally like iOS cards
-.detailStageWrap {
+// Bottom detail card pager: native WeChat <Swiper> moves the entire white card (backdrop + border + shadow) 1:1 with finger
+.detailSingleWrap {
   position: relative;
   z-index: 2;
   margin-top: $space-lg;
   width: 100%;
-  overflow: visible;
 }
 
-.detailTrack {
+.detailSwiperBleed {
   position: relative;
-  width: 100%;
-  will-change: transform;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
+  margin: ($space-lg - 6rpx) (-$space-lg) -20rpx;
 }
 
-.detailTrackNoTransition {
-  transition: none;
+.detailSwiper {
+  width: 100%;
+}
+
+.detailSwiperAnimated {
+  transition: height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.detailSwiperItem {
+  box-sizing: border-box;
+}
+
+.detailSwiperSlide {
+  width: 100%;
+  padding: 6rpx $space-lg 20rpx;
+  box-sizing: border-box;
 }
 
 .detailCard {
@@ -230,33 +242,6 @@
   background: $color-bg-card;
   box-shadow: $shadow-card;
   overflow: hidden;
-}
-
-.detailCardsHolder {
-  position: relative;
-  width: 100%;
-  overflow: visible;
-}
-
-.detailCardCurrent {
-  position: relative;
-  z-index: 2;
-}
-
-.detailCardPrev {
-  position: absolute;
-  top: 0;
-  left: -100%;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.detailCardNext {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  z-index: 1;
-  pointer-events: none;
 }
 
 .detailHeadRow {

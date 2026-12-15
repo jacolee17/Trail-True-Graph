@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { RiskReport, RouteSegment } from '@/types/route'
-import { sampleReport } from '@/data/sampleReport'
+import { getDesktopPresetReport } from '@/data/desktopPresetReport'
 
 export interface ReportFocusTarget {
   segmentId?: string
@@ -86,10 +86,12 @@ interface ReportState {
   getSelectedSegment: () => RouteSegment
 }
 
+const initialReport = getDesktopPresetReport()
+
 export const useReportStore = create<ReportState>((set, get) => ({
-  report: sampleReport,
+  report: initialReport,
   selectedSegmentId:
-    sampleReport.viewAZones?.[0]?.id ?? sampleReport.fixedDistanceSegments[0]?.id ?? '',
+    initialReport.viewAZones?.[0]?.id ?? initialReport.fixedDistanceSegments[0]?.id ?? '',
   focusTarget: null,
   pendingOpenReport: false,
   setReport: (report, options) => {
@@ -134,7 +136,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
       report.riskSegments.find((segment) => segment.id === selectedSegmentId) ??
       report.viewAZones?.[0] ??
       report.fixedDistanceSegments[0] ??
-      sampleReport.fixedDistanceSegments[0]
+      initialReport.fixedDistanceSegments[0]
     )
   }
 }))

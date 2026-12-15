@@ -24,5 +24,17 @@
   "compileType": "miniprogram",
   "simulatorType": "wechat",
   "simulatorPluginLibVersion": {},
-  "condition": {}
+  "condition": {
+    "miniprogram": {
+      "list": [
+        {
+          "name": "直达报告页调试（预设9段）",
+          "pathName": "pages/report/index",
+          "query": "preset=1",
+          "launchMode": "default",
+          "scene": null
+        }
+      ]
+    }
+  }
 }

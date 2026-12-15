@@ -10,6 +10,7 @@ import Taro, {
 } from '@tarojs/taro'
 import classnames from 'classnames'
 import ElevationProfileWorkbench from '@/components/ElevationProfileWorkbench'
+import { DESKTOP_PRESET_REPORT_ID, getDesktopPresetReport } from '@/data/desktopPresetReport'
 import { loadHistoryReportById } from '@/services/historyStorage'
 import {
   fetchOpenGeoReportById,
@@ -156,8 +157,16 @@ const ReportPage: React.FC = () => {
   const incomingReportId = router.params?.reportId
     ? decodeURIComponent(router.params.reportId)
     : ''
+  const wantsPresetReport = router.params?.preset === '1'
 
   useEffect(() => {
+    if (wantsPresetReport && !incomingReportId) {
+      if (report.id !== DESKTOP_PRESET_REPORT_ID) {
+        setReport(getDesktopPresetReport())
+        setLayoutTick((tick) => tick + 1)
+      }
+      return
+    }
     if (!incomingReportId || report.id === incomingReportId) return
 
     const localSaved = loadHistoryReportById(incomingReportId)
@@ -192,7 +201,7 @@ const ReportPage: React.FC = () => {
     return () => {
       cancelled = true
     }
-  }, [incomingReportId, report.id, setReport])
+  }, [incomingReportId, report.id, setReport, wantsPresetReport])
 
   useEffect(() => {
     return () => {

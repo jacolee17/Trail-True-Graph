@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, ScrollView, Text, View } from '@tarojs/components'
+import { Image, ScrollView, Swiper, SwiperItem, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import classnames from 'classnames'
 import type { ProfilePoint, RiskTone, RouteSegment } from '@/types/route'
@@ -1248,18 +1248,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     () => riskZones.findIndex((seg) => seg.id === selectedSegment?.id),
     [riskZones, selectedSegment?.id]
   )
-
-  const prevSegment = useMemo(
-    () => (selectedZoneIndex > 0 ? riskZones[selectedZoneIndex - 1] : null),
-    [riskZones, selectedZoneIndex]
-  )
-  const nextSegment = useMemo(
-    () =>
-      selectedZoneIndex >= 0 && selectedZoneIndex < riskZones.length - 1
-        ? riskZones[selectedZoneIndex + 1]
-        : null,
-    [riskZones, selectedZoneIndex]
-  )
+  const safeZoneIndex = selectedZoneIndex >= 0 ? selectedZoneIndex : 0
 
   const [revealCommand, setRevealCommand] = useState({
     left: 0,
@@ -1268,52 +1257,150 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     seq: 0
   })
 
-  // H5 full-card 3-slot swipe state (WeApp uses 60fps native WXS <detail-card-pager>)
-  const DETAIL_CARD_GAP_PX = 28
-  const [h5DetailTrackX, setH5DetailTrackX] = useState(0)
-  const [h5DetailNoAnim, setH5DetailNoAnim] = useState(false)
-  const h5DetailCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const previewedRevealRef = useRef<{ fromIdx: number; dir: number; at: number } | null>(null)
+  const estimateSlideHeightPx = useCallback((seg?: RouteSegment): number => {
+    const evCount = seg?.evidence?.length || 1
+    return Math.max(240, Math.min(540, 216 + evCount * 54))
+  }, [])
 
-  const detailSwipeRef = useRef<{
-    active: boolean
-    committing: boolean
-    mode: 'pending' | 'horizontal' | 'vertical'
-    startX: number
-    startY: number
-    lastX: number
-    startT: number
-    stepPx: number
-  }>({
-    active: false,
-    committing: false,
-    mode: 'pending',
-    startX: 0,
-    startY: 0,
-    lastX: 0,
-    startT: 0,
-    stepPx: 365
-  })
+  const [swiperCurrent, setSwiperCurrent] = useState(safeZoneIndex)
+  const [swiperHeightPx, setSwiperHeightPx] = useState<number>(() =>
+    estimateSlideHeightPx(selectedSegment)
+  )
+  const [swiperHeightReady, setSwiperHeightReady] = useState(false)
+  const swiperLiveIdxRef = useRef(safeZoneIndex)
+  const swiperCurrentRef = useRef(safeZoneIndex)
+  swiperCurrentRef.current = swiperCurrent
+  const programmaticTargetRef = useRef<number | null>(null)
+  const cardHeightsRef = useRef<Record<number, number>>({})
+  const syncFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     return () => {
-      if (h5DetailCommitTimerRef.current) {
-        clearTimeout(h5DetailCommitTimerRef.current)
-        h5DetailCommitTimerRef.current = null
+      if (syncFallbackTimerRef.current) {
+        clearTimeout(syncFallbackTimerRef.current)
+        syncFallbackTimerRef.current = null
       }
     }
   }, [])
 
-  useEffect(() => {
-    if (h5DetailCommitTimerRef.current) {
-      clearTimeout(h5DetailCommitTimerRef.current)
-      h5DetailCommitTimerRef.current = null
+  const applyMeasuredSlideHeight = useCallback((idx: number, rawHeight: number) => {
+    if (!Number.isFinite(rawHeight) || rawHeight < 60) return
+    const nextH = Math.ceil(rawHeight) + 2
+    cardHeightsRef.current[idx] = nextH
+    if (idx === swiperLiveIdxRef.current) {
+      setSwiperHeightPx((prev) => (Math.abs(prev - nextH) > 1 ? nextH : prev))
+      setSwiperHeightReady(true)
     }
-    detailSwipeRef.current.committing = false
-    detailSwipeRef.current.active = false
-    setH5DetailNoAnim(true)
-    setH5DetailTrackX(0)
-  }, [routeSignature, selectedSegment?.id])
+  }, [])
+
+  const measureAllSlideHeights = useCallback(() => {
+    if (riskZones.length <= 1) return
+    if (!IS_WEAPP && typeof document !== 'undefined') {
+      riskZones.forEach((_, idx) => {
+        const el = document.getElementById(`${instanceId}-slide-${idx}`)
+        if (el) {
+          applyMeasuredSlideHeight(idx, el.getBoundingClientRect().height)
+        }
+      })
+      return
+    }
+    const query = Taro.createSelectorQuery()
+    riskZones.forEach((_, idx) => {
+      query.select(`#${instanceId}-slide-${idx}`).boundingClientRect()
+    })
+    query.exec((res) => {
+      if (!Array.isArray(res)) return
+      res.forEach((rect, idx) => {
+        if (rect && typeof rect.height === 'number' && rect.height > 60) {
+          applyMeasuredSlideHeight(idx, rect.height)
+        }
+      })
+    })
+  }, [applyMeasuredSlideHeight, instanceId, riskZones])
+
+  const measureSingleSlideHeight = useCallback(
+    (idx: number) => {
+      if (riskZones.length <= 1 || idx < 0 || idx >= riskZones.length) return
+      if (!IS_WEAPP && typeof document !== 'undefined') {
+        const el = document.getElementById(`${instanceId}-slide-${idx}`)
+        if (el) {
+          applyMeasuredSlideHeight(idx, el.getBoundingClientRect().height)
+        }
+        return
+      }
+      Taro.createSelectorQuery()
+        .select(`#${instanceId}-slide-${idx}`)
+        .boundingClientRect()
+        .exec((res) => {
+          const rect = res?.[0]
+          if (rect && typeof rect.height === 'number' && rect.height > 60) {
+            applyMeasuredSlideHeight(idx, rect.height)
+          }
+        })
+    },
+    [applyMeasuredSlideHeight, instanceId, riskZones.length]
+  )
+
+  useEffect(() => {
+    if (syncFallbackTimerRef.current) {
+      clearTimeout(syncFallbackTimerRef.current)
+      syncFallbackTimerRef.current = null
+    }
+    cardHeightsRef.current = {}
+    programmaticTargetRef.current = null
+    setSwiperHeightReady(false)
+    swiperLiveIdxRef.current = safeZoneIndex
+    setSwiperCurrent(safeZoneIndex)
+    setSwiperHeightPx(estimateSlideHeightPx(riskZones[safeZoneIndex]))
+    // Reset pager state only when switching to a different route
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeSignature])
+
+  useEffect(() => {
+    if (riskZones.length <= 1) return
+    const run = () => measureAllSlideHeights()
+    if (typeof Taro.nextTick === 'function') {
+      Taro.nextTick(run)
+    } else {
+      run()
+    }
+    const t1 = setTimeout(run, 140)
+    const t2 = setTimeout(run, 380)
+    return () => {
+      clearTimeout(t1)
+      clearTimeout(t2)
+    }
+  }, [measureAllSlideHeights, refreshNonce, riskZones.length, routeSignature])
+
+  useEffect(() => {
+    if (riskZones.length <= 1) return
+    const cachedH = cardHeightsRef.current[safeZoneIndex]
+    if (cachedH) {
+      setSwiperHeightPx((prev) => (Math.abs(prev - cachedH) > 1 ? cachedH : prev))
+    } else {
+      measureSingleSlideHeight(safeZoneIndex)
+    }
+
+    if (safeZoneIndex === swiperLiveIdxRef.current) return
+
+    const prevLiveIdx = swiperLiveIdxRef.current
+    swiperLiveIdxRef.current = safeZoneIndex
+    programmaticTargetRef.current = safeZoneIndex
+
+    if (safeZoneIndex !== swiperCurrentRef.current) {
+      setSwiperCurrent(safeZoneIndex)
+    } else if (IS_WEAPP && prevLiveIdx !== safeZoneIndex) {
+      // Rare race: user tapped back to swiperCurrent before animationfinish synced it
+      setSwiperCurrent(prevLiveIdx)
+      if (syncFallbackTimerRef.current) {
+        clearTimeout(syncFallbackTimerRef.current)
+      }
+      syncFallbackTimerRef.current = setTimeout(() => {
+        syncFallbackTimerRef.current = null
+        setSwiperCurrent(safeZoneIndex)
+      }, 16)
+    }
+  }, [measureSingleSlideHeight, riskZones.length, safeZoneIndex])
 
   const revealZoneInProfile = useCallback(
     (targetBox: { left: number; hitWidth: number }, dir: number) => {
@@ -1358,194 +1445,68 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [applyH5ScrubScrollLeft, trackWidth]
   )
 
-  const handleDetailSwipePreview = useCallback(
-    (event: { detail?: { dir?: number } }) => {
-      const dir = event?.detail?.dir && event.detail.dir < 0 ? -1 : 1
-      if (selectedZoneIndex < 0 || riskZones.length <= 1) return
-      const nextIdx = selectedZoneIndex + dir
-      if (nextIdx < 0 || nextIdx >= riskZones.length) return
-      const nextBox = zoneBoxes[nextIdx]
-      if (!nextBox) return
-      previewedRevealRef.current = { fromIdx: selectedZoneIndex, dir, at: Date.now() }
-      revealZoneInProfile(nextBox, dir)
-    },
-    [revealZoneInProfile, riskZones.length, selectedZoneIndex, zoneBoxes]
-  )
+  const handleDetailSwiperChange = useCallback(
+    (event: any) => {
+      const nextIdx = Number(event?.detail?.current)
+      if (!Number.isFinite(nextIdx) || nextIdx < 0 || nextIdx >= riskZones.length) return
+      const source = String(event?.detail?.source || '')
+      const prevIdx = swiperLiveIdxRef.current
+      swiperLiveIdxRef.current = nextIdx
 
-  const handleDetailSwipeCommit = useCallback(
-    (event: { detail?: { dir?: number } }) => {
-      const dir = event?.detail?.dir && event.detail.dir < 0 ? -1 : 1
-      if (selectedZoneIndex < 0 || riskZones.length <= 1) return
-      const nextIdx = selectedZoneIndex + dir
-      if (nextIdx < 0 || nextIdx >= riskZones.length) return
+      const cachedH = cardHeightsRef.current[nextIdx]
+      if (cachedH) {
+        setSwiperHeightPx((prev) => (Math.abs(prev - cachedH) > 1 ? cachedH : prev))
+      } else {
+        measureSingleSlideHeight(nextIdx)
+      }
+
+      const isProgrammatic =
+        programmaticTargetRef.current !== null && programmaticTargetRef.current === nextIdx
+      if (isProgrammatic) {
+        programmaticTargetRef.current = null
+      }
+
+      if (!IS_WEAPP) {
+        setSwiperCurrent(nextIdx)
+      }
+
+      const isUserSwipe = source === 'touch' || (!isProgrammatic && nextIdx !== safeZoneIndex)
+      if (!isUserSwipe) return
+
       const nextSeg = riskZones[nextIdx]
       const nextBox = zoneBoxes[nextIdx]
       if (!nextSeg || !nextBox) return
-      const prevRev = previewedRevealRef.current
-      previewedRevealRef.current = null
-      const alreadyRevealed =
-        prevRev &&
-        prevRev.fromIdx === selectedZoneIndex &&
-        prevRev.dir === dir &&
-        Date.now() - prevRev.at < 700
-      if (!alreadyRevealed) {
-        revealZoneInProfile(nextBox, dir)
-      }
+
+      const dir = nextIdx >= prevIdx ? 1 : -1
+      revealZoneInProfile(nextBox, dir)
       handleSelectSegment(nextSeg)
     },
-    [handleSelectSegment, revealZoneInProfile, riskZones, selectedZoneIndex, zoneBoxes]
+    [
+      handleSelectSegment,
+      measureSingleSlideHeight,
+      revealZoneInProfile,
+      riskZones,
+      safeZoneIndex,
+      zoneBoxes
+    ]
   )
 
-  const handleH5DetailTouchStart = useCallback(
+  const handleDetailSwiperAnimationFinish = useCallback(
     (event: any) => {
-      if (IS_WEAPP || riskZones.length <= 1 || detailSwipeRef.current.committing) return
-      const touch = event?.touches?.[0] || event?.changedTouches?.[0]
-      if (!touch) return
-      const x = touch.clientX ?? touch.pageX
-      const y = touch.clientY ?? touch.pageY
-      if (typeof x !== 'number' || typeof y !== 'number') return
-      const rectW = event?.currentTarget?.getBoundingClientRect?.()?.width
-      const cardW = typeof rectW === 'number' && rectW > 80 ? rectW : Math.max(260, viewportWidthRef.current - 26)
-      detailSwipeRef.current = {
-        active: true,
-        committing: false,
-        mode: 'pending',
-        startX: x,
-        startY: y,
-        lastX: x,
-        startT: Date.now(),
-        stepPx: cardW + DETAIL_CARD_GAP_PX
+      const finalIdx = Number(event?.detail?.current)
+      if (!Number.isFinite(finalIdx) || finalIdx < 0 || finalIdx >= riskZones.length) return
+      swiperLiveIdxRef.current = finalIdx
+      setSwiperCurrent(finalIdx)
+      const cachedH = cardHeightsRef.current[finalIdx]
+      if (cachedH) {
+        setSwiperHeightPx((prev) => (Math.abs(prev - cachedH) > 1 ? cachedH : prev))
       }
+      measureSingleSlideHeight(finalIdx)
     },
-    [riskZones.length]
+    [measureSingleSlideHeight, riskZones.length]
   )
 
-  const handleH5DetailTouchMove = useCallback(
-    (event: any) => {
-      if (IS_WEAPP) return
-      const swipe = detailSwipeRef.current
-      if (!swipe.active || swipe.committing || swipe.mode === 'vertical') return
-      const touch = event?.touches?.[0] || event?.changedTouches?.[0]
-      if (!touch) return
-      const x = touch.clientX ?? touch.pageX
-      const y = touch.clientY ?? touch.pageY
-      if (typeof x !== 'number' || typeof y !== 'number') return
-      swipe.lastX = x
-      const dx = x - swipe.startX
-      const dy = y - swipe.startY
-
-      if (swipe.mode === 'pending') {
-        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
-        if (Math.abs(dy) >= Math.abs(dx) * 1.15) {
-          swipe.mode = 'vertical'
-          return
-        }
-        swipe.mode = 'horizontal'
-        swipe.startX = x
-        swipe.startT = Date.now()
-        setH5DetailNoAnim(true)
-        return
-      }
-
-      const dragDx = x - swipe.startX
-      const stepPx = swipe.stepPx
-      const canPrev = selectedZoneIndex > 0
-      const canNext = selectedZoneIndex >= 0 && selectedZoneIndex < riskZones.length - 1
-      let nextX = dragDx
-      if (dragDx > 0 && !canPrev) {
-        const s = dragDx * 0.45
-        nextX = (s * stepPx) / (s + stepPx)
-      } else if (dragDx < 0 && !canNext) {
-        const s = -dragDx * 0.45
-        nextX = -(s * stepPx) / (s + stepPx)
-      } else {
-        nextX = Math.max(-stepPx, Math.min(stepPx, dragDx))
-      }
-      setH5DetailTrackX(nextX)
-    },
-    [riskZones.length, selectedZoneIndex]
-  )
-
-  const finishH5DetailTouch = useCallback(
-    (event: any, cancelled: boolean) => {
-      if (IS_WEAPP) return
-      const swipe = detailSwipeRef.current
-      if (!swipe.active) return
-      const mode = swipe.mode
-      const startX = swipe.startX
-      const startT = swipe.startT
-      const stepPx = swipe.stepPx
-      const fallbackLastX = swipe.lastX
-      swipe.active = false
-      swipe.mode = 'pending'
-
-      if (mode !== 'horizontal') return
-      const touch = event?.changedTouches?.[0]
-      const endX =
-        typeof touch?.clientX === 'number'
-          ? touch.clientX
-          : typeof touch?.pageX === 'number'
-            ? touch.pageX
-            : fallbackLastX
-      const dx = endX - startX
-      const dt = Math.max(16, Date.now() - startT)
-      const vx = (dx / dt) * 1000
-      const canPrev = selectedZoneIndex > 0
-      const canNext = selectedZoneIndex >= 0 && selectedZoneIndex < riskZones.length - 1
-
-      let commitDir: 1 | -1 | 0 = 0
-      if (!cancelled) {
-        if (canNext && (dx <= -stepPx * 0.24 || (dx <= -24 && vx <= -260))) {
-          commitDir = 1
-        } else if (canPrev && (dx >= stepPx * 0.24 || (dx >= 24 && vx >= 260))) {
-          commitDir = -1
-        }
-      }
-
-      setH5DetailNoAnim(false)
-      if (commitDir !== 0) {
-        const nextIdx = selectedZoneIndex + commitDir
-        const nextSeg = riskZones[nextIdx]
-        const nextBox = zoneBoxes[nextIdx]
-        if (nextSeg && nextBox) {
-          swipe.committing = true
-          revealZoneInProfile(nextBox, commitDir)
-          setH5DetailTrackX(commitDir > 0 ? -stepPx : stepPx)
-          if (h5DetailCommitTimerRef.current) {
-            clearTimeout(h5DetailCommitTimerRef.current)
-          }
-          h5DetailCommitTimerRef.current = setTimeout(() => {
-            h5DetailCommitTimerRef.current = null
-            swipe.committing = false
-            setH5DetailNoAnim(true)
-            setH5DetailTrackX(0)
-            handleSelectSegment(nextSeg)
-          }, 220)
-          return
-        }
-      }
-      setH5DetailTrackX(0)
-    },
-    [handleSelectSegment, revealZoneInProfile, riskZones, selectedZoneIndex, zoneBoxes]
-  )
-
-  const handleH5DetailTouchEnd = useCallback(
-    (event: any) => finishH5DetailTouch(event, false),
-    [finishH5DetailTouch]
-  )
-
-  const handleH5DetailTouchCancel = useCallback(
-    (event: any) => finishH5DetailTouch(event, true),
-    [finishH5DetailTouch]
-  )
-
-  const renderDetailCard = (
-    seg: RouteSegment,
-    zoneIdx: number,
-    slotClass: string,
-    slotKey: string,
-    slotStyle?: React.CSSProperties
-  ) => {
+  const renderDetailCard = (seg: RouteSegment, zoneIdx: number) => {
     const segMetricLine = [
       `最大坡度 ${
         seg.maxSlopePercent === undefined
@@ -1557,7 +1518,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     ].join(' · ')
 
     return (
-      <View key={slotKey} className={classnames(styles.detailCard, slotClass)} style={slotStyle}>
+      <View className={styles.detailCard}>
         <View className={styles.detailHeadRow}>
           <Text className={styles.detailRange}>{seg.label}</Text>
           {riskZones.length > 1 && zoneIdx >= 0 && (
@@ -1807,85 +1768,39 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         )}
       </View>
 
-      {selectedSegment && (
-        <View className={styles.detailStageWrap}>
-          {IS_WEAPP ? (
-            <detail-card-pager
-              activekey={selectedSegment.id}
-              canprev={prevSegment ? 1 : 0}
-              cannext={nextSegment ? 1 : 0}
-              gap={DETAIL_CARD_GAP_PX}
-              refresh={refreshNonce}
-              onPreview={handleDetailSwipePreview}
-              onCommit={handleDetailSwipeCommit}
-            >
-              <View className={styles.detailCardsHolder}>
-                {prevSegment &&
-                  renderDetailCard(
-                    prevSegment,
-                    selectedZoneIndex - 1,
-                    styles.detailCardPrev,
-                    'slot-prev',
-                    { marginLeft: `-${DETAIL_CARD_GAP_PX}px` }
-                  )}
-                {renderDetailCard(
-                  selectedSegment,
-                  selectedZoneIndex,
-                  styles.detailCardCurrent,
-                  'slot-curr'
-                )}
-                {nextSegment &&
-                  renderDetailCard(
-                    nextSegment,
-                    selectedZoneIndex + 1,
-                    styles.detailCardNext,
-                    'slot-next',
-                    { marginLeft: `${DETAIL_CARD_GAP_PX}px` }
-                  )}
-              </View>
-            </detail-card-pager>
-          ) : (
-            <View
+      {selectedSegment &&
+        (riskZones.length > 1 ? (
+          <View className={styles.detailSwiperBleed}>
+            <Swiper
+              key={routeSignature}
               className={classnames(
-                styles.detailTrack,
-                h5DetailNoAnim && styles.detailTrackNoTransition
+                styles.detailSwiper,
+                swiperHeightReady && styles.detailSwiperAnimated
               )}
-              style={{
-                transform: `translate3d(${h5DetailTrackX.toFixed(1)}px, 0, 0)`
-              }}
-              onTouchStart={handleH5DetailTouchStart}
-              onTouchMove={handleH5DetailTouchMove}
-              onTouchEnd={handleH5DetailTouchEnd}
-              onTouchCancel={handleH5DetailTouchCancel}
+              style={{ height: `${swiperHeightPx}px` }}
+              current={swiperCurrent}
+              duration={240}
+              easingFunction='easeOutCubic'
+              indicatorDots={false}
+              circular={false}
+              skipHiddenItemLayout={false}
+              onChange={handleDetailSwiperChange}
+              onAnimationFinish={handleDetailSwiperAnimationFinish}
             >
-              <View className={styles.detailCardsHolder}>
-                {prevSegment &&
-                  renderDetailCard(
-                    prevSegment,
-                    selectedZoneIndex - 1,
-                    styles.detailCardPrev,
-                    'slot-prev',
-                    { marginLeft: `-${DETAIL_CARD_GAP_PX}px` }
-                  )}
-                {renderDetailCard(
-                  selectedSegment,
-                  selectedZoneIndex,
-                  styles.detailCardCurrent,
-                  'slot-curr'
-                )}
-                {nextSegment &&
-                  renderDetailCard(
-                    nextSegment,
-                    selectedZoneIndex + 1,
-                    styles.detailCardNext,
-                    'slot-next',
-                    { marginLeft: `${DETAIL_CARD_GAP_PX}px` }
-                  )}
-              </View>
-            </View>
-          )}
-        </View>
-      )}
+              {riskZones.map((seg, idx) => (
+                <SwiperItem key={seg.id} className={styles.detailSwiperItem}>
+                  <View id={`${instanceId}-slide-${idx}`} className={styles.detailSwiperSlide}>
+                    {renderDetailCard(seg, idx)}
+                  </View>
+                </SwiperItem>
+              ))}
+            </Swiper>
+          </View>
+        ) : (
+          <View className={styles.detailSingleWrap}>
+            {renderDetailCard(selectedSegment, safeZoneIndex)}
+          </View>
+        ))}
     </View>
   )
 }

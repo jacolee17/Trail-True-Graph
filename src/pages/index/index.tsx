@@ -20,6 +20,7 @@ import {
 } from '@/services/routeImport'
 import {
   deleteHistoryReportById,
+  ensureDesktopPresetHistory,
   groupHistoryByTimeline,
   loadHistoryEntries,
   loadHistoryReportById,
@@ -75,7 +76,7 @@ const IndexPage: React.FC = () => {
   const [importErrorOpen, setImportErrorOpen] = useState(false)
   const [phoneUploadNoticeOpen, setPhoneUploadNoticeOpen] = useState(false)
   const [historyItems, setHistoryItems] = useState<HistoryReportEntry[]>(() =>
-    loadHistoryEntries()
+    ensureDesktopPresetHistory()
   )
   const [timelineOpen, setTimelineOpen] = useState(false)
   const [isRedirectingReport, setIsRedirectingReport] = useState(false)
@@ -208,7 +209,7 @@ const IndexPage: React.FC = () => {
 
   useDidShow(() => {
     navigatingAwayRef.current = false
-    const fresh = loadHistoryEntries()
+    const fresh = ensureDesktopPresetHistory()
     const nextSig = getHistorySignature(fresh)
     if (nextSig !== historySigRef.current) {
       historySigRef.current = nextSig

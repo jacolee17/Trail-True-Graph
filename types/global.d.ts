@@ -50,15 +50,5 @@ declare namespace JSX {
       onMovecancel?: () => void
       children?: unknown
     }
-    'detail-card-pager': {
-      activekey: string
-      canprev: number
-      cannext: number
-      gap?: number
-      refresh?: number
-      onPreview?: (event: { detail?: { dir?: number } }) => void
-      onCommit?: (event: { detail?: { dir?: number } }) => void
-      children?: unknown
-    }
   }
 }

@@ -1,9 +1,11 @@
 import Taro from '@tarojs/taro'
+import { getDesktopPresetReport } from '@/data/desktopPresetReport'
 import type { ProfilePoint, RiskReport, RiskTone } from '@/types/route'
 import { computeLegacyReportGeometryMd5 } from '@/utils/md5'
 
 const HISTORY_INDEX_KEY = 'trail_history_index_v1'
 const HISTORY_REPORT_PREFIX = 'trail_history_report_v1_'
+const DEVTOOLS_PRESET_SEEDED_KEY = 'trail_devtools_preset_seeded_v1'
 const MAX_STORED_REPORTS = 40
 const MAX_STORED_PROFILE_POINTS = 240
 
@@ -465,4 +467,38 @@ export const loadHistoryReportById = (
     return null
   }
   return stored
+}
+
+export const isDesktopDebugEnv = (): boolean => {
+  if (process.env.TARO_ENV === 'h5') return true
+  try {
+    const deviceInfo =
+      typeof (Taro as any).getDeviceInfo === 'function'
+        ? (Taro as any).getDeviceInfo()
+        : Taro.getSystemInfoSync()
+    const platform = String(deviceInfo?.platform || '').toLowerCase()
+    return platform === 'devtools'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Seeds a realistic 9-segment report into local history once when running on desktop
+ * WeChat DevTools (or H5) and history is empty, so report interactions can be debugged
+ * without uploading a GPX file. Real iOS/Android phones are never seeded.
+ */
+export const ensureDesktopPresetHistory = (now: Date = new Date()): HistoryReportEntry[] => {
+  const existing = loadHistoryEntries(now)
+  if (!isDesktopDebugEnv()) return existing
+  if (safeGetStorage<string>(DEVTOOLS_PRESET_SEEDED_KEY) === '1') {
+    return existing
+  }
+  if (existing.length > 0) {
+    safeSetStorage(DEVTOOLS_PRESET_SEEDED_KEY, '1')
+    return existing
+  }
+  const seeded = saveReportToHistory(getDesktopPresetReport(now.getTime()), now)
+  safeSetStorage(DEVTOOLS_PRESET_SEEDED_KEY, '1')
+  return seeded
 }
