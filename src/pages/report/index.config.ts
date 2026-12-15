@@ -4,6 +4,7 @@ export default definePageConfig({
   enableShareAppMessage: true,
   usingComponents: {
     'profile-sync-scroller': '../../components/ProfileSyncScroller/index',
-    'bounce-scroll-x': '../../components/BounceScrollX/index'
+    'bounce-scroll-x': '../../components/BounceScrollX/index',
+    'detail-card-pager': '../../components/DetailCardPager/index'
   }
 })

@@ -201,9 +201,29 @@
   }
 }
 
-// Bottom detail card using strictly 3 golden-ratio spacings ($space-sm / $space-md / $space-lg)
-.detailCard {
+// Bottom detail card stage: full card (including white backdrop, border & shadow) slides horizontally like iOS cards
+.detailStageWrap {
+  position: relative;
+  z-index: 2;
   margin-top: $space-lg;
+  width: 100%;
+  overflow: visible;
+}
+
+.detailTrack {
+  position: relative;
+  width: 100%;
+  will-change: transform;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.detailTrackNoTransition {
+  transition: none;
+}
+
+.detailCard {
+  width: 100%;
+  box-sizing: border-box;
   padding: $space-lg;
   border: 1rpx solid $color-border;
   border-radius: $radius-xl;
@@ -212,43 +232,25 @@
   overflow: hidden;
 }
 
-.detailCardInner {
-  will-change: transform, opacity;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+.detailCardCurrent {
+  position: relative;
+  z-index: 2;
 }
 
-.detailCardInnerDragging {
-  transition: none;
+.detailCardPrev {
+  position: absolute;
+  top: 0;
+  left: calc(-100% - 32PX);
+  z-index: 1;
+  pointer-events: none;
 }
 
-.detailEnterNext {
-  animation: detailSlideFromRight 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.detailEnterPrev {
-  animation: detailSlideFromLeft 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes detailSlideFromRight {
-  0% {
-    opacity: 0.55;
-    transform: translate3d(20PX, 0, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes detailSlideFromLeft {
-  0% {
-    opacity: 0.55;
-    transform: translate3d(-20PX, 0, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+.detailCardNext {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 32PX);
+  z-index: 1;
+  pointer-events: none;
 }
 
 .detailHeadRow {
