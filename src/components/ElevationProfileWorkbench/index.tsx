@@ -1263,22 +1263,44 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   }, [])
 
   const [swiperCurrent, setSwiperCurrent] = useState(safeZoneIndex)
+  const [swiperDuration, setSwiperDuration] = useState(240)
   const [swiperHeightPx, setSwiperHeightPx] = useState<number>(() =>
     estimateSlideHeightPx(selectedSegment)
   )
   const [swiperHeightReady, setSwiperHeightReady] = useState(false)
+  const [jumpOverlay, setJumpOverlay] = useState<{
+    key: number
+    fromIdx: number
+    toIdx: number
+    dir: 1 | -1
+  } | null>(null)
   const swiperLiveIdxRef = useRef(safeZoneIndex)
   const swiperCurrentRef = useRef(safeZoneIndex)
   swiperCurrentRef.current = swiperCurrent
   const programmaticTargetRef = useRef<number | null>(null)
   const cardHeightsRef = useRef<Record<number, number>>({})
   const syncFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const jumpSeqRef = useRef(0)
+  const jumpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearJumpOverlay = useCallback(() => {
+    if (jumpTimerRef.current) {
+      clearTimeout(jumpTimerRef.current)
+      jumpTimerRef.current = null
+    }
+    setJumpOverlay(null)
+    setSwiperDuration(240)
+  }, [])
 
   useEffect(() => {
     return () => {
       if (syncFallbackTimerRef.current) {
         clearTimeout(syncFallbackTimerRef.current)
         syncFallbackTimerRef.current = null
+      }
+      if (jumpTimerRef.current) {
+        clearTimeout(jumpTimerRef.current)
+        jumpTimerRef.current = null
       }
     }
   }, [])
@@ -1346,8 +1368,14 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       clearTimeout(syncFallbackTimerRef.current)
       syncFallbackTimerRef.current = null
     }
+    if (jumpTimerRef.current) {
+      clearTimeout(jumpTimerRef.current)
+      jumpTimerRef.current = null
+    }
     cardHeightsRef.current = {}
     programmaticTargetRef.current = null
+    setJumpOverlay(null)
+    setSwiperDuration(240)
     setSwiperHeightReady(false)
     swiperLiveIdxRef.current = safeZoneIndex
     setSwiperCurrent(safeZoneIndex)
@@ -1384,8 +1412,30 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     if (safeZoneIndex === swiperLiveIdxRef.current) return
 
     const prevLiveIdx = swiperLiveIdxRef.current
+    const delta = safeZoneIndex - prevLiveIdx
     swiperLiveIdxRef.current = safeZoneIndex
     programmaticTargetRef.current = safeZoneIndex
+
+    if (Math.abs(delta) > 1) {
+      // Multi-card programmatic jump: play a single-hop 1-card slide overlay directly to target
+      if (jumpTimerRef.current) {
+        clearTimeout(jumpTimerRef.current)
+      }
+      setSwiperDuration(1)
+      setJumpOverlay({
+        key: ++jumpSeqRef.current,
+        fromIdx: prevLiveIdx,
+        toIdx: safeZoneIndex,
+        dir: delta > 0 ? 1 : -1
+      })
+      jumpTimerRef.current = setTimeout(() => {
+        jumpTimerRef.current = null
+        setJumpOverlay(null)
+        setSwiperDuration(240)
+      }, 280)
+    } else {
+      clearJumpOverlay()
+    }
 
     if (safeZoneIndex !== swiperCurrentRef.current) {
       setSwiperCurrent(safeZoneIndex)
@@ -1400,7 +1450,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         setSwiperCurrent(safeZoneIndex)
       }, 16)
     }
-  }, [measureSingleSlideHeight, riskZones.length, safeZoneIndex])
+  }, [clearJumpOverlay, measureSingleSlideHeight, riskZones.length, safeZoneIndex])
 
   const revealZoneInProfile = useCallback(
     (targetBox: { left: number; hitWidth: number }, dir: number) => {
@@ -1473,6 +1523,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       const isUserSwipe = source === 'touch' || (!isProgrammatic && nextIdx !== safeZoneIndex)
       if (!isUserSwipe) return
 
+      clearJumpOverlay()
       const nextSeg = riskZones[nextIdx]
       const nextBox = zoneBoxes[nextIdx]
       if (!nextSeg || !nextBox) return
@@ -1482,6 +1533,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       handleSelectSegment(nextSeg)
     },
     [
+      clearJumpOverlay,
       handleSelectSegment,
       measureSingleSlideHeight,
       revealZoneInProfile,
@@ -1779,7 +1831,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
               )}
               style={{ height: `${swiperHeightPx}px` }}
               current={swiperCurrent}
-              duration={240}
+              duration={swiperDuration}
               easingFunction='easeOutCubic'
               indicatorDots={false}
               circular={false}
@@ -1795,6 +1847,50 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
                 </SwiperItem>
               ))}
             </Swiper>
+
+            {jumpOverlay &&
+              riskZones[jumpOverlay.fromIdx] &&
+              riskZones[jumpOverlay.toIdx] && (
+                <View className={styles.detailJumpOverlay}>
+                  <View
+                    key={`jump-${jumpOverlay.key}`}
+                    className={classnames(
+                      styles.detailJumpTrack,
+                      jumpOverlay.dir > 0
+                        ? styles.detailJumpTrackLeft
+                        : styles.detailJumpTrackRight
+                    )}
+                  >
+                    {jumpOverlay.dir > 0 ? (
+                      <>
+                        <View className={styles.detailJumpSlot}>
+                          <View className={styles.detailSwiperSlide}>
+                            {renderDetailCard(riskZones[jumpOverlay.fromIdx], jumpOverlay.fromIdx)}
+                          </View>
+                        </View>
+                        <View className={styles.detailJumpSlot}>
+                          <View className={styles.detailSwiperSlide}>
+                            {renderDetailCard(riskZones[jumpOverlay.toIdx], jumpOverlay.toIdx)}
+                          </View>
+                        </View>
+                      </>
+                    ) : (
+                      <>
+                        <View className={styles.detailJumpSlot}>
+                          <View className={styles.detailSwiperSlide}>
+                            {renderDetailCard(riskZones[jumpOverlay.toIdx], jumpOverlay.toIdx)}
+                          </View>
+                        </View>
+                        <View className={styles.detailJumpSlot}>
+                          <View className={styles.detailSwiperSlide}>
+                            {renderDetailCard(riskZones[jumpOverlay.fromIdx], jumpOverlay.fromIdx)}
+                          </View>
+                        </View>
+                      </>
+                    )}
+                  </View>
+                </View>
+              )}
           </View>
         ) : (
           <View className={styles.detailSingleWrap}>

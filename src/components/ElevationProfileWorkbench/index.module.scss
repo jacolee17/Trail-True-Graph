@@ -144,9 +144,9 @@
   position: relative;
   height: 48PX;
   margin: $space-md $space-md 0;
-  border: 1rpx solid $color-border;
+  border: 1rpx solid #d2dfd6;
   border-radius: $radius-md;
-  background: $color-bg-hover;
+  background: $color-border;
   overflow: visible;
 }
 
@@ -233,6 +233,57 @@
   box-sizing: border-box;
 }
 
+@keyframes detailJumpLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes detailJumpRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.detailJumpOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: $color-bg-page;
+  pointer-events: none;
+}
+
+.detailJumpTrack {
+  display: flex;
+  align-items: flex-start;
+  width: 200%;
+  will-change: transform;
+}
+
+.detailJumpTrackLeft {
+  animation: detailJumpLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.detailJumpTrackRight {
+  animation: detailJumpRight 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.detailJumpSlot {
+  flex: 0 0 50%;
+  width: 50%;
+  box-sizing: border-box;
+}
+
 .detailCard {
   width: 100%;
   box-sizing: border-box;
@@ -260,9 +311,10 @@
 
 .detailPager {
   flex-shrink: 0;
-  color: $color-text-tertiary;
+  color: $color-text-disabled;
   font-size: $type-sm;
-  font-weight: $font-weight-medium;
+  font-weight: $font-weight-normal;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 

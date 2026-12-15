@@ -30,9 +30,9 @@
   position: relative;
   height: 48PX;
   margin: 26rpx 26rpx 0;
-  border: 1rpx solid #dfe5e1;
+  border: 1rpx solid #d2dfd6;
   border-radius: 12rpx;
-  background: #edf1ed;
+  background: #dfe5e1;
   overflow: visible;
   touch-action: none;
   user-select: none;
