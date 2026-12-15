@@ -100,8 +100,15 @@ def compute_route_fingerprint(track: Dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
+from .storage_codec import read_json_auto, resolve_json_path, write_json_gz
+
+
+def _cache_dir_path(cache_dir: str) -> Path:
+    return Path(cache_dir) / "l2-llm-cache"
+
+
 def _cache_path(cache_dir: str, fingerprint: str) -> Path:
-    return Path(cache_dir) / "l2-llm-cache" / f"{L1_CACHE_VERSION}_{fingerprint}.json"
+    return _cache_dir_path(cache_dir) / f"{L1_CACHE_VERSION}_{fingerprint}.json.gz"
 
 
 def load_l2_cache(
@@ -112,11 +119,11 @@ def load_l2_cache(
     """Load cached L1 LLM extraction payload if present and within TTL."""
     if not cache_dir or not fingerprint:
         return None
-    path = _cache_path(cache_dir, fingerprint)
-    if not path.is_file():
+    path = resolve_json_path(_cache_dir_path(cache_dir), f"{L1_CACHE_VERSION}_{fingerprint}")
+    if path is None:
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = read_json_auto(path)
         cached_at = float(data.get("_cached_at", 0.0) or 0.0)
         if ttl_days > 0 and (time.time() - cached_at) > ttl_days * 86400:
             return None
@@ -129,16 +136,14 @@ def load_l2_cache(
 
 
 def save_l2_cache(cache_dir: str, fingerprint: str, payload: Dict[str, Any]) -> Optional[Path]:
-    """Persist validated L1 LLM extraction payload to L2 geometric fingerprint cache."""
+    """Persist validated L1 LLM extraction payload to compressed L2 geometric fingerprint cache."""
     if not cache_dir or not fingerprint or not isinstance(payload, dict):
         return None
     path = _cache_path(cache_dir, fingerprint)
-    path.parent.mkdir(parents=True, exist_ok=True)
     envelope = {
         "_cached_at": time.time(),
         "schema_version": L1_CACHE_VERSION,
         "fingerprint": fingerprint,
         "payload": payload,
     }
-    path.write_text(json.dumps(envelope, ensure_ascii=False, indent=2), encoding="utf-8")
-    return path
+    return write_json_gz(path, envelope)

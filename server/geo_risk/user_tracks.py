@@ -16,6 +16,7 @@ import hashlib
 import json
 import threading
 import uuid
+from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -27,8 +28,16 @@ from .gpx_parser import (
     parse_and_analyze_route_content,
 )
 from .llm_gate import compute_route_fingerprint
+from .storage_codec import (
+    read_json_auto,
+    read_text_auto,
+    resolve_json_path,
+    strip_gz_suffix,
+    write_json_gz,
+)
 
 USER_TRACK_POOL_SCHEMA = "user-track-pool/1.0"
+DEFAULT_MAX_TRACK_CACHE = 500
 MIN_ADMITTED_KM = 0.3
 MAX_P95_SPEED_KMH = 25.0
 MAX_HIGH_SPEED_SEGMENTS = 2
@@ -182,12 +191,21 @@ def _bbox_intersects_dict(a: Dict[str, float], b: Dict[str, float], pad_deg: flo
 class UserTrackPool:
     """Thread-safe persistent pool of anonymized real user-uploaded outdoor tracks."""
 
-    def __init__(self, root_dir: Path) -> None:
+    def __init__(
+        self,
+        root_dir: Path,
+        *,
+        max_cache_tracks: int = DEFAULT_MAX_TRACK_CACHE,
+    ) -> None:
         self.root_dir = Path(root_dir)
         self.index_path = self.root_dir / "index.json"
         self.tracks_dir = self.root_dir / "tracks"
         self._lock = threading.Lock()
         self._entries: Dict[str, Dict[str, Any]] = {}
+        self._max_cache_tracks = max(0, int(max_cache_tracks))
+        self._chunk_cache: "OrderedDict[str, List[List[List[Any]]]]" = OrderedDict()
+        self._cache_hits = 0
+        self._cache_misses = 0
         self._load()
 
     def _load(self) -> None:
@@ -203,8 +221,27 @@ class UserTrackPool:
         for tid, meta in raw_tracks.items():
             if not isinstance(meta, dict):
                 continue
-            if (self.tracks_dir / f"{tid}.json").is_file():
+            if resolve_json_path(self.tracks_dir, str(tid)) is not None:
                 self._entries[str(tid)] = meta
+
+    def _cache_put_locked(self, track_id: str, chunks: List[List[List[Any]]]) -> None:
+        if self._max_cache_tracks <= 0:
+            return
+        self._chunk_cache[track_id] = chunks
+        self._chunk_cache.move_to_end(track_id)
+        while len(self._chunk_cache) > self._max_cache_tracks:
+            self._chunk_cache.popitem(last=False)
+
+    def get_cache_stats(self) -> Dict[str, Any]:
+        with self._lock:
+            total = self._cache_hits + self._cache_misses
+            return {
+                "cached_tracks": len(self._chunk_cache),
+                "max_cache_tracks": self._max_cache_tracks,
+                "hits": self._cache_hits,
+                "misses": self._cache_misses,
+                "hit_rate": round(self._cache_hits / total, 3) if total > 0 else 0.0,
+            }
 
     def _persist_locked(self) -> None:
         self.root_dir.mkdir(parents=True, exist_ok=True)
@@ -325,15 +362,9 @@ class UserTrackPool:
                 "recorded_year": recorded_year,
                 "chunks": chunks,
             }
-            self.tracks_dir.mkdir(parents=True, exist_ok=True)
-            geom_path = self.tracks_dir / f"{track_id}.json"
-            tmp_geom = geom_path.with_suffix(".tmp")
-            tmp_geom.write_text(
-                json.dumps(geom_payload, ensure_ascii=False, separators=(",", ":")),
-                encoding="utf-8",
-            )
-            tmp_geom.replace(geom_path)
+            write_json_gz(self.tracks_dir / f"{track_id}.json.gz", geom_payload)
             self._entries[track_id] = meta
+            self._cache_put_locked(track_id, chunks)
             self._persist_locked()
             pool_size = len(self._entries)
 
@@ -378,14 +409,30 @@ class UserTrackPool:
         traces: List[Dict[str, Any]] = []
         for meta in candidates:
             tid = meta["track_id"]
-            geom_path = self.tracks_dir / f"{tid}.json"
-            if not geom_path.is_file():
-                continue
-            try:
-                geom = json.loads(geom_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            chunks = geom.get("chunks") or []
+            chunks: Optional[List[List[List[Any]]]] = None
+            with self._lock:
+                cached = self._chunk_cache.get(tid)
+                if cached is not None:
+                    self._chunk_cache.move_to_end(tid)
+                    self._cache_hits += 1
+                    chunks = cached
+
+            if chunks is None:
+                geom_path = resolve_json_path(self.tracks_dir, tid)
+                if geom_path is None:
+                    continue
+                try:
+                    geom = read_json_auto(geom_path)
+                except (OSError, json.JSONDecodeError):
+                    continue
+                raw_chunks = geom.get("chunks") or []
+                if not isinstance(raw_chunks, list):
+                    continue
+                chunks = raw_chunks
+                with self._lock:
+                    self._cache_misses += 1
+                    self._cache_put_locked(tid, chunks)
+
             yr = meta.get("recorded_year")
             rec_date = meta.get("recorded_date")
             for c_idx, pts in enumerate(chunks):
@@ -407,7 +454,7 @@ class UserTrackPool:
         uploads_dir: Path,
         cfg: EngineConfig = CANDIDATE_CONFIG,
     ) -> Dict[str, Any]:
-        """Scan an existing runtime/uploads directory and ingest eligible real tracks."""
+        """Scan an existing runtime/uploads directory (plain or .gz) and ingest eligible real tracks."""
         uploads_dir = Path(uploads_dir)
         stats = {
             "scanned": 0,
@@ -423,16 +470,19 @@ class UserTrackPool:
         for path in sorted(uploads_dir.iterdir()):
             if not path.is_file():
                 continue
-            name_lower = path.name.lower()
+            if path.name.startswith(".") or path.name.endswith(".tmp"):
+                continue
+            logical_name = strip_gz_suffix(path.name)
+            name_lower = logical_name.lower()
             if not (name_lower.endswith(".compact.json") or name_lower.endswith(".gpx") or name_lower.endswith(".kml")):
                 continue
             stats["scanned"] += 1
             try:
-                raw = path.read_text(encoding="utf-8")
+                raw = read_text_auto(path)
                 if name_lower.endswith(".compact.json"):
                     track = parse_and_analyze_compact_route(json.loads(raw), cfg)
                 else:
-                    track = parse_and_analyze_route_content(raw, path.name, cfg)
+                    track = parse_and_analyze_route_content(raw, logical_name, cfg)
                 res = self.ingest_track(track)
                 if res["admitted"]:
                     stats["admitted"] += 1

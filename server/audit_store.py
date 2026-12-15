@@ -9,6 +9,31 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+try:
+    from geo_risk.storage_codec import (
+        count_compressed_json_files,
+        dir_storage_stats,
+        iter_json_files,
+        json_stem,
+        read_json_auto,
+        resolve_any_path,
+        resolve_json_path,
+        strip_gz_suffix,
+        write_json_gz,
+    )
+except ImportError:
+    from .geo_risk.storage_codec import (
+        count_compressed_json_files,
+        dir_storage_stats,
+        iter_json_files,
+        json_stem,
+        read_json_auto,
+        resolve_any_path,
+        resolve_json_path,
+        strip_gz_suffix,
+        write_json_gz,
+    )
+
 SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{3,96}$")
 
 
@@ -16,33 +41,12 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _dir_stats(directory: Path, suffix: Optional[str] = None) -> Tuple[int, int]:
-    if not directory.is_dir():
-        return 0, 0
-    count = 0
-    total_bytes = 0
-    try:
-        for entry in directory.rglob("*"):
-            if not entry.is_file():
-                continue
-            if suffix and entry.suffix.lower() != suffix:
-                continue
-            count += 1
-            try:
-                total_bytes += entry.stat().st_size
-            except OSError:
-                pass
-    except OSError:
-        pass
-    return count, total_bytes
-
-
 def _extract_summary_from_report_file(
     report_path: Path,
     archive_state: str,
 ) -> Optional[Dict[str, Any]]:
     try:
-        data = json.loads(report_path.read_text(encoding="utf-8"))
+        data = read_json_auto(report_path)
     except (OSError, json.JSONDecodeError):
         return None
     if not isinstance(data, dict):
@@ -53,7 +57,7 @@ def _extract_summary_from_report_file(
     prov = data.get("provenance") or {}
     scores = geo.get("scores") or {}
     tr_sm = geo.get("osm_traces_summary") or {}
-    report_id = str(data.get("report_id") or report_path.stem)
+    report_id = str(data.get("report_id") or json_stem(report_path))
     job_id = str(data.get("job_id") or f"legacy_{report_id}")
     finished_at = str(prov.get("generated_at") or "")
     if not finished_at:
@@ -109,6 +113,10 @@ class AuditStore:
         reports_dir: Path,
         archive_dir: Path,
         uploads_dir: Path,
+        *,
+        user_tracks_dir: Optional[Path] = None,
+        geo_cache_dir: Optional[Path] = None,
+        feedback_index_path: Optional[Path] = None,
     ) -> None:
         self.audit_dir = Path(audit_dir)
         self.jobs_dir = self.audit_dir / "jobs"
@@ -116,6 +124,9 @@ class AuditStore:
         self.reports_dir = Path(reports_dir)
         self.archive_dir = Path(archive_dir)
         self.uploads_dir = Path(uploads_dir)
+        self.user_tracks_dir = Path(user_tracks_dir) if user_tracks_dir else None
+        self.geo_cache_dir = Path(geo_cache_dir) if geo_cache_dir else None
+        self.feedback_index_path = Path(feedback_index_path) if feedback_index_path else None
         self._lock = threading.Lock()
 
     def ensure_dirs(self) -> None:
@@ -127,34 +138,26 @@ class AuditStore:
         rid = str(report_id or "").strip()
         if not SAFE_ID_RE.fullmatch(rid):
             return None, ""
-        active = self.reports_dir / f"{rid}.json"
-        if active.is_file():
+        active = resolve_json_path(self.reports_dir, rid)
+        if active is not None:
             return active, "active"
-        archived = self.archive_dir / f"{rid}.json"
-        if archived.is_file():
+        archived = resolve_json_path(self.archive_dir, rid)
+        if archived is not None:
             return archived, "archived"
         return None, ""
 
     def resolve_upload_path(self, file_name: str) -> Optional[Path]:
-        raw = str(file_name or "").strip()
-        if not raw or "/" in raw or "\\" in raw or raw in {".", ".."}:
-            return None
-        candidate = (self.uploads_dir / raw).resolve()
-        try:
-            candidate.relative_to(self.uploads_dir.resolve())
-        except ValueError:
-            return None
-        return candidate if candidate.is_file() else None
+        return resolve_any_path(self.uploads_dir, file_name)
 
     def get_job_record(self, job_id: str) -> Optional[Dict[str, Any]]:
         jid = str(job_id or "").strip()
         if not SAFE_ID_RE.fullmatch(jid):
             return None
-        detail_path = self.jobs_dir / f"{jid}.json"
-        if not detail_path.is_file():
+        detail_path = resolve_json_path(self.jobs_dir, jid)
+        if detail_path is None:
             return None
         try:
-            data = json.loads(detail_path.read_text(encoding="utf-8"))
+            data = read_json_auto(detail_path)
         except (OSError, json.JSONDecodeError):
             return None
         if not isinstance(data, dict):
@@ -198,7 +201,7 @@ class AuditStore:
         raw_upload = job.get("upload_path")
         if raw_upload:
             try:
-                upload_file = Path(str(raw_upload)).name
+                upload_file = strip_gz_suffix(Path(str(raw_upload)).name)
             except Exception:
                 upload_file = None
 
@@ -258,13 +261,7 @@ class AuditStore:
 
         with self._lock:
             self.ensure_dirs()
-            detail_path = self.jobs_dir / f"{job_id}.json"
-            tmp_path = detail_path.with_suffix(".tmp")
-            tmp_path.write_text(
-                json.dumps(detail_record, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-            tmp_path.replace(detail_path)
+            write_json_gz(self.jobs_dir / f"{job_id}.json.gz", detail_record)
 
             line = json.dumps(summary_row, ensure_ascii=False, separators=(",", ":"))
             with self.index_path.open("a", encoding="utf-8") as fh:
@@ -273,22 +270,27 @@ class AuditStore:
         return summary_row
 
     def get_storage_stats(self) -> Dict[str, Any]:
-        active_cnt, active_bytes = _dir_stats(self.reports_dir, suffix=".json")
-        arch_cnt, arch_bytes = _dir_stats(self.archive_dir, suffix=".json")
-        audit_cnt, audit_bytes = _dir_stats(self.jobs_dir, suffix=".json")
+        active_cnt, active_bytes = dir_storage_stats(self.reports_dir, json_only=True)
+        arch_cnt, arch_bytes = dir_storage_stats(self.archive_dir, json_only=True)
+        audit_cnt, audit_bytes = dir_storage_stats(self.jobs_dir, json_only=True)
         index_bytes = self.index_path.stat().st_size if self.index_path.is_file() else 0
-        upload_cnt, upload_bytes = _dir_stats(self.uploads_dir)
+        upload_cnt, upload_bytes = dir_storage_stats(self.uploads_dir, json_only=False)
+
+        active_gz, active_plain = count_compressed_json_files(self.reports_dir)
+        arch_gz, arch_plain = count_compressed_json_files(self.archive_dir)
 
         total_reports_cnt = active_cnt + arch_cnt
         total_reports_bytes = active_bytes + arch_bytes
         total_audit_bytes = audit_bytes + index_bytes
         total_bytes = total_reports_bytes + total_audit_bytes + upload_bytes
 
-        return {
+        stats: Dict[str, Any] = {
             "active_reports_count": active_cnt,
             "archived_reports_count": arch_cnt,
             "audit_jobs_count": audit_cnt,
             "uploads_count": upload_cnt,
+            "compressed_reports_count": active_gz + arch_gz,
+            "plain_reports_count": active_plain + arch_plain,
             "active_reports_mb": round(active_bytes / (1024 * 1024), 2),
             "archived_reports_mb": round(arch_bytes / (1024 * 1024), 2),
             "audit_logs_mb": round(total_audit_bytes / (1024 * 1024), 2),
@@ -305,6 +307,30 @@ class AuditStore:
                 else 0.0
             ),
         }
+
+        if self.user_tracks_dir is not None:
+            ut_cnt, ut_bytes = dir_storage_stats(self.user_tracks_dir, json_only=True)
+            stats["user_tracks_count"] = ut_cnt
+            stats["user_tracks_mb"] = round(ut_bytes / (1024 * 1024), 2)
+        if self.geo_cache_dir is not None:
+            gc_cnt, gc_bytes = dir_storage_stats(self.geo_cache_dir, json_only=True)
+            stats["geo_cache_count"] = gc_cnt
+            stats["geo_cache_mb"] = round(gc_bytes / (1024 * 1024), 2)
+        if self.feedback_index_path is not None:
+            fb_bytes = 0
+            for p in (
+                self.feedback_index_path,
+                self.feedback_index_path.with_name(self.feedback_index_path.name + "-wal"),
+                self.feedback_index_path.with_name(self.feedback_index_path.name + "-shm"),
+            ):
+                if p.is_file():
+                    try:
+                        fb_bytes += p.stat().st_size
+                    except OSError:
+                        pass
+            stats["feedback_index_kb"] = round(fb_bytes / 1024.0, 1)
+
+        return stats
 
     def list_records(
         self,
@@ -336,8 +362,8 @@ class AuditStore:
                             continue
                         if isinstance(row, dict) and row.get("job_id"):
                             row["has_audit_detail"] = (
-                                self.jobs_dir / f"{row['job_id']}.json"
-                            ).is_file()
+                                resolve_json_path(self.jobs_dir, str(row["job_id"])) is not None
+                            )
                             by_job_id[str(row["job_id"])] = row
                 except OSError:
                     pass
@@ -370,7 +396,7 @@ class AuditStore:
                 "model": str(job.get("model") or ""),
                 "file_name": str(job.get("file_name") or ""),
                 "input_format": str(job.get("input_format") or ""),
-                "upload_file": Path(str(job["upload_path"])).name if job.get("upload_path") else None,
+                "upload_file": strip_gz_suffix(Path(str(job["upload_path"])).name) if job.get("upload_path") else None,
                 "created_at": str(job.get("created_at") or job.get("updated_at") or ""),
                 "finished_at": str(job.get("updated_at") or ""),
                 "elapsed_s": None,
@@ -393,12 +419,9 @@ class AuditStore:
                 "report_size_kb": None,
             }
 
-        # Backfill pre-existing report files not yet represented in jobs.jsonl
+        # Backfill pre-existing report files (.json.gz or legacy .json) not yet represented in jobs.jsonl
         for directory, state in ((self.reports_dir, "active"), (self.archive_dir, "archived")):
-            if not directory.is_dir():
-                continue
-            for rpt_file in sorted(directory.glob("*.json"), reverse=True):
-                rid = rpt_file.stem
+            for rid, rpt_file in iter_json_files(directory, reverse=True):
                 if rid in seen_report_ids:
                     continue
                 row = _extract_summary_from_report_file(rpt_file, state)
@@ -752,12 +775,18 @@ def render_admin_reports_html(auth_required: bool) -> str:
   }}
 
   function renderStats(storage, counts) {{
+    const gzHint = storage.compressed_reports_count != null
+      ? ' · gzip ' + storage.compressed_reports_count + ' 份'
+      : '';
+    const fbHint = storage.feedback_index_kb != null
+      ? ' · 反哺索引 ' + storage.feedback_index_kb + ' KB'
+      : '';
     const cards = [
-      ['当前有效报告', storage.active_reports_count + ' 份', storage.active_reports_mb + ' MB · 均值 ' + storage.avg_report_kb + ' KB/份'],
+      ['当前有效报告', storage.active_reports_count + ' 份', storage.active_reports_mb + ' MB · 均值 ' + storage.avg_report_kb + ' KB/份' + gzHint],
       ['历史归档旧版', storage.archived_reports_count + ' 份', storage.archived_reports_mb + ' MB（MD5重跑不删）'],
       ['留存任务日志', storage.audit_jobs_count + ' 条', storage.audit_logs_mb + ' MB · 均值 ' + storage.avg_audit_log_kb + ' KB/条'],
       ['原始上传轨迹', storage.uploads_count + ' 份', storage.uploads_mb + ' MB'],
-      ['累计占用空间', storage.total_mb + ' MB', '成功 ' + counts.succeeded + ' · 失败 ' + counts.failed]
+      ['累计占用空间', storage.total_mb + ' MB', '成功 ' + counts.succeeded + ' · 失败 ' + counts.failed + fbHint]
     ];
     $('statsBar').innerHTML = cards.map(([k, v, s]) =>
       '<div class="stat"><div class="stat-k">' + esc(k) + '</div><div class="stat-v">' + esc(v) + '</div><div class="stat-s">' + esc(s) + '</div></div>'

@@ -11,6 +11,7 @@ WORKDIR /app
 
 COPY server ./server
 COPY prototype ./prototype
+COPY scripts/compress_runtime_storage.py ./scripts/compress_runtime_storage.py
 
 RUN mkdir -p /data/runtime
 

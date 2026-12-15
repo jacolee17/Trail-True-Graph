@@ -9,6 +9,8 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from .storage_codec import iter_json_files, read_json_auto, resolve_json_path
+
 MAP_OVERLAY_SCHEMA = "map-overlay/1.0"
 EARTH_RADIUS_KM = 6371.0088
 
@@ -517,12 +519,14 @@ class ReportGeoIndex:
                 self._entries.pop(rid, None)
                 evicted.append(rid)
                 if remove_superseded_files:
-                    src = self.reports_dir / f"{rid}.json"
-                    if src.is_file():
+                    for cand_name in (f"{rid}.json.gz", f"{rid}.json"):
+                        src = self.reports_dir / cand_name
+                        if not src.is_file():
+                            continue
                         if self.archive_dir is not None:
                             try:
                                 self.archive_dir.mkdir(parents=True, exist_ok=True)
-                                dst = self.archive_dir / f"{rid}.json"
+                                dst = self.archive_dir / src.name
                                 src.replace(dst)
                             except OSError:
                                 try:
@@ -540,7 +544,7 @@ class ReportGeoIndex:
         # 1. Load curated public seed reports (bundled in server/)
         if self.seed_reports_path and self.seed_reports_path.is_file():
             try:
-                raw_seeds = json.loads(self.seed_reports_path.read_text(encoding="utf-8"))
+                raw_seeds = read_json_auto(self.seed_reports_path)
                 for item in raw_seeds if isinstance(raw_seeds, list) else []:
                     if not isinstance(item, dict):
                         continue
@@ -558,29 +562,27 @@ class ReportGeoIndex:
                 for entry in cached.get("items", []) if isinstance(cached, dict) else []:
                     rid = str(entry.get("reportId") or "")
                     if rid and rid not in self._seed_reports:
-                        if (self.reports_dir / f"{rid}.json").is_file():
+                        if resolve_json_path(self.reports_dir, rid) is not None:
                             self._entries[rid] = entry
             except (OSError, json.JSONDecodeError):
                 pass
 
-        # 3. Backfill any runtime report files that already contain map_overlay
+        # 3. Backfill any runtime report files (.json.gz or legacy .json) that contain map_overlay
         changed = False
-        if self.reports_dir.is_dir():
-            for rpt_file in sorted(self.reports_dir.glob("*.json")):
-                rid = rpt_file.stem
-                if rid in self._entries:
-                    continue
-                try:
-                    data = json.loads(rpt_file.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    continue
-                integrity = data.get("integrity") or {}
-                if integrity.get("status") != "passed":
-                    continue
-                entry = build_index_entry_from_report(data, source="public")
-                if entry:
-                    self._entries[entry["reportId"]] = entry
-                    changed = True
+        for rid, rpt_file in iter_json_files(self.reports_dir):
+            if rid in self._entries:
+                continue
+            try:
+                data = read_json_auto(rpt_file)
+            except (OSError, json.JSONDecodeError):
+                continue
+            integrity = data.get("integrity") or {}
+            if integrity.get("status") != "passed":
+                continue
+            entry = build_index_entry_from_report(data, source="public")
+            if entry:
+                self._entries[entry["reportId"]] = entry
+                changed = True
 
         if self._prune_duplicate_md5_locked(remove_superseded_files=False):
             changed = True
@@ -627,13 +629,13 @@ class ReportGeoIndex:
             seed = self._seed_reports.get(report_id)
         if seed is not None:
             return seed.get("map_overlay") or (seed.get("miniapp_report") or {}).get("mapOverlay")
-        rpt_file = self.reports_dir / f"{report_id}.json"
-        if not rpt_file.is_file() and self.archive_dir is not None:
-            rpt_file = self.archive_dir / f"{report_id}.json"
-        if not rpt_file.is_file():
+        rpt_file = resolve_json_path(self.reports_dir, report_id)
+        if rpt_file is None and self.archive_dir is not None:
+            rpt_file = resolve_json_path(self.archive_dir, report_id)
+        if rpt_file is None:
             return None
         try:
-            data = json.loads(rpt_file.read_text(encoding="utf-8"))
+            data = read_json_auto(rpt_file)
         except (OSError, json.JSONDecodeError):
             return None
         return data.get("map_overlay") or (data.get("miniapp_report") or {}).get("mapOverlay")

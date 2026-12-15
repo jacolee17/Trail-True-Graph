@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .config import BASELINE_CONFIG, CANDIDATE_CONFIG, EngineConfig
+from .feedback_index import FeedbackIndex
 from .geo_layers import (
     enrich_with_dem,
     enrich_with_nominatim,
@@ -1666,6 +1667,12 @@ def build_backend_report(
             "osm_traces_summary": eval_res["osm_traces_summary"],
             "nominatim_anchors": eval_res["nominatim_anchors"],
             "web_evidence": eval_res["web_evidence"],
+            "route_fingerprint": compute_route_fingerprint(track),
+            "feedback_prior": (
+                eval_res["web_evidence"].get("feedback_prior")
+                if isinstance(eval_res.get("web_evidence"), dict)
+                else None
+            ),
             "name_resolution": resolve_report_display_name(track, eval_res)[2],
             "user_track_ab_comparison": user_track_ab,
             "markdown_report": render_report_md(track, eval_res, baseline_res=baseline_res),
@@ -1707,12 +1714,13 @@ def run_open_geo_pipeline(
     user_track_pool: Optional[UserTrackPool] = None,
     use_user_traces: Optional[bool] = None,
     compute_user_track_ab: bool = True,
+    feedback_index: Optional[FeedbackIndex] = None,
 ) -> Dict[str, Any]:
     """Run the complete open-geo v7 multi-layer analysis pipeline with gated L1 Flash extraction.
 
     l1_mode:
-      - "auto": static JSON (if present) -> L2 fingerprint cache -> Gatekeeper + single Flash call
-      - "dynamic": skip static JSON; always run Gatekeeper -> L2 cache -> single Flash call
+      - "auto": static JSON (if present) -> L2 fingerprint cache -> FeedbackIndex prior -> Gatekeeper + single Flash call
+      - "dynamic": skip static JSON; always run Gatekeeper -> L2 cache -> FeedbackIndex prior -> single Flash call
       - "static": static JSON only (never calls LLM)
       - "none": pure script (0 L1 web evidence, 0 LLM calls)
 
@@ -1723,6 +1731,11 @@ def run_open_geo_pipeline(
         tracks participate in active risk scoring.
       - compute_user_track_ab computes a controlled side-by-side A/B comparison without
         making any extra network or LLM calls.
+
+    feedback_index:
+      - When supplied, queries the hot SQLite prior index of historical passed reports
+        (exact route fingerprint or overlapping mountain corridor) before calling external
+        LLM web search, enabling sub-2ms L1 corroboration with 0 LLM calls.
     """
     def emit(kind: str, title: str, data: Dict[str, Any]) -> None:
         if event_callback:
@@ -1898,14 +1911,30 @@ def run_open_geo_pipeline(
             disputed = select_disputed_zones(init_res)
             fingerprint = compute_route_fingerprint(track)
             if not disputed:
-                llm_gate_meta = {
-                    "decision": "gate_skipped",
-                    "fingerprint": fingerprint,
-                    "llm_calls": 0,
-                    "disputed_zone_count": 0,
-                    "disputed_zones": [],
-                }
-                cand_res = init_res
+                prior_ev = (
+                    feedback_index.query_prior_web_evidence(track)
+                    if (feedback_index is not None and not bypass_l2_cache)
+                    else None
+                )
+                if prior_ev and prior_ev.get("valid"):
+                    web_ev = prior_ev
+                    llm_gate_meta = {
+                        "decision": "feedback_prior_hit",
+                        "fingerprint": fingerprint,
+                        "llm_calls": 0,
+                        "disputed_zone_count": 0,
+                        "disputed_zones": [],
+                        "feedback_prior": prior_ev.get("feedback_prior"),
+                    }
+                else:
+                    llm_gate_meta = {
+                        "decision": "gate_skipped",
+                        "fingerprint": fingerprint,
+                        "llm_calls": 0,
+                        "disputed_zone_count": 0,
+                        "disputed_zones": [],
+                    }
+                    cand_res = init_res
             else:
                 cached = None if bypass_l2_cache else load_l2_cache(resolved_cache, fingerprint)
                 if cached and cached.get("valid"):
@@ -1918,25 +1947,41 @@ def run_open_geo_pipeline(
                         "disputed_zones": [dz["zone_id"] for dz in disputed],
                     }
                 else:
-                    extracted = extract_l1_evidence_with_flash(track, nom, osm, disputed)
-                    if extracted.get("valid"):
-                        web_ev = extracted
-                        save_l2_cache(resolved_cache, fingerprint, web_ev)
+                    prior_ev = (
+                        feedback_index.query_prior_web_evidence(track)
+                        if (feedback_index is not None and not bypass_l2_cache)
+                        else None
+                    )
+                    if prior_ev and prior_ev.get("valid"):
+                        web_ev = prior_ev
                         llm_gate_meta = {
-                            **(extracted.get("llm_meta") or {}),
-                            "decision": "llm_extracted",
+                            "decision": "feedback_prior_hit",
                             "fingerprint": fingerprint,
-                            "llm_calls": 1,
+                            "llm_calls": 0,
+                            "disputed_zone_count": len(disputed),
+                            "disputed_zones": [dz["zone_id"] for dz in disputed],
+                            "feedback_prior": prior_ev.get("feedback_prior"),
                         }
                     else:
-                        llm_gate_meta = {
-                            **(extracted.get("llm_meta") or {}),
-                            "decision": "llm_fallback",
-                            "fingerprint": fingerprint,
-                            "llm_calls": 1 if (extracted.get("reason") != "missing_ark_api_key") else 0,
-                            "reason": extracted.get("reason"),
-                        }
-                        cand_res = init_res
+                        extracted = extract_l1_evidence_with_flash(track, nom, osm, disputed)
+                        if extracted.get("valid"):
+                            web_ev = extracted
+                            save_l2_cache(resolved_cache, fingerprint, web_ev)
+                            llm_gate_meta = {
+                                **(extracted.get("llm_meta") or {}),
+                                "decision": "llm_extracted",
+                                "fingerprint": fingerprint,
+                                "llm_calls": 1,
+                            }
+                        else:
+                            llm_gate_meta = {
+                                **(extracted.get("llm_meta") or {}),
+                                "decision": "llm_fallback",
+                                "fingerprint": fingerprint,
+                                "llm_calls": 1 if (extracted.get("reason") != "missing_ark_api_key") else 0,
+                                "reason": extracted.get("reason"),
+                            }
+                            cand_res = init_res
 
     rt_payload = web_ev.get("route_traversal") if isinstance(web_ev.get("route_traversal"), dict) else {}
     web_items = web_ev.get("items") or []
@@ -1993,6 +2038,7 @@ def run_open_geo_pipeline(
         "baseline": baseline_res,
         "candidate": cand_res,
         "llm_gate": llm_gate_meta,
+        "feedback_prior": web_ev.get("feedback_prior") if isinstance(web_ev, dict) else None,
         "user_track_ab": user_track_ab,
         "user_traces": strip_internal_trace_fields(user_traces_raw_res) if user_traces_raw_res else None,
         "validity": {

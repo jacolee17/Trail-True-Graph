@@ -16,10 +16,12 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .config import EngineConfig
 from .gpx_parser import haversine_m
+from .storage_codec import read_json_auto, resolve_json_path, write_json_gz
 
 
 USER_AGENT = "TrailTrueGraph/2.0 (open geospatial outdoor route risk analyzer)"
@@ -301,30 +303,17 @@ FOOT_TRAIL_HIGHWAYS = {"path", "footway", "steps", "bridleway", "cycleway", "ped
 
 
 def _cache_read(cache_dir: str, key: str) -> Optional[Any]:
-    path = os.path.join(cache_dir, f"{key}.json")
-    if os.path.exists(path):
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except (OSError, json.JSONDecodeError):
-            return None
-    return None
+    path = resolve_json_path(Path(cache_dir), key)
+    if path is None:
+        return None
+    try:
+        return read_json_auto(path)
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 def _cache_write(cache_dir: str, key: str, data: Any) -> None:
-    os.makedirs(cache_dir, exist_ok=True)
-    path = os.path.join(cache_dir, f"{key}.json")
-    tmp_path = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
-    try:
-        with open(tmp_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False)
-        os.replace(tmp_path, path)
-    finally:
-        if os.path.exists(tmp_path):
-            try:
-                os.remove(tmp_path)
-            except OSError:
-                pass
+    write_json_gz(Path(cache_dir) / f"{key}.json.gz", data)
 
 
 def _hash_key(prefix: str, payload: str) -> str:

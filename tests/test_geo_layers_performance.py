@@ -657,7 +657,7 @@ class GeoLayersPerformanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             with mock.patch.object(geo_layers, "_fetch_osm_bbox_elements", side_effect=fake_fetch_bbox):
                 res = geo_layers.enrich_with_osm(track, CANDIDATE_CONFIG, td)
-                cache_files = list(Path(td).glob("osm_geom_v2_*.json"))
+                cache_files = list(Path(td).glob("osm_geom_v2_*.json*"))
 
         self.assertTrue(res["valid"])
         self.assertIn("partial", res["mirror_used"])
@@ -699,7 +699,7 @@ class GeoLayersPerformanceTests(unittest.TestCase):
                 return_value=([], False, "timeout:timed out"),
             ):
                 res_fail = geo_layers.enrich_with_osm_traces(track, CANDIDATE_CONFIG, td)
-                cache_after_fail = list(Path(td).glob("osm_traces_v2_*.json"))
+                cache_after_fail = list(Path(td).glob("osm_traces_v2_*.json*"))
 
             self.assertFalse(res_fail["valid"])
             self.assertTrue(res_fail["summary"].get("service_unavailable"))
@@ -713,7 +713,7 @@ class GeoLayersPerformanceTests(unittest.TestCase):
                 return_value=([dict(fake_trace)], True, None),
             ):
                 res_ok = geo_layers.enrich_with_osm_traces(track, CANDIDATE_CONFIG, td)
-                cache_after_ok = list(Path(td).glob("osm_traces_v2_*.json"))
+                cache_after_ok = list(Path(td).glob("osm_traces_v2_*.json*"))
 
             self.assertTrue(res_ok["valid"])
             self.assertFalse(res_ok["summary"].get("service_unavailable"))

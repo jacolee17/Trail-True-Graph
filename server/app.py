@@ -56,6 +56,7 @@ from audit_store import AuditStore, render_admin_reports_html
 from track_library import TrackLibrary
 from geo_risk import (
     CANDIDATE_CONFIG as OPEN_GEO_CONFIG,
+    FeedbackIndex,
     MAX_COMPACT_ROUTE_POINTS,
     ReportGeoIndex,
     UserTrackPool,
@@ -63,7 +64,14 @@ from geo_risk import (
     compact_route_to_gpx,
     get_geo_proxy_status,
     get_reverse_geocode_status,
+    read_bytes_auto,
+    read_json_auto,
+    read_text_auto,
+    resolve_any_path,
     run_open_geo_pipeline,
+    strip_gz_suffix,
+    write_json_gz,
+    write_text_gz,
 )
 
 
@@ -126,6 +134,7 @@ TRACK_LIBRARY_ROOT = RUNTIME / "track-library"
 USER_TRACK_POOL_ROOT = RUNTIME / "user-track-pool"
 SEARCH_CACHE_ROOT = RUNTIME / "search-cache"
 GEO_CACHE_ROOT = RUNTIME / "geo-cache"
+FEEDBACK_INDEX_PATH = RUNTIME / "feedback_index.sqlite"
 WEB_EVIDENCE_ROOT = ROOT / "server" / "web_evidence"
 PUBLIC_REPORTS_SEED = ROOT / "server" / "public_reports_seed.json"
 EXAMPLES = ROOT / "server" / "examples"
@@ -186,8 +195,28 @@ REPORT_GEO_INDEX = ReportGeoIndex(
     PUBLIC_REPORTS_SEED,
     archive_dir=REPORTS_ARCHIVE,
 )
+_DEFAULT_FEEDBACK_INDEX = FeedbackIndex(FEEDBACK_INDEX_PATH)
+FEEDBACK_INDEX = _DEFAULT_FEEDBACK_INDEX
+_FEEDBACK_INDEX_LOCK = threading.Lock()
+_FEEDBACK_INDEX_CACHE: Dict[str, FeedbackIndex] = {}
 _AUDIT_STORE_LOCK = threading.Lock()
 _AUDIT_STORE_CACHE: Dict[Tuple[str, str, str, str], AuditStore] = {}
+
+
+def _get_feedback_index() -> FeedbackIndex:
+    if FEEDBACK_INDEX is not _DEFAULT_FEEDBACK_INDEX:
+        return FEEDBACK_INDEX
+    default_reports = RUNTIME / "reports"
+    if REPORTS != default_reports:
+        db_path = REPORTS.parent / "feedback_index.sqlite"
+        key = str(db_path)
+        with _FEEDBACK_INDEX_LOCK:
+            idx = _FEEDBACK_INDEX_CACHE.get(key)
+            if idx is None:
+                idx = FeedbackIndex(db_path)
+                _FEEDBACK_INDEX_CACHE[key] = idx
+            return idx
+    return FEEDBACK_INDEX
 
 
 def _get_audit_store() -> AuditStore:
@@ -198,11 +227,20 @@ def _get_audit_store() -> AuditStore:
         if REPORTS != default_reports and REPORTS_ARCHIVE == default_archive
         else REPORTS_ARCHIVE
     )
+    fb_path = _get_feedback_index().db_path
     key = (str(AUDIT), str(REPORTS), str(archive_dir), str(UPLOADS))
     with _AUDIT_STORE_LOCK:
         store = _AUDIT_STORE_CACHE.get(key)
         if store is None:
-            store = AuditStore(AUDIT, REPORTS, archive_dir, UPLOADS)
+            store = AuditStore(
+                AUDIT,
+                REPORTS,
+                archive_dir,
+                UPLOADS,
+                user_tracks_dir=USER_TRACK_POOL_ROOT / "tracks",
+                geo_cache_dir=GEO_CACHE_ROOT,
+                feedback_index_path=fb_path,
+            )
             _AUDIT_STORE_CACHE[key] = store
         return store
 MODEL_PROVIDERS = {
@@ -250,13 +288,8 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _write_json(path: Path, value: Dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    temporary.replace(path)
+def _write_json(path: Path, value: Dict) -> Path:
+    return write_json_gz(path, value)
 
 
 def _prepare_report_for_delivery(report: Dict) -> Dict:
@@ -284,9 +317,16 @@ def _prepare_report_for_delivery(report: Dict) -> Dict:
     source_format = report.get("route", {}).get("source_format")
     if re.fullmatch(r"job_[a-f0-9]+", job_id) and source_format in {"gpx", "kml"}:
         upload = UPLOADS / (job_id + "." + source_format)
+        if not upload.is_file():
+            gz_upload = UPLOADS / (job_id + "." + source_format + ".gz")
+            if gz_upload.is_file():
+                upload = gz_upload
         if upload.is_file():
             try:
-                fresh, packages = analyze_route(upload.read_text(encoding="utf-8"), upload.name)
+                fresh, packages = analyze_route(
+                    read_text_auto(upload),
+                    strip_gz_suffix(upload.name),
+                )
                 for key in ("route", "segments", "terrain_summary", "profile",
                             "normalization", "analysis_grid", "search_context"):
                     prepared[key] = fresh[key]
@@ -636,6 +676,12 @@ def _process_open_geo_job(
                 extra += f" sources={data.get('item_count', 0)}"
                 if data.get("route_traversal_strength"):
                     extra += f" route_traversal={data['route_traversal_strength']}"
+                fp_meta = data.get("feedback_prior")
+                if isinstance(fp_meta, dict) and fp_meta.get("source_report_id"):
+                    extra += (
+                        f" prior={fp_meta['source_report_id']}"
+                        f"({fp_meta.get('match_kind', '?')},{fp_meta.get('latency_ms', 0)}ms)"
+                    )
                 titles = [t for t in (data.get("source_titles") or []) if t]
                 if titles:
                     extra += " hits=[" + " | ".join(titles[:3]) + "]"
@@ -664,6 +710,7 @@ def _process_open_geo_job(
         if job.get("ingest_user_track") is None
         else bool(job.get("ingest_user_track"))
     )
+    feedback_index = _get_feedback_index()
 
     pipeline = run_open_geo_pipeline(
         content=content,
@@ -676,6 +723,7 @@ def _process_open_geo_job(
         user_track_pool=USER_TRACK_POOL,
         use_user_traces=use_user_traces,
         compute_user_track_ab=True,
+        feedback_index=feedback_index,
     )
     report = build_open_geo_backend_report(
         track=pipeline["track"],
@@ -699,6 +747,16 @@ def _process_open_geo_job(
     report["provenance"]["generated_at"] = _now()
     _write_json(REPORTS / (report_id + ".json"), report)
     REPORT_GEO_INDEX.upsert_report(report, source="public", evict_superseded_files=True)
+
+    feedback_indexed = False
+    try:
+        feedback_indexed = feedback_index.upsert_from_report(
+            report,
+            track=pipeline["track"],
+            route_fingerprint=(pipeline.get("llm_gate") or {}).get("fingerprint"),
+        )
+    except Exception:
+        traceback.print_exc()
 
     user_track_ingest_result: Optional[Dict[str, Any]] = None
     if ingest_user_track:
@@ -743,6 +801,8 @@ def _process_open_geo_job(
             "user_traces_enabled": use_user_traces,
             "user_track_ab": pipeline.get("user_track_ab"),
             "user_track_ingest": user_track_ingest_result,
+            "feedback_prior": pipeline.get("feedback_prior"),
+            "feedback_indexed": feedback_indexed,
             "warning": warning,
         },
     )
@@ -769,7 +829,7 @@ def _process_job(job_id: str) -> None:
         requested_model = job.get("model", "deepseek-v4-pro")
         ai_provider = MODEL_PROVIDERS.get(requested_model, DEEPSEEK)
         upload_path = Path(job["upload_path"])
-        raw_text = upload_path.read_text(encoding="utf-8")
+        raw_text = read_text_auto(upload_path)
 
         if job.get("input_format") == "compact_route":
             compact_route = json.loads(raw_text)
@@ -2298,17 +2358,17 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
 
         job_id = "job_" + uuid.uuid4().hex[:16]
         upload_path = UPLOADS / (
-            job_id + (".compact.json" if use_compact else Path(file_name).suffix.lower())
+            job_id
+            + (".compact.json.gz" if use_compact else Path(file_name).suffix.lower() + ".gz")
         )
         try:
-            upload_path.parent.mkdir(parents=True, exist_ok=True)
             if use_compact:
-                upload_path.write_text(
+                upload_path = write_text_gz(
+                    upload_path,
                     json.dumps(compact_route, ensure_ascii=False, separators=(",", ":")),
-                    encoding="utf-8",
                 )
             else:
-                upload_path.write_text(content, encoding="utf-8")
+                upload_path = write_text_gz(upload_path, content)
         except OSError:
             self._error(
                 HTTPStatus.INTERNAL_SERVER_ERROR,
@@ -2672,7 +2732,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
                 return
             report = (
-                json.loads(rpath.read_text(encoding="utf-8"))
+                read_json_auto(rpath)
                 if rpath is not None
                 else deepcopy(seed_report)
             )
@@ -2723,8 +2783,10 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             if upath is None:
                 self._error(HTTPStatus.NOT_FOUND, "UPLOAD_NOT_FOUND", "原始轨迹文件不存在")
                 return
-            body = upath.read_bytes()
-            safe_dl_name = re.sub(r'[^A-Za-z0-9._-]+', '_', upath.name)
+            want_raw = (qs.get("raw", [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+            body = read_bytes_auto(upath, decompress_gz=not want_raw)
+            dl_base = upath.name if want_raw else strip_gz_suffix(upath.name)
+            safe_dl_name = re.sub(r'[^A-Za-z0-9._-]+', '_', dl_base)
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(body)))
@@ -2751,7 +2813,9 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                         "enabled": ENABLE_USER_TRACES,
                         "ingest_enabled": INGEST_USER_TRACES,
                         "pool_count": USER_TRACK_POOL.count(),
+                        "cache": USER_TRACK_POOL.get_cache_stats(),
                     },
+                    "feedback_index": _get_feedback_index().get_stats(),
                     "runtime": {
                         "path": str(RUNTIME_LOCATION.path),
                         "source": RUNTIME_LOCATION.source,
@@ -2897,7 +2961,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
                 return
             report = (
-                json.loads(report_path.read_text(encoding="utf-8"))
+                read_json_auto(report_path)
                 if report_path is not None
                 else deepcopy(seed_report)
             )
@@ -2929,7 +2993,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.NOT_FOUND, "REPORT_NOT_FOUND", "报告不存在")
             else:
                 report = (
-                    json.loads(report_path.read_text(encoding="utf-8"))
+                    read_json_auto(report_path)
                     if (report_path is not None and report_path.exists())
                     else deepcopy(seed_report)
                 )
@@ -3007,6 +3071,14 @@ def main() -> None:
     USER_TRACK_POOL_ROOT.mkdir(parents=True, exist_ok=True)
     SEARCH_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
     GEO_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
+    try:
+        _get_feedback_index().backfill_from_reports(
+            REPORTS,
+            archive_dir=REPORTS_ARCHIVE,
+            seed_reports_path=PUBLIC_REPORTS_SEED,
+        )
+    except Exception:
+        traceback.print_exc()
     ThreadingHTTPServer.allow_reuse_address = True
     server = ThreadingHTTPServer((HOST, PORT), TrailRequestHandler)
     print(
@@ -3015,8 +3087,9 @@ def main() -> None:
     )
     geo_status = get_reverse_geocode_status()
     proxy_status = get_geo_proxy_status()
+    fb_stats = _get_feedback_index().get_stats()
     print(
-        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | admin_token={} | geo_proxy={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | providers: {}".format(
+        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | admin_token={} | geo_proxy={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | feedback_index(reports={}, l1_priors={}, {}KB) | providers: {}".format(
             AI_MODE,
             DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
@@ -3030,6 +3103,9 @@ def main() -> None:
             ENABLE_USER_TRACES,
             INGEST_USER_TRACES,
             USER_TRACK_POOL.count(),
+            fb_stats["total_reports"],
+            fb_stats["with_web_evidence"],
+            fb_stats["db_size_kb"],
             ", ".join(
                 "{}={}".format(alias, MODEL_PROVIDERS[alias].configured)
                 for alias in PUBLIC_MODEL_ALIASES
