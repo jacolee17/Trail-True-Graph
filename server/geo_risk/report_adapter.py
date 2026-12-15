@@ -9,6 +9,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -571,6 +572,32 @@ def _extract_candidate_segments(norm_name: str) -> List[str]:
     return tokens
 
 
+_ROUTE_CORE_STRIP_RE = re.compile(
+    r"(?:越野跑|森林公园|自然保护区|风景区|大环线|小环线|大环|小环|环线|环穿|连穿|横穿|正穿|反穿|穿越|穿行|"
+    r"徒步|越野|路线|轨迹|古道|步道|牧道|防火道|山路|公路|经典|常规|重装|轻装|挑战赛|越野赛|比赛|赛道|"
+    r"攻略|游记|实测|最终版|正式版|最新|备份|导出|两步路|六只脚|公园|景区|保护区|约伴|自驾|活动)"
+)
+
+
+def _extract_route_core(text: str) -> str:
+    """Extract distinctive CJK route core by stripping generic trail/activity terms and trailing '线/路'."""
+    t = _normalize_geo_text(text)
+    t = re.sub(r"\d{8,14}", " ", t)
+    t = re.sub(r"\b20\d{2}[-/.年]?\d{1,2}[-/.月]?\d{1,2}日?\b", " ", t)
+    t = _ROUTE_CORE_STRIP_RE.sub("", t)
+    cjk = "".join(re.findall(r"[\u4e00-\u9fff]+", t))
+    if len(cjk) >= 3 and cjk.endswith(("线", "路", "段")):
+        cjk = cjk[:-1]
+    return cjk
+
+
+def _longest_common_substring(a: str, b: str) -> str:
+    if not a or not b:
+        return ""
+    match = SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b))
+    return a[match.a : match.a + match.size]
+
+
 def _is_generic_or_auto_track_name(candidate: str, admin_tokens: set) -> Tuple[bool, str]:
     """Detect placeholder, numeric-ID, or device auto-export (<region><sport><timestamp>) names."""
     norm = _normalize_geo_text(candidate)
@@ -767,11 +794,15 @@ def _score_track_name_alignment(
     # L1 web-evidence name / source title overlap
     l1_score = 0.0
     l1_id_norm = _normalize_geo_text(web_ev.get("track_identified_name") or "")
-    l1_titles_norm = " ".join(
+    l1_item_titles = [
         _normalize_geo_text(item.get("title") or "")
         for item in (web_ev.get("items") or [])
-        if isinstance(item, dict)
-    )
+        if isinstance(item, dict) and item.get("title")
+    ]
+    l1_titles_norm = " ".join(l1_item_titles)
+    fuzzy_exclude = _GENERIC_LANDMARK_STOPWORDS | broad_tokens | county_tokens
+    cand_core = _extract_route_core(norm)
+
     if l1_id_norm:
         matched_l1 = [
             seg for seg in cand_segments
@@ -780,6 +811,19 @@ def _score_track_name_alignment(
         if matched_l1:
             l1_score = 0.55
             hits.append(f"l1_name:{matched_l1[0]}")
+        elif cand_core:
+            l1_core = _extract_route_core(l1_id_norm)
+            if l1_core:
+                lcs = _longest_common_substring(cand_core, l1_core)
+                sim = SequenceMatcher(None, cand_core, l1_core, autojunk=False).ratio()
+                lcs_meaningful = bool(lcs) and lcs not in fuzzy_exclude
+                if lcs_meaningful and (
+                    (len(cand_core) >= 2 and cand_core == l1_core)
+                    or len(lcs) >= 3
+                    or (len(cand_core) >= 4 and len(l1_core) >= 4 and len(lcs) >= 2 and sim >= 0.72)
+                ):
+                    l1_score = 0.55
+                    hits.append(f"l1_fuzzy:{lcs}")
     if l1_score == 0.0 and l1_titles_norm:
         matched_titles = [
             seg for seg in cand_segments
@@ -788,6 +832,19 @@ def _score_track_name_alignment(
         if matched_titles:
             l1_score = 0.45
             hits.append(f"l1_title:{matched_titles[0]}")
+        elif len(cand_core) >= 3:
+            best_lcs = ""
+            for title_norm in l1_item_titles:
+                title_core = _extract_route_core(title_norm)
+                lcs = _longest_common_substring(cand_core, title_core)
+                if len(lcs) > len(best_lcs) and lcs not in fuzzy_exclude:
+                    best_lcs = lcs
+            if len(best_lcs) >= 4:
+                l1_score = 0.55
+                hits.append(f"l1_title_fuzzy:{best_lcs}")
+            elif len(best_lcs) == 3:
+                l1_score = 0.45
+                hits.append(f"l1_title_fuzzy:{best_lcs}")
 
     # Secondary metric bonuses
     metric_bonus = dist_bonus

@@ -1064,6 +1064,84 @@ class TestGeoRiskEngine(unittest.TestCase):
         self.assertEqual(name, "北京香山SN线")
         self.assertIn("distance_contradiction", meta["reason"])
 
+    def test_report_name_preserves_single_char_variant_and_blocks_false_positive(self):
+        from geo_risk.report_adapter import resolve_report_display_name
+
+        # 1. Single-char variant without separators: 他念他翁盐巴线 vs L1 他念他翁盐登线 -> keep track name!
+        tntw_track = {
+            "track_name": "他念他翁盐巴线",
+            "file_name": "他念他翁盐巴线.kml",
+            "summary": {"total_km": 63.24, "gain_smooth_m": 4599},
+            "provenance": {"route_shape": "point_to_point", "days_spanned": 4},
+            "waypoints": [],
+        }
+        tntw_eval = {
+            "nominatim_anchors": [
+                {"name": "纳西民族乡", "province": "西藏自治区", "city": "昌都市", "county": "芒康县", "village_or_road": "纳西民族乡"},
+                {"name": "碧土乡", "province": "西藏自治区", "city": "昌都市", "county": "左贡县", "village_or_road": "碧土乡"},
+            ],
+            "osm_summary": {"top_anchored_pois": [{"name": "晒盐场", "kind": "attraction", "dist_m": 465}]},
+            "web_evidence": {
+                "track_identified_name": "他念他翁盐登线",
+                "items": [
+                    {"title": "约伴 | 他念他翁盐登线(自驾+徒步) | 两步路活动约伴"},
+                    {"title": "约伴 | 他念他翁重装穿越(拉扎线) | 两步路活动约伴"},
+                ],
+            },
+        }
+        name, ident, meta = resolve_report_display_name(tntw_track, tntw_eval)
+        self.assertEqual(name, "他念他翁盐巴线")
+        self.assertEqual(ident, "他念他翁盐登线")
+        self.assertEqual(meta["chosen_source"], "track_name")
+        self.assertGreaterEqual(meta["alignment_score"], 0.55)
+
+        # 2. Even if L1 identified name is empty, distinctive 4-char core in L1 titles still aligns
+        tntw_eval_titles_only = {
+            **tntw_eval,
+            "web_evidence": {"track_identified_name": None, "items": tntw_eval["web_evidence"]["items"]},
+        }
+        name2, _, meta2 = resolve_report_display_name(tntw_track, tntw_eval_titles_only)
+        self.assertEqual(name2, "他念他翁盐巴线")
+        self.assertEqual(meta2["chosen_source"], "track_name")
+
+        # 3. Same iconic 2-char route core with different direction suffix: 乌孙古道反穿 vs 乌孙古道正穿
+        wusun_track = {
+            "track_name": "乌孙古道反穿",
+            "file_name": "乌孙古道反穿.kml",
+            "summary": {"total_km": 118.0, "gain_smooth_m": 4200},
+            "provenance": {"route_shape": "point_to_point", "days_spanned": 6},
+            "waypoints": [],
+        }
+        wusun_eval = {
+            "nominatim_anchors": [
+                {"name": "琼库什台村", "province": "新疆维吾尔自治区", "city": "伊犁哈萨克自治州", "county": "特克斯县", "village_or_road": "琼库什台村"},
+            ],
+            "osm_summary": {"top_anchored_pois": []},
+            "web_evidence": {"track_identified_name": "乌孙古道正穿", "items": []},
+        }
+        name3, _, meta3 = resolve_report_display_name(wusun_track, wusun_eval)
+        self.assertEqual(name3, "乌孙古道反穿")
+        self.assertEqual(meta3["chosen_source"], "track_name")
+
+        # 4. Guard against false positives: different trails sharing only generic suffix or province
+        wrong_beijing = {
+            "track_name": "北京凤凰岭大环线",
+            "file_name": "北京凤凰岭大环线.gpx",
+            "summary": {"total_km": 12.0, "gain_smooth_m": 700},
+            "provenance": {"route_shape": "point_to_point", "days_spanned": None},
+            "waypoints": [],
+        }
+        yangtaishan_eval = {
+            "nominatim_anchors": [
+                {"name": "苏家坨镇", "province": "北京市", "city": "北京市", "county": "海淀区", "village_or_road": "苏家坨镇"},
+            ],
+            "osm_summary": {"top_anchored_pois": [{"name": "阳台山", "kind": "peak", "dist_m": 100}]},
+            "web_evidence": {"track_identified_name": "北京阳台山大环线", "items": []},
+        }
+        name4, _, meta4 = resolve_report_display_name(wrong_beijing, yangtaishan_eval)
+        self.assertEqual(name4, "北京阳台山大环线")
+        self.assertEqual(meta4["chosen_source"], "l1_identified")
+
 
 if __name__ == "__main__":
     unittest.main()

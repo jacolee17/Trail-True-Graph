@@ -1027,6 +1027,91 @@ class GeoLayersPerformanceTests(unittest.TestCase):
         self.assertNotIn(4, seen_pages_early)
         self.assertNotIn(5, seen_pages_early)
 
+    def test_china_coverage_polygon_excludes_neighboring_overseas_regions_and_thins_nominatim(self) -> None:
+        from geo_risk.gpx_parser import parse_and_analyze_route_content
+
+        # 1. Accurate China border coverage (must include border trails, exclude neighboring countries)
+        for la, lo in [
+            (40.052, 116.095),  # Beijing
+            (48.72, 87.01),     # Kanas
+            (43.05, 81.10),     # Xiata / Zhaosu
+            (28.14, 86.85),     # Everest North BC
+            (29.0446, 98.5906), # Taniantaweng
+            (27.286, 100.066),  # Haba
+            (18.88, 109.68),    # Hainan
+            (22.39, 114.22),    # Hong Kong
+            (23.47, 120.96),    # Taiwan
+            (53.47, 122.36),    # Mohe
+        ]:
+            self.assertFalse(geo_layers._is_out_of_china(la, lo), f"Expected China coverage for ({la}, {lo})")
+
+        for la, lo in [
+            (43.02641, 76.61119),  # Kazakhstan Almaty (West Tian Shan)
+            (42.49, 78.39),        # Kyrgyzstan Karakol
+            (27.71, 85.32),        # Nepal Kathmandu
+            (28.00, 86.85),        # Nepal EBC South
+            (28.60, 84.00),        # Nepal Annapurna ACT
+            (34.15, 77.58),        # India Ladakh
+            (47.92, 106.92),       # Mongolia Ulaanbaatar
+            (36.25, 137.64),       # Japan Alps
+            (33.36, 126.53),       # Korea Jeju
+            (22.34, 103.84),       # Vietnam Sapa
+        ]:
+            self.assertTrue(geo_layers._is_out_of_china(la, lo), f"Expected overseas for ({la}, {lo})")
+
+        # 2. Almaty 10km point-to-point track skips AMap/Tencent and makes <=3 thinned Nominatim calls
+        almaty_pts = [
+            f'<trkpt lat="{43.00 + i * 0.002:.5f}" lon="{76.61 + i * 0.004:.5f}"><ele>{2500 + (i % 5) * 80}</ele></trkpt>'
+            for i in range(40)
+        ]
+        almaty_gpx = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<gpx version="1.1"><trk><name>西天山</name><trkseg>'
+            + "".join(almaty_pts)
+            + "</trkseg></trk></gpx>"
+        ).encode("utf-8")
+        track = parse_and_analyze_route_content(almaty_gpx, "west_tianshan.gpx", CANDIDATE_CONFIG)
+
+        nom_calls: list[str] = []
+
+        def fake_urlopen_almaty(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "restapi.amap.com" in url or "apis.map.qq.com" in url:
+                raise AssertionError(f"Domestic geocoder must be skipped for Kazakhstan track: {url}")
+            self.assertIn("nominatim.openstreetmap.org", url)
+            nom_calls.append(url)
+            return io.BytesIO(json.dumps({
+                "name": "Қарасай ауданы",
+                "display_name": "Қарасай ауданы, 阿拉木图州, 哈萨克斯坦",
+                "address": {"state": "阿拉木图州", "county": "Қарасай ауданы"},
+            }, ensure_ascii=False).encode("utf-8"))
+
+        with tempfile.TemporaryDirectory() as td:
+            with (
+                self._clean_geocode_env({"AMAP_WEB_KEY": "amap_k", "TENCENT_MAP_KEY": "tx_k"}),
+                mock.patch.object(geo_layers.time, "sleep", return_value=None),
+                mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_almaty),
+            ):
+                res = geo_layers.enrich_with_nominatim(track, td)
+
+        self.assertTrue(res["valid"])
+        self.assertEqual(res["provider"], "nominatim")
+        self.assertLessEqual(len(nom_calls), 3)
+        self.assertGreaterEqual(len(nom_calls), 2)
+        self.assertNotIn("fallback_reason", res)
+
+        # 3. Amap infocode=20000 (out-of-coverage INVALID_PARAMS) must NOT cool down AMAP_REGEO_URL
+        def fake_urlopen_20000(req, timeout=10):
+            return io.BytesIO(json.dumps({"status": "0", "infocode": "20000", "info": "INVALID_PARAMS"}).encode("utf-8"))
+
+        with (
+            self._clean_geocode_env({"AMAP_WEB_KEY": "amap_k"}),
+            mock.patch.object(geo_layers.urllib.request, "urlopen", side_effect=fake_urlopen_20000),
+        ):
+            out = geo_layers._reverse_geocode_amap([("起点", 0.0, 43.0, 76.6)], "amap_k")
+        self.assertIn("amap_20000", out[0]["error"])
+        self.assertFalse(geo_layers._is_endpoint_cooled_down(geo_layers.AMAP_REGEO_URL))
+
 
 if __name__ == "__main__":
     unittest.main()

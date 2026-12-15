@@ -2129,8 +2129,86 @@ _GCJ_A = 6378245.0
 _GCJ_EE = 0.00669342162296594323
 
 
+# Compact border polygon covering Mainland China + Hainan + HK/Macau + Taiwan with ~0.2 deg
+# border safety margin while accurately excluding neighboring overseas regions (Kazakhstan/Almaty,
+# Kyrgyzstan, Nepal/EBC/ACT, India/Ladakh, Pakistan, Mongolia, Siberia, Japan, South Korea, SE Asia).
+_CHINA_COVERAGE_POLYGON: Tuple[Tuple[float, float], ...] = (
+    # Northwest (Xinjiang vs Kazakhstan / Kyrgyzstan / Tajikistan / Pakistan / Ladakh)
+    (49.25, 87.20),
+    (48.35, 85.40),
+    (47.20, 82.80),
+    (45.25, 82.10),
+    (44.85, 80.15),
+    (42.45, 79.85),
+    (41.25, 78.00),
+    (40.15, 74.00),
+    (39.40, 73.50),
+    (37.10, 74.55),
+    (35.80, 76.25),
+    (35.30, 77.95),
+    (33.50, 78.75),
+    # Southwest (Tibet / Yunnan / Guangxi vs India / Nepal / Bhutan / Myanmar / Vietnam)
+    (32.25, 78.90),
+    (30.25, 80.95),
+    (29.30, 83.80),
+    (28.35, 85.80),
+    (28.04, 86.95),
+    (27.95, 88.85),
+    (28.25, 91.80),
+    (28.60, 97.45),
+    (27.50, 98.55),
+    (24.00, 97.50),
+    (21.05, 100.55),
+    (22.60, 102.20),
+    (22.80, 106.75),
+    (21.40, 108.05),
+    # South & East Coast (Hainan, HK/Macau, Taiwan, East China Sea)
+    (18.00, 108.45),
+    (18.00, 111.55),
+    (21.75, 114.60),
+    (21.70, 121.05),
+    (25.45, 122.25),
+    (31.50, 122.60),
+    (37.65, 122.90),
+    # Northeast (Liaoning / Jilin / Heilongjiang vs Korea & Russia)
+    (39.80, 124.45),
+    (41.80, 128.25),
+    (42.85, 130.75),
+    (45.35, 133.25),
+    (48.55, 135.25),
+    (49.55, 127.50),
+    (53.75, 123.50),
+    (53.05, 120.50),
+    # North (Inner Mongolia / Xinjiang vs Mongolia & Russia)
+    (49.85, 117.50),
+    (47.70, 119.85),
+    (46.50, 116.50),
+    (44.80, 112.00),
+    (42.50, 105.50),
+    (42.85, 96.30),
+    (45.20, 91.00),
+)
+
+
+def _is_in_china_coverage(lat: float, lon: float) -> bool:
+    """Fast bbox reject + ray-casting polygon check for China reverse-geocoding & GCJ-02 coverage."""
+    if lon < 73.4 or lon > 135.3 or lat < 17.9 or lat > 53.8:
+        return False
+    inside = False
+    poly = _CHINA_COVERAGE_POLYGON
+    n = len(poly)
+    j = n - 1
+    for i in range(n):
+        yi, xi = poly[i]
+        yj, xj = poly[j]
+        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
 def _is_out_of_china(lat: float, lon: float) -> bool:
-    return lon < 72.004 or lon > 137.8347 or lat < 0.8293 or lat > 55.8271
+    return not _is_in_china_coverage(lat, lon)
 
 
 def _gcj_transform_lat(x: float, y: float) -> float:
@@ -2267,7 +2345,16 @@ def _reverse_geocode_amap(
         if str(obj.get("status") or "") != "1":
             info = _amap_str(obj.get("info")) or "amap_error"
             infocode = _amap_str(obj.get("infocode"))
-            _record_endpoint_failure(AMAP_REGEO_URL, cooldown_s=300.0)
+            # 20000 = INVALID_PARAMS (e.g. border/overseas coordinate outside Amap coverage):
+            # never poison Amap cooldown for subsequent domestic China routes.
+            if infocode != "20000":
+                is_quota_or_auth = infocode in {
+                    "10001", "10003", "10004", "10009", "10010", "10021", "10044",
+                }
+                _record_endpoint_failure(
+                    AMAP_REGEO_URL,
+                    cooldown_s=1800.0 if is_quota_or_auth else 300.0,
+                )
             return [{
                 "label": chunk[0][0],
                 "km": chunk[0][1],
@@ -2520,14 +2607,51 @@ def _reverse_geocode_bigdatacloud(
     return [anchors_by_idx[i] for i in range(len(targets)) if i in anchors_by_idx]
 
 
+def _select_nominatim_targets(
+    targets: List[Tuple[str, float, float, float]],
+) -> Tuple[List[Tuple[str, float, float, float]], Optional[Tuple[str, float, float, float]]]:
+    """Thin serial Nominatim queries (1 req/sec) from 7 points down to 2-3 key anchors.
+
+    Returns (selected_targets, loop_end_alias). If start and end are within 1.5 km (loop),
+    end is omitted from network calls and cloned from the resolved start anchor instead.
+    """
+    if len(targets) <= 3:
+        return list(targets), None
+    by_label = {t[0]: t for t in targets}
+    start_pt = by_label.get("起点", targets[0])
+    mid_pt = by_label.get("50%", targets[len(targets) // 2])
+    end_pt = by_label.get("终点", targets[-1])
+
+    selected: List[Tuple[str, float, float, float]] = [start_pt]
+    loop_end_alias: Optional[Tuple[str, float, float, float]] = None
+
+    start_to_end_m = haversine_m(start_pt[2], start_pt[3], end_pt[2], end_pt[3])
+    if start_to_end_m >= 1500.0:
+        if (
+            mid_pt is not start_pt
+            and mid_pt is not end_pt
+            and haversine_m(start_pt[2], start_pt[3], mid_pt[2], mid_pt[3]) >= 1500.0
+            and haversine_m(end_pt[2], end_pt[3], mid_pt[2], mid_pt[3]) >= 1500.0
+        ):
+            selected.append(mid_pt)
+        selected.append(end_pt)
+    else:
+        if mid_pt is not start_pt:
+            selected.append(mid_pt)
+        if end_pt is not start_pt:
+            loop_end_alias = end_pt
+    return selected, loop_end_alias
+
+
 def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, Any]:
     """Reverse-geocode start, quarter points, peaks, and end to real place anchors.
 
-    Inside Mainland China, prioritizes configured domestic native APIs (Amap WebService
+    Inside China coverage, prioritizes configured domestic native APIs (Amap WebService
     batch regeo and/or Tencent Location Service WebService regeo, controlled via
     AMAP_WEB_KEY, TENCENT_MAP_KEY, and TRAIL_GEOCODE_PROVIDER=auto|amap|tencent|nominatim)
     with WGS-84 -> GCJ-02 conversion, then falls back to BigDataCloud / Nominatim.
-    Overseas routes skip domestic providers and use Nominatim -> BigDataCloud directly.
+    Overseas routes skip domestic providers and use thinned Nominatim (2-3 key anchors)
+    -> BigDataCloud directly.
     """
     xs = track["resampled"]["xs"]
     r_lats = track["resampled"]["lats"]
@@ -2633,7 +2757,8 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
     if not valid and not _is_endpoint_cooled_down(nom_health_key):
         provider_used = "nominatim"
         consecutive_failures = 0
-        for idx, (label, km, lat, lon) in enumerate(targets):
+        nom_targets, loop_end_alias = _select_nominatim_targets(targets)
+        for idx, (label, km, lat, lon) in enumerate(nom_targets):
             url = (
                 f"{nom_base_url}?format=jsonv2"
                 f"&lat={lat:.6f}&lon={lon:.6f}&zoom=14&accept-language=zh-CN"
@@ -2664,7 +2789,7 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
                     })
                 _record_endpoint_success(nom_health_key, time.monotonic() - t0)
                 consecutive_failures = 0
-                if idx + 1 < len(targets):
+                if idx + 1 < len(nom_targets):
                     time.sleep(1.05)  # Respect Nominatim 1 req/sec policy
             except Exception as e:
                 anchors.append({"label": label, "km": km, "error": str(e)})
@@ -2672,6 +2797,16 @@ def enrich_with_nominatim(track: Dict[str, Any], cache_dir: str) -> Dict[str, An
                 if consecutive_failures >= 2:
                     _record_endpoint_failure(nom_health_key, cooldown_s=600.0)
                     break
+        if loop_end_alias is not None and anchors and anchors[0].get("display_name"):
+            end_label, end_km, end_lat, end_lon = loop_end_alias
+            cloned = dict(anchors[0])
+            cloned.update({
+                "label": end_label,
+                "km": end_km,
+                "lat": round(end_lat, 5),
+                "lon": round(end_lon, 5),
+            })
+            anchors.append(cloned)
         valid = any(bool(a.get("display_name")) for a in anchors)
 
     if not valid and not prefer_bdc_first:
