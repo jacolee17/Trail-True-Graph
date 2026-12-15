@@ -15,6 +15,10 @@
   -webkit-user-select: none;
 }
 
+.dcp-meta {
+  display: none;
+}
+
 .dcp-track {
   position: relative;
   display: block;

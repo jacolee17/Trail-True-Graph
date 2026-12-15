@@ -1269,7 +1269,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   })
 
   // H5 full-card 3-slot swipe state (WeApp uses 60fps native WXS <detail-card-pager>)
-  const DETAIL_CARD_GAP_PX = 32
+  const DETAIL_CARD_GAP_PX = 28
   const [h5DetailTrackX, setH5DetailTrackX] = useState(0)
   const [h5DetailNoAnim, setH5DetailNoAnim] = useState(false)
   const h5DetailCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1539,7 +1539,13 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     [finishH5DetailTouch]
   )
 
-  const renderDetailCard = (seg: RouteSegment, zoneIdx: number, slotClass: string, slotKey: string) => {
+  const renderDetailCard = (
+    seg: RouteSegment,
+    zoneIdx: number,
+    slotClass: string,
+    slotKey: string,
+    slotStyle?: React.CSSProperties
+  ) => {
     const segMetricLine = [
       `最大坡度 ${
         seg.maxSlopePercent === undefined
@@ -1551,7 +1557,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     ].join(' · ')
 
     return (
-      <View key={slotKey} className={classnames(styles.detailCard, slotClass)}>
+      <View key={slotKey} className={classnames(styles.detailCard, slotClass)} style={slotStyle}>
         <View className={styles.detailHeadRow}>
           <Text className={styles.detailRange}>{seg.label}</Text>
           {riskZones.length > 1 && zoneIdx >= 0 && (
@@ -1813,26 +1819,30 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
               onPreview={handleDetailSwipePreview}
               onCommit={handleDetailSwipeCommit}
             >
-              {prevSegment &&
-                renderDetailCard(
-                  prevSegment,
-                  selectedZoneIndex - 1,
-                  styles.detailCardPrev,
-                  'slot-prev'
+              <View className={styles.detailCardsHolder}>
+                {prevSegment &&
+                  renderDetailCard(
+                    prevSegment,
+                    selectedZoneIndex - 1,
+                    styles.detailCardPrev,
+                    'slot-prev',
+                    { marginLeft: `-${DETAIL_CARD_GAP_PX}px` }
+                  )}
+                {renderDetailCard(
+                  selectedSegment,
+                  selectedZoneIndex,
+                  styles.detailCardCurrent,
+                  'slot-curr'
                 )}
-              {renderDetailCard(
-                selectedSegment,
-                selectedZoneIndex,
-                styles.detailCardCurrent,
-                'slot-curr'
-              )}
-              {nextSegment &&
-                renderDetailCard(
-                  nextSegment,
-                  selectedZoneIndex + 1,
-                  styles.detailCardNext,
-                  'slot-next'
-                )}
+                {nextSegment &&
+                  renderDetailCard(
+                    nextSegment,
+                    selectedZoneIndex + 1,
+                    styles.detailCardNext,
+                    'slot-next',
+                    { marginLeft: `${DETAIL_CARD_GAP_PX}px` }
+                  )}
+              </View>
             </detail-card-pager>
           ) : (
             <View
@@ -1848,26 +1858,30 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
               onTouchEnd={handleH5DetailTouchEnd}
               onTouchCancel={handleH5DetailTouchCancel}
             >
-              {prevSegment &&
-                renderDetailCard(
-                  prevSegment,
-                  selectedZoneIndex - 1,
-                  styles.detailCardPrev,
-                  'slot-prev'
+              <View className={styles.detailCardsHolder}>
+                {prevSegment &&
+                  renderDetailCard(
+                    prevSegment,
+                    selectedZoneIndex - 1,
+                    styles.detailCardPrev,
+                    'slot-prev',
+                    { marginLeft: `-${DETAIL_CARD_GAP_PX}px` }
+                  )}
+                {renderDetailCard(
+                  selectedSegment,
+                  selectedZoneIndex,
+                  styles.detailCardCurrent,
+                  'slot-curr'
                 )}
-              {renderDetailCard(
-                selectedSegment,
-                selectedZoneIndex,
-                styles.detailCardCurrent,
-                'slot-curr'
-              )}
-              {nextSegment &&
-                renderDetailCard(
-                  nextSegment,
-                  selectedZoneIndex + 1,
-                  styles.detailCardNext,
-                  'slot-next'
-                )}
+                {nextSegment &&
+                  renderDetailCard(
+                    nextSegment,
+                    selectedZoneIndex + 1,
+                    styles.detailCardNext,
+                    'slot-next',
+                    { marginLeft: `${DETAIL_CARD_GAP_PX}px` }
+                  )}
+              </View>
             </View>
           )}
         </View>

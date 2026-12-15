@@ -1,5 +1,5 @@
 function getInitialStepPx(gapPx) {
-  var safeGap = typeof gapPx === 'number' && gapPx >= 0 ? gapPx : 32
+  var safeGap = typeof gapPx === 'number' && gapPx >= 0 ? gapPx : 28
   try {
     var info =
       typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
@@ -12,6 +12,8 @@ function getInitialStepPx(gapPx) {
     return 333 + safeGap
   }
 }
+
+var initialStepPx = getInitialStepPx(28)
 
 Component({
   properties: {
@@ -29,7 +31,7 @@ Component({
     },
     gap: {
       type: Number,
-      value: 32
+      value: 28
     },
     refresh: {
       type: Number,
@@ -38,18 +40,25 @@ Component({
   },
 
   data: {
-    stepPx: getInitialStepPx(32),
-    resetSeq: 0
+    metaState: {
+      stepPx: initialStepPx,
+      canPrev: 0,
+      canNext: 0,
+      resetSeq: 0
+    }
   },
 
   lifetimes: {
     attached: function () {
+      this._stepPx = initialStepPx
+      this._resetSeq = 0
       this._measured = false
       this._measureTimer = null
       this._safetyTimer = null
     },
     ready: function () {
       var self = this
+      this.syncMeta()
       this.measureStage()
       this._measureTimer = setTimeout(function () {
         self.measureStage()
@@ -68,6 +77,9 @@ Component({
   },
 
   observers: {
+    'canprev, cannext, gap': function () {
+      this.syncMeta()
+    },
     activekey: function () {
       if (this._safetyTimer) {
         clearTimeout(this._safetyTimer)
@@ -87,9 +99,23 @@ Component({
   },
 
   methods: {
+    syncMeta: function () {
+      var canPrev = Number(this.properties.canprev) > 0 ? 1 : 0
+      var canNext = Number(this.properties.cannext) > 0 ? 1 : 0
+      var stepPx = this._stepPx > 60 ? this._stepPx : getInitialStepPx(this.properties.gap)
+      this.setData({
+        metaState: {
+          stepPx: stepPx,
+          canPrev: canPrev,
+          canNext: canNext,
+          resetSeq: this._resetSeq || 0
+        }
+      })
+    },
+
     measureStage: function () {
       var self = this
-      var gapPx = typeof this.properties.gap === 'number' && this.properties.gap >= 0 ? this.properties.gap : 32
+      var gapPx = typeof this.properties.gap === 'number' && this.properties.gap >= 0 ? this.properties.gap : 28
       this.createSelectorQuery()
         .select('#dcp-stage')
         .boundingClientRect()
@@ -97,9 +123,11 @@ Component({
           var rect = res && res[0]
           if (!rect || !(rect.width > 0)) return
           var nextStep = Math.round((rect.width + gapPx) * 100) / 100
+          var changed = !self._measured || Math.abs(nextStep - (self._stepPx || 0)) > 0.5
           self._measured = true
-          if (Math.abs(nextStep - (self.data.stepPx || 0)) > 0.5) {
-            self.setData({ stepPx: nextStep })
+          self._stepPx = nextStep
+          if (changed) {
+            self.syncMeta()
           }
         })
     },
@@ -123,11 +151,12 @@ Component({
         this._safetyTimer = null
       }
       this.triggerEvent('commit', { dir: dir })
-      // Defensive fallback: if parent did not update activekey within 380ms, reset track to 0
+      // Defensive fallback: if parent did not update activekey within 420ms, reset track to 0
       this._safetyTimer = setTimeout(function () {
         self._safetyTimer = null
-        self.setData({ resetSeq: (self.data.resetSeq || 0) + 1 })
-      }, 380)
+        self._resetSeq = (self._resetSeq || 0) + 1
+        self.syncMeta()
+      }, 420)
     }
   }
 })

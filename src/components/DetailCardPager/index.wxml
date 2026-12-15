@@ -2,21 +2,21 @@
 <view
   id="dcp-stage"
   class="dcp-stage"
-  data-canprev="{{canprev}}"
-  data-cannext="{{cannext}}"
-  data-step="{{stepPx}}"
   bindtouchstart="{{p.onTouchStart}}"
   bindtouchmove="{{p.onTouchMove}}"
   bindtouchend="{{p.onTouchEnd}}"
   bindtouchcancel="{{p.onTouchCancel}}"
 >
   <view
+    class="dcp-meta"
+    prop="{{metaState}}"
+    change:prop="{{p.onMetaChange}}"
+  />
+  <view
     id="dcp-track"
     class="dcp-track"
-    activekey="{{activekey}}"
-    change:activekey="{{p.onActiveKeyChange}}"
-    resetseq="{{resetSeq}}"
-    change:resetseq="{{p.onActiveKeyChange}}"
+    prop="{{activekey}}"
+    change:prop="{{p.onActiveKeyChange}}"
   >
     <slot />
   </view>

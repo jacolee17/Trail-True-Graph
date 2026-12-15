@@ -232,6 +232,12 @@
   overflow: hidden;
 }
 
+.detailCardsHolder {
+  position: relative;
+  width: 100%;
+  overflow: visible;
+}
+
 .detailCardCurrent {
   position: relative;
   z-index: 2;
@@ -240,7 +246,7 @@
 .detailCardPrev {
   position: absolute;
   top: 0;
-  left: calc(-100% - 32PX);
+  left: -100%;
   z-index: 1;
   pointer-events: none;
 }
@@ -248,7 +254,7 @@
 .detailCardNext {
   position: absolute;
   top: 0;
-  left: calc(100% + 32PX);
+  left: 100%;
   z-index: 1;
   pointer-events: none;
 }
