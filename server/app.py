@@ -248,6 +248,8 @@ MODEL_PROVIDERS = {
     "open-geo": OPEN_GEO,
     "deepseek-v4-pro": DEEPSEEK,
     "deepseek-v4.1-flash": FLASH,
+    "deepseek-v4.1-flash-1214": FLASH,
+    "deepseek-v4-1-flash-1214-261214": FLASH,
     "deepseek-v4-1-flash-260910": FLASH,
     "doubao-seed-2.1-pro": DOUBAO,
     "doubao-seed-2-1-pro-260628": DOUBAO,
@@ -673,6 +675,8 @@ def _process_open_geo_job(
             if data.get("decision"):
                 extra += f" decision={data['decision']}"
             if kind == "llm_gate":
+                if data.get("model"):
+                    extra += f" model={data['model']}"
                 extra += f" sources={data.get('item_count', 0)}"
                 if data.get("route_traversal_strength"):
                     extra += f" route_traversal={data['route_traversal_strength']}"

@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 DEFAULT_ARK_ENDPOINT = "https://ark.cn-beijing.volces.com/api/v3/responses"
-DEFAULT_FLASH_MODEL = "deepseek-v4-1-flash-260910"
+DEFAULT_FLASH_MODEL = "deepseek-v4-1-flash-1214-261214"
 
 VALID_CORROBORATIONS = {"strong", "medium", "weak", "none"}
 
@@ -683,7 +683,7 @@ def call_ark_flash(
     timeout: Optional[int] = None,
     max_output_tokens: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Execute a single low-cost Ark Responses API call using deepseek-v4-1-flash."""
+    """Execute a single low-cost Ark Responses API call using deepseek-v4-1-flash-1214."""
     key = (api_key or os.environ.get("ARK_API_KEY", "")).strip()
     if not key:
         return {"ok": False, "reason": "missing_ark_api_key"}
@@ -724,6 +724,7 @@ def call_ark_flash(
         if data.get("status") not in ("completed", None):
             return {
                 "ok": False,
+                "model": data.get("model") or mdl,
                 "reason": f"incomplete_status:{data.get('status')}",
                 "elapsed_s": elapsed_s,
                 "usage": data.get("usage") or {},
@@ -738,14 +739,31 @@ def call_ark_flash(
             "elapsed_s": elapsed_s,
         }
     except urllib.error.HTTPError as err:
+        err_suffix = ""
+        try:
+            body = err.read(512).decode("utf-8", errors="ignore").strip()
+            if body:
+                parsed = json.loads(body)
+                err_obj = parsed.get("error") if isinstance(parsed, dict) else None
+                if isinstance(err_obj, dict):
+                    code = str(err_obj.get("code") or "").strip()
+                    msg = str(err_obj.get("message") or "").strip()
+                    if code:
+                        err_suffix = f":{code}"
+                    elif msg:
+                        err_suffix = f":{msg[:80]}"
+        except Exception:
+            pass
         return {
             "ok": False,
-            "reason": f"http_{err.code}",
+            "model": mdl,
+            "reason": f"http_{err.code}{err_suffix}",
             "elapsed_s": round(time.monotonic() - t0, 2),
         }
     except Exception as err:
         return {
             "ok": False,
+            "model": mdl,
             "reason": f"request_error:{type(err).__name__}",
             "elapsed_s": round(time.monotonic() - t0, 2),
         }
@@ -896,6 +914,7 @@ def extract_l1_evidence_with_flash(
             "llm_meta": {
                 "decision": "llm_fallback",
                 "reason": call_res.get("reason"),
+                "model": call_res.get("model"),
                 "elapsed_s": call_res.get("elapsed_s", 0.0),
                 "usage": call_res.get("usage") or {},
                 "disputed_zone_count": len(disputed_zones),

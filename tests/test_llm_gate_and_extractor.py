@@ -648,6 +648,71 @@ class TestLlmGateAndExtractor(unittest.TestCase):
         z0_cond = next(it for it in _build_zone_evidence_items(ev["risk_zone_cards"][0]) if it["category"] == "路况")
         self.assertIn("山野步道", z0_cond["summary"])
 
+    def test_call_ark_flash_uses_1214_default_and_surfaces_http_error_code(self) -> None:
+        import io
+        import urllib.error
+        from geo_risk.l1_extractor import DEFAULT_FLASH_MODEL, call_ark_flash
+
+        self.assertEqual(DEFAULT_FLASH_MODEL, "deepseek-v4-1-flash-1214-261214")
+
+        class _FakeResp:
+            def __init__(self, body: dict):
+                self._raw = json.dumps(body).encode("utf-8")
+
+            def read(self) -> bytes:
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        fake_ok = _FakeResp({
+            "status": "completed",
+            "model": "deepseek-v4-1-flash-1214-261214",
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": "{}"}]}],
+            "usage": {"total_tokens": 10},
+        })
+        with patch.dict("os.environ", {"ARK_API_KEY": "test-key"}, clear=True):
+            with patch("urllib.request.urlopen", return_value=fake_ok) as opened:
+                res = call_ark_flash("sys", {"k": "v"})
+        self.assertTrue(res["ok"])
+        sent = json.loads(opened.call_args.args[0].data.decode("utf-8"))
+        self.assertEqual(sent["model"], "deepseek-v4-1-flash-1214-261214")
+        self.assertEqual(sent["thinking"], {"type": "disabled"})
+
+        # Env override still takes precedence
+        fake_override = _FakeResp({
+            "status": "completed",
+            "model": "custom-endpoint-id",
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": "{}"}]}],
+        })
+        with patch.dict(
+            "os.environ",
+            {"ARK_API_KEY": "test-key", "ARK_FLASH_MODEL": "custom-endpoint-id"},
+            clear=True,
+        ):
+            with patch("urllib.request.urlopen", return_value=fake_override) as opened:
+                res_override = call_ark_flash("sys", {"k": "v"})
+        self.assertTrue(res_override["ok"])
+        self.assertEqual(json.loads(opened.call_args.args[0].data.decode("utf-8"))["model"], "custom-endpoint-id")
+
+        # Structured Ark HTTPError body surfaces error code in reason
+        http_err = urllib.error.HTTPError(
+            url="https://ark.cn-beijing.volces.com/api/v3/responses",
+            code=404,
+            msg="Not Found",
+            hdrs=None,
+            fp=io.BytesIO(json.dumps({"error": {"code": "ModelNotOpen", "message": "not activated"}}).encode("utf-8")),
+        )
+        with patch.dict("os.environ", {"ARK_API_KEY": "test-key"}, clear=True):
+            with patch("urllib.request.urlopen", side_effect=http_err):
+                res_err = call_ark_flash("sys", {"k": "v"})
+        self.assertFalse(res_err["ok"])
+        self.assertEqual(res_err["model"], "deepseek-v4-1-flash-1214-261214")
+        self.assertEqual(res_err["reason"], "http_404:ModelNotOpen")
+
 
 if __name__ == "__main__":
     unittest.main()
