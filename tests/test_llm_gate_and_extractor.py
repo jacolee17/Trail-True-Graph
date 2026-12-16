@@ -653,7 +653,7 @@ class TestLlmGateAndExtractor(unittest.TestCase):
         import urllib.error
         from geo_risk.l1_extractor import DEFAULT_FLASH_MODEL, call_ark_flash
 
-        self.assertEqual(DEFAULT_FLASH_MODEL, "deepseek-v4-1-flash-1214-261214")
+        self.assertEqual(DEFAULT_FLASH_MODEL, "deepseek-v4-1-flash-261214")
 
         class _FakeResp:
             def __init__(self, body: dict):
@@ -670,7 +670,7 @@ class TestLlmGateAndExtractor(unittest.TestCase):
 
         fake_ok = _FakeResp({
             "status": "completed",
-            "model": "deepseek-v4-1-flash-1214-261214",
+            "model": "deepseek-v4-1-flash-261214",
             "output": [{"type": "message", "content": [{"type": "output_text", "text": "{}"}]}],
             "usage": {"total_tokens": 10},
         })
@@ -679,7 +679,7 @@ class TestLlmGateAndExtractor(unittest.TestCase):
                 res = call_ark_flash("sys", {"k": "v"})
         self.assertTrue(res["ok"])
         sent = json.loads(opened.call_args.args[0].data.decode("utf-8"))
-        self.assertEqual(sent["model"], "deepseek-v4-1-flash-1214-261214")
+        self.assertEqual(sent["model"], "deepseek-v4-1-flash-261214")
         self.assertEqual(sent["thinking"], {"type": "disabled"})
 
         # Env override still takes precedence
@@ -710,7 +710,7 @@ class TestLlmGateAndExtractor(unittest.TestCase):
             with patch("urllib.request.urlopen", side_effect=http_err):
                 res_err = call_ark_flash("sys", {"k": "v"})
         self.assertFalse(res_err["ok"])
-        self.assertEqual(res_err["model"], "deepseek-v4-1-flash-1214-261214")
+        self.assertEqual(res_err["model"], "deepseek-v4-1-flash-261214")
         self.assertEqual(res_err["reason"], "http_404:ModelNotOpen")
 
 

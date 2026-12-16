@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 DEFAULT_ARK_ENDPOINT = "https://ark.cn-beijing.volces.com/api/v3/responses"
-DEFAULT_FLASH_MODEL = "deepseek-v4-1-flash-1214-261214"
+DEFAULT_FLASH_MODEL = "deepseek-v4-1-flash-261214"
 
 VALID_CORROBORATIONS = {"strong", "medium", "weak", "none"}
 

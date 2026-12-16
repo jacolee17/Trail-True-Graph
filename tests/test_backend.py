@@ -1868,7 +1868,7 @@ class DeepSeekClientTests(unittest.TestCase):
         with patch.dict("os.environ", {"ARK_API_KEY": "ark-test-key"}, clear=True):
             client = ArkFlashClient()
         for payload in self._capture_pipeline_payloads(client):
-            self.assertEqual(payload["model"], "deepseek-v4-1-flash-1214-261214")
+            self.assertEqual(payload["model"], "deepseek-v4-1-flash-261214")
             self.assertIn(payload["reasoning"]["effort"], {"low", "medium"})
 
     def test_all_doubao_pipeline_payloads_use_medium_reasoning(self):

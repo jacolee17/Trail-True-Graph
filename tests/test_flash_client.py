@@ -105,7 +105,7 @@ class FlashClientTests(unittest.TestCase):
             client = ArkFlashClient()
             pro = ArkDeepSeekClient()
             doubao = DoubaoClient()
-        self.assertEqual(client.model, "deepseek-v4-1-flash-1214-261214")
+        self.assertEqual(client.model, "deepseek-v4-1-flash-261214")
         self.assertEqual(client.text_risk_model, client.model)
         self.assertTrue(client.configured)
         self.assertEqual(client.endpoint, "https://ark.cn-beijing.volces.com/api/v3/responses")
@@ -167,6 +167,7 @@ class FlashClientTests(unittest.TestCase):
         import app
         self.assertIs(app.MODEL_PROVIDERS["deepseek-v4.1-flash"], app.FLASH)
         self.assertIs(app.MODEL_PROVIDERS["deepseek-v4.1-flash-1214"], app.FLASH)
+        self.assertIs(app.MODEL_PROVIDERS["deepseek-v4-1-flash-261214"], app.FLASH)
         self.assertIs(app.MODEL_PROVIDERS["deepseek-v4-1-flash-1214-261214"], app.FLASH)
         self.assertIs(app.MODEL_PROVIDERS["deepseek-v4-1-flash-260910"], app.FLASH)
         self.assertIsNot(app.FLASH, app.DEEPSEEK)
