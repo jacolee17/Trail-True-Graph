@@ -1305,7 +1305,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
   useEffect(() => {
     if (!enterReady || detailEnterPhase !== 'hidden' || enterStartTimerRef.current) return
-    // Wait 180ms after Page.onReady so initial offscreen frame is painted, then slide in over 400ms
+    // Wait 120ms after Page.onReady so initial offscreen frame is painted, then slide in over 400ms
     enterStartTimerRef.current = setTimeout(() => {
       enterStartTimerRef.current = null
       setDetailEnterPhase('entering')
@@ -1313,7 +1313,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
         enterDoneTimerRef.current = null
         setDetailEnterPhase('done')
       }, 460)
-    }, 180)
+    }, 120)
   }, [detailEnterPhase, enterReady])
 
   useEffect(() => {
