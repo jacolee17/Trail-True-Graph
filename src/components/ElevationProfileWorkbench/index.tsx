@@ -1262,6 +1262,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return Math.max(240, Math.min(540, 216 + evCount * 54))
   }, [])
 
+  const [detailEntering, setDetailEntering] = useState(true)
   const [swiperCurrent, setSwiperCurrent] = useState(safeZoneIndex)
   const [swiperDuration, setSwiperDuration] = useState(240)
   const [swiperHeightPx, setSwiperHeightPx] = useState<number>(() =>
@@ -1293,7 +1294,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   }, [])
 
   useEffect(() => {
+    // Remove entrance animation class & will-change cleanly after 180ms delay + 400ms slide
+    const enterCleanupTimer = setTimeout(() => {
+      setDetailEntering(false)
+    }, 640)
     return () => {
+      clearTimeout(enterCleanupTimer)
       if (syncFallbackTimerRef.current) {
         clearTimeout(syncFallbackTimerRef.current)
         syncFallbackTimerRef.current = null
@@ -1824,7 +1830,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
       {selectedSegment &&
         (riskZones.length > 1 ? (
-          <View className={styles.detailSwiperBleed}>
+          <View
+            className={classnames(
+              styles.detailSwiperBleed,
+              detailEntering && styles.detailEnterFromRight
+            )}
+          >
             <Swiper
               key={routeSignature}
               className={classnames(
@@ -1895,7 +1906,12 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
               )}
           </View>
         ) : (
-          <View className={styles.detailSingleWrap}>
+          <View
+            className={classnames(
+              styles.detailSingleWrap,
+              detailEntering && styles.detailEnterFromRight
+            )}
+          >
             {renderDetailCard(selectedSegment, safeZoneIndex)}
           </View>
         ))}
