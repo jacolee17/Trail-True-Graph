@@ -53,6 +53,7 @@ const ReportPage: React.FC = () => {
   const focusTarget = useReportStore((state) => state.focusTarget)
   const selectSegment = useReportStore((state) => state.selectSegment)
   const [layoutTick, setLayoutTick] = useState(0)
+  const [detailEnterReady, setDetailEnterReady] = useState(false)
   const [shareSheenPhase, setShareSheenPhase] = useState<0 | 1 | 2>(0)
 
   const pageVisibleRef = useRef(true)
@@ -204,7 +205,12 @@ const ReportPage: React.FC = () => {
   }, [incomingReportId, report.id, setReport, wantsPresetReport])
 
   useEffect(() => {
+    const fallbackMs = process.env.TARO_ENV === 'h5' ? 32 : 800
+    const enterFallbackTimer = setTimeout(() => {
+      setDetailEnterReady(true)
+    }, fallbackMs)
     return () => {
+      clearTimeout(enterFallbackTimer)
       clearSheenDelayTimer()
       clearScrollStopTimer()
     }
@@ -224,8 +230,12 @@ const ReportPage: React.FC = () => {
     pageVisibleRef.current = true
     setLayoutTick((tick) => tick + 1)
     if (typeof Taro.nextTick === 'function') {
-      Taro.nextTick(checkShareBtnVisibility)
+      Taro.nextTick(() => {
+        setDetailEnterReady(true)
+        checkShareBtnVisibility()
+      })
     } else {
+      setDetailEnterReady(true)
       checkShareBtnVisibility()
     }
   })
@@ -356,6 +366,7 @@ const ReportPage: React.FC = () => {
           focusKm={focusTarget?.km}
           focusNonce={focusTarget?.nonce ?? 0}
           refreshNonce={layoutTick}
+          enterReady={detailEnterReady}
           onSelectSegment={handleSelectSegment}
         />
       </View>

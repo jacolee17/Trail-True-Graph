@@ -16,6 +16,7 @@ interface ElevationProfileWorkbenchProps {
   focusKm?: number
   focusNonce?: number
   refreshNonce?: number
+  enterReady?: boolean
   onSelectSegment: (segment: RouteSegment) => void
 }
 
@@ -310,6 +311,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   focusKm,
   focusNonce = 0,
   refreshNonce = 0,
+  enterReady = true,
   onSelectSegment
 }) => {
   const riskZones = useMemo(() => {
@@ -1262,7 +1264,15 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
     return Math.max(240, Math.min(540, 216 + evCount * 54))
   }, [])
 
-  const [detailEntering, setDetailEntering] = useState(true)
+  const enterOffscreenPx = useMemo(
+    () => Math.max(375, Math.ceil(getWindowMetrics().windowWidth) + 16),
+    []
+  )
+  const [detailEnterPhase, setDetailEnterPhase] = useState<'hidden' | 'entering' | 'done'>(
+    'hidden'
+  )
+  const enterStartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const enterDoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [swiperCurrent, setSwiperCurrent] = useState(safeZoneIndex)
   const [swiperDuration, setSwiperDuration] = useState(240)
   const [swiperHeightPx, setSwiperHeightPx] = useState<number>(() =>
@@ -1294,12 +1304,28 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
   }, [])
 
   useEffect(() => {
-    // Remove entrance animation class & will-change cleanly after 180ms delay + 400ms slide
-    const enterCleanupTimer = setTimeout(() => {
-      setDetailEntering(false)
-    }, 640)
+    if (!enterReady || detailEnterPhase !== 'hidden' || enterStartTimerRef.current) return
+    // Wait 180ms after Page.onReady so initial offscreen frame is painted, then slide in over 400ms
+    enterStartTimerRef.current = setTimeout(() => {
+      enterStartTimerRef.current = null
+      setDetailEnterPhase('entering')
+      enterDoneTimerRef.current = setTimeout(() => {
+        enterDoneTimerRef.current = null
+        setDetailEnterPhase('done')
+      }, 460)
+    }, 180)
+  }, [detailEnterPhase, enterReady])
+
+  useEffect(() => {
     return () => {
-      clearTimeout(enterCleanupTimer)
+      if (enterStartTimerRef.current) {
+        clearTimeout(enterStartTimerRef.current)
+        enterStartTimerRef.current = null
+      }
+      if (enterDoneTimerRef.current) {
+        clearTimeout(enterDoneTimerRef.current)
+        enterDoneTimerRef.current = null
+      }
       if (syncFallbackTimerRef.current) {
         clearTimeout(syncFallbackTimerRef.current)
         syncFallbackTimerRef.current = null
@@ -1310,6 +1336,23 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
       }
     }
   }, [])
+
+  const detailEnterStyle = useMemo<React.CSSProperties | undefined>(() => {
+    if (detailEnterPhase === 'hidden') {
+      return {
+        transform: `translate3d(${enterOffscreenPx}px, 0, 0)`,
+        transition: 'none'
+      }
+    }
+    if (detailEnterPhase === 'entering') {
+      return {
+        transform: 'translate3d(0px, 0, 0)',
+        transition: 'transform 400ms cubic-bezier(0.22, 1, 0.36, 1)',
+        willChange: 'transform'
+      }
+    }
+    return undefined
+  }, [detailEnterPhase, enterOffscreenPx])
 
   const applyMeasuredSlideHeight = useCallback((idx: number, rawHeight: number) => {
     if (!Number.isFinite(rawHeight) || rawHeight < 60) return
@@ -1830,12 +1873,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
 
       {selectedSegment &&
         (riskZones.length > 1 ? (
-          <View
-            className={classnames(
-              styles.detailSwiperBleed,
-              detailEntering && styles.detailEnterFromRight
-            )}
-          >
+          <View className={styles.detailSwiperBleed} style={detailEnterStyle}>
             <Swiper
               key={routeSignature}
               className={classnames(
@@ -1906,12 +1944,7 @@ const ElevationProfileWorkbench: React.FC<ElevationProfileWorkbenchProps> = ({
               )}
           </View>
         ) : (
-          <View
-            className={classnames(
-              styles.detailSingleWrap,
-              detailEntering && styles.detailEnterFromRight
-            )}
-          >
+          <View className={styles.detailSingleWrap} style={detailEnterStyle}>
             {renderDetailCard(selectedSegment, safeZoneIndex)}
           </View>
         ))}

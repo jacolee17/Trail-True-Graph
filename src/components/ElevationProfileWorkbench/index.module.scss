@@ -202,20 +202,6 @@
 }
 
 // Bottom detail card pager: native WeChat <Swiper> moves the entire white card (backdrop + border + shadow) 1:1 with finger
-@keyframes detailCardEnterRight {
-  0% {
-    transform: translate3d(100vw, 0, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.detailEnterFromRight {
-  animation: detailCardEnterRight 400ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
-  will-change: transform;
-}
-
 .detailSingleWrap {
   position: relative;
   z-index: 2;
