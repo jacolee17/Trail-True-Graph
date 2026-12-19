@@ -537,7 +537,7 @@
       height: 640px;
       background: var(--color-bg-page);
       color: var(--color-text-primary);
-      padding: var(--space-2) var(--space-3) 10px;
+      padding: var(--space-2) var(--space-3) var(--space-3);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -584,7 +584,7 @@
       margin-top: var(--space-1); /* exact $space-sm = 8px */
       font-size: var(--type-sm);
       font-weight: 500;
-      line-height: 1.8; /* exact $line-height-loose */
+      line-height: 1.65;
       color: var(--color-text-primary);
     }
 
@@ -648,10 +648,10 @@
     .sr-minimap-win::before { left: 3px; }
     .sr-minimap-win::after { right: 3px; }
 
-    /* Exact mini-program .detailCard — stacked range + left-aligned risk badge + airy spec rhythm */
+    /* Expanded .detailCard — extends cleanly to bottom edge after footer notes moved to tail slide */
     .sr-detail-card {
       margin-top: var(--space-2); /* $space-md = 13px */
-      padding: 14px 16px;
+      padding: 15px 16px 12px;
       border: 1px solid var(--color-border);
       border-radius: 10px;
       background: var(--color-bg-card);
@@ -695,8 +695,8 @@
       color: var(--color-text-primary);
       font-size: 11px;
       font-weight: 500;
-      line-height: 1.75; /* near exact $line-height-loose = 1.8 */
-      letter-spacing: 0.2px;
+      line-height: 1.65;
+      letter-spacing: 0.15px;
       flex-shrink: 0;
     }
     .sr-inline-metrics {
@@ -718,7 +718,7 @@
     .sr-ev-row {
       display: flex;
       align-items: flex-start;
-      padding: 7px 0;
+      padding: 8px 0;
       border-bottom: 1px solid var(--color-divider);
     }
     .sr-ev-row:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -754,20 +754,16 @@
       flex: 1;
       min-width: 0;
     }
-
-    /* Exact mini-program footerNotes verbatim */
-    .sr-footer-notes {
-      margin-top: 6px;
-      font-size: 9px;
-      color: var(--color-text-tertiary);
-      line-height: 1.35;
+    .sr-card-pagenum {
+      margin-top: auto;
+      padding-top: 8px;
+      text-align: right;
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--color-primary);
+      font-variant-numeric: tabular-nums;
       flex-shrink: 0;
-    }
-    .sr-footer-line {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: var(--space-1);
     }
 
     /* ============================================================
@@ -912,10 +908,12 @@
     }
     .s6-foot {
       margin-top: auto;
-      padding-top: var(--space-3);
+      padding-top: var(--space-2);
       display: flex;
-      justify-content: space-between;
-      font-size: var(--type-sm);
+      flex-direction: column;
+      gap: 3px;
+      font-size: 9px;
+      line-height: 1.4;
       color: var(--color-text-tertiary);
     }
 
@@ -2020,14 +2018,7 @@
                   <span class="sr-ev-summary">${esc(ev.summary)}</span>
                 </div>`).join('')}
             </div>
-          </div>
-
-          <div class="sr-footer-notes">
-            <div>${esc(DATA_SOURCE_NOTE)}</div>
-            <div class="sr-footer-line" style="margin-top:3px;">
-              <span>${esc(DISCLAIMER_NOTE)}</span>
-              <span style="flex-shrink:0;font-weight:600;color:var(--color-primary);">0${slide.index + 1} / 0${slide.total}</span>
-            </div>
+            <div class="sr-card-pagenum">0${slide.index + 1} / 0${slide.total}</div>
           </div>
         </div>`;
     }
@@ -2086,8 +2077,8 @@
           </div>
 
           <div class="s6-foot">
-            <span>微信搜索「有路么」</span>
-            <span>支持 .kml / .gpx 轨迹导入</span>
+            <div>${esc(DATA_SOURCE_NOTE)}</div>
+            <div>${esc(DISCLAIMER_NOTE)}</div>
           </div>
         </div>`;
     }
@@ -2365,7 +2356,7 @@
 
         ctx.fillStyle = '#1d2924'; ctx.font = `500 12px ${SANS}`;
         wrapCjk(ctx, route.reportConclusion || route.coverVerdict, 342, 2).forEach((ln, i) => {
-          ctx.fillText(ln, 21, 143 + i * 21.6);
+          ctx.fillText(ln, 21, 143 + i * 19.8);
         });
 
         // Full-bleed Elevation Profile Workbench (21px below conclusionCard)
@@ -2398,9 +2389,9 @@
         ctx.fillStyle = 'rgba(40,72,61,0.10)'; ctx.fill();
         ctx.strokeStyle = '#28483d'; ctx.lineWidth = 2; ctx.stroke();
 
-        // White .detailCard ($space-md = 13px below minimap, padding 13/16)
+        // Expanded white .detailCard (extends to 619px after footer notes moved to tail slide)
         const dcY = mmY + mmH + 13;
-        const dcH = 588 - dcY;
+        const dcH = 619 - dcY;
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.08)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 2;
         roundRect(ctx, 21, dcY, 342, dcH, 10);
@@ -2421,24 +2412,24 @@
         ctx.fillStyle = seg.tone === 'extreme' ? '#ffffff' : (seg.tone === 'caution' ? '#826227' : TONE_COLOR[seg.tone]);
         ctx.fillText(seg.level, 49, dcY + 65);
 
-        // Conclusion (12px gap below badge, 11px font, lh 1.75 ≈ 19.3px)
-        let dy = dcY + 97;
+        // Conclusion (12px gap below badge, 11px font, lh 1.65 ≈ 18.2px)
+        let dy = dcY + 95;
         ctx.save();
-        if ('letterSpacing' in ctx) ctx.letterSpacing = '0.2px';
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '0.15px';
         ctx.fillStyle = '#1d2924'; ctx.font = `500 11px ${SANS}`;
-        wrapCjk(ctx, seg.conclusion, 310, 3).forEach(ln => { ctx.fillText(ln, 37, dy); dy += 19.3; });
+        wrapCjk(ctx, seg.conclusion, 310, 3).forEach(ln => { ctx.fillText(ln, 37, dy); dy += 18.2; });
         ctx.restore();
 
         // inlineMetrics (8px gap below conclusion, lh 1.5)
         ctx.fillStyle = '#7f8b85'; ctx.font = `400 10.5px ${SANS}`;
         const deg = gradePctToDeg(seg.maxSlopePercent);
         ctx.fillText(`最大坡度 约 ${deg}°（${seg.maxSlopePercent}%） · 爬升 ${seg.ascentM} m · 下降 ${seg.descentM} m`, 37, dy + 4);
-        dy += 19;
+        dy += 18;
 
-        // evidenceSection (12px margin-top, 4px padding-top, 7px row pad, 21px pill/line-height)
+        // evidenceSection (12px margin-top, 4px padding-top, 8px row pad, 21px pill)
         ctx.strokeStyle = '#edf1ee';
         ctx.beginPath(); ctx.moveTo(37, dy); ctx.lineTo(347, dy); ctx.stroke();
-        dy += 23;
+        dy += 22;
 
         const evList = normalizeEvidence(seg.evidence);
         evList.forEach((ev, idx) => {
@@ -2454,22 +2445,19 @@
 
           ctx.fillStyle = '#1d2924'; ctx.font = `400 10.5px ${SANS}`;
           const eLines = wrapCjk(ctx, ev.summary, 310 - pillW - 8, 2);
-          eLines.forEach((ln, li) => ctx.fillText(ln, 37 + pillW + 8, pillTop + 14.3 + li * 21));
-          const rowBottom = pillTop + Math.max(21, eLines.length * 21);
+          eLines.forEach((ln, li) => ctx.fillText(ln, 37 + pillW + 8, pillTop + 14.3 + li * 18.5));
+          const rowBottom = pillTop + Math.max(21, eLines.length * 18.5);
           if (idx < evList.length - 1) {
             ctx.strokeStyle = '#edf1ee';
             ctx.beginPath(); ctx.moveTo(37, rowBottom + 7); ctx.lineTo(347, rowBottom + 7); ctx.stroke();
           }
-          dy = rowBottom + 25.5;
+          dy = rowBottom + 24.5;
         });
 
-        // Exact mini-program footerNotes verbatim
-        ctx.fillStyle = '#7f8b85'; ctx.font = `400 9px ${SANS}`;
-        wrapCjk(ctx, DATA_SOURCE_NOTE, 342, 2).forEach((ln, i) => ctx.fillText(ln, 21, 603 + i * 12.2));
-        ctx.fillText(DISCLAIMER_NOTE, 21, 630);
+        // Discreet page number tucked inside expanded white card bottom-right
         ctx.fillStyle = '#28483d'; ctx.font = `600 9.5px ${SANS}`;
         const pnum = `0${slide.index + 1} / 0${slide.total}`;
-        ctx.fillText(pnum, 363 - ctx.measureText(pnum).width, 630);
+        ctx.fillText(pnum, 347 - ctx.measureText(pnum).width, dcY + dcH - 12);
       } else {
         // Slide 6: Pure light mineral UI matching src/pages/index/index.tsx + Official 「有路么」 Icon
         ctx.fillStyle = '#f3f5f1'; ctx.fillRect(0, 0, 384, 640);
@@ -2551,10 +2539,10 @@
         ctx.fillText('评论区留下你想走的路线名，优先实测', 42, 515);
         ctx.fillText('›', 336, 515);
 
-        ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
-        ctx.fillText('微信搜索「有路么」', 21, 616);
-        const rt = '支持 .kml / .gpx 轨迹导入';
-        ctx.fillText(rt, 363 - ctx.measureText(rt).width, 616);
+        // Footer data source & disclaimer notes moved from report slides (replaces old tail footer)
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 9px ${SANS}`;
+        wrapCjk(ctx, DATA_SOURCE_NOTE, 342, 2).forEach((ln, i) => ctx.fillText(ln, 21, 593 + i * 12.6));
+        ctx.fillText(DISCLAIMER_NOTE, 21, 621);
       }
       return canvas;
     }
@@ -3594,26 +3582,26 @@
           return (idx >= maxLen * 0.55 ? cut.slice(0, idx) : cut.replace(/[，,；;、]+$/, '')) + '。';
         };
         let conc = (hasVerified && seg.conclusion && !String(seg.conclusion).includes('暂无逐段'))
-          ? clipCn(seg.conclusion, 48)
-          : `地形实测段：该区间最大坡度约 ${segDeg}°（${segSlope.toFixed(1)}%），${act}伴随${c30 >= 50 ? `连续 30%+ 极陡坡 ${c30} m` : (c15 >= 100 ? `连续 15%+ 陡坡 ${c15} m` : `单段爬升 ${segAsc} m、下降 ${segDesc} m`)}。`;
+          ? clipCn(seg.conclusion, 38)
+          : `最大坡度约${segDeg}°（${segSlope.toFixed(1)}%），${act}伴随${c30 >= 50 ? `30%+极陡坡${c30}m` : (c15 >= 100 ? `15%+陡坡${c15}m` : `爬升${segAsc}m、下降${segDesc}m`)}。`;
 
-        let recType = 'indirect', recTxt = '浏览器本地直出，尚未联网比对历史实走轨迹';
-        let roadType = 'partial', roadTxt = '出发前请在「有路么」小程序核验路况、岔口与撤退点';
+        let recType = 'indirect', recTxt = '本地直出，尚未比对历史实走轨迹';
+        let roadType = 'partial', roadTxt = '出发前请在「有路么」核验路况岔口';
         if (hasVerified) {
           const ad = Number(seg.route_existence?.admitted_track_count || 0);
           const rc = Number(seg.route_existence?.recent_track_count || 0);
           if (ad > 0) {
             recType = rc > 0 ? 'direct' : 'partial';
-            recTxt = `命中 ${ad} 条可采信轨迹（近一年 ${rc} 条）`;
+            recTxt = `命中${ad}条轨迹（近一年${rc}条）`;
           } else {
             const hit = (seg.evidence_ids || []).map(id => evById[id]).find(Boolean);
             recType = hit ? 'indirect' : 'negative';
-            recTxt = clipCn(hit?.summary || '目标线该段无已采信轨迹，连续性待核验', 23);
+            recTxt = clipCn(hit?.summary || '无已采信轨迹，连续性待核验', 20);
           }
-          roadTxt = clipCn(seg.summary || '出发前建议核验最新封路公告与天气', 23);
+          roadTxt = clipCn(seg.summary || '出发前核验封路公告与天气', 20);
           roadType = ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'safe' ? 'direct' : 'partial');
         }
-        const tDetail = `${act}约 ${segDeg}°（坡度 ${segSlope.toFixed(1)}%），${c30 >= 50 ? `连续 30%+ 陡坡 ${c30} m` : (c15 >= 100 ? `连续 15%+ 陡坡 ${c15} m` : `累计爬升 ${segAsc} m`)}`;
+        const tDetail = `${act}约${segDeg}°（${segSlope.toFixed(1)}%），${c30 >= 50 ? `极陡坡${c30}m` : (c15 >= 100 ? `陡坡${c15}m` : `爬升${segAsc}m`)}`;
         return {
           id: seg.id || `seg_${String(i + 1).padStart(2, '0')}`,
           label, startKm: +sKm.toFixed(1), endKm: +eKm.toFixed(1), tone, level,
@@ -3646,8 +3634,8 @@
 
       let rawSum = String(reportJson?.overall?.summary || '').trim();
       if (rawSum.includes('确定性地形指标最突出')) rawSum = '';
-      let summary = (hasVerified && rawSum) ? rawSum : `全程 ${distanceKm.toFixed(1)} km、累计爬升 ${ascentM.toLocaleString()} m，最高坡度约 ${maxSlopeDeg}°；重点留意 ${hotspot.label}（${hotspot.level}）陡坡路段。`;
-      if (summary.length > 58) summary = summary.slice(0, 56).replace(/[，,；;]+$/, '') + '。';
+      let summary = (hasVerified && rawSum) ? rawSum : `全程 ${distanceKm.toFixed(1)} km，爬升 ${ascentM.toLocaleString()} m，最高坡约 ${maxSlopeDeg}°；重点留意 ${hotspot.label}（${hotspot.level}）。`;
+      if (summary.length > 44) summary = summary.slice(0, 42).replace(/[，,；;]+$/, '') + '。';
 
       const { mapUri, realTrack, mapMeta } = await buildFadedMapAndTrackBrowser(points, onProgress);
       const hsAct = hotspot.ascentM >= hotspot.descentM ? '急升' : '急降';

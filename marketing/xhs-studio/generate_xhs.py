@@ -422,13 +422,13 @@ def build_route_from_inputs(
 
         # Deterministic concise conclusion & evidence rows locked to 记录 / 地形 / 路况
         if has_verified_report and seg.get("conclusion") and "暂无逐段" not in str(seg.get("conclusion")):
-            conclusion = clip_cn(str(seg.get("conclusion")), 48)
+            conclusion = clip_cn(str(seg.get("conclusion")), 38)
         else:
-            steep_note = f"连续 30%+ 极陡坡 {cont30} m" if cont30 >= 50 else (
-                f"连续 15%+ 陡坡 {cont15} m" if cont15 >= 100 else f"单段爬升 {seg_asc} m、下降 {seg_desc} m"
+            steep_note = f"30%+极陡坡{cont30}m" if cont30 >= 50 else (
+                f"15%+陡坡{cont15}m" if cont15 >= 100 else f"爬升{seg_asc}m、下降{seg_desc}m"
             )
             action = "急升" if seg_asc >= seg_desc else "急降"
-            conclusion = f"地形实测段：该区间最大坡度约 {seg_deg}°（{seg_slope:.1f}%），{action}伴随{steep_note}。"
+            conclusion = f"最大坡度约{seg_deg}°（{seg_slope:.1f}%），{action}伴随{steep_note}。"
 
         # Extract 记录 / 地形 / 路况 deterministically (never fabricate fake records!)
         if has_verified_report:
@@ -437,27 +437,27 @@ def build_route_from_inputs(
             recent = int(re_info.get("recent_track_count") or 0)
             if admitted > 0:
                 rec_type = "direct" if recent > 0 else "partial"
-                rec_txt = f"命中 {admitted} 条可采信轨迹（近一年 {recent} 条）"
+                rec_txt = f"命中{admitted}条轨迹（近一年{recent}条）"
             else:
                 ev_hits = [ev_by_id[eid] for eid in (seg.get("evidence_ids") or []) if eid in ev_by_id]
                 rec_type = "indirect" if ev_hits else "negative"
-                rec_txt = clip_cn(ev_hits[0].get("summary", "该段暂无已核验的连续实走轨迹") if ev_hits else "目标线该段无已采信轨迹，连续性待核验", 23)
-            road_txt = clip_cn(str(seg.get("summary") or "出发前建议核验最新封路公告与天气"), 23)
+                rec_txt = clip_cn(ev_hits[0].get("summary", "暂无已核验的连续实走轨迹") if ev_hits else "无已采信轨迹，连续性待核验", 20)
+            road_txt = clip_cn(str(seg.get("summary") or "出发前核验封路公告与天气"), 20)
             road_type = "partial" if tone in {"caution", "uncertain"} else ("negative" if tone in {"extreme", "critical"} else "direct")
         else:
             rec_type = "indirect"
-            rec_txt = "离线地形直出模式，尚未联网比对历史实走轨迹"
+            rec_txt = "本地直出，尚未比对历史实走轨迹"
             road_type = "partial"
-            road_txt = "出发前请在「有路么」小程序核验路况、岔口与撤退点"
+            road_txt = "出发前请在「有路么」核验路况岔口"
 
         terrain_action = "急升" if seg_asc >= seg_desc else "急降"
-        terrain_detail = f"{terrain_action}约 {seg_deg}°（坡度 {seg_slope:.1f}%）"
+        terrain_detail = f"{terrain_action}约{seg_deg}°（{seg_slope:.1f}%）"
         if cont30 >= 50:
-            terrain_detail += f"，连续 30%+ 陡坡 {cont30} m"
+            terrain_detail += f"，极陡坡{cont30}m"
         elif cont15 >= 100:
-            terrain_detail += f"，连续 15%+ 陡坡 {cont15} m"
+            terrain_detail += f"，陡坡{cont15}m"
         else:
-            terrain_detail += f"，累计爬升 {seg_asc} m"
+            terrain_detail += f"，爬升{seg_asc}m"
 
         ev_rows = normalize_evidence_rows([
             {"type": rec_type, "cat": "记录", "summary": rec_txt},
@@ -522,13 +522,13 @@ def build_route_from_inputs(
         verdict_override
         or (raw_overall_sum if has_verified_report else "")
         or (
-            f"全程 {distance_km:.1f} km、累计爬升 {ascent_m:,} m，最高坡度约 {max_slope_deg}°；"
-            f"重点留意 {hotspot_seg['label']}（{hotspot_seg['level']}）陡坡路段。"
+            f"全程 {distance_km:.1f} km，爬升 {ascent_m:,} m，最高坡约 {max_slope_deg}°；"
+            f"重点留意 {hotspot_seg['label']}（{hotspot_seg['level']}）。"
         )
     )
     # Trim overly long backend summaries so cover card & report header stay on crisp 2 lines
-    if not verdict_override and len(overall_summary) > 58:
-        overall_summary = overall_summary[:56].rstrip("，,；;") + "。"
+    if not verdict_override and len(overall_summary) > 44:
+        overall_summary = overall_summary[:42].rstrip("，,；;") + "。"
 
     map_uri, real_track, map_meta = build_faded_map_and_track(
         track_latlon_km, cache_dir=cache_dir, offline_map=offline_map
