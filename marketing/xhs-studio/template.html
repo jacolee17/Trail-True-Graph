@@ -1,0 +1,4000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>有路么 · 小红书全屏 3:5 图文设计工坊（V6 · 官方图标版）</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2328483d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 19 8.2 9l3.2 5.2L14.7 8 21 19'/%3E%3Cpath d='M5.4 19h13.2M10.5 5.5h3'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      /* Exact design tokens from src/styles/theme.scss & src/styles/variables.scss */
+      --color-primary: #28483d;
+      --color-primary-light: #477363;
+      --color-primary-dark: #183129;
+
+      --color-success: #4d7d66;
+      --color-warning: #b58b3c;
+      --color-warning-ink: #826227;
+      --color-risk-high: #bc6c4d;
+      --color-error: #a64b42;
+      --color-risk-extreme: #7a1c1c;
+      --color-risk-unknown: #6d726e;
+
+      --color-bg-page: #f3f5f1;
+      --color-bg-card: #ffffff;
+      --color-bg-hover: #edf1ed;
+      --color-bg-soft: #e7ede8;
+      --color-bg-action: #e6efe9;
+      --color-border-action: #d2dfd6;
+
+      --color-text-primary: #1d2924;
+      --color-text-secondary: #52615a;
+      --color-text-tertiary: #7f8b85;
+      --color-border: #dfe5e1;
+      --color-divider: #edf1ee;
+
+      /* Strictly Fibonacci / Golden-Ratio Spacing (1 : 1.618 : 2.618 : 4.236 : 6.854) */
+      --space-1: 8px;
+      --space-2: 13px;
+      --space-3: 21px;
+      --space-4: 34px;
+      --space-5: 55px;
+
+      /* Strictly Golden-Ratio Typography (1 : 1.618 : 2.618) */
+      --type-sm: 12px;
+      --type-md: 19px;
+      --type-lg: 31px;
+
+      /* Exact font stack from src/app.scss */
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif;
+      --shadow-card: 0 1px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #e9eee9;
+      color: var(--color-text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ================= Studio Shell ================= */
+    .studio-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(243, 245, 241, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--color-border);
+    }
+    .studio-header-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: var(--space-2) var(--space-3);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .brand-lockup { display: flex; align-items: center; gap: var(--space-2); }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--color-bg-action);
+      border: 1px solid var(--color-border-action);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand-title { font-size: 15px; font-weight: 700; color: var(--color-text-primary); }
+    .brand-sub { font-size: 12px; color: var(--color-text-tertiary); margin-top: 2px; }
+
+    .toolbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+    .segmented {
+      display: inline-flex;
+      background: var(--color-bg-soft);
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--color-text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px var(--space-2);
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--color-bg-card);
+      color: var(--color-primary);
+      box-shadow: 0 1px 4px rgba(24, 49, 41, 0.1);
+    }
+    .btn-pill {
+      border: 1px solid var(--color-border-action);
+      background: var(--color-bg-card);
+      color: var(--color-primary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px var(--space-2);
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .btn-pill.primary {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: #ffffff;
+    }
+    .control-strip {
+      max-width: 1380px;
+      margin: var(--space-2) auto 0;
+      padding: 0 var(--space-3);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .control-row { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+    .control-label { font-size: 12px; font-weight: 600; color: var(--color-text-tertiary); }
+
+    .studio-main {
+      max-width: 1380px;
+      margin: var(--space-3) auto var(--space-5);
+      padding: 0 var(--space-3);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+    .studio-main.with-drawer { grid-template-columns: minmax(0, 1fr) 330px; }
+
+    .contact-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+    @media (max-width: 1080px) { .contact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .contact-grid { grid-template-columns: 1fr; } }
+
+    .slide-slot { display: flex; flex-direction: column; gap: var(--space-1); align-items: center; }
+    .slide-slot-bar {
+      width: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-1);
+    }
+    .slide-slot-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      min-width: 0;
+    }
+    .slide-slot-title span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .slot-num {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--color-bg-soft);
+      color: var(--color-primary);
+      flex-shrink: 0;
+    }
+    .slot-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .slot-mini-btn {
+      border: 1px solid var(--color-border);
+      background: var(--color-bg-card);
+      color: var(--color-text-secondary);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* Scaled 3:5 Viewport (384×640 logical -> 1536×2560 export @ 4x) */
+    .xhs-scaler-300 {
+      position: relative;
+      width: 300px;
+      height: 500px;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(24, 49, 41, 0.14), 0 2px 6px rgba(24, 49, 41, 0.06);
+      background: var(--color-bg-page);
+      cursor: pointer;
+    }
+    .xhs-card-frame {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 384px;
+      height: 640px;
+      transform-origin: top left;
+      transform: scale(0.78125);
+      background: var(--color-bg-page);
+      color: var(--color-text-primary);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+    .xhs-scaler-raw {
+      position: relative;
+      width: 384px;
+      height: 640px;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(24, 49, 41, 0.16);
+      background: var(--color-bg-page);
+    }
+    .xhs-scaler-raw .xhs-card-frame { transform: none; }
+
+    /* ============================================================
+       SLIDE 1 · REAL FADED OPENTOPOMAP + EXACT GPX TRACK (384×640)
+       Strict Golden Ratio (8/13/21/34px) & Type (12/19/31px)
+       ============================================================ */
+    .s1 {
+      width: 384px;
+      height: 640px;
+      position: relative;
+      background: var(--color-bg-page);
+      color: var(--color-text-primary);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .s1-map-img {
+      position: absolute;
+      inset: 0;
+      width: 384px;
+      height: 640px;
+      object-fit: cover;
+      display: block;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .s1-fade-top {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 196px;
+      background: linear-gradient(180deg,
+        rgba(243, 245, 241, 0.94) 0%,
+        rgba(243, 245, 241, 0.80) 56%,
+        rgba(243, 245, 241, 0) 100%);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .s1-fade-bot {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 235px;
+      background: linear-gradient(180deg,
+        rgba(243, 245, 241, 0) 0%,
+        rgba(243, 245, 241, 0.82) 38%,
+        rgba(243, 245, 241, 0.97) 100%);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .s1-track-layer {
+      position: absolute;
+      inset: 0;
+      width: 384px;
+      height: 640px;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .s1-head {
+      position: relative;
+      z-index: 4;
+      padding: var(--space-4) var(--space-5) 0 var(--space-3);
+    }
+    .s1-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+    .s1-region-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px var(--space-1);
+      border-radius: 6px;
+      background: var(--color-bg-action);
+      border: 1px solid var(--color-border-action);
+      color: var(--color-primary);
+      font-size: var(--type-sm);
+      font-weight: 600;
+      line-height: 1.15;
+    }
+    .s1-series {
+      font-size: var(--type-sm);
+      color: var(--color-text-secondary);
+      font-weight: 500;
+    }
+    .s1-title {
+      margin: var(--space-1) 0 0;
+      font-size: var(--type-lg);
+      font-weight: 700;
+      line-height: 1.24;
+      color: var(--color-text-primary);
+      letter-spacing: -0.015em;
+    }
+    .s1-risk-row {
+      margin-top: var(--space-2);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-1);
+    }
+    .s1-risk-solid {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px var(--space-2);
+      border-radius: 8px;
+      font-size: var(--type-md);
+      font-weight: 700;
+      line-height: 1.2;
+      color: #ffffff;
+      background: var(--color-error);
+    }
+    .s1-risk-solid.extreme { background: var(--color-risk-extreme); }
+    .s1-risk-solid.critical { background: var(--color-error); }
+    .s1-risk-solid.caution { background: var(--color-warning); }
+
+    .s1-risk-sub {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px var(--space-2);
+      border-radius: 8px;
+      font-size: var(--type-sm);
+      font-weight: 600;
+      line-height: 1.3;
+      background: rgba(166, 75, 66, 0.12);
+      color: var(--color-error);
+    }
+    .s1-risk-sub.caution {
+      background: rgba(181, 139, 60, 0.15);
+      color: var(--color-warning-ink);
+    }
+
+    /* Brand pill moved to old danger pill slot (right:21px, top:412px) */
+    .s1-brand-pill {
+      position: absolute;
+      right: var(--space-3);
+      top: 412px;
+      z-index: 4;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      padding: 0 11px 0 4px;
+      border-radius: 999px;
+      background: var(--color-primary);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      font-size: var(--type-sm);
+      font-weight: 600;
+      line-height: 1;
+      box-shadow: 0 3px 10px rgba(24, 49, 41, 0.26);
+      white-space: nowrap;
+    }
+    .s1-brand-pill img {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+      background: #f3f5f1;
+    }
+    /* Track-side compact 2-line danger callout anchored beside hotspot */
+    .s1-danger-callout {
+      position: absolute;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: var(--color-risk-extreme);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(122, 28, 28, 0.28);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .s1-danger-callout.caution {
+      background: var(--color-error);
+      box-shadow: 0 3px 10px rgba(166, 75, 66, 0.28);
+    }
+    .s1-danger-range {
+      font-size: var(--type-sm);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+    }
+    .s1-danger-desc {
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1.15;
+      color: rgba(255, 255, 255, 0.94);
+    }
+
+    .s1-bottom {
+      position: relative;
+      z-index: 4;
+      padding: 0 var(--space-3) var(--space-3);
+    }
+    .s1-map-credit {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      margin-bottom: var(--space-1);
+      padding: 0 2px;
+      font-size: 9.5px;
+      line-height: 1.2;
+      color: var(--color-text-secondary);
+      opacity: 0.86;
+      text-shadow: 0 0 3px rgba(243, 245, 241, 0.95), 0 0 6px rgba(243, 245, 241, 0.9);
+      white-space: nowrap;
+    }
+    .s1-scale-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .s1-scale-bar {
+      display: inline-block;
+      height: 4px;
+      border-left: 1.5px solid #52615a;
+      border-right: 1.5px solid #52615a;
+      border-bottom: 1.5px solid #52615a;
+    }
+    .s1-card {
+      background: var(--color-bg-card);
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      padding: var(--space-2) var(--space-3);
+      box-shadow: var(--shadow-card);
+    }
+    .s1-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .s1-metric {
+      text-align: center;
+      position: relative;
+      padding: 0 4px;
+    }
+    .s1-metric + .s1-metric::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 12%;
+      bottom: 12%;
+      width: 1px;
+      background: var(--color-divider);
+    }
+    .s1-metric-v {
+      font-size: var(--type-md);
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--color-text-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .s1-metric-v.risk { color: var(--color-error); }
+    .s1-metric-v.caution { color: var(--color-warning-ink); }
+    .s1-metric-k {
+      margin-top: 4px;
+      font-size: var(--type-sm);
+      color: var(--color-text-tertiary);
+      line-height: 1.2;
+    }
+    .s1-divider {
+      height: 1px;
+      background: var(--color-divider);
+      margin: var(--space-2) 0;
+    }
+    .s1-verdict {
+      font-size: var(--type-sm);
+      font-weight: 500;
+      line-height: 1.618;
+      color: var(--color-text-primary);
+    }
+    .s1-foot {
+      margin-top: var(--space-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--type-sm);
+    }
+    .s1-cue { color: var(--color-primary); font-weight: 600; }
+    .s1-page { color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+
+    /* ============================================================
+       SLIDES 2..5 · FRAMELESS MINI-PROGRAM REPORT PAGE (384×640)
+       1:1 replica of src/pages/report/index.tsx + ElevationProfileWorkbench
+       No share button · Stacked range+badge · Airy line-height
+       ============================================================ */
+    .sr {
+      width: 384px;
+      height: 640px;
+      background: var(--color-bg-page);
+      color: var(--color-text-primary);
+      padding: var(--space-2) var(--space-3) 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .sr-custom-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .sr-head {
+      margin-bottom: var(--space-3); /* exact $space-lg = 21px */
+      padding-right: var(--space-5); /* XHS 2/6 corner safe zone */
+      flex-shrink: 0;
+    }
+    .sr-route-name {
+      font-size: var(--type-md);
+      font-weight: 600;
+      line-height: 1.3; /* exact report/index.module.scss */
+      color: var(--color-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sr-route-meta {
+      margin-top: var(--space-1); /* exact $space-sm = 8px */
+      font-size: var(--type-sm);
+      line-height: 1.4; /* exact report/index.module.scss */
+      color: var(--color-text-tertiary);
+    }
+    .sr-conclusion {
+      margin-bottom: var(--space-3); /* exact $space-lg = 21px */
+      flex-shrink: 0;
+    }
+    .sr-conc-level {
+      display: block;
+      font-size: var(--type-lg);
+      font-weight: 700;
+      line-height: 1.18; /* exact report/index.module.scss */
+    }
+    .sr-conc-level.critical { color: var(--color-error); }
+    .sr-conc-level.extreme { color: var(--color-risk-extreme); }
+    .sr-conc-level.uncertain { color: var(--color-risk-high); }
+    .sr-conc-level.caution { color: var(--color-warning); }
+    .sr-conc-level.safe { color: var(--color-success); }
+
+    .sr-conc-text {
+      margin-top: var(--space-1); /* exact $space-sm = 8px */
+      font-size: var(--type-sm);
+      font-weight: 500;
+      line-height: 1.8; /* exact $line-height-loose */
+      color: var(--color-text-primary);
+    }
+
+    /* Full-bleed Elevation Profile Workbench */
+    .sr-profile-card {
+      margin-left: -13px;
+      margin-right: -13px;
+      flex-shrink: 0;
+    }
+    .sr-canvas-wrap {
+      height: 60px;
+      background: #fbfcfa;
+      border-top: 1px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+      overflow: hidden;
+    }
+    .sr-axis {
+      height: 15px;
+      padding: 0 var(--space-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      line-height: 1;
+      color: var(--color-text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+    .sr-axis span:first-child,
+    .sr-axis span:last-child {
+      font-weight: 600;
+      color: var(--color-text-secondary);
+    }
+    .sr-minimap {
+      position: relative;
+      height: 18px;
+      margin: 4px var(--space-2) 0;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: var(--color-bg-hover);
+    }
+    .sr-minimap-win {
+      position: absolute;
+      top: -4px;
+      height: 26px;
+      border: 2px solid var(--color-primary);
+      border-radius: 7px;
+      background: rgba(40, 72, 61, 0.1);
+      box-shadow: 0 2px 8px rgba(29, 41, 36, 0.14);
+    }
+    .sr-minimap-win::before,
+    .sr-minimap-win::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 2px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(40, 72, 61, 0.55);
+      transform: translateY(-50%);
+    }
+    .sr-minimap-win::before { left: 3px; }
+    .sr-minimap-win::after { right: 3px; }
+
+    /* Exact mini-program .detailCard — stacked range + left-aligned risk badge + airy spec rhythm */
+    .sr-detail-card {
+      margin-top: var(--space-2); /* $space-md = 13px */
+      padding: 14px 16px;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      background: var(--color-bg-card);
+      box-shadow: var(--shadow-card);
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sr-detail-range {
+      display: block;
+      color: #8c8c8c;
+      font-size: var(--type-md);
+      font-weight: 600;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .sr-detail-badge-wrap {
+      margin: 10px 0 0;
+      flex-shrink: 0;
+    }
+    .sr-detail-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .sr-detail-badge.safe { color: var(--color-success); background: rgba(77, 125, 102, 0.11); }
+    .sr-detail-badge.caution { color: var(--color-warning-ink); background: rgba(181, 139, 60, 0.12); }
+    .sr-detail-badge.uncertain { color: var(--color-risk-high); background: rgba(188, 108, 77, 0.12); }
+    .sr-detail-badge.critical { color: var(--color-error); background: rgba(166, 75, 66, 0.11); }
+    .sr-detail-badge.extreme { color: #ffffff; background: var(--color-risk-extreme); font-weight: 700; }
+
+    .sr-detail-conc {
+      margin-top: 12px;
+      color: var(--color-text-primary);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.75; /* near exact $line-height-loose = 1.8 */
+      letter-spacing: 0.2px;
+      flex-shrink: 0;
+    }
+    .sr-inline-metrics {
+      margin-top: var(--space-1); /* exact $space-sm = 8px */
+      color: var(--color-text-tertiary);
+      font-size: 10.5px;
+      line-height: 1.5; /* exact workbench spec */
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .sr-evidence-sec {
+      margin-top: 12px;
+      padding-top: 4px;
+      border-top: 1px solid var(--color-divider);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .sr-ev-row {
+      display: flex;
+      align-items: flex-start;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--color-divider);
+    }
+    .sr-ev-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .sr-ev-pill {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      height: 21px; /* exact $space-lg = 21px */
+      margin-right: var(--space-1);
+      padding: 0 6px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .sr-ev-pill.direct { background: rgba(77, 125, 102, 0.11); color: var(--color-success); }
+    .sr-ev-pill.partial { background: rgba(181, 139, 60, 0.12); color: var(--color-warning-ink); }
+    .sr-ev-pill.indirect { background: #f5f7f6; color: #8c9690; }
+    .sr-ev-pill.negative { background: rgba(166, 75, 66, 0.11); color: var(--color-error); }
+    .sr-ev-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      margin-right: 4px;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+    .sr-ev-summary {
+      color: var(--color-text-primary);
+      font-size: 10.5px;
+      line-height: 21px; /* exact $space-lg = 21px */
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Exact mini-program footerNotes verbatim */
+    .sr-footer-notes {
+      margin-top: 6px;
+      font-size: 9px;
+      color: var(--color-text-tertiary);
+      line-height: 1.35;
+      flex-shrink: 0;
+    }
+    .sr-footer-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-1);
+    }
+
+    /* ============================================================
+       SLIDE 6 · CLEAN LIGHT MINERAL UI CTA (NO FAKE MAP!)
+       Exact replica of src/pages/index/index.tsx visual grammar
+       ============================================================ */
+    .s6 {
+      width: 384px;
+      height: 640px;
+      background: var(--color-bg-page);
+      color: var(--color-text-primary);
+      padding: var(--space-4) var(--space-3) var(--space-3);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .s6-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-right: var(--space-5);
+      font-size: var(--type-sm);
+      color: var(--color-text-tertiary);
+    }
+    .s6-hero { margin-top: var(--space-5); }
+    .s6-title {
+      margin: 0;
+      font-size: var(--type-lg);
+      font-weight: 700;
+      line-height: 1.24;
+      color: var(--color-text-primary);
+    }
+    .s6-title span { color: var(--color-primary); }
+    .s6-sub {
+      margin-top: var(--space-1);
+      font-size: var(--type-sm);
+      color: var(--color-text-tertiary);
+      line-height: 1.6;
+    }
+    .s6-formats {
+      margin-top: var(--space-1);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: var(--type-sm);
+      color: var(--color-text-tertiary);
+    }
+    .s6-fmt-tag {
+      padding: 2px var(--space-1);
+      border-radius: 4px;
+      background: var(--color-bg-soft);
+      color: var(--color-text-secondary);
+      font-weight: 500;
+      line-height: 1.2;
+    }
+    .s6-wx-card {
+      margin-top: var(--space-4);
+      padding: var(--space-3);
+      background: var(--color-bg-card);
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+    }
+    .s6-wx-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--type-sm);
+      color: var(--color-text-secondary);
+      font-weight: 600;
+    }
+    .s6-wx-dot { display: inline-flex; align-items: center; gap: 6px; }
+    .s6-wx-dot i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-success); display: inline-block; }
+    .s6-search-bar {
+      margin-top: var(--space-2);
+      height: 44px;
+      padding: 0 var(--space-2);
+      border-radius: 8px;
+      background: var(--color-bg-page);
+      border: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+    .s6-search-val {
+      font-size: var(--type-md);
+      font-weight: 600;
+      color: var(--color-text-primary);
+      display: inline-flex;
+      align-items: center;
+    }
+    .s6-cursor { width: 2px; height: 19px; background: var(--color-primary); margin-left: 3px; border-radius: 1px; }
+    .s6-search-go { margin-left: auto; font-size: var(--type-sm); font-weight: 600; color: var(--color-primary); }
+    .s6-mp-row {
+      margin-top: var(--space-2);
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--color-divider);
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .s6-mp-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--color-bg-action);
+      border: 1px solid var(--color-border-action);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .s6-mp-icon.placeholder { border-style: dashed; border-color: var(--color-primary-light); }
+    .s6-mp-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .s6-mp-name-row { display: flex; align-items: center; gap: var(--space-1); }
+    .s6-mp-name { font-size: var(--type-md); font-weight: 600; color: var(--color-text-primary); line-height: 1.2; }
+    .s6-mp-badge {
+      font-size: var(--type-sm);
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      background: var(--color-bg-soft);
+      padding: 2px var(--space-1);
+      border-radius: 4px;
+      line-height: 1.2;
+    }
+    .s6-mp-desc { margin-top: 4px; font-size: var(--type-sm); color: var(--color-text-tertiary); }
+    .s6-mp-arrow { margin-left: auto; font-size: var(--type-md); color: var(--color-primary); font-weight: 600; }
+
+    .s6-action-pill {
+      margin-top: var(--space-3);
+      padding: var(--space-2) var(--space-3);
+      border-radius: 12px;
+      background: var(--color-bg-action);
+      border: 1px solid var(--color-border-action);
+      color: var(--color-primary);
+      font-size: var(--type-sm);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .s6-foot {
+      margin-top: auto;
+      padding-top: var(--space-3);
+      display: flex;
+      justify-content: space-between;
+      font-size: var(--type-sm);
+      color: var(--color-text-tertiary);
+    }
+
+    /* Post & Feed Views */
+    .post-stage {
+      display: grid;
+      grid-template-columns: 384px minmax(280px, 460px);
+      gap: var(--space-4);
+      justify-content: center;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .post-stage { grid-template-columns: 1fr; justify-items: center; } }
+    .post-nav { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-2); gap: var(--space-1); }
+    .copy-panel, .drawer {
+      background: var(--color-bg-card);
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      padding: var(--space-3);
+      box-shadow: var(--shadow-card);
+    }
+    .drawer { display: none; flex-direction: column; gap: var(--space-2); align-self: start; }
+    .drawer.open { display: flex; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); }
+    .field input[type="text"], .field textarea {
+      width: 100%;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: var(--space-1) 10px;
+      font-family: inherit;
+      font-size: 12px;
+      background: var(--color-bg-page);
+      color: var(--color-text-primary);
+    }
+    .upload-label {
+      display: block;
+      text-align: center;
+      padding: 9px var(--space-2);
+      border-radius: 8px;
+      background: var(--color-bg-action);
+      border: 1px dashed var(--color-primary-light);
+      color: var(--color-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .upload-label input { display: none; }
+
+    /* Feed Mockup */
+    .feed-wrap {
+      display: grid;
+      grid-template-columns: 380px minmax(260px, 420px);
+      gap: var(--space-4);
+      justify-content: center;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .feed-wrap { grid-template-columns: 1fr; justify-items: center; } }
+    .feed-phone {
+      width: 380px;
+      background: #f6f7f6;
+      border-radius: 26px;
+      border: 7px solid #1d2924;
+      padding: var(--space-2) 10px 16px;
+      box-shadow: 0 20px 44px rgba(24, 49, 41, 0.16);
+    }
+    .feed-tabs { display: flex; justify-content: center; gap: var(--space-3); font-size: 13px; color: var(--color-text-tertiary); padding-bottom: 10px; }
+    .feed-tabs .active { color: var(--color-text-primary); font-weight: 700; border-bottom: 2px solid var(--color-error); padding-bottom: 3px; }
+    .feed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); align-items: start; }
+    .feed-card { background: #ffffff; border-radius: 8px; overflow: hidden; border: 1px solid var(--color-border); }
+    .feed-thumb-35 { position: relative; width: 170px; height: 283px; overflow: hidden; }
+    .feed-thumb-35 .xhs-card-frame { transform: scale(0.442708); }
+    .feed-meta { padding: var(--space-1); font-size: 11px; }
+    .feed-title { font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .feed-foot { margin-top: 6px; display: flex; justify-content: space-between; font-size: 10px; color: var(--color-text-tertiary); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--color-primary-dark);
+      color: #ffffff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 90;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ================= Upload Track Modal & Drop Overlay ================= */
+    .btn-pill.accent {
+      background: var(--color-bg-action);
+      border-color: var(--color-primary-light);
+      color: var(--color-primary);
+      font-weight: 700;
+    }
+    .btn-pill.accent:hover { background: #dce8e0; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(24, 49, 41, 0.36);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--color-bg-card);
+      border: 1px solid var(--color-border);
+      border-radius: 16px;
+      padding: var(--space-3);
+      box-shadow: 0 20px 56px rgba(24, 49, 41, 0.24);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-1);
+    }
+    .modal-close {
+      border: 1px solid var(--color-border);
+      background: var(--color-bg-page);
+      color: var(--color-text-secondary);
+      border-radius: 8px;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+    }
+    .track-drop-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 20px 14px;
+      border-radius: 12px;
+      background: var(--color-bg-action);
+      border: 1.5px dashed var(--color-primary-light);
+      color: var(--color-primary);
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.15s ease;
+    }
+    .track-drop-box:hover, .track-drop-box.drag { background: #d8e6dd; }
+    .track-drop-box input { display: none; }
+    .modal-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px) { .modal-grid-2 { grid-template-columns: 1fr; } }
+    .modal-progress {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--color-bg-soft);
+      border: 1px solid var(--color-border);
+      font-size: 12px;
+      color: var(--color-primary);
+      line-height: 1.5;
+    }
+    .modal-progress.show { display: block; }
+    .modal-hint {
+      font-size: 11px;
+      line-height: 1.55;
+      color: var(--color-text-tertiary);
+      background: var(--color-bg-page);
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--color-divider);
+    }
+    .modal-details {
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: var(--color-bg-page);
+    }
+    .modal-details summary {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+    }
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: rgba(243, 245, 241, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .drop-overlay.show { display: flex; }
+    .drop-overlay-inner {
+      padding: 36px 52px;
+      border-radius: 20px;
+      border: 2px dashed var(--color-primary);
+      background: #ffffff;
+      color: var(--color-primary);
+      font-size: 18px;
+      font-weight: 700;
+      box-shadow: 0 16px 40px rgba(24, 49, 41, 0.14);
+    }
+
+    /* ================= Full Copy Card (Grid & Post Views) ================= */
+    .grid-copy-card {
+      margin-top: var(--space-3);
+      background: var(--color-bg-card);
+      border: 1px solid var(--color-border);
+      border-radius: 14px;
+      padding: var(--space-3);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+    .copy-card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-1);
+    }
+    .copy-card-title { font-size: 15px; font-weight: 700; color: var(--color-text-primary); }
+    .copy-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .title-chips { display: flex; flex-direction: column; gap: 6px; }
+    .title-chip {
+      text-align: left;
+      border: 1px solid var(--color-border);
+      background: var(--color-bg-page);
+      color: var(--color-text-primary);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    .title-chip.active {
+      background: var(--color-bg-action);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+    .copy-textarea {
+      width: 100%;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--color-text-primary);
+      background: var(--color-bg-page);
+      resize: vertical;
+    }
+
+    /* ================= Mobile Sticky Bottom Action Bar ================= */
+    .mobile-dock {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      background: rgba(243, 245, 241, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--color-border);
+      padding: 10px 13px calc(10px + env(safe-area-inset-bottom));
+      gap: 8px;
+      box-shadow: 0 -6px 20px rgba(24, 49, 41, 0.08);
+    }
+    .mobile-dock .btn-pill {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      padding: 0 14px;
+    }
+    .mobile-dock .dock-main { flex: 1; font-weight: 700; }
+
+    /* ================= Mobile Save Gallery Modal ================= */
+    .save-modal-card { max-width: 680px; }
+    .save-status-banner {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--color-bg-action);
+      border: 1px solid var(--color-border-action);
+      color: var(--color-primary);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+    .save-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .save-cta-row .btn-pill {
+      flex: 1 1 140px;
+      min-height: 44px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .save-img-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .save-img-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: var(--color-bg-page);
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      padding: 6px;
+    }
+    .save-img-tile img {
+      width: 100%;
+      aspect-ratio: 3 / 5;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+      -webkit-touch-callout: default;
+      user-select: auto;
+    }
+    .save-img-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--color-text-secondary);
+      font-weight: 600;
+    }
+
+    /* ================= Mobile Web Responsive Adaptation ================= */
+    @media (max-width: 768px) {
+      html, body { overflow-x: hidden; }
+      .studio-header { padding-top: env(safe-area-inset-top); }
+      .studio-header-inner {
+        padding: 10px 13px;
+        gap: 10px;
+      }
+      .brand-lockup { width: 100%; gap: 10px; }
+      .brand-mark { width: 32px; height: 32px; }
+      .brand-title { font-size: 13px; line-height: 1.3; }
+      .brand-sub { display: none; }
+      .toolbar-group {
+        width: 100%;
+        gap: 8px;
+      }
+      .toolbar-group .segmented {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .seg-btn {
+        font-size: 12px;
+        padding: 8px 4px;
+        text-align: center;
+        white-space: nowrap;
+      }
+      #btn-open-upload, #btn-toggle-drawer {
+        flex: 1;
+        min-height: 40px;
+        font-size: 13px;
+        padding: 0 10px;
+        white-space: nowrap;
+      }
+      #btn-export-all { display: none; } /* replaced by sticky bottom mobile dock */
+
+      .control-strip {
+        margin-top: 10px;
+        padding: 0 13px;
+        gap: 6px;
+      }
+      .control-row:last-child { display: none; }
+      .control-row {
+        width: 100%;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 5px;
+      }
+      .control-label { white-space: nowrap; font-size: 11px; }
+      #route-switcher {
+        width: 100%;
+        max-width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      #route-switcher .seg-btn { padding: 6px 11px; flex-shrink: 0; }
+
+      .studio-main {
+        margin: 13px auto 0;
+        padding: 0 13px calc(92px + env(safe-area-inset-bottom));
+        gap: 13px;
+      }
+      .studio-main.with-drawer { grid-template-columns: 1fr; }
+      .drawer.open { order: -1; }
+
+      .contact-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .slide-slot { align-items: stretch; gap: 6px; }
+      .slide-slot-bar { width: 100%; gap: 4px; }
+      .slide-slot-title { font-size: 11px; gap: 4px; }
+      .slot-num { font-size: 10px; padding: 1px 5px; }
+      .slot-actions [data-up] { display: none; } /* keep mobile card bar clean; still inside drawer */
+      .slot-mini-btn { padding: 4px 7px; font-size: 10.5px; }
+
+      .xhs-scaler-300 {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 3 / 5;
+        border-radius: 10px;
+      }
+      .xhs-scaler-300 .xhs-card-frame {
+        transform: scale(var(--grid-scale, 0.44));
+      }
+
+      .post-stage {
+        grid-template-columns: 1fr;
+        gap: 13px;
+        justify-items: stretch;
+      }
+      .xhs-scaler-raw {
+        width: 100%;
+        max-width: 384px;
+        height: auto;
+        aspect-ratio: 3 / 5;
+        margin: 0 auto;
+        border-radius: 12px;
+        touch-action: pan-y;
+      }
+      .xhs-scaler-raw .xhs-card-frame {
+        transform: scale(var(--post-scale, 1));
+      }
+      .post-nav { margin-top: 10px; }
+      .post-nav .btn-pill { min-height: 40px; }
+
+      .feed-wrap {
+        grid-template-columns: 1fr;
+        gap: 13px;
+        justify-items: center;
+      }
+      .feed-phone { width: 100%; max-width: 380px; }
+      .feed-thumb-35 { width: 100%; height: auto; aspect-ratio: 3 / 5; }
+      .feed-thumb-35 .xhs-card-frame { transform: scale(var(--feed-scale, 0.42)); }
+
+      .grid-copy-card, .copy-panel, .drawer { padding: 14px; border-radius: 12px; }
+      .save-img-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .modal-backdrop { padding: 12px; align-items: flex-end; }
+      .modal-card {
+        max-height: 88vh;
+        border-radius: 18px 18px 12px 12px;
+        padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+      }
+      .field input[type="text"], .field textarea, .copy-textarea { font-size: 16px; }
+      .mobile-dock { display: flex; }
+      .toast { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 90vw; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <header class="studio-header">
+    <div class="studio-header-inner">
+      <div class="brand-lockup">
+        <div class="brand-mark" id="header-brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#28483d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 19 8.2 9l3.2 5.2L14.7 8 21 19"/>
+            <path d="M5.4 19h13.2M10.5 5.5h3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">有路么 · 小红书全屏 3:5 设计工坊（V6 · 官方图标版）</div>
+          <div class="brand-sub">1536×2560 全屏导出 · 淡化真实 OpenTopoMap + 置底品牌标签 + 无分享按钮舒朗报告页 + 官方图标尾页</div>
+        </div>
+      </div>
+      <div class="toolbar-group">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" data-view="grid" type="button">全套 6 页画板</button>
+          <button class="seg-btn" data-view="post" type="button">单页 1:1 精看</button>
+          <button class="seg-btn" data-view="feed" type="button">发现流对比</button>
+        </div>
+        <button id="btn-open-upload" class="btn-pill accent" type="button">+ 上传轨迹生成</button>
+        <button id="btn-toggle-drawer" class="btn-pill" type="button">图标 / 文案</button>
+        <button id="btn-export-all" class="btn-pill primary" type="button">导出全套 6 张 (1536×2560)</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="control-strip">
+    <div class="control-row">
+      <span class="control-label">当前路线（可拖入 .gpx / .kml）</span>
+      <div class="segmented" id="route-switcher"></div>
+    </div>
+    <div class="control-row">
+      <span class="control-label">规格：3:5 小红书全屏（1536×2560 PNG）· 黄金分割间距 8 / 13 / 21 / 34px · 字阶 12 / 19 / 31px</span>
+    </div>
+  </section>
+
+  <main id="studio-main" class="studio-main">
+    <div id="stage-root"></div>
+
+    <aside id="custom-drawer" class="drawer">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:14px;">编辑文案与素材</strong>
+        <button id="btn-reset" class="slot-mini-btn" type="button">恢复默认</button>
+      </div>
+      <div class="field">
+        <label>上传「有路么」官方小程序图标（自动本地保存）</label>
+        <label class="upload-label">
+          <span>选择 PNG / JPG / SVG 正式头像</span>
+          <input id="in-logo-file" type="file" accept="image/*" />
+        </label>
+        <div id="logo-status" style="font-size:11px;color:var(--color-text-tertiary);">已内置「有路么」官方图标 ✓</div>
+      </div>
+      <div class="field">
+        <label>路线标题</label>
+        <input id="in-title" type="text" />
+      </div>
+      <div class="field">
+        <label>首图地区标签</label>
+        <input id="in-region" type="text" />
+      </div>
+      <div class="field">
+        <label>总风险总结</label>
+        <textarea id="in-verdict" rows="3"></textarea>
+      </div>
+      <div class="field">
+        <label>替换第 2–5 页为真实小程序截图</label>
+        <div id="shot-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+      <div class="field" style="padding-top:6px;border-top:1px solid var(--color-divider);">
+        <button id="btn-download-html" class="btn-pill" type="button" style="width:100%;">下载当前路线独立 HTML</button>
+      </div>
+    </aside>
+  </main>
+
+  <div id="upload-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong id="upload-modal-title" style="font-size:16px;color:var(--color-text-primary);">上传轨迹 · 生成真实报告与全套图</strong>
+        <button id="btn-close-upload" class="modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <label id="track-drop-zone" class="track-drop-box">
+        <strong style="font-size:14px;">点击选择或拖入 .gpx / .kml 轨迹文件</strong>
+        <span id="up-track-status" style="font-size:12px;color:var(--color-text-secondary);">支持标准 GPX 与 KML（浏览器本地解析 + 实时 OpenTopoMap 底图）</span>
+        <input id="in-track-file" type="file" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,text/xml,application/xml" />
+      </label>
+
+      <div class="modal-grid-2">
+        <div class="field">
+          <label>封面短标题（可选，留空自动提取）</label>
+          <input id="up-title" type="text" placeholder="例如：软化路大环线" />
+        </div>
+        <div class="field">
+          <label>地区标签（可选）</label>
+          <input id="up-region" type="text" placeholder="例如：北京 · 香山" />
+        </div>
+      </div>
+
+      <details class="modal-details">
+        <summary>可选：导入「有路么」完整报告 JSON 或连接后端 API（补全历史实走记录）</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
+          <div class="field">
+            <label>方式 A：上传后端产出的 report.json</label>
+            <label class="upload-label" style="padding:7px 10px;">
+              <span id="up-report-status">选择 report.json（可选）</span>
+              <input id="in-report-json" type="file" accept=".json,application/json" />
+            </label>
+          </div>
+          <div class="field">
+            <label>方式 B：后端 API 地址（同源代理 serve_mobile.py 会自动填充）</label>
+            <input id="up-api-base" type="text" placeholder="例如：http://127.0.0.1:4180（需配合同源代理或 CORS）" />
+          </div>
+        </div>
+      </details>
+
+      <details id="admin-import-box" class="modal-details" style="display:none;" open>
+        <summary>从「有路么」后台历史报告一键导入（共享管理口令）</summary>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="btn-load-admin-reports" class="btn-pill" type="button" style="min-height:36px;">加载后台报告列表</button>
+            <a class="btn-pill" href="/admin/reports" style="text-decoration:none;display:inline-flex;align-items:center;min-height:36px;">打开报告复盘台</a>
+          </div>
+          <div id="admin-token-row" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input id="admin-token-input" type="password" placeholder="输入 TRAIL_ADMIN_TOKEN" autocomplete="off" style="flex:1;min-width:160px;padding:7px 10px;border:1px solid var(--color-border);border-radius:8px;font-size:14px;" />
+            <button id="btn-save-admin-token" class="btn-pill primary" type="button" style="min-height:36px;">验证并加载</button>
+          </div>
+          <div id="admin-report-list" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
+        </div>
+      </details>
+
+      <div class="modal-hint">
+        本地直出模式会自动按「有路么」同款算法（25m 重采样 + 100m 窗口坡度 + 5km 分段）算出<strong>真实里程、爬升、陡坡、海拔剖面图与风险分段</strong>，并在线拼接淡化 OpenTopoMap 等高线底图。如需联网核验的历史轨迹记录与封路信息，请附带 <code>report.json</code> 或通过 <code>serve_mobile.py</code> 同源代理连接 <code>server/app.py</code>。
+      </div>
+
+      <div id="up-progress" class="modal-progress"></div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:2px;">
+        <button id="btn-cancel-upload" class="btn-pill" type="button">取消</button>
+        <button id="btn-run-upload" class="btn-pill primary" type="button">生成真实报告与全套图</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="save-gallery-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="save-modal-title">
+    <div class="modal-card save-modal-card">
+      <div class="modal-head">
+        <strong id="save-modal-title" style="font-size:16px;color:var(--color-text-primary);">保存全套 3:5 高清图 + 文案</strong>
+        <button id="btn-close-save" class="modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div id="save-status-banner" class="save-status-banner">正在准备高清图片…</div>
+      <div class="save-cta-row">
+        <button id="save-share-btn" class="btn-pill primary" type="button" disabled>保存到手机相册（系统分享）</button>
+        <button id="save-zip-btn" class="btn-pill accent" type="button" disabled>打包下载 ZIP（全套）</button>
+        <button id="save-seq-btn" class="btn-pill" type="button" disabled>逐张下载 PNG</button>
+        <button id="save-copy-btn" class="btn-pill" type="button">再复制一次文案</button>
+      </div>
+      <div id="save-hint-text" style="font-size:12px;color:var(--color-text-secondary);line-height:1.55;">
+        微信内置浏览器或局域网 HTTP 环境下，如系统分享不可用，可直接<strong>长按下方图片「存储到相册」</strong>，或下载 ZIP 一次性解压保存。
+      </div>
+      <div id="save-img-grid" class="save-img-grid"></div>
+    </div>
+  </div>
+
+  <div id="mobile-dock" class="mobile-dock" role="region" aria-label="手机快捷操作">
+    <button id="dock-save-all" class="btn-pill primary dock-main" type="button">保存全套图 + 复制文案</button>
+    <button id="dock-copy" class="btn-pill" type="button">复制文案</button>
+  </div>
+
+  <div id="drop-overlay" class="drop-overlay">
+    <div class="drop-overlay-inner">松手导入 .gpx / .kml 轨迹并生成全套小红书图</div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>/*__XHS_DATA_INJECT__*/</script>
+  <script>
+  (function () {
+    const LOGO_STORAGE_KEY = 'youlume_official_logo_dataurl_v1';
+
+    /* Exact palette from src/components/ElevationProfileWorkbench/index.tsx */
+    const TONE_COLOR = {
+      safe: '#4d7d66',
+      caution: '#b58b3c',
+      uncertain: '#bc6c4d',
+      critical: '#a64b42',
+      extreme: '#7a1c1c',
+      unknown: '#6d726e'
+    };
+    const TONE_COLOR_HIGHLIGHT = {
+      safe: '#2f8562',
+      caution: '#cc9324',
+      uncertain: '#d4693d',
+      critical: '#c4453b',
+      extreme: '#9e2424',
+      unknown: '#4a5c54'
+    };
+    const TONE_BG = {
+      safe: 'rgba(77,125,102,0.08)',
+      caution: 'rgba(181,139,60,0.09)',
+      uncertain: 'rgba(188,108,77,0.10)',
+      critical: 'rgba(166,75,66,0.12)',
+      extreme: 'rgba(122,28,28,0.19)',
+      unknown: 'rgba(109,114,110,0.08)'
+    };
+    const TONE_BG_ACTIVE = {
+      safe: 'rgba(77,125,102,0.17)',
+      caution: 'rgba(181,139,60,0.19)',
+      uncertain: 'rgba(188,108,77,0.20)',
+      critical: 'rgba(166,75,66,0.22)',
+      extreme: 'rgba(122,28,28,0.28)',
+      unknown: 'rgba(109,114,110,0.16)'
+    };
+    const EV_STYLE = {
+      direct: { bg: 'rgba(77,125,102,0.11)', fg: '#4d7d66' },
+      partial: { bg: 'rgba(181,139,60,0.12)', fg: '#826227' },
+      indirect: { bg: '#f5f7f6', fg: '#8c9690' },
+      negative: { bg: 'rgba(166,75,66,0.11)', fg: '#a64b42' }
+    };
+
+    const DATA_SOURCE_NOTE = '* 路网来自 OpenStreetMap，地形高程结合原轨迹与 Copernicus DEM 核验，历史通行记录来自 OpenStreetMap 公开轨迹库。';
+    const DISCLAIMER_NOTE = '* 本报告不能替代当地向导、实时天气、封路公告和个人现场决策。';
+
+    const WECHAT_SHARE_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9.6 3.5C5.4 3.5 2 6.38 2 9.95c0 2.02 1.1 3.82 2.83 5l-.72 2.26 2.52-1.26c.92.28 1.92.44 2.97.44 4.2 0 7.6-2.88 7.6-6.44S13.8 3.5 9.6 3.5Z" fill="#28483d"/><circle cx="7" cy="8.3" r="0.95" fill="#e6efe9"/><circle cx="11.6" cy="8.3" r="0.95" fill="#e6efe9"/><path d="M22.4 14.8c0-3.28-3.12-5.9-6.9-5.9s-6.9 2.62-6.9 5.9 3.12 5.9 6.9 5.9c.88 0 1.72-.14 2.5-.4l2.24 1.12-.64-2.02c1.66-1.08 2.8-2.74 2.8-4.6Z" fill="#e6efe9"/><path d="M21.8 14.8c0-2.9-2.78-5.25-6.2-5.25s-6.2 2.35-6.2 5.25 2.78 5.25 6.2 5.25c.81 0 1.58-.13 2.29-.36l2.03 1.01-.57-1.82c1.48-.95 2.45-2.42 2.45-4.08Z" fill="#28483d"/><circle cx="13.6" cy="14.1" r="0.88" fill="#e6efe9"/><circle cx="17.6" cy="14.1" r="0.88" fill="#e6efe9"/></svg>`;
+
+    function repoAnalyzeSvg(size) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#28483d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19 8.2 9l3.2 5.2L14.7 8 21 19"/><path d="M5.4 19h13.2M10.5 5.5h3"/></svg>`;
+    }
+
+    let savedLogo = null;
+    try { savedLogo = localStorage.getItem(LOGO_STORAGE_KEY); } catch {}
+
+    const rawData = window.XHS_STUDIO_DATA || { routes: [] };
+    const origRoutes = JSON.parse(JSON.stringify(rawData.routes));
+
+    const state = {
+      routes: JSON.parse(JSON.stringify(rawData.routes)),
+      routeIdx: 0,
+      view: 'grid',
+      postSlideIdx: 0,
+      activeTitleIdx: 0,
+      drawerOpen: false,
+      customLogo: savedLogo || rawData.officialIcon || null,
+      customShots: {}
+    };
+
+    const currentRoute = () => state.routes[state.routeIdx];
+    const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const gradePctToDeg = pct => Math.round((Math.atan(Math.max(0, Number(pct) || 0) / 100) * 180) / Math.PI);
+
+    function toneAtKm(route, km) {
+      for (const s of route.segments) {
+        if (km >= s.startKm - 0.01 && km <= s.endKm + 0.01) return s.tone;
+      }
+      return 'caution';
+    }
+
+    function featuredSegments(route) {
+      const ids = route.featuredSegmentIds || [];
+      const found = ids.map(id => route.segments.find(s => s.id === id)).filter(Boolean);
+      return found.length ? found : route.segments.filter(s => s.tone !== 'safe').slice(0, 4);
+    }
+
+    const EVIDENCE_CAT_ORDER = ['记录', '地形', '路况'];
+    function normalizeEvidence(list) {
+      const mapped = (list || []).map(ev => {
+        let cat = ev.cat || '记录';
+        if (cat === '路网' || cat === '体能') cat = '路况';
+        if (!EVIDENCE_CAT_ORDER.includes(cat)) cat = '记录';
+        return { ...ev, cat };
+      });
+      return mapped.sort((a, b) => EVIDENCE_CAT_ORDER.indexOf(a.cat) - EVIDENCE_CAT_ORDER.indexOf(b.cat));
+    }
+
+    function getSlides(route) {
+      const feats = featuredSegments(route);
+      const total = feats.length + 2;
+      return [
+        { kind: 'cover', index: 0, total, label: 'P1 首图 · 真实亮版地形图 + GPX' },
+        ...feats.map((seg, idx) => ({
+          kind: 'report', index: idx + 1, total, segment: seg,
+          label: `P${idx + 2} 报告 · ${seg.label}（${seg.level}）`
+        })),
+        { kind: 'cta', index: total - 1, total, label: `P${total} 尾图 · 微信搜「有路么」` }
+      ];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    /* ================= Exact Mini-Program Endpoint Flag Badges ================= */
+    function endpointFlagSvg(cx, cy, kind, r = 10) {
+      const base = `
+        <circle cx="${cx}" cy="${cy + 1.4}" r="${r + 1}" fill="rgba(29,41,36,0.12)"/>
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" stroke="#d4ddd7" stroke-width="1.3"/>`;
+      if (kind === 'start') {
+        const px = cx - 3, ty = cy - 5, by = cy + 5;
+        return base + `
+          <line x1="${px}" y1="${ty}" x2="${px}" y2="${by}" stroke="#28483d" stroke-width="1.5" stroke-linecap="round"/>
+          <polygon points="${px+0.6},${ty+0.2} ${cx+5},${ty+3} ${px+0.6},${ty+6}" fill="#c9543f"/>`;
+      }
+      const px = cx - 3.8, ty = cy - 5, by = cy + 5;
+      let cells = '';
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 3; col++) {
+          cells += `<rect x="${px+1+col*2.6}" y="${ty+0.4+row*2.8}" width="2.6" height="2.8" fill="${(row+col)%2===0 ? '#1d2924' : '#ffffff'}"/>`;
+        }
+      }
+      return base + `
+        <line x1="${px}" y1="${ty}" x2="${px}" y2="${by}" stroke="#1d2924" stroke-width="1.5" stroke-linecap="round"/>
+        ${cells}
+        <rect x="${px+1}" y="${ty+0.4}" width="7.8" height="5.6" fill="none" stroke="#1d2924" stroke-width="0.7"/>`;
+    }
+
+    /* Shared geometry for track-side danger callout (DOM & Canvas identical) */
+    function getCoverDangerCallout(route) {
+      if (route && route.dangerCallout && route.dangerCallout.box) {
+        return route.dangerCallout;
+      }
+      const pts = route.realTrack || [];
+      let dp = pts[Math.floor(pts.length * 0.65)] || [200, 300, 0], best = 1e9;
+      for (const p of pts) {
+        const d = Math.abs(p[2] - (route.dangerPinKm || route.distanceKm * 0.65));
+        if (d < best) { best = d; dp = p; }
+      }
+      const [dx, dy] = dp;
+      if (route.id === 'xiangshan' || route.overallTone === 'caution') {
+        // Left of 12–15 km hotspot (dx≈159, dy≈212) — 17px clear of every track point
+        const box = { x: 21, y: Math.round(dy - 24), w: 102, h: 40 };
+        return {
+          dx, dy, box,
+          range: '12–15 km',
+          desc: '约30° 碎石急降',
+          lx1: dx - 14, ly1: dy,
+          lx2: box.x + box.w, ly2: box.y + box.h / 2
+        };
+      }
+      // Dead center above Matianling 30–35 km hotspot (dx≈215, dy≈352) in open valley
+      const w = 104, h = 40;
+      const box = { x: Math.round(dx - w / 2), y: Math.round(dy - 74), w, h };
+      return {
+        dx, dy, box,
+        range: '30–35 km',
+        desc: '约34° 最高风险',
+        lx1: dx, ly1: dy - 14,
+        lx2: dx, ly2: box.y + box.h
+      };
+    }
+
+    /* ================= Exact Web Mercator GPX Track Overlay (384×640 space) ================= */
+    function buildRealTrackSvg(route) {
+      const pts = route.realTrack || [];
+      if (!pts.length) return '';
+      const allD = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+      let segs = '';
+      for (let i = 1; i < pts.length; i++) {
+        const t = toneAtKm(route, (pts[i - 1][2] + pts[i][2]) / 2);
+        const w = (t === 'extreme' || t === 'critical') ? 5.8 : 4.2;
+        segs += `<line x1="${pts[i-1][0]}" y1="${pts[i-1][1]}" x2="${pts[i][0]}" y2="${pts[i][1]}" stroke="${TONE_COLOR[t]}" stroke-width="${w}" stroke-linecap="round"/>`;
+      }
+      let [sx, sy] = pts[0];
+      let [ex, ey] = pts[pts.length - 1];
+      if (Math.hypot(sx - ex, sy - ey) < 25) {
+        const mx = (sx + ex) / 2, my = (sy + ey) / 2;
+        sx = mx - 13; sy = my;
+        ex = mx + 13; ey = my;
+      }
+      const { dx, dy, lx1, ly1, lx2, ly2 } = getCoverDangerCallout(route);
+      const dColor = route.overallTone === 'caution' ? '#a64b42' : '#7a1c1c';
+
+      return `
+        <svg class="s1-track-layer" viewBox="0 0 384 640" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="v5-sh-${route.id}" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#183129" flood-opacity="0.22"/>
+            </filter>
+          </defs>
+          <g filter="url(#v5-sh-${route.id})">
+            <path d="${allD}" fill="none" stroke="#ffffff" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+            ${segs}
+          </g>
+          <line x1="${lx1.toFixed(1)}" y1="${ly1.toFixed(1)}" x2="${lx2.toFixed(1)}" y2="${ly2.toFixed(1)}" stroke="${dColor}" stroke-width="1.6" stroke-dasharray="3.5 2.5" opacity="0.9"/>
+          <circle cx="${dx}" cy="${dy}" r="14" fill="${dColor}" fill-opacity="0.16" stroke="${dColor}" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+          <circle cx="${dx}" cy="${dy}" r="5.5" fill="${dColor}" stroke="#ffffff" stroke-width="2"/>
+          ${endpointFlagSvg(sx, sy, 'start', 10.5)}
+          ${endpointFlagSvg(ex, ey, 'finish', 10.5)}
+        </svg>`;
+    }
+
+    /* ================= Exact Mini-Program Elevation Profile SVG (matching ElevationProfileWorkbench) ================= */
+    function buildReportProfileSvg(route, activeSeg, W = 368, H = 78) {
+      const pts = route.profile || [];
+      if (!pts.length) return '';
+      const totalKm = Math.max(0.1, route.distanceKm);
+      const es = pts.map(p => p[1]);
+      const minE = Math.min(...es) - 24, maxE = Math.max(...es) + 24;
+      const padX = 16, padT = 11, padB = 8;
+      const xOf = km => padX + (km / totalKm) * (W - padX * 2);
+      const yOf = e => padT + (1 - (e - minE) / Math.max(1, maxE - minE)) * (H - padT - padB);
+
+      const activeIdx = route.segments.findIndex(s => s.id === activeSeg.id);
+      let bands = '';
+      route.segments.forEach((s, i) => {
+        const x0 = xOf(s.startKm), x1 = xOf(s.endKm);
+        const isAct = i === activeIdx;
+        const prevAct = i > 0 && i - 1 === activeIdx;
+        bands += `<rect x="${x0.toFixed(1)}" y="0" width="${Math.max(1, x1-x0).toFixed(1)}" height="${H}" fill="${isAct ? TONE_BG_ACTIVE[s.tone] : TONE_BG[s.tone]}"/>`;
+        if (s.tone === 'extreme' || s.coupledDanger) {
+          bands += `<rect x="${x0.toFixed(1)}" y="0" width="${Math.max(1, x1-x0).toFixed(1)}" height="${H}" fill="url(#epwHatch-${route.id}-${activeIdx})"/>`;
+        }
+        // Dashed divider only between two unselected bands (matches ElevationProfileWorkbench line 1267)
+        if (i > 0 && !isAct && !prevAct) {
+          bands += `<line x1="${x0.toFixed(1)}" y1="0" x2="${x0.toFixed(1)}" y2="${H}" stroke="rgba(29,41,36,0.14)" stroke-width="1" stroke-dasharray="3 3"/>`;
+        }
+      });
+
+      let area = `M${xOf(pts[0][0]).toFixed(1)} ${H}`;
+      pts.forEach(p => { area += `L${xOf(p[0]).toFixed(1)} ${yOf(p[1]).toFixed(1)}`; });
+      area += `L${xOf(pts[pts.length-1][0]).toFixed(1)} ${H}Z`;
+
+      let baseStrokes = '';
+      let hiStrokes = '';
+      for (let i = 1; i < pts.length; i++) {
+        const midKm = (pts[i-1][0] + pts[i][0]) / 2;
+        const t = toneAtKm(route, midKm);
+        const x0 = xOf(pts[i-1][0]).toFixed(1), y0 = yOf(pts[i-1][1]).toFixed(1);
+        const x1 = xOf(pts[i][0]).toFixed(1), y1 = yOf(pts[i][1]).toFixed(1);
+        baseStrokes += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${TONE_COLOR[t]}" stroke-opacity="0.36" stroke-width="2" stroke-linecap="round"/>`;
+        if (midKm >= activeSeg.startKm - 0.05 && midKm <= activeSeg.endKm + 0.05) {
+          hiStrokes += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${TONE_COLOR_HIGHLIGHT[t]}" stroke-width="2.8" stroke-linecap="round"/>`;
+        }
+      }
+
+      // Bottom ticks
+      let ticks = `<line x1="${xOf(0).toFixed(1)}" y1="${H-4}" x2="${xOf(0).toFixed(1)}" y2="${H}" stroke="rgba(29,41,36,0.20)" stroke-width="1"/>`;
+      route.segments.forEach(s => {
+        const tx = xOf(s.endKm).toFixed(1);
+        ticks += `<line x1="${tx}" y1="${H-4}" x2="${tx}" y2="${H}" stroke="rgba(29,41,36,0.20)" stroke-width="1"/>`;
+      });
+
+      const ax0 = xOf(activeSeg.startKm), ax1 = xOf(activeSeg.endKm);
+      const sx = xOf(pts[0][0]), sy = yOf(pts[0][1]);
+      const ex = xOf(pts[pts.length-1][0]), ey = yOf(pts[pts.length-1][1]);
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="epwFill-${route.id}-${activeIdx}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#28483d" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#28483d" stop-opacity="0.02"/>
+            </linearGradient>
+            <pattern id="epwHatch-${route.id}-${activeIdx}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#7a1c1c" stroke-opacity="0.18" stroke-width="1.5"/>
+            </pattern>
+            <clipPath id="epwClip-${route.id}-${activeIdx}">
+              <rect x="${ax0.toFixed(1)}" y="0" width="${Math.max(4, ax1-ax0).toFixed(1)}" height="${H}"/>
+            </clipPath>
+          </defs>
+          ${bands}
+          <path d="${area}" fill="url(#epwFill-${route.id}-${activeIdx})"/>
+          ${baseStrokes}
+          <g clip-path="url(#epwClip-${route.id}-${activeIdx})">${hiStrokes}</g>
+          ${ticks}
+          <rect x="${ax0.toFixed(1)}" y="1" width="${Math.max(8, ax1-ax0).toFixed(1)}" height="${H-2}" rx="4" fill="none" stroke="${TONE_COLOR[activeSeg.tone]}" stroke-width="2"/>
+          ${endpointFlagSvg(Math.max(13, sx), Math.max(13, Math.min(H-13, sy)), 'start', 9)}
+          ${endpointFlagSvg(Math.min(W-13, ex), Math.max(13, Math.min(H-13, ey)), 'finish', 9)}
+        </svg>`;
+    }
+
+    function buildMinimapSvg(route, W = 342, H = 24) {
+      const pts = route.profile || [];
+      if (!pts.length) return '';
+      const totalKm = Math.max(0.1, route.distanceKm);
+      const es = pts.map(p => p[1]);
+      const minE = Math.min(...es) - 20, maxE = Math.max(...es) + 20;
+      let s = '';
+      for (let i = 1; i < pts.length; i++) {
+        const t = toneAtKm(route, (pts[i-1][0] + pts[i][0]) / 2);
+        const x0 = (pts[i-1][0] / totalKm) * W, y0 = 4 + (1 - (pts[i-1][1] - minE) / Math.max(1, maxE - minE)) * (H - 8);
+        const x1 = (pts[i][0] / totalKm) * W, y1 = 4 + (1 - (pts[i][1] - minE) / Math.max(1, maxE - minE)) * (H - 8);
+        s += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${TONE_COLOR[t]}" stroke-width="1.5"/>`;
+      }
+      return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;">${s}</svg>`;
+    }
+
+    function fmtLatLon(lat, lon) {
+      const l = `${Math.floor(lat)}°${String(Math.round((lat % 1) * 60)).padStart(2, '0')}′N`;
+      const n = `${Math.floor(lon)}°${String(Math.round((lon % 1) * 60)).padStart(2, '0')}′E`;
+      return `${l} · ${n}`;
+    }
+
+    /* ================= Card HTML Builders ================= */
+    function renderCoverSlide(route, slide) {
+      const callout = getCoverDangerCallout(route);
+      const { box } = callout;
+      const verdict = route.reportConclusion || route.coverVerdict;
+      const mm = route.mapMeta || { scalePx: 38, scaleLabel: '2 km', centerLat: 39.7, centerLon: 114.8 };
+      const miniLogo = state.customLogo ? `<img src="${state.customLogo}" alt="有路么"/>` : '';
+
+      return `
+        <div class="s1">
+          <img class="s1-map-img" src="${route.realMapImg}" alt="真实淡化地形底图" />
+          <div class="s1-fade-top"></div>
+          <div class="s1-fade-bot"></div>
+          ${buildRealTrackSvg(route)}
+
+          <div class="s1-head">
+            <div class="s1-eyebrow">
+              <span class="s1-region-pill">${esc(route.region)}</span>
+            </div>
+            <h2 class="s1-title">${esc(route.title)}</h2>
+            <div class="s1-risk-row">
+              <span class="s1-risk-solid ${esc(route.overallTone)}">${esc(route.overallLevel)}</span>
+              <span class="s1-risk-sub ${esc(route.overallTone)}">${esc(route.riskStatsText)}</span>
+            </div>
+          </div>
+
+          <div class="s1-danger-callout ${esc(route.overallTone)}" style="left:${box.x}px;top:${box.y}px;width:${box.w}px;">
+            <span class="s1-danger-range">${esc(callout.range)}</span>
+            <span class="s1-danger-desc">${esc(callout.desc)}</span>
+          </div>
+
+          <div class="s1-brand-pill">${miniLogo}<span>有路么 · 热门轨迹实测</span></div>
+
+          <div class="s1-bottom">
+            <div class="s1-map-credit">
+              <span class="s1-scale-box">
+                <i class="s1-scale-bar" style="width:${mm.scalePx}px;"></i>
+                <span>${esc(mm.scaleLabel)}</span>
+                <span>· ${esc(fmtLatLon(mm.centerLat, mm.centerLon))}</span>
+              </span>
+            </div>
+            <div class="s1-card">
+              <div class="s1-metrics">
+                <div class="s1-metric">
+                  <div class="s1-metric-v">${route.distanceKm} km</div>
+                  <div class="s1-metric-k">总里程</div>
+                </div>
+                <div class="s1-metric">
+                  <div class="s1-metric-v">+${Number(route.ascentM).toLocaleString()} m</div>
+                  <div class="s1-metric-k">累计爬升</div>
+                </div>
+                <div class="s1-metric">
+                  <div class="s1-metric-v ${route.overallTone === 'caution' ? 'caution' : 'risk'}">约 ${route.maxSlopeDeg}°</div>
+                  <div class="s1-metric-k">最大陡坡</div>
+                </div>
+              </div>
+              <div class="s1-divider"></div>
+              <div class="s1-verdict">${esc(verdict)}</div>
+              <div class="s1-foot">
+                <span class="s1-cue">左滑查看中风险及以上报告 →</span>
+                <span class="s1-page">01 / 0${slide.total}</span>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderReportSlide(route, slide) {
+      const seg = slide.segment;
+      const customKey = `${route.id}:${seg.id}`;
+      if (state.customShots[customKey]) {
+        return `<div class="sr" style="padding:0;"><img class="sr-custom-img" src="${state.customShots[customKey]}" alt="真机报告截图"/></div>`;
+      }
+      const totalKm = Math.max(0.1, route.distanceKm);
+      const winLeft = Math.max(0, Math.min(72, (seg.startKm / totalKm) * 100));
+      const winWidth = Math.max(22, Math.min(36, ((seg.endKm - seg.startKm) / totalKm) * 185));
+      const deg = gradePctToDeg(seg.maxSlopePercent);
+      const conc = route.reportConclusion || route.coverVerdict;
+
+      return `
+        <div class="sr">
+          <div class="sr-head">
+            <div class="sr-route-name">${esc(route.reportName || route.title)}</div>
+            <div class="sr-route-meta">${route.distanceKm} km · 累计爬升 ${Number(route.ascentM).toLocaleString()} m</div>
+          </div>
+
+          <div class="sr-conclusion">
+            <span class="sr-conc-level ${esc(route.overallTone)}">${esc(route.overallLevel)}</span>
+            <div class="sr-conc-text">${esc(conc)}</div>
+          </div>
+
+          <div class="sr-profile-card">
+            <div class="sr-canvas-wrap">${buildReportProfileSvg(route, seg, 368, 60)}</div>
+            <div class="sr-axis">
+              <span>0 km</span>
+              <span>${Math.round(totalKm * 0.33)} km</span>
+              <span>${Math.round(totalKm * 0.66)} km</span>
+              <span>${route.distanceKm} km</span>
+            </div>
+            <div class="sr-minimap">
+              ${buildMinimapSvg(route, 342, 18)}
+              <div class="sr-minimap-win" style="left:${winLeft.toFixed(1)}%;width:${winWidth.toFixed(1)}%;"></div>
+            </div>
+          </div>
+
+          <div class="sr-detail-card">
+            <div class="sr-detail-range">${esc(seg.label)}</div>
+            <div class="sr-detail-badge-wrap">
+              <span class="sr-detail-badge ${esc(seg.tone)}">${esc(seg.level)}</span>
+            </div>
+            <div class="sr-detail-conc">${esc(seg.conclusion)}</div>
+            <div class="sr-inline-metrics">最大坡度 约 ${deg}°（${seg.maxSlopePercent}%） · 爬升 ${seg.ascentM} m · 下降 ${seg.descentM} m</div>
+            <div class="sr-evidence-sec">
+              ${normalizeEvidence(seg.evidence).map(ev => `
+                <div class="sr-ev-row">
+                  <span class="sr-ev-pill ${esc(ev.type)}"><span class="sr-ev-dot"></span>${esc(ev.cat)}</span>
+                  <span class="sr-ev-summary">${esc(ev.summary)}</span>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <div class="sr-footer-notes">
+            <div>${esc(DATA_SOURCE_NOTE)}</div>
+            <div class="sr-footer-line" style="margin-top:3px;">
+              <span>${esc(DISCLAIMER_NOTE)}</span>
+              <span style="flex-shrink:0;font-weight:600;color:var(--color-primary);">0${slide.index + 1} / 0${slide.total}</span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderCtaSlide(route, slide) {
+      const iconHtml = state.customLogo
+        ? `<img src="${state.customLogo}" alt="有路么官方图标"/>`
+        : repoAnalyzeSvg(24);
+      const cls = state.customLogo ? 's6-mp-icon' : 's6-mp-icon placeholder';
+
+      return `
+        <div class="s6">
+          <div class="s6-top">
+            <span style="font-weight:600;color:var(--color-text-secondary);">有路么 · 轨迹风险评估</span>
+            <span>0${slide.index + 1} / 0${slide.total}</span>
+          </div>
+
+          <div class="s6-hero">
+            <h2 class="s6-title">你的轨迹靠不靠谱？<br/>能不能走通？<br/>微信搜索<span>「有路么」</span></h2>
+            <div class="s6-sub">用真实等高线、路网、实走记录分析轨迹有没有坑。</div>
+            <div class="s6-formats">
+              <span>支持</span>
+              <span class="s6-fmt-tag">.kml</span>
+              <span>和</span>
+              <span class="s6-fmt-tag">.gpx</span>
+            </div>
+          </div>
+
+          <div class="s6-wx-card">
+            <div class="s6-wx-head">
+              <span class="s6-wx-dot"><i></i>打开微信，搜小程序</span>
+            </div>
+            <div class="s6-search-bar">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f8b85" stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+              </svg>
+              <span class="s6-search-val">有路么<span class="s6-cursor"></span></span>
+              <span class="s6-search-go">搜索</span>
+            </div>
+            <div class="s6-mp-row">
+              <div class="${cls}">${iconHtml}</div>
+              <div style="min-width:0;flex:1;">
+                <div class="s6-mp-name-row">
+                  <span class="s6-mp-name">有路么</span>
+                  <span class="s6-mp-badge">小程序</span>
+                </div>
+                <div class="s6-mp-desc">先确认有路，再判断有多难</div>
+              </div>
+              <span class="s6-mp-arrow">›</span>
+            </div>
+          </div>
+
+          <div class="s6-action-pill">
+            <span>评论区留下你想走的路线名，优先实测</span>
+            <span>›</span>
+          </div>
+
+          <div class="s6-foot">
+            <span>微信搜索「有路么」</span>
+            <span>支持 .kml / .gpx 轨迹导入</span>
+          </div>
+        </div>`;
+    }
+
+    function renderSlideHtml(route, slide) {
+      if (slide.kind === 'cover') return renderCoverSlide(route, slide);
+      if (slide.kind === 'report') return renderReportSlide(route, slide);
+      return renderCtaSlide(route, slide);
+    }
+
+    /* ================= 4× Retina Canvas Export (1536 × 2560, exact 3:5) ================= */
+    const SANS = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",sans-serif';
+
+    function roundRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function wrapCjk(ctx, text, maxW, maxLines) {
+      const raw = String(text || '');
+      const tokens = raw.match(/[A-Za-z0-9]+(?:[.%°+–-][A-Za-z0-9°%+]+)*(?:\s?(?:km|m|%|°))?|\s+|./g) || [];
+      const noLineStart = new Set(['，', '。', '、', '）', '：', '；', '！', '？', '」', '％', '%', '°', ')', ',', '.']);
+      const noLineEnd = new Set(['（', '(', '「']);
+      const lines = [];
+      let cur = '', idx = 0;
+      while (idx < tokens.length) {
+        const tok = tokens[idx];
+        const next = cur + tok;
+        if (ctx.measureText(next).width > maxW && cur.trim()) {
+          if (noLineStart.has(tok.trim()) && cur.length > 1) {
+            lines.push(cur + tok); cur = ''; idx++;
+          } else {
+            let trimmed = cur.trimEnd();
+            let carry = '';
+            while (trimmed.length > 1 && noLineEnd.has(trimmed[trimmed.length - 1])) {
+              carry = trimmed[trimmed.length - 1] + carry;
+              trimmed = trimmed.slice(0, -1);
+            }
+            lines.push(trimmed); cur = carry + tok.trimStart(); idx++;
+          }
+          if (lines.length === maxLines - 1) {
+            let rest = (cur + tokens.slice(idx).join('')).trimStart();
+            if (ctx.measureText(rest).width <= maxW) {
+              if (rest) lines.push(rest);
+            } else {
+              while (rest.length > 1 && ctx.measureText(rest + '…').width > maxW) rest = rest.slice(0, -1);
+              lines.push(rest + '…');
+            }
+            return lines;
+          }
+        } else {
+          cur = next; idx++;
+        }
+      }
+      if (cur.trim()) lines.push(cur.trimEnd());
+      return lines.slice(0, maxLines);
+    }
+
+    function loadImg(src) {
+      return new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = rej;
+        im.src = src;
+      });
+    }
+
+    function svgToImg(svgMarkup) {
+      let s = String(svgMarkup || '').trim();
+      if (!/xmlns=/.test(s)) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+      const vb = s.match(/viewBox="[\d.\s-]+ ([\d.]+) ([\d.]+)"/);
+      if (vb) {
+        const w = Math.round(Number(vb[1]) * 4);
+        const h = Math.round(Number(vb[2]) * 4);
+        s = s.replace(/<svg\b([^>]*)>/, (_, attrs) => {
+          const cleaned = attrs.replace(/\s(width|height)="[^"]*"/g, '').replace(/\sstyle="[^"]*"/g, '');
+          return `<svg${cleaned} width="${w}" height="${h}">`;
+        });
+      }
+      return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s));
+    }
+
+    async function drawSlideToCanvas(route, slide) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1536;
+      canvas.height = 2560;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(4, 4); // 384 × 640 logical space
+
+      if (slide.kind === 'cover') {
+        // 1. Real faded OpenTopoMap base
+        const mapImg = await loadImg(route.realMapImg);
+        ctx.drawImage(mapImg, 0, 0, 384, 640);
+
+        // Top & bottom mineral fades
+        const tf = ctx.createLinearGradient(0, 0, 0, 196);
+        tf.addColorStop(0, 'rgba(243,245,241,0.94)');
+        tf.addColorStop(0.56, 'rgba(243,245,241,0.80)');
+        tf.addColorStop(1, 'rgba(243,245,241,0)');
+        ctx.fillStyle = tf; ctx.fillRect(0, 0, 384, 196);
+
+        const bf = ctx.createLinearGradient(0, 405, 0, 640);
+        bf.addColorStop(0, 'rgba(243,245,241,0)');
+        bf.addColorStop(0.38, 'rgba(243,245,241,0.82)');
+        bf.addColorStop(1, 'rgba(243,245,241,0.97)');
+        ctx.fillStyle = bf; ctx.fillRect(0, 405, 384, 235);
+
+        // 2. Exact Web Mercator GPX track overlay
+        const trackImg = await svgToImg(buildRealTrackSvg(route));
+        ctx.drawImage(trackImg, 0, 0, 384, 640);
+
+        // 3. Header (34px top, 21px left) — clean region pill only
+        ctx.font = `600 12px ${SANS}`;
+        const rw = ctx.measureText(route.region).width + 16;
+        roundRect(ctx, 21, 34, rw, 22, 6);
+        ctx.fillStyle = '#e6efe9'; ctx.fill();
+        ctx.strokeStyle = '#d2dfd6'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#28483d'; ctx.fillText(route.region, 29, 49.5);
+
+        let tSize = 31;
+        ctx.fillStyle = '#1d2924'; ctx.font = `700 ${tSize}px ${SANS}`;
+        while (tSize > 22 && ctx.measureText(route.title).width > 342) {
+          tSize -= 1;
+          ctx.font = `700 ${tSize}px ${SANS}`;
+        }
+        ctx.fillText(route.title, 21, 95);
+
+        // Risk Badges
+        ctx.font = `700 19px ${SANS}`;
+        const lvW = ctx.measureText(route.overallLevel).width + 26;
+        roundRect(ctx, 21, 111, lvW, 31, 8);
+        ctx.fillStyle = TONE_COLOR[route.overallTone] || '#a64b42';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillText(route.overallLevel, 34, 133);
+
+        ctx.font = `600 12px ${SANS}`;
+        const rsW = ctx.measureText(route.riskStatsText).width + 26;
+        roundRect(ctx, 21 + lvW + 8, 113, rsW, 27, 8);
+        ctx.fillStyle = route.overallTone === 'caution' ? 'rgba(181,139,60,0.15)' : 'rgba(166,75,66,0.12)';
+        ctx.fill();
+        ctx.fillStyle = route.overallTone === 'caution' ? '#826227' : '#a64b42';
+        ctx.fillText(route.riskStatsText, 21 + lvW + 21, 131);
+
+        // Track-side 2-line Danger Callout near hotspot segment
+        const callout = getCoverDangerCallout(route);
+        const { box } = callout;
+        ctx.save();
+        ctx.shadowColor = route.overallTone === 'caution' ? 'rgba(166,75,66,0.28)' : 'rgba(122,28,28,0.28)';
+        ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+        roundRect(ctx, box.x, box.y, box.w, box.h, 8);
+        ctx.fillStyle = route.overallTone === 'caution' ? '#a64b42' : '#7a1c1c';
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.lineWidth = 1;
+        roundRect(ctx, box.x, box.y, box.w, box.h, 8); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = `700 12px ${SANS}`;
+        const rW = ctx.measureText(callout.range).width;
+        ctx.fillText(callout.range, box.x + (box.w - rW) / 2, box.y + 16.5);
+        ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.font = `500 10.5px ${SANS}`;
+        const dW = ctx.measureText(callout.desc).width;
+        ctx.fillText(callout.desc, box.x + (box.w - dW) / 2, box.y + 31.5);
+
+        // Brand Pill placed in the old danger pill slot (right: 21px, y=412..438)
+        const brandTxt = '有路么 · 热门轨迹实测';
+        ctx.font = `600 12px ${SANS}`;
+        const hasLogo = !!state.customLogo;
+        const bpW = ctx.measureText(brandTxt).width + (hasLogo ? 39 : 24);
+        ctx.save();
+        ctx.shadowColor = 'rgba(24,49,41,0.26)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+        roundRect(ctx, 363 - bpW, 412, bpW, 26, 999);
+        ctx.fillStyle = '#28483d'; ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+        roundRect(ctx, 363 - bpW, 412, bpW, 26, 999); ctx.stroke();
+        if (hasLogo) {
+          const bim = await loadImg(state.customLogo);
+          ctx.save();
+          ctx.beginPath(); ctx.arc(363 - bpW + 13, 425, 9, 0, Math.PI * 2); ctx.clip();
+          ctx.fillStyle = '#f3f5f1'; ctx.fillRect(363 - bpW + 4, 416, 18, 18);
+          ctx.drawImage(bim, 363 - bpW + 4, 416, 18, 18);
+          ctx.restore();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(brandTxt, 363 - bpW + (hasLogo ? 28 : 12), 429);
+
+        // Scale bar + coords ONLY (NO © OSM · OpenTopoMap)
+        const mm = route.mapMeta || { scalePx: 38, scaleLabel: '2 km', centerLat: 39.7, centerLon: 114.8 };
+        ctx.save();
+        ctx.globalAlpha = 0.78;
+        ctx.strokeStyle = '#52615a'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(23, 444); ctx.lineTo(23, 448); ctx.lineTo(23 + mm.scalePx, 448); ctx.lineTo(23 + mm.scalePx, 444);
+        ctx.stroke();
+        ctx.fillStyle = '#52615a'; ctx.font = `400 9.5px ${SANS}`;
+        const coordTxt = `${mm.scaleLabel} · ${fmtLatLon(mm.centerLat, mm.centerLon)}`;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(243,245,241,0.92)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+        ctx.strokeText(coordTxt, 23 + mm.scalePx + 5, 449);
+        ctx.restore();
+        ctx.fillText(coordTxt, 23 + mm.scalePx + 5, 449);
+        ctx.restore();
+
+        // 4. Floating White Card (21px margins, 13/21px golden-ratio padding)
+        const cardY = 458, cardH = 161;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.08)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 2;
+        roundRect(ctx, 21, cardY, 342, cardH, 12);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.strokeStyle = '#dfe5e1'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.restore();
+
+        const metrics = [
+          [`${route.distanceKm} km`, '总里程', '#1d2924'],
+          [`+${Number(route.ascentM).toLocaleString()} m`, '累计爬升', '#1d2924'],
+          [`约 ${route.maxSlopeDeg}°`, '最大陡坡', route.overallTone === 'caution' ? '#826227' : '#a64b42']
+        ];
+        const colW = 300 / 3;
+        metrics.forEach((m, i) => {
+          const cx = 42 + i * colW + colW / 2;
+          if (i > 0) {
+            ctx.strokeStyle = '#edf1ee';
+            ctx.beginPath(); ctx.moveTo(42 + i * colW, cardY + 20); ctx.lineTo(42 + i * colW, cardY + 56); ctx.stroke();
+          }
+          ctx.fillStyle = m[2]; ctx.font = `700 19px ${SANS}`;
+          ctx.fillText(m[0], cx - ctx.measureText(m[0]).width / 2, cardY + 37);
+          ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
+          ctx.fillText(m[1], cx - ctx.measureText(m[1]).width / 2, cardY + 54);
+        });
+
+        ctx.strokeStyle = '#edf1ee';
+        ctx.beginPath(); ctx.moveTo(42, cardY + 69); ctx.lineTo(342, cardY + 69); ctx.stroke();
+
+        ctx.fillStyle = '#1d2924'; ctx.font = `500 12px ${SANS}`;
+        wrapCjk(ctx, route.reportConclusion || route.coverVerdict, 300, 2).forEach((ln, i) => {
+          ctx.fillText(ln, 42, cardY + 91 + i * 19);
+        });
+
+        ctx.fillStyle = '#28483d'; ctx.font = `600 12px ${SANS}`;
+        ctx.fillText('左滑查看中风险及以上报告 →', 42, cardY + 143);
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
+        const pgTxt = `01 / 0${slide.total}`;
+        ctx.fillText(pgTxt, 342 - ctx.measureText(pgTxt).width, cardY + 143);
+      } else if (slide.kind === 'report') {
+        const seg = slide.segment;
+        const customKey = `${route.id}:${seg.id}`;
+        if (state.customShots[customKey]) {
+          const im = await loadImg(state.customShots[customKey]);
+          const sr = im.width / im.height, dr = 384 / 640;
+          let sx = 0, sy = 0, sw = im.width, sh = im.height;
+          if (sr > dr) { sw = im.height * dr; sx = (im.width - sw) / 2; }
+          else { sh = im.width / dr; sy = (im.height - sh) / 2; }
+          ctx.drawImage(im, sx, sy, sw, sh, 0, 0, 384, 640);
+          return canvas;
+        }
+
+        // Frameless #f3f5f1 native mini-program report page (NO share button, airy line-height!)
+        ctx.fillStyle = '#f3f5f1'; ctx.fillRect(0, 0, 384, 640);
+
+        // .reportHead — exact src/pages/report/index.module.scss (13px top, lh 1.3, 8px gap, lh 1.4, 21px bottom)
+        ctx.fillStyle = '#1d2924'; ctx.font = `600 19px ${SANS}`;
+        ctx.fillText(wrapCjk(ctx, route.reportName || route.title, 308, 1)[0], 21, 32);
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
+        ctx.fillText(`${route.distanceKm} km · 累计爬升 ${Number(route.ascentM).toLocaleString()} m`, 21, 58);
+
+        // .conclusionCard — exact 21px below head, lh 1.18, 8px gap, lh 1.8 (21.6px), 21px below to profile
+        ctx.fillStyle = TONE_COLOR[route.overallTone] || '#a64b42';
+        ctx.font = `700 31px ${SANS}`;
+        ctx.fillText(route.overallLevel, 21, 113);
+
+        ctx.fillStyle = '#1d2924'; ctx.font = `500 12px ${SANS}`;
+        wrapCjk(ctx, route.reportConclusion || route.coverVerdict, 342, 2).forEach((ln, i) => {
+          ctx.fillText(ln, 21, 143 + i * 21.6);
+        });
+
+        // Full-bleed Elevation Profile Workbench (21px below conclusionCard)
+        const profY = 192, profH = 60;
+        ctx.fillStyle = '#fbfcfa'; ctx.fillRect(8, profY, 368, profH);
+        const profImg = await svgToImg(buildReportProfileSvg(route, seg, 368, profH));
+        ctx.drawImage(profImg, 8, profY, 368, profH);
+        ctx.strokeStyle = '#dfe5e1'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(8, profY); ctx.lineTo(376, profY); ctx.moveTo(8, profY + profH); ctx.lineTo(376, profY + profH); ctx.stroke();
+
+        const totalKm = Math.max(0.1, route.distanceKm);
+        const axY = profY + profH + 11;
+        ctx.fillStyle = '#52615a'; ctx.font = `600 10px ${SANS}`;
+        ctx.fillText('0 km', 21, axY);
+        const endTxt = `${route.distanceKm} km`;
+        ctx.fillText(endTxt, 363 - ctx.measureText(endTxt).width, axY);
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 10px ${SANS}`;
+        ctx.fillText(`${Math.round(totalKm * 0.33)} km`, 122, axY);
+        ctx.fillText(`${Math.round(totalKm * 0.66)} km`, 234, axY);
+
+        const mmY = axY + 8, mmW = 342, mmH = 18;
+        roundRect(ctx, 21, mmY, mmW, mmH, 6);
+        ctx.fillStyle = '#edf1ed'; ctx.fill();
+        ctx.strokeStyle = '#dfe5e1'; ctx.lineWidth = 1; ctx.stroke();
+        const mmImg = await svgToImg(buildMinimapSvg(route, mmW, mmH));
+        ctx.drawImage(mmImg, 21, mmY, mmW, mmH);
+        const wL = 21 + Math.max(0, Math.min(0.72, seg.startKm / totalKm)) * mmW;
+        const wW = Math.max(0.22, Math.min(0.36, ((seg.endKm - seg.startKm) / totalKm) * 1.85)) * mmW;
+        roundRect(ctx, Math.min(21 + mmW - wW, wL), mmY - 4, wW, mmH + 8, 7);
+        ctx.fillStyle = 'rgba(40,72,61,0.10)'; ctx.fill();
+        ctx.strokeStyle = '#28483d'; ctx.lineWidth = 2; ctx.stroke();
+
+        // White .detailCard ($space-md = 13px below minimap, padding 13/16)
+        const dcY = mmY + mmH + 13;
+        const dcH = 588 - dcY;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.08)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 2;
+        roundRect(ctx, 21, dcY, 342, dcH, 10);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.strokeStyle = '#dfe5e1'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.restore();
+
+        // Line 1: detailRange (left-aligned, 15px top pad)
+        ctx.fillStyle = '#8c8c8c'; ctx.font = `600 19px ${SANS}`;
+        ctx.fillText(seg.label, 37, dcY + 33);
+
+        // Line 2: detailBadge BELOW range (10px gap), LEFT-aligned
+        ctx.font = `600 15px ${SANS}`;
+        const bdw = ctx.measureText(seg.level).width + 24;
+        roundRect(ctx, 37, dcY + 47, bdw, 26, 6);
+        ctx.fillStyle = seg.tone === 'extreme' ? '#7a1c1c' : (TONE_BG[seg.tone] || '#edf1ed');
+        ctx.fill();
+        ctx.fillStyle = seg.tone === 'extreme' ? '#ffffff' : (seg.tone === 'caution' ? '#826227' : TONE_COLOR[seg.tone]);
+        ctx.fillText(seg.level, 49, dcY + 65);
+
+        // Conclusion (12px gap below badge, 11px font, lh 1.75 ≈ 19.3px)
+        let dy = dcY + 97;
+        ctx.save();
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '0.2px';
+        ctx.fillStyle = '#1d2924'; ctx.font = `500 11px ${SANS}`;
+        wrapCjk(ctx, seg.conclusion, 310, 3).forEach(ln => { ctx.fillText(ln, 37, dy); dy += 19.3; });
+        ctx.restore();
+
+        // inlineMetrics (8px gap below conclusion, lh 1.5)
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 10.5px ${SANS}`;
+        const deg = gradePctToDeg(seg.maxSlopePercent);
+        ctx.fillText(`最大坡度 约 ${deg}°（${seg.maxSlopePercent}%） · 爬升 ${seg.ascentM} m · 下降 ${seg.descentM} m`, 37, dy + 4);
+        dy += 19;
+
+        // evidenceSection (12px margin-top, 4px padding-top, 7px row pad, 21px pill/line-height)
+        ctx.strokeStyle = '#edf1ee';
+        ctx.beginPath(); ctx.moveTo(37, dy); ctx.lineTo(347, dy); ctx.stroke();
+        dy += 23;
+
+        const evList = normalizeEvidence(seg.evidence);
+        evList.forEach((ev, idx) => {
+          const ec = EV_STYLE[ev.type] || EV_STYLE.indirect;
+          const pillTop = dy - 11.5;
+          ctx.font = `600 10.5px ${SANS}`;
+          const pillW = ctx.measureText(ev.cat).width + 20;
+          roundRect(ctx, 37, pillTop, pillW, 21, 5);
+          ctx.fillStyle = ec.bg; ctx.fill();
+          ctx.fillStyle = ec.fg;
+          ctx.beginPath(); ctx.arc(45.5, pillTop + 10.5, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillText(ev.cat, 52, pillTop + 14.3);
+
+          ctx.fillStyle = '#1d2924'; ctx.font = `400 10.5px ${SANS}`;
+          const eLines = wrapCjk(ctx, ev.summary, 310 - pillW - 8, 2);
+          eLines.forEach((ln, li) => ctx.fillText(ln, 37 + pillW + 8, pillTop + 14.3 + li * 21));
+          const rowBottom = pillTop + Math.max(21, eLines.length * 21);
+          if (idx < evList.length - 1) {
+            ctx.strokeStyle = '#edf1ee';
+            ctx.beginPath(); ctx.moveTo(37, rowBottom + 7); ctx.lineTo(347, rowBottom + 7); ctx.stroke();
+          }
+          dy = rowBottom + 25.5;
+        });
+
+        // Exact mini-program footerNotes verbatim
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 9px ${SANS}`;
+        wrapCjk(ctx, DATA_SOURCE_NOTE, 342, 2).forEach((ln, i) => ctx.fillText(ln, 21, 603 + i * 12.2));
+        ctx.fillText(DISCLAIMER_NOTE, 21, 630);
+        ctx.fillStyle = '#28483d'; ctx.font = `600 9.5px ${SANS}`;
+        const pnum = `0${slide.index + 1} / 0${slide.total}`;
+        ctx.fillText(pnum, 363 - ctx.measureText(pnum).width, 630);
+      } else {
+        // Slide 6: Pure light mineral UI matching src/pages/index/index.tsx + Official 「有路么」 Icon
+        ctx.fillStyle = '#f3f5f1'; ctx.fillRect(0, 0, 384, 640);
+
+        ctx.fillStyle = '#52615a'; ctx.font = `600 12px ${SANS}`;
+        ctx.fillText('有路么 · 轨迹风险评估', 21, 46);
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
+        const p6num = `0${slide.index + 1} / 0${slide.total}`;
+        ctx.fillText(p6num, 329 - ctx.measureText(p6num).width, 46);
+
+        ctx.fillStyle = '#1d2924'; ctx.font = `700 31px ${SANS}`;
+        ctx.fillText('你的轨迹靠不靠谱？', 21, 134);
+        ctx.fillText('能不能走通？', 21, 173);
+        ctx.fillText('微信搜索', 21, 212);
+        ctx.fillStyle = '#28483d';
+        ctx.fillText('「有路么」', 21 + ctx.measureText('微信搜索').width, 212);
+
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
+        ctx.fillText('用真实等高线、路网、实走记录分析轨迹有没有坑。', 21, 238);
+
+        ctx.fillText('支持', 21, 261);
+        roundRect(ctx, 49, 247, 40, 20, 4); ctx.fillStyle = '#e7ede8'; ctx.fill();
+        ctx.fillStyle = '#52615a'; ctx.font = `500 12px ${SANS}`; ctx.fillText('.kml', 57, 261);
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`; ctx.fillText('和', 93, 261);
+        roundRect(ctx, 109, 247, 42, 20, 4); ctx.fillStyle = '#e7ede8'; ctx.fill();
+        ctx.fillStyle = '#52615a'; ctx.font = `500 12px ${SANS}`; ctx.fillText('.gpx', 117, 261);
+
+        const cy = 299;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.08)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 2;
+        roundRect(ctx, 21, cy, 342, 168, 12);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.strokeStyle = '#dfe5e1'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#4d7d66';
+        ctx.beginPath(); ctx.arc(46, cy + 27, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#52615a'; ctx.font = `600 12px ${SANS}`;
+        ctx.fillText('打开微信，搜小程序', 55, cy + 31);
+
+        roundRect(ctx, 42, cy + 44, 300, 44, 8);
+        ctx.fillStyle = '#f3f5f1'; ctx.fill();
+        ctx.strokeStyle = '#dfe5e1'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.strokeStyle = '#7f8b85'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(60, cy + 65, 5.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(64.5, cy + 69.5); ctx.lineTo(68.5, cy + 73.5); ctx.stroke();
+        ctx.fillStyle = '#1d2924'; ctx.font = `600 19px ${SANS}`;
+        ctx.fillText('有路么', 77, cy + 72.5);
+        ctx.fillStyle = '#28483d'; ctx.fillRect(138, cy + 57, 2, 19);
+        ctx.font = `600 12px ${SANS}`; ctx.fillText('搜索', 306, cy + 70);
+
+        ctx.strokeStyle = '#edf1ee';
+        ctx.beginPath(); ctx.moveTo(42, cy + 101); ctx.lineTo(342, cy + 101); ctx.stroke();
+        roundRect(ctx, 42, cy + 112, 44, 44, 10);
+        ctx.fillStyle = '#f3f5f1'; ctx.fill();
+        ctx.strokeStyle = '#d2dfd6'; ctx.lineWidth = 1; ctx.stroke();
+        if (state.customLogo) {
+          const lim = await loadImg(state.customLogo);
+          ctx.save(); roundRect(ctx, 42, cy + 112, 44, 44, 10); ctx.clip();
+          ctx.drawImage(lim, 42, cy + 112, 44, 44); ctx.restore();
+        } else {
+          const aim = await svgToImg(repoAnalyzeSvg(24));
+          ctx.drawImage(aim, 52, cy + 122, 24, 24);
+        }
+        ctx.fillStyle = '#1d2924'; ctx.font = `600 19px ${SANS}`;
+        ctx.fillText('有路么', 99, cy + 132);
+        roundRect(ctx, 164, cy + 117, 52, 19, 4);
+        ctx.fillStyle = '#e7ede8'; ctx.fill();
+        ctx.fillStyle = '#52615a'; ctx.font = `500 12px ${SANS}`; ctx.fillText('小程序', 172, cy + 131);
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
+        ctx.fillText('先确认有路，再判断有多难', 99, cy + 153);
+        ctx.fillStyle = '#28483d'; ctx.font = `600 19px ${SANS}`;
+        ctx.fillText('›', 330, cy + 141);
+
+        roundRect(ctx, 21, 488, 342, 46, 12);
+        ctx.fillStyle = '#e6efe9'; ctx.fill();
+        ctx.strokeStyle = '#d2dfd6'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#28483d'; ctx.font = `600 12px ${SANS}`;
+        ctx.fillText('评论区留下你想走的路线名，优先实测', 42, 515);
+        ctx.fillText('›', 336, 515);
+
+        ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
+        ctx.fillText('微信搜索「有路么」', 21, 616);
+        const rt = '支持 .kml / .gpx 轨迹导入';
+        ctx.fillText(rt, 363 - ctx.measureText(rt).width, 616);
+      }
+      return canvas;
+    }
+
+    async function exportSlidePng(route, slide) {
+      const canvas = await drawSlideToCanvas(route, slide);
+      const a = document.createElement('a');
+      const safe = (route.title || 'trail').replace(/[^\u4e00-\u9fa5A-Za-z0-9_-]+/g, '-');
+      a.download = `有路么-${safe}-P0${slide.index + 1}-1536x2560.png`;
+      a.href = canvas.toDataURL('image/png');
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      showToast(`已导出第 ${slide.index + 1} 页（1536×2560 PNG）`);
+    }
+
+    let saveSession = { files: [], urls: [], blobs: [], routeTitle: '', copyText: '' };
+
+    function revokeSaveUrls() {
+      (saveSession.urls || []).forEach(u => { try { URL.revokeObjectURL(u); } catch {} });
+      saveSession = { files: [], urls: [], blobs: [], routeTitle: '', copyText: '' };
+    }
+
+    function getSelectedTitle(route) {
+      const list = route?.xhsTitles || [];
+      if (!list.length) return route?.title || '';
+      const idx = Math.max(0, Math.min(list.length - 1, state.activeTitleIdx || 0));
+      return list[idx] || '';
+    }
+
+    function getBodyAndTags(route) {
+      return [route?.xhsBody || '', route?.xhsTags || ''].filter(Boolean).join('\n\n');
+    }
+
+    function getFullCopyText(route) {
+      if (route && typeof route._customFullCopy === 'string') return route._customFullCopy;
+      return [getSelectedTitle(route), getBodyAndTags(route)].filter(Boolean).join('\n\n');
+    }
+
+    function execCopyFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;font-size:16px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch {}
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    async function copyTextRobust(text, okMsg) {
+      let ok = false;
+      if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        } catch {
+          ok = execCopyFallback(text);
+        }
+      } else {
+        ok = execCopyFallback(text);
+      }
+      if (okMsg) {
+        showToast(ok ? okMsg : '当前环境限制自动复制，请在文案框内全选复制');
+      }
+      return ok;
+    }
+
+    function buildCopyCardHtml(route) {
+      const titles = route.xhsTitles || [];
+      const activeIdx = Math.max(0, Math.min(Math.max(0, titles.length - 1), state.activeTitleIdx || 0));
+      return `
+        <section class="grid-copy-card" aria-label="小红书完整发布文案">
+          <div class="copy-card-head">
+            <span class="copy-card-title">小红书完整文案（标题 + 正文 + 标签）</span>
+            <div class="copy-actions">
+              <button class="btn-pill primary" data-copy-mode="all" type="button">复制全部文案</button>
+              <button class="btn-pill" data-copy-mode="title" type="button">仅复制标题</button>
+              <button class="btn-pill" data-copy-mode="body" type="button">仅复制正文+标签</button>
+            </div>
+          </div>
+          ${titles.length ? `
+          <div class="title-chips">
+            ${titles.map((t, i) => `
+              <button class="title-chip ${i === activeIdx && typeof route._customFullCopy !== 'string' ? 'active' : ''}" data-title-idx="${i}" type="button">备选标题 ${i + 1}：${esc(t)}</button>`).join('')}
+          </div>` : ''}
+          <textarea id="xhs-full-copy-text" class="copy-textarea" rows="10" aria-label="可编辑小红书完整文案">${esc(getFullCopyText(route))}</textarea>
+          <div style="font-size:11.5px;color:var(--color-text-tertiary);line-height:1.5;">
+            点击备选标题可一键切换；直接编辑文本框也会同步生效。手机端点击底部「保存全套图 + 复制文案」会自动复制此文案并打包全部 1536×2560 高清图。
+          </div>
+        </section>`;
+    }
+
+    /* Pure-JS CRC32 + STORE-only PKZIP builder (UTF-8 filenames, zero deps) */
+    const CRC32_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+    function crc32Bytes(u8) {
+      let c = 0xffffffff;
+      for (let i = 0; i < u8.length; i++) c = CRC32_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    }
+    function buildZipBlob(entries) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const centrals = [];
+      let offset = 0;
+      for (const entry of entries) {
+        const nameBytes = enc.encode(entry.name);
+        const data = entry.bytes;
+        const crc = crc32Bytes(data);
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0x21, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        lh.set(nameBytes, 30);
+        parts.push(lh, data);
+
+        const ch = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0x21, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+        centrals.push(ch);
+
+        offset += lh.length + data.length;
+      }
+      const cdSize = centrals.reduce((s, c) => s + c.length, 0);
+      const end = new Uint8Array(22);
+      const ev = new DataView(end.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+      return new Blob([...parts, ...centrals, end], { type: 'application/zip' });
+    }
+
+    function canvasToPngBlob(canvas) {
+      return new Promise(resolve => {
+        if (canvas.toBlob) {
+          canvas.toBlob(b => {
+            if (b) return resolve(b);
+            const bin = atob(canvas.toDataURL('image/png').split(',')[1]);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            resolve(new Blob([arr], { type: 'image/png' }));
+          }, 'image/png');
+        } else {
+          const bin = atob(canvas.toDataURL('image/png').split(',')[1]);
+          const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          resolve(new Blob([arr], { type: 'image/png' }));
+        }
+      });
+    }
+
+    function canShareFiles(files) {
+      try {
+        return !!(files && files.length && navigator.share && navigator.canShare && navigator.canShare({ files }));
+      } catch {
+        return false;
+      }
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.download = filename;
+      a.href = url;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    async function exportAllPngs() {
+      await openSaveAllFlow();
+    }
+
+    async function openSaveAllFlow() {
+      const route = currentRoute();
+      if (!route) return;
+      const slides = getSlides(route);
+      const safe = (route.title || 'trail').replace(/[^\u4e00-\u9fa5A-Za-z0-9_-]+/g, '-');
+      const fullCopy = getFullCopyText(route);
+
+      // Copy copywriting synchronously/first while user tap gesture is active
+      const copyPromise = copyTextRobust(fullCopy, null);
+      let copyOk = false;
+
+      const saveModal = document.getElementById('save-gallery-modal');
+      const banner = document.getElementById('save-status-banner');
+      const grid = document.getElementById('save-img-grid');
+      const shareBtn = document.getElementById('save-share-btn');
+      const zipBtn = document.getElementById('save-zip-btn');
+      const seqBtn = document.getElementById('save-seq-btn');
+      const hintEl = document.getElementById('save-hint-text');
+
+      revokeSaveUrls();
+      saveSession.routeTitle = safe;
+      saveSession.copyText = fullCopy;
+      grid.innerHTML = '';
+      shareBtn.disabled = true;
+      zipBtn.disabled = true;
+      seqBtn.disabled = true;
+      shareBtn.textContent = '保存到手机相册（系统分享）';
+      banner.textContent = '正在自动复制文案并生成 1536×2560 高清图…';
+      saveModal.classList.add('open');
+
+      copyOk = await copyPromise;
+
+      try {
+        for (let i = 0; i < slides.length; i++) {
+          banner.textContent = `${copyOk ? '文案已自动复制 ✓' : '文案待手动复制'} · 正在渲染第 ${i + 1} / ${slides.length} 张（1536×2560）…`;
+          const canvas = await drawSlideToCanvas(route, slides[i]);
+          const blob = await canvasToPngBlob(canvas);
+          const name = `有路么-${safe}-P0${slides[i].index + 1}-1536x2560.png`;
+          const url = URL.createObjectURL(blob);
+          const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
+          saveSession.blobs.push({ name, blob });
+          saveSession.urls.push(url);
+          if (file) saveSession.files.push(file);
+
+          const tile = document.createElement('div');
+          tile.className = 'save-img-tile';
+          tile.innerHTML = `
+            <img src="${url}" alt="第 ${i + 1} 页 ${esc(slides[i].label)}" />
+            <div class="save-img-meta">
+              <span>P0${i + 1} · 1536×2560</span>
+              <a href="${url}" download="${esc(name)}" style="color:var(--color-primary);text-decoration:none;font-weight:700;">下载</a>
+            </div>`;
+          grid.appendChild(tile);
+        }
+
+        const shareSupported = canShareFiles(saveSession.files);
+        zipBtn.disabled = false;
+        seqBtn.disabled = false;
+        shareBtn.disabled = false;
+        if (shareSupported) {
+          shareBtn.className = 'btn-pill primary';
+          zipBtn.className = 'btn-pill accent';
+          shareBtn.textContent = `保存到手机相册（系统分享 ${saveSession.files.length} 张）`;
+          hintEl.innerHTML = '点上方「保存到手机相册」弹出系统分享面板，选<strong>「存储图像」</strong>即可一次保存全部高清原图；也可以长按任意图片单张保存，或点「打包下载 ZIP」。';
+        } else {
+          shareBtn.className = 'btn-pill';
+          zipBtn.className = 'btn-pill primary';
+          shareBtn.textContent = '系统分享（需 HTTPS / 手机浏览器）';
+          hintEl.innerHTML = '当前环境（如桌面浏览器、微信内置浏览器或局域网 HTTP）暂不支持多图系统分享。可直接<strong>长按下方图片「存储到相册」</strong>，或点<strong>「打包下载 ZIP（全套）」</strong>（已含文案 <code>xhs_copy.txt</code>）。';
+        }
+        banner.textContent = `${copyOk ? '文案已自动复制 ✓ · ' : '提示：点下方按钮复制文案 · '}已生成全套 ${slides.length} 张 1536×2560 高清图`;
+      } catch (err) {
+        banner.textContent = '生成图片失败：' + (err.message || err);
+      }
+    }
+
+    function syncCardScales() {
+      const mobile = window.innerWidth <= 768;
+      document.querySelectorAll('.xhs-scaler-300').forEach(el => {
+        if (mobile && el.clientWidth > 0) el.style.setProperty('--grid-scale', (el.clientWidth / 384).toFixed(4));
+        else el.style.removeProperty('--grid-scale');
+      });
+      document.querySelectorAll('.xhs-scaler-raw').forEach(el => {
+        if (el.clientWidth > 0) el.style.setProperty('--post-scale', Math.min(1, el.clientWidth / 384).toFixed(4));
+      });
+      document.querySelectorAll('.feed-thumb-35').forEach(el => {
+        if (mobile && el.clientWidth > 0) el.style.setProperty('--feed-scale', (el.clientWidth / 384).toFixed(4));
+        else el.style.removeProperty('--feed-scale');
+      });
+    }
+
+    function syncBrandMark() {
+      const bm = document.getElementById('header-brand-mark');
+      if (bm) bm.innerHTML = state.customLogo ? `<img src="${state.customLogo}" alt="有路么"/>` : repoAnalyzeSvg(20);
+      const ls = document.getElementById('logo-status');
+      if (ls) ls.textContent = state.customLogo ? '已启用「有路么」正式图标 ✓' : '待上传正式图标';
+    }
+
+    function renderRouteSwitcher() {
+      const el = document.getElementById('route-switcher');
+      el.innerHTML = state.routes.map((r, i) => `
+        <button class="seg-btn ${i === state.routeIdx ? 'active' : ''}" data-ri="${i}" type="button">
+          ${esc(r.issue)} ${esc(r.title)}（${esc(r.overallLevel)}）
+        </button>`).join('');
+      el.querySelectorAll('[data-ri]').forEach(b => b.addEventListener('click', () => {
+        state.routeIdx = Number(b.dataset.ri);
+        state.postSlideIdx = 0;
+        state.activeTitleIdx = 0;
+        syncDrawer(); renderAll();
+      }));
+    }
+
+    function renderGrid(route, slides) {
+      return `
+        <div class="contact-grid">${slides.map(s => `
+          <div class="slide-slot">
+            <div class="slide-slot-bar">
+              <div class="slide-slot-title"><span class="slot-num">0${s.index + 1}</span><span>${esc(s.label)}</span></div>
+              <div class="slot-actions">
+                ${s.kind === 'report' ? `<button class="slot-mini-btn" data-up="${esc(s.segment.id)}" type="button">换真机图</button>` : ''}
+                <button class="slot-mini-btn" data-export-idx="${s.index}" type="button">导出PNG</button>
+              </div>
+            </div>
+            <div class="xhs-scaler-300" data-open="${s.index}">
+              <div class="xhs-card-frame">${renderSlideHtml(route, s)}</div>
+            </div>
+          </div>`).join('')}</div>
+        ${buildCopyCardHtml(route)}`;
+    }
+
+    function renderPost(route, slides) {
+      const idx = Math.max(0, Math.min(slides.length - 1, state.postSlideIdx));
+      const s = slides[idx];
+      return `
+        <div class="post-stage">
+          <div>
+            <div class="xhs-scaler-raw"><div class="xhs-card-frame">${renderSlideHtml(route, s)}</div></div>
+            <div class="post-nav">
+              <button class="btn-pill" id="p-prev" type="button">‹ 上一页</button>
+              <span style="font-size:12px;color:var(--color-text-tertiary);font-weight:600;">第 ${idx + 1} / ${slides.length} 页（可左右滑动）</span>
+              <button class="btn-pill" id="p-next" type="button">下一页 ›</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:13px;min-width:0;">
+            <div class="copy-panel" style="display:flex;flex-direction:column;gap:13px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:14px;">${esc(s.label)}</strong>
+                <button class="btn-pill primary" id="p-export" type="button">导出当前页 (1536×2560)</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                ${slides.map((it, i) => `<button class="slot-mini-btn" data-go="${i}" style="${i===idx?'background:var(--color-primary);color:#fff;border-color:var(--color-primary);':''}" type="button">P${i+1}</button>`).join('')}
+              </div>
+              <div style="font-size:12px;color:var(--color-text-secondary);line-height:1.7;background:var(--color-bg-page);padding:13px;border-radius:8px;border:1px solid var(--color-border);">
+                <div><strong>首图底图：</strong>真实淡化 <code>OpenTopoMap</code> 地形瓦片 + 精确 Web Mercator GPX 轨迹</div>
+                <div><strong>导出尺寸：</strong><code>1536 × 2560</code> PNG（精确 <code>3:5</code> 小红书全屏图）</div>
+                <div><strong>UI 规范：</strong><code>theme.scss</code> 低饱和山林色系 · 间距 <code>8 / 13 / 21 / 34px</code></div>
+              </div>
+            </div>
+            ${buildCopyCardHtml(route)}
+          </div>
+        </div>`;
+    }
+
+    function renderFeed(route, slides) {
+      return `
+        <div class="feed-wrap">
+          <div class="feed-phone">
+            <div class="feed-tabs"><span>关注</span><span class="active">发现</span><span>北京</span></div>
+            <div class="feed-grid">
+              <div class="feed-card" style="outline:2px solid #28483d;outline-offset:-1px;">
+                <div class="feed-thumb-35"><div class="xhs-card-frame">${renderSlideHtml(route, slides[0])}</div></div>
+                <div class="feed-meta">
+                  <div class="feed-title">${esc(getSelectedTitle(route))}</div>
+                  <div class="feed-foot"><span>有路么</span><span>♡ 1.2k</span></div>
+                </div>
+              </div>
+              <div class="feed-card">
+                <div style="height:226px;background:linear-gradient(160deg,#5b7c8d,#2f4858);padding:12px;display:flex;align-items:flex-end;color:#fff;font-size:13px;font-weight:700;">周末京郊徒步穿搭分享｜冲锋衣怎么选</div>
+                <div class="feed-meta">
+                  <div class="feed-title">秋冬季徒步三层穿衣法，新手不花冤枉钱</div>
+                  <div class="feed-foot"><span>山野阿K</span><span>♡ 186</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="copy-panel" style="display:flex;flex-direction:column;gap:13px;">
+            <strong style="font-size:15px;">V6 真实淡化地形图 · 发现流效果</strong>
+            <div style="font-size:12px;line-height:1.7;color:var(--color-text-secondary);">
+              1. <strong>风险标签贴轨 + 底部品牌标</strong>：风险点说明贴近对应高危轨迹段，「有路么 · 热门轨迹实测」带官方图标标签置底于右下角，去掉地图版权角标。<br/>
+              2. <strong>3:5 竖屏高曝光</strong>：导出 <code>1536×2560</code>，在小红书双列瀑布流纵向面积大于 3:4 笔记。<br/>
+              3. <strong>舒朗无框报告页 + 官方图标尾页</strong>：去掉分享按钮、增大行距、左对齐分段风险标签，尾页采用官方「有路么」图标。
+            </div>
+            <button class="btn-pill primary" id="f-export" type="button">导出首图 PNG (1536×2560)</button>
+          </div>
+        </div>`;
+    }
+
+    function triggerShotUpload(route, segId) {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = () => {
+        const f = inp.files?.[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => { state.customShots[`${route.id}:${segId}`] = r.result; renderAll(); showToast('已替换为真机截图'); };
+        r.readAsDataURL(f);
+      };
+      inp.click();
+    }
+
+    function syncDrawer() {
+      const r = currentRoute();
+      if (!r) return;
+      document.getElementById('in-title').value = r.title || '';
+      document.getElementById('in-region').value = r.region || '';
+      document.getElementById('in-verdict').value = r.reportConclusion || r.coverVerdict || '';
+      const sl = document.getElementById('shot-list');
+      sl.innerHTML = featuredSegments(r).map(seg => `
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:6px 8px;background:var(--color-bg-page);border-radius:6px;border:1px solid var(--color-border);">
+          <span>${esc(seg.label)}（${esc(seg.level)}）</span>
+          <button class="slot-mini-btn" data-up="${esc(seg.id)}" type="button">${state.customShots[`${r.id}:${seg.id}`] ? '已替换' : '上传'}</button>
+        </div>`).join('');
+      sl.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => triggerShotUpload(r, b.dataset.up)));
+      syncBrandMark();
+    }
+
+    function renderAll() {
+      const root = document.getElementById('stage-root');
+      const route = currentRoute();
+      if (!route) {
+        root.innerHTML = `
+          <div style="max-width:560px;margin:60px auto;padding:28px;background:#fff;border:1px solid var(--color-border);border-radius:12px;text-align:center;line-height:1.8;">
+            <strong style="font-size:17px;color:var(--color-primary);">未检测到内嵌轨迹数据</strong>
+            <div style="margin-top:8px;font-size:13px;color:var(--color-text-secondary);">请使用本地生成器产出单文件自包含 HTML：<br/><code>python3 marketing/xhs-studio/generate_xhs.py --track 你的轨迹.gpx</code></div>
+          </div>`;
+        return;
+      }
+      renderRouteSwitcher();
+      const slides = getSlides(route);
+      const expBtn = document.getElementById('btn-export-all');
+      if (expBtn) expBtn.textContent = `导出全套 ${slides.length} 张 + 复制文案`;
+      if (state.view === 'grid') root.innerHTML = renderGrid(route, slides);
+      else if (state.view === 'post') root.innerHTML = renderPost(route, slides);
+      else root.innerHTML = renderFeed(route, slides);
+
+      root.querySelectorAll('[data-export-idx]').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation(); exportSlidePng(route, slides[Number(b.dataset.exportIdx)]);
+      }));
+      root.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation(); triggerShotUpload(route, b.dataset.up);
+      }));
+      root.querySelectorAll('[data-open]').forEach(el => el.addEventListener('click', () => {
+        state.postSlideIdx = Number(el.dataset.open); state.view = 'post'; syncViewTabs(); renderAll();
+      }));
+      root.querySelectorAll('[data-title-idx]').forEach(b => b.addEventListener('click', () => {
+        state.activeTitleIdx = Number(b.dataset.titleIdx);
+        delete route._customFullCopy;
+        renderAll();
+        showToast(`已切换备选标题 ${state.activeTitleIdx + 1}`);
+      }));
+      root.querySelectorAll('[data-copy-mode]').forEach(b => b.addEventListener('click', () => {
+        const mode = b.dataset.copyMode;
+        if (mode === 'all') copyTextRobust(getFullCopyText(route), '已复制完整文案（标题+正文+标签）✓');
+        else if (mode === 'title') copyTextRobust(getSelectedTitle(route), '已复制标题 ✓');
+        else copyTextRobust(getBodyAndTags(route), '已复制正文与标签 ✓');
+      }));
+      const fullTa = document.getElementById('xhs-full-copy-text');
+      if (fullTa) fullTa.addEventListener('input', e => { route._customFullCopy = e.target.value; });
+
+      // Touch swipe navigation for single-slide post view
+      const rawScaler = root.querySelector('.xhs-scaler-raw');
+      if (rawScaler && state.view === 'post') {
+        let sx = 0, sy = 0;
+        rawScaler.addEventListener('touchstart', e => {
+          const t = e.touches?.[0]; if (!t) return;
+          sx = t.clientX; sy = t.clientY;
+        }, { passive: true });
+        rawScaler.addEventListener('touchend', e => {
+          const t = e.changedTouches?.[0]; if (!t) return;
+          const dx = t.clientX - sx, dy = t.clientY - sy;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            if (dx < 0 && state.postSlideIdx < slides.length - 1) { state.postSlideIdx++; renderAll(); }
+            else if (dx > 0 && state.postSlideIdx > 0) { state.postSlideIdx--; renderAll(); }
+          }
+        }, { passive: true });
+      }
+
+      const prev = document.getElementById('p-prev');
+      if (prev) prev.addEventListener('click', () => { if (state.postSlideIdx > 0) { state.postSlideIdx--; renderAll(); } });
+      const next = document.getElementById('p-next');
+      if (next) next.addEventListener('click', () => { if (state.postSlideIdx < slides.length - 1) { state.postSlideIdx++; renderAll(); } });
+      const pe = document.getElementById('p-export');
+      if (pe) pe.addEventListener('click', () => exportSlidePng(route, slides[state.postSlideIdx]));
+      const fe = document.getElementById('f-export');
+      if (fe) fe.addEventListener('click', () => exportSlidePng(route, slides[0]));
+      root.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { state.postSlideIdx = Number(b.dataset.go); renderAll(); }));
+      syncDrawer();
+      requestAnimationFrame(syncCardScales);
+    }
+
+    window.addEventListener('resize', syncCardScales);
+
+    function syncViewTabs() {
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+    }
+
+    document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+      state.view = b.dataset.view; syncViewTabs(); renderAll();
+    }));
+    document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+      state.drawerOpen = !state.drawerOpen;
+      document.getElementById('custom-drawer').classList.toggle('open', state.drawerOpen);
+      document.getElementById('studio-main').classList.toggle('with-drawer', state.drawerOpen);
+    });
+    document.getElementById('btn-export-all').addEventListener('click', exportAllPngs);
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      if (origRoutes[state.routeIdx]) {
+        state.routes[state.routeIdx] = JSON.parse(JSON.stringify(origRoutes[state.routeIdx]));
+      }
+      state.activeTitleIdx = 0;
+      state.customLogo = rawData.officialIcon || null; state.customShots = {};
+      try { localStorage.removeItem(LOGO_STORAGE_KEY); } catch {}
+      renderAll(); showToast('已恢复默认素材');
+    });
+    document.getElementById('in-logo-file').addEventListener('change', e => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        state.customLogo = r.result;
+        try { localStorage.setItem(LOGO_STORAGE_KEY, r.result); } catch {}
+        renderAll(); showToast('已更新并保存「有路么」官方图标');
+      };
+      r.readAsDataURL(f);
+    });
+    ['in-title', 'in-region', 'in-verdict'].forEach(id => {
+      document.getElementById(id).addEventListener('input', e => {
+        const r = currentRoute();
+        if (!r) return;
+        if (id === 'in-title') r.title = e.target.value;
+        if (id === 'in-region') r.region = e.target.value;
+        if (id === 'in-verdict') r.reportConclusion = e.target.value;
+        renderAll();
+      });
+    });
+
+    /* ======================================================================
+       CLIENT-SIDE REAL GPX/KML ENGINE (JS port of server/route_engine.py)
+       Runs 100% locally in browser + live CORS OpenTopoMap tiles
+       ====================================================================== */
+    const EARTH_R = 6371000;
+    const TONE_SEV = { extreme: 4, critical: 3, uncertain: 2, caution: 1, safe: 0, unknown: 1 };
+    const TONE_LBL = { extreme: '最高风险', critical: '高风险', uncertain: '高风险', caution: '中风险', safe: '低风险' };
+
+    function haversineM(a, b) {
+      const dLat = (b.lat - a.lat) * Math.PI / 180;
+      const dLon = (b.lon - a.lon) * Math.PI / 180;
+      const l1 = a.lat * Math.PI / 180, l2 = b.lat * Math.PI / 180;
+      const v = Math.sin(dLat / 2) ** 2 + Math.cos(l1) * Math.cos(l2) * Math.sin(dLon / 2) ** 2;
+      return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(v)));
+    }
+
+    function localTag(el) {
+      const t = el.tagName || '';
+      return t.includes(':') ? t.split(':').pop() : t;
+    }
+
+    function parseNum(s) {
+      if (s == null || s === '') return null;
+      const n = Number(String(s).trim());
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function parseRouteXmlBrowser(xmlText, fileName) {
+      const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+      if (doc.querySelector('parsererror')) throw new Error('轨迹 XML 格式无法解析，请检查 .gpx / .kml 文件');
+      const lower = (fileName || '').toLowerCase();
+      const all = Array.from(doc.getElementsByTagName('*'));
+      const pts = [];
+      let name = '';
+
+      if (lower.endsWith('.gpx') || localTag(doc.documentElement) === 'gpx') {
+        const trksegs = all.filter(el => localTag(el) === 'trkseg');
+        if (trksegs.length) {
+          trksegs.forEach((seg, si) => {
+            let cnt = 0;
+            Array.from(seg.children).forEach(ch => {
+              if (localTag(ch) !== 'trkpt') return;
+              const lat = parseNum(ch.getAttribute('lat'));
+              const lon = parseNum(ch.getAttribute('lon'));
+              if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+              const eleNode = Array.from(ch.children).find(c => localTag(c) === 'ele');
+              pts.push({ lat, lon, ele: eleNode ? parseNum(eleNode.textContent) : null, brk: si > 0 && cnt === 0 });
+              cnt++;
+            });
+          });
+        } else {
+          all.filter(el => localTag(el) === 'rtept').forEach(ch => {
+            const lat = parseNum(ch.getAttribute('lat'));
+            const lon = parseNum(ch.getAttribute('lon'));
+            if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+            const eleNode = Array.from(ch.children).find(c => localTag(c) === 'ele');
+            pts.push({ lat, lon, ele: eleNode ? parseNum(eleNode.textContent) : null, brk: false });
+          });
+        }
+        const trk = all.find(el => ['trk', 'rte'].includes(localTag(el)));
+        const nm = trk && Array.from(trk.children).find(c => localTag(c) === 'name' && c.textContent.trim());
+        name = nm ? nm.textContent.trim() : '';
+      } else {
+        all.filter(el => ['LineString', 'Track'].includes(localTag(el))).forEach(geom => {
+          const comp = [];
+          Array.from(geom.children).forEach(ch => {
+            const tag = localTag(ch);
+            if (tag !== 'coordinates' && tag !== 'coord') return;
+            const raw = (ch.textContent || '').trim();
+            if (!raw) return;
+            const tokens = tag === 'coordinates' ? raw.split(/\s+/) : [raw];
+            tokens.forEach(tok => {
+              const parts = tag === 'coordinates' ? tok.split(',') : tok.split(/\s+/);
+              if (parts.length < 2) return;
+              const lon = parseNum(parts[0]), lat = parseNum(parts[1]);
+              if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+              const ele = parts.length > 2 ? parseNum(parts[2]) : null;
+              comp.push({ lat, lon, ele, brk: false });
+            });
+          });
+          if (comp.length >= 2) {
+            comp[0].brk = pts.length > 0;
+            pts.push(...comp);
+          }
+        });
+        const pm = all.find(el => localTag(el) === 'Placemark' && Array.from(el.getElementsByTagName('*')).some(c => ['LineString', 'Track'].includes(localTag(c))));
+        const nm = pm && Array.from(pm.children).find(c => localTag(c) === 'name' && c.textContent.trim());
+        name = nm ? nm.textContent.trim() : '';
+      }
+
+      if (pts.length < 2) throw new Error('轨迹文件中有效坐标点不足（少于 2 个）');
+      if (!name) name = (fileName || '导入路线').replace(/\.(gpx|kml)$/i, '');
+      return { name, rawPoints: pts };
+    }
+
+    function normalizePointsBrowser(rawPts) {
+      const cleaned = [];
+      for (let i = 0; i < rawPts.length; i++) {
+        if (i > 0 && i < rawPts.length - 1) {
+          const p = rawPts[i - 1], c = rawPts[i], n = rawPts[i + 1];
+          if (haversineM(p, c) > 2000 && haversineM(c, n) > 2000 && haversineM(p, n) < 250) continue;
+        }
+        cleaned.push(rawPts[i]);
+      }
+      let cum = 0;
+      const full = cleaned.map((pt, i) => {
+        let brk = false;
+        if (i > 0) {
+          const d = haversineM(cleaned[i - 1], pt);
+          brk = pt.brk || d > 2500;
+          if (!brk) cum += d;
+        }
+        return { ...pt, cumM: cum, brk };
+      });
+      const dedup = [full[0]];
+      for (let i = 1; i < full.length - 1; i++) {
+        if (!full[i].brk && haversineM(dedup[dedup.length - 1], full[i]) < 1.5) continue;
+        dedup.push(full[i]);
+      }
+      if (full.length > 1) dedup.push(full[full.length - 1]);
+      return { points: dedup, metricPoints: full };
+    }
+
+    function interpElev(comp, distM) {
+      if (distM <= comp[0].cumM) return comp[0].ele;
+      if (distM >= comp[comp.length - 1].cumM) return comp[comp.length - 1].ele;
+      let lo = 0, hi = comp.length - 2;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (comp[mid + 1].cumM < distM) lo = mid + 1;
+        else if (comp[mid].cumM > distM) hi = mid - 1;
+        else { lo = mid; break; }
+      }
+      const a = comp[lo], b = comp[Math.min(comp.length - 1, lo + 1)];
+      if (b.cumM <= a.cumM || a.ele == null || b.ele == null) return null;
+      return a.ele + (b.ele - a.ele) * ((distM - a.cumM) / (b.cumM - a.cumM));
+    }
+
+    function buildTerrainSamples(metricPts) {
+      const runs = [];
+      let cur = [];
+      metricPts.forEach(pt => {
+        if (pt.brk || pt.ele == null) {
+          if (cur.length >= 2) runs.push(cur);
+          cur = [];
+        }
+        if (pt.ele != null) cur.push(pt);
+      });
+      if (cur.length >= 2) runs.push(cur);
+
+      const samples = [];
+      runs.forEach((comp, cid) => {
+        const sM = comp[0].cumM, eM = comp[comp.length - 1].cumM;
+        if (eM <= sM) return;
+        const dists = [sM];
+        for (let d = sM + 25; d < eM; d += 25) dists.push(d);
+        if (Math.abs(dists[dists.length - 1] - eM) > 1e-3) dists.push(eM);
+        dists.forEach((d, idx) => {
+          const ele = interpElev(comp, d);
+          if (ele == null) return;
+          const ws = Math.max(sM, d - 50), we = Math.min(eM, d + 50);
+          const es = interpElev(comp, ws), ee = interpElev(comp, we);
+          const grade = (es != null && ee != null && we > ws) ? ((ee - es) / (we - ws)) * 100 : 0;
+          samples.push({ distM: d, ele, grade, cid, brk: idx === 0 && cid > 0 });
+        });
+      });
+      return samples;
+    }
+
+    function computeTerrainMetrics(samples, startKm, endKm) {
+      const sM = startKm * 1000, eM = endKm * 1000;
+      let asc = 0, desc = 0, maxSlope = 0, hasEle = false;
+      const ths = [15, 20, 25, 30];
+      const maxSpan = { 15: 0, 20: 0, 25: 0, 30: 0 };
+      const curSpan = { 15: 0, 20: 0, 25: 0, 30: 0 };
+      for (const s of samples) {
+        if (s.distM >= sM && s.distM <= eM) {
+          hasEle = true;
+          const g = Math.abs(s.grade);
+          if (g > maxSlope) maxSlope = g;
+        }
+      }
+      for (let i = 1; i < samples.length; i++) {
+        const a = samples[i - 1], b = samples[i];
+        if (b.brk || b.cid !== a.cid) { ths.forEach(t => curSpan[t] = 0); continue; }
+        const ov = Math.min(eM, b.distM) - Math.max(sM, a.distM);
+        const len = b.distM - a.distM;
+        if (ov <= 0 || len <= 0) { if (b.distM > eM) ths.forEach(t => curSpan[t] = 0); continue; }
+        const delta = (b.ele - a.ele) * ov / len;
+        if (delta > 0) asc += delta; else desc += Math.abs(delta);
+        ths.forEach(t => {
+          if (Math.abs(a.grade) >= t) { curSpan[t] += ov; if (curSpan[t] > maxSpan[t]) maxSpan[t] = curSpan[t]; }
+          else curSpan[t] = 0;
+        });
+      }
+      return {
+        hasEle,
+        ascentM: hasEle ? Math.round(asc) : 0,
+        descentM: hasEle ? Math.round(desc) : 0,
+        maxSlopePct: hasEle ? Math.round(maxSlope * 10) / 10 : 0,
+        cont15: Math.round(maxSpan[15]),
+        cont30: Math.round(maxSpan[30])
+      };
+    }
+
+    function lon2wpx(lon, z) { return (lon + 180) / 360 * (256 * (2 ** z)); }
+    function lat2wpx(lat, z) {
+      const r = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180;
+      return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * (256 * (2 ** z));
+    }
+    function mpp(lat, z) { return 156543.03392 * Math.cos(lat * Math.PI / 180) / (2 ** z); }
+
+    function loadTileCors(url, timeoutMs = 8000) {
+      return new Promise(resolve => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        const timer = setTimeout(() => { im.src = ''; resolve(null); }, timeoutMs);
+        im.onload = () => { clearTimeout(timer); resolve(im); };
+        im.onerror = () => { clearTimeout(timer); resolve(null); };
+        im.src = url;
+      });
+    }
+
+    function drawOfflineTopoDataUri() {
+      const c = document.createElement('canvas');
+      c.width = 768; c.height = 1280;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#eff3ed'; ctx.fillRect(0, 0, 768, 1280);
+      ctx.strokeStyle = '#e0e7e0'; ctx.lineWidth = 1;
+      for (let x = 0; x < 768; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1280); ctx.stroke(); }
+      for (let y = 0; y < 1280; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(768, y); ctx.stroke(); }
+      ctx.strokeStyle = '#d7e1d8'; ctx.lineWidth = 1.5;
+      for (let i = 1; i <= 6; i++) {
+        ctx.beginPath(); ctx.ellipse(384, 560, 120 + i * 52, 85 + i * 38, -0.2, 0, Math.PI * 2); ctx.stroke();
+      }
+      return c.toDataURL('image/jpeg', 0.86);
+    }
+
+    async function buildFadedMapAndTrackBrowser(points, onProgress) {
+      const lats = points.map(p => p.lat), lons = points.map(p => p.lon);
+      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+      const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+      const fitW = 282, fitH = 198, centerY = 266, scale = 3.0;
+
+      let z = 11;
+      for (let cand = 15; cand >= 7; cand--) {
+        const sx = Math.abs(lon2wpx(maxLon, cand) - lon2wpx(minLon, cand));
+        const sy = Math.abs(lat2wpx(minLat, cand) - lat2wpx(maxLat, cand));
+        if (sx <= fitW * scale * 1.05 && sy <= fitH * scale * 1.05) { z = cand; break; }
+      }
+      const wx0 = lon2wpx(minLon, z), wx1 = lon2wpx(maxLon, z);
+      const wy0 = lat2wpx(maxLat, z), wy1 = lat2wpx(minLat, z);
+      const spanX = Math.max(1, wx1 - wx0), spanY = Math.max(1, wy1 - wy0);
+      const exportScale = Math.max(1, Math.min(3.2, Math.min(fitW / spanX, fitH / spanY) * scale));
+      const logScale = exportScale / scale;
+      const cropW = 384 / logScale, cropH = 640 / logScale;
+      const cropL = (wx0 + wx1) / 2 - cropW / 2;
+      const cropT = (wy0 + wy1) / 2 - (centerY / 640) * cropH;
+
+      const maxT = (2 ** z) - 1;
+      const tx0 = Math.max(0, Math.floor(cropL / 256)), tx1 = Math.min(maxT, Math.floor((cropL + cropW) / 256));
+      const ty0 = Math.max(0, Math.floor(cropT / 256)), ty1 = Math.min(maxT, Math.floor((cropT + cropH) / 256));
+
+      const tasks = [];
+      const hosts = ['a', 'b', 'c'];
+      for (let tx = tx0; tx <= tx1; tx++) {
+        for (let ty = ty0; ty <= ty1; ty++) {
+          const url = `https://${hosts[(tx + ty) % 3]}.tile.opentopomap.org/${z}/${tx}/${ty}.png`;
+          tasks.push({ tx, ty, url });
+        }
+      }
+
+      if (onProgress) onProgress(`正在在线拼接真实 OpenTopoMap 等高线底图（${tasks.length} 张瓦片）…`);
+      let mapUri = null;
+      if (tasks.length <= 49) {
+        const results = await Promise.all(tasks.map(t => loadTileCors(t.url)));
+        const okCount = results.filter(Boolean).length;
+        if (okCount > 0) {
+          try {
+            const mw = (tx1 - tx0 + 1) * 256, mh = (ty1 - ty0 + 1) * 256;
+            const mc = document.createElement('canvas'); mc.width = mw; mc.height = mh;
+            const mctx = mc.getContext('2d');
+            mctx.fillStyle = '#f3f5f1'; mctx.fillRect(0, 0, mw, mh);
+            tasks.forEach((t, i) => { if (results[i]) mctx.drawImage(results[i], (t.tx - tx0) * 256, (t.ty - ty0) * 256); });
+
+            const out = document.createElement('canvas'); out.width = 1152; out.height = 1920;
+            const octx = out.getContext('2d');
+            octx.filter = 'saturate(0.42) contrast(0.88) brightness(1.03)';
+            octx.drawImage(mc, cropL - tx0 * 256, cropT - ty0 * 256, cropW, cropH, 0, 0, 1152, 1920);
+            octx.filter = 'none';
+            octx.fillStyle = 'rgba(243,245,241,0.48)';
+            octx.fillRect(0, 0, 1152, 1920);
+            mapUri = out.toDataURL('image/jpeg', 0.85);
+          } catch { mapUri = null; }
+        }
+      }
+      if (!mapUri) mapUri = drawOfflineTopoDataUri();
+
+      const step = Math.max(1, Math.floor(points.length / 160));
+      const sampled = [];
+      for (let i = 0; i < points.length; i += step) sampled.push(points[i]);
+      if (sampled[sampled.length - 1] !== points[points.length - 1]) sampled.push(points[points.length - 1]);
+      const realTrack = sampled.map(pt => [
+        Math.round(((lon2wpx(pt.lon, z) - cropL) / cropW * 384) * 10) / 10,
+        Math.round(((lat2wpx(pt.lat, z) - cropT) / cropH * 640) * 10) / 10,
+        Math.round((pt.cumM / 1000) * 100) / 100
+      ]);
+
+      const cLat = lats.reduce((a, b) => a + b, 0) / lats.length;
+      const cLon = lons.reduce((a, b) => a + b, 0) / lons.length;
+      const logMpp = mpp(cLat, z) * (cropW / 384);
+      let scaleLabel = '2 km', scalePx = 42;
+      for (const niceKm of [0.5, 1, 2, 5, 10, 20]) {
+        const px = (niceKm * 1000) / logMpp;
+        if (px >= 28 && px <= 88) { scaleLabel = `${niceKm} km`; scalePx = Math.round(px * 10) / 10; break; }
+      }
+      return { mapUri, realTrack, mapMeta: { scalePx, scaleLabel, centerLat: +cLat.toFixed(4), centerLon: +cLon.toFixed(4) } };
+    }
+
+    function chooseDangerCalloutBrowser(realTrack, dangerPinKm, rangeLabel, descLabel) {
+      let dp = realTrack[Math.floor(realTrack.length * 0.65)] || [200, 300, 0], best = 1e9;
+      for (const p of realTrack) {
+        const d = Math.abs(p[2] - dangerPinKm);
+        if (d < best) { best = d; dp = p; }
+      }
+      const [dx, dy] = dp, w = 104, h = 40;
+      let bestScore = -1e9, bestBox = { x: 21, y: 160, w, h };
+      for (let by = 154; by <= 398 - h; by += 12) {
+        for (let bx = 21; bx <= 363 - w; bx += 12) {
+          if (bx + w > 186 && by + h > 394) continue;
+          let minD = 1e9;
+          for (const p of realTrack) {
+            const qx = Math.max(bx, Math.min(bx + w, p[0]));
+            const qy = Math.max(by, Math.min(by + h, p[1]));
+            const d = Math.hypot(p[0] - qx, p[1] - qy);
+            if (d < minD) minD = d;
+          }
+          if (minD < 12) continue;
+          const distHot = Math.hypot((bx + w / 2) - dx, (by + h / 2) - dy);
+          const score = Math.min(minD, 18) * 3 - distHot;
+          if (score > bestScore) { bestScore = score; bestBox = { x: bx, y: by, w, h }; }
+        }
+      }
+      const lx2 = Math.max(bestBox.x, Math.min(bestBox.x + w, dx));
+      const ly2 = Math.max(bestBox.y, Math.min(bestBox.y + h, dy));
+      const vx = lx2 - dx, vy = ly2 - dy, vlen = Math.max(1, Math.hypot(vx, vy));
+      return {
+        dx: +dx.toFixed(1), dy: +dy.toFixed(1), box: bestBox, range: rangeLabel, desc: descLabel,
+        lx1: +(dx + (vx / vlen) * 14).toFixed(1), ly1: +(dy + (vy / vlen) * 14).toFixed(1),
+        lx2: +lx2.toFixed(1), ly2: +ly2.toFixed(1)
+      };
+    }
+
+    function classifyTone(slopePct, ascM, descM, cont30) {
+      if (slopePct >= 58 || cont30 >= 250) return 'extreme';
+      if (slopePct >= 42 || ascM >= 450 || descM >= 450) return 'critical';
+      if (slopePct >= 28 || ascM >= 280 || descM >= 280) return 'caution';
+      return 'safe';
+    }
+
+    async function runBackendAnalysis(apiBase, fileName, xmlText, onProgress) {
+      const base = apiBase.replace(/\/+$/, '');
+      onProgress(`正在提交至后端 ${base}/api/analyze …`);
+      const res = await fetch(`${base}/api/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_name: fileName, content: xmlText })
+      });
+      if (!res.ok) throw new Error(`后端返回 HTTP ${res.status}`);
+      const job = await res.json();
+      const jobId = job.job_id;
+      for (let i = 0; i < 90; i++) {
+        await new Promise(r => setTimeout(r, 2000));
+        const jr = await fetch(`${base}/api/jobs/${encodeURIComponent(jobId)}`);
+        if (!jr.ok) throw new Error(`轮询任务失败 HTTP ${jr.status}`);
+        const cur = await jr.json();
+        onProgress(`后端分析中（${cur.progress?.stage_label || cur.status}）…`);
+        if ((cur.status === 'succeeded' || cur.status === 'completed') && cur.report_id) {
+          const rr = await fetch(`${base}/api/reports/${encodeURIComponent(cur.report_id)}`);
+          if (!rr.ok) throw new Error(`拉取报告失败 HTTP ${rr.status}`);
+          return await rr.json();
+        }
+        if (cur.status === 'failed') throw new Error(cur.error?.message || '后端分析失败');
+      }
+      throw new Error('后端分析超时，请改用导入 report.json');
+    }
+
+    async function generateRouteInBrowser(file, opts, onProgress) {
+      onProgress('正在读取并解析轨迹文件…');
+      const xmlText = await file.text();
+      const { name: rawName, rawPoints } = parseRouteXmlBrowser(xmlText, file.name);
+      const { points, metricPoints } = normalizePointsBrowser(rawPoints);
+      const samples = buildTerrainSamples(metricPoints);
+
+      let reportJson = opts.reportJson || null;
+      if (!reportJson && opts.apiBase) {
+        try {
+          reportJson = await runBackendAnalysis(opts.apiBase, file.name, xmlText, onProgress);
+        } catch (err) {
+          showToast(`后端连接未成功，已自动切换为本地高程实测（${err.message}）`);
+        }
+      }
+
+      const distanceKm = reportJson?.route?.distance_km != null
+        ? Number(reportJson.route.distance_km)
+        : Math.round((points[points.length - 1].cumM / 1000) * 10) / 10;
+      if (distanceKm <= 0) throw new Error('轨迹有效距离为 0 km');
+
+      const routeTerrain = computeTerrainMetrics(samples, 0, distanceKm);
+      const ascentM = reportJson?.route?.ascent_m != null ? Math.round(reportJson.route.ascent_m) : routeTerrain.ascentM;
+      const descentM = reportJson?.route?.descent_m != null ? Math.round(reportJson.route.descent_m) : routeTerrain.descentM;
+      const maxSlopePct = reportJson?.terrain_summary?.max_slope_percent != null
+        ? Number(reportJson.terrain_summary.max_slope_percent)
+        : routeTerrain.maxSlopePct;
+      const maxSlopeDeg = gradePctToDeg(maxSlopePct);
+
+      let cleanTitle = (opts.title || rawName.replace(/\.(gpx|kml)$/i, '')).trim();
+      if (!opts.title && cleanTitle.length > 12) {
+        cleanTitle = cleanTitle.replace(/[-_]?20\d{6,}/g, '').replace(/^[-_\s]+|[-_\s]+$/g, '').slice(0, 12);
+      }
+
+      // Build elevation profile [[km, elev]]
+      let profile = [];
+      if (Array.isArray(reportJson?.profile?.points) && reportJson.profile.points.length >= 2) {
+        profile = reportJson.profile.points
+          .filter(p => p.distance_m != null && p.elevation_m != null)
+          .map(p => [+(p.distance_m / 1000).toFixed(2), +Number(p.elevation_m).toFixed(1)]);
+      } else {
+        const pStep = Math.max(1, Math.floor(samples.length / 100));
+        for (let i = 0; i < samples.length; i += pStep) profile.push([+(samples[i].distM / 1000).toFixed(2), +samples[i].ele.toFixed(1)]);
+        if (samples.length && profile[profile.length - 1]?.[0] !== +(samples[samples.length - 1].distM / 1000).toFixed(2)) {
+          const last = samples[samples.length - 1];
+          profile.push([+(last.distM / 1000).toFixed(2), +last.ele.toFixed(1)]);
+        }
+        if (!profile.length) profile = [[0, 0], [distanceKm, 0]];
+      }
+
+      // Build 5km segments
+      const hasVerified = !!reportJson;
+      const evById = {};
+      (reportJson?.evidence || []).forEach(e => { if (e && e.id) evById[e.id] = e; });
+
+      const rawSegs = (reportJson?.segments?.length)
+        ? reportJson.segments
+        : Array.from({ length: Math.max(1, Math.ceil(distanceKm / 5)) }, (_, i) => ({
+            id: `seg_${String(i + 1).padStart(2, '0')}`,
+            start_km: +(i * 5).toFixed(1),
+            end_km: +(Math.min((i + 1) * 5, distanceKm)).toFixed(1)
+          }));
+
+      const segments = rawSegs.map((seg, i) => {
+        const sKm = Number(seg.start_km ?? i * 5);
+        const eKm = Number(seg.end_km ?? Math.min(distanceKm, sKm + 5));
+        const tm = computeTerrainMetrics(samples, sKm, eKm);
+        const segAsc = seg.terrain?.ascent_m != null ? Math.round(seg.terrain.ascent_m) : tm.ascentM;
+        const segDesc = seg.terrain?.descent_m != null ? Math.round(seg.terrain.descent_m) : tm.descentM;
+        const segSlope = seg.terrain?.max_slope_percent != null ? Number(seg.terrain.max_slope_percent) : tm.maxSlopePct;
+        const c15 = seg.terrain?.continuous_steep_m?.['15'] != null ? Math.round(seg.terrain.continuous_steep_m['15']) : tm.cont15;
+        const c30 = seg.terrain?.continuous_steep_m?.['30'] != null ? Math.round(seg.terrain.continuous_steep_m['30']) : tm.cont30;
+        const segDeg = gradePctToDeg(segSlope);
+
+        const pres = seg.presentation?.level || '';
+        const edScore = seg.editorial_risk?.scores?.overall;
+        let tone;
+        if (['extreme', 'highest'].includes(pres) || (typeof edScore === 'number' && edScore >= 8.5)) tone = 'extreme';
+        else if (['critical', 'high'].includes(pres) || (typeof edScore === 'number' && edScore >= 7.0)) tone = 'critical';
+        else if (['caution', 'medium', 'moderate'].includes(pres) || (typeof edScore === 'number' && edScore >= 5.0)) tone = 'caution';
+        else tone = classifyTone(segSlope, segAsc, segDesc, c30);
+
+        const level = TONE_LBL[tone] || '中风险';
+        const label = `${+sKm.toFixed(1)}–${+eKm.toFixed(1)} km`;
+        const act = segAsc >= segDesc ? '急升' : '急降';
+        const clipCn = (txt, maxLen) => {
+          const s = String(txt || '').replace(/\s+/g, ' ').trim();
+          if (s.length <= maxLen) return s;
+          const cut = s.slice(0, maxLen);
+          const idx = Math.max(cut.lastIndexOf('；'), cut.lastIndexOf('。'), cut.lastIndexOf('，'));
+          return (idx >= maxLen * 0.55 ? cut.slice(0, idx) : cut.replace(/[，,；;、]+$/, '')) + '。';
+        };
+        let conc = (hasVerified && seg.conclusion && !String(seg.conclusion).includes('暂无逐段'))
+          ? clipCn(seg.conclusion, 48)
+          : `地形实测段：该区间最大坡度约 ${segDeg}°（${segSlope.toFixed(1)}%），${act}伴随${c30 >= 50 ? `连续 30%+ 极陡坡 ${c30} m` : (c15 >= 100 ? `连续 15%+ 陡坡 ${c15} m` : `单段爬升 ${segAsc} m、下降 ${segDesc} m`)}。`;
+
+        let recType = 'indirect', recTxt = '浏览器本地直出，尚未联网比对历史实走轨迹';
+        let roadType = 'partial', roadTxt = '出发前请在「有路么」小程序核验路况、岔口与撤退点';
+        if (hasVerified) {
+          const ad = Number(seg.route_existence?.admitted_track_count || 0);
+          const rc = Number(seg.route_existence?.recent_track_count || 0);
+          if (ad > 0) {
+            recType = rc > 0 ? 'direct' : 'partial';
+            recTxt = `命中 ${ad} 条可采信轨迹（近一年 ${rc} 条）`;
+          } else {
+            const hit = (seg.evidence_ids || []).map(id => evById[id]).find(Boolean);
+            recType = hit ? 'indirect' : 'negative';
+            recTxt = clipCn(hit?.summary || '目标线该段无已采信轨迹，连续性待核验', 23);
+          }
+          roadTxt = clipCn(seg.summary || '出发前建议核验最新封路公告与天气', 23);
+          roadType = ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'safe' ? 'direct' : 'partial');
+        }
+        const tDetail = `${act}约 ${segDeg}°（坡度 ${segSlope.toFixed(1)}%），${c30 >= 50 ? `连续 30%+ 陡坡 ${c30} m` : (c15 >= 100 ? `连续 15%+ 陡坡 ${c15} m` : `累计爬升 ${segAsc} m`)}`;
+        return {
+          id: seg.id || `seg_${String(i + 1).padStart(2, '0')}`,
+          label, startKm: +sKm.toFixed(1), endKm: +eKm.toFixed(1), tone, level,
+          ascentM: segAsc, descentM: segDesc, maxSlopePercent: +segSlope.toFixed(1),
+          conclusion: conc,
+          evidence: normalizeEvidence([
+            { type: recType, cat: '记录', summary: recTxt },
+            { type: ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'caution' ? 'partial' : 'direct'), cat: '地形', summary: tDetail },
+            { type: roadType, cat: '路况', summary: roadTxt }
+          ])
+        };
+      });
+
+      const midPlus = segments.filter(s => (TONE_SEV[s.tone] || 0) >= 1);
+      const pool = midPlus.length ? midPlus : segments;
+      const featured = [...pool]
+        .sort((a, b) => (TONE_SEV[b.tone] - TONE_SEV[a.tone]) || (b.maxSlopePercent - a.maxSlopePercent) || ((b.ascentM + b.descentM) - (a.ascentM + a.descentM)))
+        .slice(0, 4)
+        .sort((a, b) => a.startKm - b.startKm);
+
+      const hotspot = [...segments].sort((a, b) => (TONE_SEV[b.tone] - TONE_SEV[a.tone]) || (b.maxSlopePercent - a.maxSlopePercent))[0];
+      const dangerPinKm = +((hotspot.startKm + hotspot.endKm) / 2).toFixed(2);
+      const highCnt = segments.filter(s => ['extreme', 'critical', 'uncertain'].includes(s.tone)).length;
+      const midCnt = segments.filter(s => s.tone === 'caution').length;
+      const overallTone = highCnt > 0 ? 'critical' : (midCnt > 0 ? 'caution' : 'safe');
+      const overallLevel = highCnt > 0 ? '高风险' : (midCnt > 0 ? '中风险' : '低风险');
+      const statsParts = [];
+      if (highCnt) statsParts.push(`${highCnt} 段高风险`);
+      if (midCnt) statsParts.push(`${midCnt} 段中风险`);
+
+      let rawSum = String(reportJson?.overall?.summary || '').trim();
+      if (rawSum.includes('确定性地形指标最突出')) rawSum = '';
+      let summary = (hasVerified && rawSum) ? rawSum : `全程 ${distanceKm.toFixed(1)} km、累计爬升 ${ascentM.toLocaleString()} m，最高坡度约 ${maxSlopeDeg}°；重点留意 ${hotspot.label}（${hotspot.level}）陡坡路段。`;
+      if (summary.length > 58) summary = summary.slice(0, 56).replace(/[，,；;]+$/, '') + '。';
+
+      const { mapUri, realTrack, mapMeta } = await buildFadedMapAndTrackBrowser(points, onProgress);
+      const hsAct = hotspot.ascentM >= hotspot.descentM ? '急升' : '急降';
+      const hsDeg = gradePctToDeg(hotspot.maxSlopePercent);
+      const dangerCallout = chooseDangerCalloutBrowser(realTrack, dangerPinKm, hotspot.label, `约${hsDeg}° ${hotspot.tone === 'extreme' ? hotspot.level : hsAct + '陡坡'}`);
+
+      return {
+        id: (file.name.replace(/\.(gpx|kml)$/i, '').replace(/[^\w\u4e00-\u9fa5-]+/g, '-') || 'uploaded-route'),
+        issue: 'NEW',
+        region: opts.region || '轨迹实测',
+        title: cleanTitle,
+        reportName: opts.title ? cleanTitle : rawName,
+        distanceKm, ascentM, descentM, maxSlopePercent: +maxSlopePct.toFixed(1), maxSlopeDeg,
+        overallLevel, overallTone,
+        riskStatsText: statsParts.join(' · ') || '整体坡度较缓',
+        coverVerdict: summary, reportConclusion: summary,
+        dangerPinKm, dangerCallout, profile, segments,
+        featuredSegmentIds: featured.map(s => s.id),
+        xhsTitles: [
+          `别盲走${cleanTitle}！这${featured.length}段坡度直逼${maxSlopeDeg}°⚠️`,
+          `${cleanTitle} ${distanceKm.toFixed(1)}km 风险报告｜最陡在 ${hotspot.label}`,
+          `出发前先看！${cleanTitle} 爬升+${ascentM.toLocaleString()}m 逐段拆解`
+        ],
+        xhsBody: `用「有路么」按真实轨迹和高程拆解了【${cleanTitle}】。\n\n📏 总里程：${distanceKm.toFixed(1)} km\n⛰️ 累计爬升：+${ascentM.toLocaleString()} m（下降 ${descentM.toLocaleString()} m）\n⚠️ 最大陡坡：约 ${maxSlopeDeg}°（${maxSlopePct.toFixed(1)}%）\n🚨 重点留意：${hotspot.label}（${hotspot.level}）\n\n${summary}\n\n👇 你还想看哪条热门轨迹的拆解？评论区报路线名！\n微信搜索小程序「有路么」，导入 .gpx / .kml 就能查你的轨迹。`,
+        xhsTags: `#徒步 #${cleanTitle} #户外安全 #轨迹分析 #有路么`,
+        realMapImg: mapUri, realTrack, mapMeta
+      };
+    }
+
+    function downloadCurrentRouteHtml() {
+      const r = currentRoute();
+      if (!r) return;
+      const payload = { routes: [r], officialIcon: state.customLogo || rawData.officialIcon || null };
+      const jsonStr = JSON.stringify(payload).replace(/<\/script>/g, '<\\/script>');
+      const outer = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const replaced = outer.replace(/<script>window\.XHS_STUDIO_DATA\s*=\s*[\s\S]*?<\/script>/, () => `<script>window.XHS_STUDIO_DATA = ${jsonStr};<\/script>`);
+      const blob = new Blob([replaced], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      const safe = (r.title || 'trail').replace(/[^\u4e00-\u9fa5A-Za-z0-9_-]+/g, '-');
+      a.download = `有路么-${safe}-小红书工坊.html`;
+      a.href = URL.createObjectURL(blob);
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      showToast('已下载当前路线独立单文件 HTML');
+    }
+
+    // Upload Modal State & Handlers
+    let pendingTrackFile = null;
+    let pendingReportJson = null;
+    const modal = document.getElementById('upload-modal');
+    const progEl = document.getElementById('up-progress');
+    const openUploadModal = (file) => {
+      if (file) {
+        pendingTrackFile = file;
+        document.getElementById('up-track-status').textContent = `已选择：${file.name}（${(file.size / 1024).toFixed(1)} KB）`;
+      }
+      progEl.classList.remove('show'); progEl.textContent = '';
+      modal.classList.add('open');
+    };
+    const closeUploadModal = () => modal.classList.remove('open');
+
+    document.getElementById('btn-open-upload').addEventListener('click', () => openUploadModal());
+    document.getElementById('btn-close-upload').addEventListener('click', closeUploadModal);
+    document.getElementById('btn-cancel-upload').addEventListener('click', closeUploadModal);
+    modal.addEventListener('click', e => { if (e.target === modal) closeUploadModal(); });
+    document.getElementById('btn-download-html').addEventListener('click', downloadCurrentRouteHtml);
+
+    document.getElementById('in-track-file').addEventListener('change', e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      pendingTrackFile = f;
+      document.getElementById('up-track-status').textContent = `已选择：${f.name}（${(f.size / 1024).toFixed(1)} KB）`;
+    });
+    document.getElementById('in-report-json').addEventListener('change', async e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        pendingReportJson = JSON.parse(await f.text());
+        document.getElementById('up-report-status').textContent = `已载入报告：${f.name} ✓`;
+      } catch {
+        pendingReportJson = null;
+        document.getElementById('up-report-status').textContent = 'JSON 解析失败，请重新选择';
+      }
+    });
+
+    document.getElementById('btn-run-upload').addEventListener('click', async () => {
+      if (!pendingTrackFile) { showToast('请先选择或拖入 .gpx / .kml 轨迹文件'); return; }
+      const btn = document.getElementById('btn-run-upload');
+      btn.disabled = true; btn.textContent = '生成中…';
+      progEl.classList.add('show');
+      try {
+        const newRoute = await generateRouteInBrowser(pendingTrackFile, {
+          title: document.getElementById('up-title').value.trim(),
+          region: document.getElementById('up-region').value.trim(),
+          reportJson: pendingReportJson,
+          apiBase: document.getElementById('up-api-base').value.trim()
+        }, msg => { progEl.textContent = msg; });
+        state.routes.push(newRoute);
+        origRoutes.push(JSON.parse(JSON.stringify(newRoute)));
+        state.routeIdx = state.routes.length - 1;
+        state.postSlideIdx = 0;
+        state.activeTitleIdx = 0;
+        state.view = 'grid';
+        syncViewTabs();
+        renderAll();
+        closeUploadModal();
+        showToast(`已生成「${newRoute.title}」真实报告与全套图 ✓`);
+        pendingTrackFile = null; pendingReportJson = null;
+        document.getElementById('up-track-status').textContent = '支持标准 GPX 与 KML（浏览器本地解析 + 实时 OpenTopoMap 底图）';
+        document.getElementById('up-report-status').textContent = '选择 report.json（可选）';
+        document.getElementById('up-title').value = '';
+        document.getElementById('up-region').value = '';
+      } catch (err) {
+        progEl.textContent = '生成失败：' + (err.message || err);
+      } finally {
+        btn.disabled = false; btn.textContent = '生成真实报告与全套图';
+      }
+    });
+
+    // Save Gallery Modal & Mobile Sticky Dock handlers
+    const saveModalEl = document.getElementById('save-gallery-modal');
+    const closeSaveModal = () => saveModalEl.classList.remove('open');
+    document.getElementById('btn-close-save').addEventListener('click', closeSaveModal);
+    saveModalEl.addEventListener('click', e => { if (e.target === saveModalEl) closeSaveModal(); });
+
+    document.getElementById('dock-save-all').addEventListener('click', openSaveAllFlow);
+    document.getElementById('dock-copy').addEventListener('click', () => {
+      const r = currentRoute();
+      if (!r) return;
+      copyTextRobust(getFullCopyText(r), '已复制完整文案（标题+正文+标签）✓');
+    });
+    document.getElementById('save-copy-btn').addEventListener('click', () => {
+      const text = saveSession.copyText || (currentRoute() ? getFullCopyText(currentRoute()) : '');
+      if (text) copyTextRobust(text, '已复制完整文案 ✓');
+    });
+    document.getElementById('save-share-btn').addEventListener('click', async () => {
+      if (!canShareFiles(saveSession.files)) {
+        showToast('当前环境不支持多图系统分享，请长按图片保存或下载 ZIP');
+        return;
+      }
+      try {
+        await navigator.share({
+          files: saveSession.files,
+          title: `有路么 · ${saveSession.routeTitle}`,
+          text: saveSession.copyText
+        });
+        showToast('已打开系统分享面板 ✓');
+      } catch (err) {
+        if (err && err.name === 'AbortError') showToast('已取消分享');
+        else showToast('系统分享失败，请长按图片保存或下载 ZIP');
+      }
+    });
+    document.getElementById('save-zip-btn').addEventListener('click', async () => {
+      if (!saveSession.blobs.length) return;
+      const btn = document.getElementById('save-zip-btn');
+      btn.disabled = true; btn.textContent = '打包 ZIP 中…';
+      try {
+        const entries = [];
+        for (const item of saveSession.blobs) {
+          entries.push({ name: item.name, bytes: new Uint8Array(await item.blob.arrayBuffer()) });
+        }
+        if (saveSession.copyText) {
+          entries.push({ name: 'xhs_copy.txt', bytes: new TextEncoder().encode(saveSession.copyText) });
+        }
+        const zipBlob = buildZipBlob(entries);
+        triggerBlobDownload(zipBlob, `有路么-${saveSession.routeTitle}-小红书全套.zip`);
+        showToast(`已打包下载 ${saveSession.blobs.length} 张原图 + 文案 ZIP ✓`);
+      } catch (err) {
+        showToast('ZIP 打包失败：' + (err.message || err));
+      } finally {
+        btn.disabled = false; btn.textContent = '打包下载 ZIP（全套）';
+      }
+    });
+    document.getElementById('save-seq-btn').addEventListener('click', async () => {
+      if (!saveSession.blobs.length) return;
+      for (let i = 0; i < saveSession.blobs.length; i++) {
+        triggerBlobDownload(saveSession.blobs[i].blob, saveSession.blobs[i].name);
+        await new Promise(r => setTimeout(r, 260));
+      }
+      showToast(`已发起 ${saveSession.blobs.length} 张原图下载 ✓`);
+    });
+
+    // Auto-fill same-origin backend API address & enable admin report import when served by youlume / serve_mobile.py
+    const ADMIN_TOKEN_KEY = 'ttg_admin_token';
+    const urlParams = new URLSearchParams(location.search);
+    if (urlParams.get('token')) {
+      try { sessionStorage.setItem(ADMIN_TOKEN_KEY, urlParams.get('token')); } catch {}
+      urlParams.delete('token');
+      const cleaned = location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+      try { history.replaceState({}, '', cleaned); } catch {}
+    }
+    const getAdminToken = () => { try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; } catch { return ''; } };
+    const adminAuthHeaders = () => {
+      const tok = getAdminToken();
+      return tok ? { 'X-Admin-Token': tok } : {};
+    };
+
+    async function importFromAdminReport(reportId, uploadFile, hintTitle) {
+      openUploadModal();
+      progEl.classList.add('show');
+      progEl.textContent = `正在从后台拉取报告 ${reportId} 与原始轨迹…`;
+      const headers = adminAuthHeaders();
+      const [rr, ur] = await Promise.all([
+        fetch(`/api/admin/reports/${encodeURIComponent(reportId)}`, { headers }),
+        fetch(`/api/admin/uploads/${encodeURIComponent(uploadFile)}`, { headers })
+      ]);
+      if (rr.status === 401 || rr.status === 403 || ur.status === 401 || ur.status === 403) {
+        document.getElementById('admin-token-row').style.display = 'flex';
+        progEl.textContent = '需要管理口令：请在上方输入 TRAIL_ADMIN_TOKEN 后点击「验证并加载」或重试。';
+        return false;
+      }
+      if (!rr.ok) throw new Error(`拉取报告失败 HTTP ${rr.status}`);
+      if (!ur.ok) throw new Error(`拉取原始轨迹失败 HTTP ${ur.status}`);
+      const reportJson = await rr.json();
+      const trackText = await ur.text();
+      const cleanName = uploadFile.replace(/\.gz$/i, '') || `${reportId}.gpx`;
+      const file = new File([trackText], cleanName, { type: 'application/xml' });
+      const effectiveTitle = (hintTitle || reportJson?.route?.name || '').trim();
+      const newRoute = await generateRouteInBrowser(file, {
+        title: effectiveTitle,
+        reportJson
+      }, msg => { progEl.textContent = msg; });
+      state.routes.push(newRoute);
+      origRoutes.push(JSON.parse(JSON.stringify(newRoute)));
+      state.routeIdx = state.routes.length - 1;
+      state.postSlideIdx = 0;
+      state.activeTitleIdx = 0;
+      state.view = 'grid';
+      syncViewTabs();
+      renderAll();
+      closeUploadModal();
+      showToast(`已从后台导入「${newRoute.title}」并生成全套图 ✓`);
+      return true;
+    }
+
+    async function loadAdminReportList() {
+      const listEl = document.getElementById('admin-report-list');
+      const tokRow = document.getElementById('admin-token-row');
+      listEl.innerHTML = '<div style="font-size:12px;color:var(--color-text-secondary);">正在加载后台报告…</div>';
+      try {
+        const res = await fetch('/api/admin/audit?status=succeeded&limit=30', { headers: adminAuthHeaders() });
+        if (res.status === 401 || res.status === 403) {
+          const err = await res.json().catch(() => ({}));
+          tokRow.style.display = 'flex';
+          listEl.innerHTML = `<div style="font-size:12px;color:#a64b42;">${esc(err?.error?.message || '请输入管理口令 TRAIL_ADMIN_TOKEN 后加载')}</div>`;
+          return;
+        }
+        const data = await res.json();
+        tokRow.style.display = 'none';
+        const items = (data.items || []).filter(it => it.report_id && it.upload_file && it.archive_state !== 'missing');
+        if (!items.length) {
+          listEl.innerHTML = '<div style="font-size:12px;color:var(--color-text-secondary);">暂无可导入的成功分析记录</div>';
+          return;
+        }
+        listEl.innerHTML = items.map(it => {
+          const meta = [
+            it.distance_km != null ? `${it.distance_km} km` : '',
+            it.ascent_m != null ? `+${it.ascent_m} m` : '',
+            it.overall_level || ''
+          ].filter(Boolean).join(' · ');
+          const name = it.route_name || it.file_name || it.report_id;
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;background:var(--color-bg-page);border:1px solid var(--color-border);border-radius:8px;font-size:12px;">
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:700;color:var(--color-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(name)}</div>
+                <div style="font-size:11px;color:var(--color-text-secondary);">${esc(meta || it.report_id)}</div>
+              </div>
+              <button class="slot-mini-btn" data-import-rid="${esc(it.report_id)}" data-import-up="${esc(it.upload_file)}" data-import-name="${esc(it.route_name || '')}" type="button" style="flex-shrink:0;">导入出图</button>
+            </div>`;
+        }).join('');
+        listEl.querySelectorAll('[data-import-rid]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            btn.disabled = true; btn.textContent = '导入中…';
+            try {
+              await importFromAdminReport(btn.dataset.importRid, btn.dataset.importUp, btn.dataset.importName);
+            } catch (e) {
+              progEl.classList.add('show');
+              progEl.textContent = '后台导入失败：' + (e.message || e);
+            } finally {
+              btn.disabled = false; btn.textContent = '导入出图';
+            }
+          });
+        });
+      } catch (err) {
+        listEl.innerHTML = `<div style="font-size:12px;color:#a64b42;">加载失败：${esc(err.message || err)}</div>`;
+      }
+    }
+
+    if (window.__YOULUME_SAME_ORIGIN_API__ && location.protocol.startsWith('http')) {
+      const apiInput = document.getElementById('up-api-base');
+      if (apiInput && !apiInput.value) apiInput.value = location.origin;
+      const adminBox = document.getElementById('admin-import-box');
+      if (adminBox) adminBox.style.display = 'block';
+      document.getElementById('btn-load-admin-reports').addEventListener('click', loadAdminReportList);
+      document.getElementById('btn-save-admin-token').addEventListener('click', () => {
+        const tok = document.getElementById('admin-token-input').value.trim();
+        if (!tok) return;
+        try { sessionStorage.setItem(ADMIN_TOKEN_KEY, tok); } catch {}
+        document.getElementById('admin-token-input').value = '';
+        const pendingRid = urlParams.get('report_id');
+        const pendingUp = urlParams.get('upload');
+        if (pendingRid && pendingUp) {
+          importFromAdminReport(pendingRid, pendingUp, '').catch(err => {
+            progEl.classList.add('show');
+            progEl.textContent = '后台导入失败：' + (err.message || err);
+          });
+        } else {
+          loadAdminReportList();
+        }
+      });
+      document.getElementById('admin-token-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') document.getElementById('btn-save-admin-token').click();
+      });
+    }
+
+    // Global drag-and-drop (.gpx / .kml anywhere on page)
+    const dropOv = document.getElementById('drop-overlay');
+    let dragDepth = 0;
+    window.addEventListener('dragenter', e => {
+      if (e.dataTransfer?.types?.includes('Files')) { dragDepth++; dropOv.classList.add('show'); }
+    });
+    window.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) dropOv.classList.remove('show');
+    });
+    window.addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+    window.addEventListener('drop', e => {
+      e.preventDefault(); dragDepth = 0; dropOv.classList.remove('show');
+      const f = Array.from(e.dataTransfer?.files || []).find(it => /\.(gpx|kml)$/i.test(it.name));
+      if (f) openUploadModal(f);
+      else showToast('请拖入 .gpx 或 .kml 文件');
+    });
+
+    // Expose minimal hooks for automated checks
+    window.__XHS_STUDIO_DEBUG__ = { buildZipBlob, getFullCopyText };
+
+    renderAll();
+
+    // Auto-import report when jumped from /admin/reports?report_id=...&upload=...
+    if (window.__YOULUME_SAME_ORIGIN_API__ && urlParams.get('report_id') && urlParams.get('upload')) {
+      importFromAdminReport(urlParams.get('report_id'), urlParams.get('upload'), '').catch(err => {
+        openUploadModal();
+        progEl.classList.add('show');
+        progEl.textContent = '自动导入失败：' + (err.message || err);
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

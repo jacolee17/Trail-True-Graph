@@ -92,6 +92,22 @@ class OpenGeoProvider:
 
 
 ROOT = Path(__file__).resolve().parents[1]
+XHS_STUDIO_HTML = ROOT / "marketing" / "xhs-studio" / "index.html"
+
+
+def _load_xhs_studio_html(auth_required: bool) -> Optional[bytes]:
+    """Load bundled Xiaohongshu Studio HTML with same-origin API and admin auth flags."""
+    if not XHS_STUDIO_HTML.is_file():
+        return None
+    html = XHS_STUDIO_HTML.read_text(encoding="utf-8")
+    auth_flag = "true" if auth_required else "false"
+    flag = (
+        "<script>window.__YOULUME_SAME_ORIGIN_API__ = true; "
+        f"window.__YOULUME_ADMIN_AUTH_REQUIRED__ = {auth_flag};</script>"
+    )
+    if "</head>" in html and "window.__YOULUME_SAME_ORIGIN_API__ = true" not in html:
+        html = html.replace("</head>", f"  {flag}\n</head>", 1)
+    return html.encode("utf-8")
 
 
 def _load_local_dotenv(env_path: Path) -> None:
@@ -2624,6 +2640,18 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             return
+        if path in {"/admin/xhs", "/admin/xhs/"}:
+            if not XHS_STUDIO_HTML.is_file():
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Robots-Tag", "noindex, nofollow")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            return
         candidate = (ROOT / path.lstrip("/")).resolve()
         try:
             candidate.relative_to(ROOT)
@@ -2678,6 +2706,26 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
         if path in {"/admin/reports", "/admin/reports/"}:
             auth_required = bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip())
             body = render_admin_reports_html(auth_required=auth_required).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Robots-Tag", "noindex, nofollow")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path in {"/admin/xhs", "/admin/xhs/"}:
+            auth_required = bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip())
+            body = _load_xhs_studio_html(auth_required=auth_required)
+            if body is None:
+                self._error(
+                    HTTPStatus.NOT_FOUND,
+                    "XHS_STUDIO_NOT_FOUND",
+                    "未找到小红书 Studio 页面文件（marketing/xhs-studio/index.html）",
+                )
+                return
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
