@@ -18,7 +18,9 @@ from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
+import urllib.error
+import urllib.request
 from urllib.parse import parse_qs, unquote, urlparse
 
 from deepseek_client import (
@@ -108,6 +110,87 @@ def _load_xhs_studio_html(auth_required: bool) -> Optional[bytes]:
     if "</head>" in html and "window.__YOULUME_SAME_ORIGIN_API__ = true" not in html:
         html = html.replace("</head>", f"  {flag}\n</head>", 1)
     return html.encode("utf-8")
+
+
+_MAP_TILE_ALLOWLIST = ("opentopomap", "arcgis-topo", "carto-voyager", "osm")
+
+
+def _detect_tile_mime(data: bytes) -> Optional[str]:
+    if len(data) < 64:
+        return None
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _build_map_tile_upstream_url(provider: str, z: int, x: int, y: int) -> Optional[str]:
+    hosts = ("a", "b", "c")
+    host = hosts[(x + y) % 3]
+    if provider == "opentopomap":
+        return f"https://{host}.tile.opentopomap.org/{z}/{x}/{y}.png"
+    if provider == "arcgis-topo":
+        return f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"
+    if provider == "carto-voyager":
+        return f"https://{host}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
+    if provider == "osm":
+        return f"https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    return None
+
+
+def _fetch_cached_map_tile(provider: str, z: int, x: int, y: int) -> Optional[Tuple[bytes, str]]:
+    """Fetch and disk-cache an allowlisted raster map tile for same-origin cover rendering."""
+    if provider not in _MAP_TILE_ALLOWLIST:
+        return None
+    if z < 0 or z > 17:
+        return None
+    max_idx = (1 << z) - 1
+    if x < 0 or x > max_idx or y < 0 or y > max_idx:
+        return None
+
+    tile_dir = GEO_CACHE_ROOT / "map-tiles"
+    cache_file = tile_dir / f"{provider}_{z}_{x}_{y}.tile"
+    if cache_file.is_file():
+        try:
+            raw = cache_file.read_bytes()
+            mime = _detect_tile_mime(raw)
+            if mime:
+                return raw, mime
+        except OSError:
+            pass
+
+    url = _build_map_tile_upstream_url(provider, z, x, y)
+    if not url:
+        return None
+
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "TrailTrueGraph-XHS-Studio/1.0 (+https://github.com/jacolee17/Trail-True-Graph)",
+            "Accept": "image/png,image/jpeg,image/webp,*/*",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = resp.read(2 * 1024 * 1024)
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None
+
+    mime = _detect_tile_mime(data)
+    if not mime:
+        return None
+
+    try:
+        tile_dir.mkdir(parents=True, exist_ok=True)
+        tmp_path = tile_dir / f".{provider}_{z}_{x}_{y}_{uuid.uuid4().hex[:8]}.tmp"
+        tmp_path.write_bytes(data)
+        os.replace(tmp_path, cache_file)
+    except OSError:
+        pass
+    return data, mime
 
 
 def _load_local_dotenv(env_path: Path) -> None:
@@ -2735,6 +2818,29 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
+            return
+        if len(parts) == 6 and parts[:2] == ["api", "map-tile"]:
+            provider = parts[2].strip().lower()
+            raw_z = parts[3].strip()
+            raw_x = parts[4].strip()
+            raw_y = re.sub(r"\.(?:png|jpe?g|webp)$", "", parts[5].strip(), flags=re.IGNORECASE)
+            if provider not in _MAP_TILE_ALLOWLIST or not (
+                raw_z.isdigit() and raw_x.isdigit() and raw_y.isdigit()
+            ):
+                self._error(HTTPStatus.BAD_REQUEST, "INVALID_TILE_PARAMS", "地图瓦片参数无效")
+                return
+            tile_res = _fetch_cached_map_tile(provider, int(raw_z), int(raw_x), int(raw_y))
+            if tile_res is None:
+                self._error(HTTPStatus.BAD_GATEWAY, "TILE_UNAVAILABLE", "上游地形瓦片暂时不可达")
+                return
+            tile_bytes, tile_mime = tile_res
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", tile_mime)
+            self.send_header("Content-Length", str(len(tile_bytes)))
+            self.send_header("Cache-Control", "public, max-age=604800")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(tile_bytes)
             return
         if path == "/api/admin/audit":
             qs = parse_qs(parsed.query)

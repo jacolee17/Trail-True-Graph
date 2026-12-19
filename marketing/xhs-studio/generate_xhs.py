@@ -124,21 +124,29 @@ def pick_zoom_and_crop(
 
 def fetch_tile(zoom: int, tx: int, ty: int, cache_dir: Path) -> Optional[Image.Image]:
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cached = cache_dir / f"otm_{zoom}_{tx}_{ty}.png"
-    if cached.exists() and cached.stat().st_size > 200:
-        return Image.open(cached).convert("RGB")
     hosts = ["a", "b", "c"]
-    url = f"https://{hosts[(tx + ty) % 3]}.tile.opentopomap.org/{zoom}/{tx}/{ty}.png"
-    req = urllib.request.Request(url, headers={"User-Agent": "TrailTrueGraph-XHS-Studio/1.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            data = resp.read()
-        if len(data) < 200:
-            return None
-        cached.write_bytes(data)
-        return Image.open(io.BytesIO(data)).convert("RGB")
-    except (urllib.error.URLError, TimeoutError, OSError):
-        return None
+    candidates = [
+        ("otm", f"https://{hosts[(tx + ty) % 3]}.tile.opentopomap.org/{zoom}/{tx}/{ty}.png"),
+        ("arcgis", f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{zoom}/{ty}/{tx}"),
+    ]
+    for prefix, url in candidates:
+        cached = cache_dir / f"{prefix}_{zoom}_{tx}_{ty}.tile"
+        legacy = cache_dir / f"otm_{zoom}_{tx}_{ty}.png" if prefix == "otm" else None
+        if legacy and legacy.exists() and legacy.stat().st_size > 200:
+            return Image.open(legacy).convert("RGB")
+        if cached.exists() and cached.stat().st_size > 200:
+            return Image.open(cached).convert("RGB")
+        req = urllib.request.Request(url, headers={"User-Agent": "TrailTrueGraph-XHS-Studio/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = resp.read()
+            if len(data) < 200:
+                continue
+            cached.write_bytes(data)
+            return Image.open(io.BytesIO(data)).convert("RGB")
+        except (urllib.error.URLError, TimeoutError, OSError):
+            continue
+    return None
 
 
 def build_offline_base() -> Image.Image:

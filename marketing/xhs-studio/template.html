@@ -3393,13 +3393,20 @@
     }
     function mpp(lat, z) { return 156543.03392 * Math.cos(lat * Math.PI / 180) / (2 ** z); }
 
-    function loadTileCors(url, timeoutMs = 8000) {
+    function loadTileImage(url, timeoutMs = 6000) {
       return new Promise(resolve => {
         const im = new Image();
-        im.crossOrigin = 'anonymous';
-        const timer = setTimeout(() => { im.src = ''; resolve(null); }, timeoutMs);
-        im.onload = () => { clearTimeout(timer); resolve(im); };
-        im.onerror = () => { clearTimeout(timer); resolve(null); };
+        if (!url.startsWith('/')) im.crossOrigin = 'anonymous';
+        let settled = false;
+        const done = val => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(val);
+        };
+        const timer = setTimeout(() => { im.src = ''; done(null); }, timeoutMs);
+        im.onload = () => done((im.naturalWidth > 0 && im.naturalHeight > 0) ? im : null);
+        im.onerror = () => done(null);
         im.src = url;
       });
     }
@@ -3419,6 +3426,103 @@
       return c.toDataURL('image/jpeg', 0.86);
     }
 
+    function getMapTileProviders() {
+      const hosts = ['a', 'b', 'c'];
+      const sameOrigin = Boolean(window.__YOULUME_SAME_ORIGIN_API__ && location.protocol.startsWith('http'));
+      const list = [
+        {
+          id: 'otm-direct',
+          label: 'OpenTopoMap 等高线底图',
+          veil: 0.48,
+          probeMs: 4200,
+          tileMs: 6500,
+          concurrency: 4,
+          url: (z, x, y) => `https://${hosts[(x + y) % 3]}.tile.opentopomap.org/${z}/${x}/${y}.png`
+        },
+        {
+          id: 'arcgis-direct',
+          label: 'ArcGIS 地形底图',
+          veil: 0.34,
+          probeMs: 4500,
+          tileMs: 7000,
+          concurrency: 6,
+          url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`
+        }
+      ];
+      if (sameOrigin) {
+        list.push(
+          {
+            id: 'otm-proxy',
+            label: 'OpenTopoMap（服务端缓存）',
+            veil: 0.48,
+            probeMs: 5500,
+            tileMs: 8000,
+            concurrency: 4,
+            url: (z, x, y) => `/api/map-tile/opentopomap/${z}/${x}/${y}.png`
+          },
+          {
+            id: 'arcgis-proxy',
+            label: 'ArcGIS 地形底图（服务端缓存）',
+            veil: 0.34,
+            probeMs: 5500,
+            tileMs: 8000,
+            concurrency: 6,
+            url: (z, x, y) => `/api/map-tile/arcgis-topo/${z}/${x}/${y}.jpg`
+          }
+        );
+      }
+      list.push({
+        id: 'carto-direct',
+        label: 'Carto 浅色地形底图',
+        veil: 0.30,
+        probeMs: 4500,
+        tileMs: 7000,
+        concurrency: 6,
+        url: (z, x, y) => `https://${hosts[(x + y) % 3]}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`
+      });
+      if (sameOrigin) {
+        list.push({
+          id: 'carto-proxy',
+          label: 'Carto 底图（服务端缓存）',
+          veil: 0.30,
+          probeMs: 5500,
+          tileMs: 8000,
+          concurrency: 6,
+          url: (z, x, y) => `/api/map-tile/carto-voyager/${z}/${x}/${y}.png`
+        });
+      }
+      return list;
+    }
+
+    async function fetchTilesWithPool(tasks, provider, preloadedIdx, preloadedImg, onTick) {
+      const results = new Array(tasks.length).fill(null);
+      let doneCnt = 0;
+      if (preloadedIdx >= 0 && preloadedImg) {
+        results[preloadedIdx] = preloadedImg;
+        doneCnt = 1;
+        if (onTick) onTick(doneCnt, tasks.length);
+      }
+      let cursor = 0;
+      const workers = Array.from({ length: Math.min(provider.concurrency || 4, tasks.length) }, async () => {
+        while (cursor < tasks.length) {
+          const idx = cursor++;
+          if (idx === preloadedIdx && results[idx]) continue;
+          const t = tasks[idx];
+          const url = provider.url(t.z, t.tx, t.ty);
+          let img = await loadTileImage(url, provider.tileMs || 7000);
+          if (!img) {
+            await new Promise(r => setTimeout(r, 260));
+            img = await loadTileImage(url, provider.tileMs || 7000);
+          }
+          results[idx] = img;
+          doneCnt++;
+          if (onTick) onTick(doneCnt, tasks.length);
+        }
+      });
+      await Promise.all(workers);
+      return results;
+    }
+
     async function buildFadedMapAndTrackBrowser(points, onProgress) {
       const lats = points.map(p => p.lat), lons = points.map(p => p.lon);
       const minLat = Math.min(...lats), maxLat = Math.max(...lats);
@@ -3431,52 +3535,85 @@
         const sy = Math.abs(lat2wpx(minLat, cand) - lat2wpx(maxLat, cand));
         if (sx <= fitW * scale * 1.05 && sy <= fitH * scale * 1.05) { z = cand; break; }
       }
-      const wx0 = lon2wpx(minLon, z), wx1 = lon2wpx(maxLon, z);
-      const wy0 = lat2wpx(maxLat, z), wy1 = lat2wpx(minLat, z);
-      const spanX = Math.max(1, wx1 - wx0), spanY = Math.max(1, wy1 - wy0);
-      const exportScale = Math.max(1, Math.min(3.2, Math.min(fitW / spanX, fitH / spanY) * scale));
-      const logScale = exportScale / scale;
-      const cropW = 384 / logScale, cropH = 640 / logScale;
-      const cropL = (wx0 + wx1) / 2 - cropW / 2;
-      const cropT = (wy0 + wy1) / 2 - (centerY / 640) * cropH;
 
-      const maxT = (2 ** z) - 1;
-      const tx0 = Math.max(0, Math.floor(cropL / 256)), tx1 = Math.min(maxT, Math.floor((cropL + cropW) / 256));
-      const ty0 = Math.max(0, Math.floor(cropT / 256)), ty1 = Math.min(maxT, Math.floor((cropT + cropH) / 256));
+      let wx0, wx1, wy0, wy1, spanX, spanY, exportScale, logScale, cropW, cropH, cropL, cropT, maxT, tx0, tx1, ty0, ty1, tasks;
+      while (true) {
+        wx0 = lon2wpx(minLon, z); wx1 = lon2wpx(maxLon, z);
+        wy0 = lat2wpx(maxLat, z); wy1 = lat2wpx(minLat, z);
+        spanX = Math.max(1, wx1 - wx0); spanY = Math.max(1, wy1 - wy0);
+        exportScale = Math.max(1, Math.min(3.2, Math.min(fitW / spanX, fitH / spanY) * scale));
+        logScale = exportScale / scale;
+        cropW = 384 / logScale; cropH = 640 / logScale;
+        cropL = (wx0 + wx1) / 2 - cropW / 2;
+        cropT = (wy0 + wy1) / 2 - (centerY / 640) * cropH;
+        maxT = (2 ** z) - 1;
+        tx0 = Math.max(0, Math.floor(cropL / 256)); tx1 = Math.min(maxT, Math.floor((cropL + cropW) / 256));
+        ty0 = Math.max(0, Math.floor(cropT / 256)); ty1 = Math.min(maxT, Math.floor((cropT + cropH) / 256));
+        const tileCount = (tx1 - tx0 + 1) * (ty1 - ty0 + 1);
+        if (tileCount <= 49 || z <= 6) break;
+        z--;
+      }
 
-      const tasks = [];
-      const hosts = ['a', 'b', 'c'];
+      tasks = [];
       for (let tx = tx0; tx <= tx1; tx++) {
         for (let ty = ty0; ty <= ty1; ty++) {
-          const url = `https://${hosts[(tx + ty) % 3]}.tile.opentopomap.org/${z}/${tx}/${ty}.png`;
-          tasks.push({ tx, ty, url });
+          tasks.push({ z, tx, ty });
         }
       }
 
-      if (onProgress) onProgress(`正在在线拼接真实 OpenTopoMap 等高线底图（${tasks.length} 张瓦片）…`);
+      const centerTx = Math.floor((tx0 + tx1) / 2);
+      const centerTy = Math.floor((ty0 + ty1) / 2);
+      const centerIdx = Math.max(0, tasks.findIndex(t => t.tx === centerTx && t.ty === centerTy));
+      const centerTask = tasks[centerIdx];
+
+      const providers = getMapTileProviders();
       let mapUri = null;
-      if (tasks.length <= 49) {
-        const results = await Promise.all(tasks.map(t => loadTileCors(t.url)));
+      let bestFallback = null;
+
+      for (const provider of providers) {
+        if (onProgress) onProgress(`正在探测 ${provider.label}…`);
+        const probeImg = await loadTileImage(provider.url(centerTask.z, centerTask.tx, centerTask.ty), provider.probeMs);
+        if (!probeImg) continue;
+
+        if (onProgress) onProgress(`正在拼接 ${provider.label}（1 / ${tasks.length} 张）…`);
+        const results = await fetchTilesWithPool(tasks, provider, centerIdx, probeImg, (done, total) => {
+          if (onProgress) onProgress(`正在拼接 ${provider.label}（${done} / ${total} 张）…`);
+        });
         const okCount = results.filter(Boolean).length;
-        if (okCount > 0) {
+        const coverage = okCount / Math.max(1, tasks.length);
+
+        const renderMosaic = (tileResults, veilAlpha) => {
           try {
             const mw = (tx1 - tx0 + 1) * 256, mh = (ty1 - ty0 + 1) * 256;
             const mc = document.createElement('canvas'); mc.width = mw; mc.height = mh;
             const mctx = mc.getContext('2d');
             mctx.fillStyle = '#f3f5f1'; mctx.fillRect(0, 0, mw, mh);
-            tasks.forEach((t, i) => { if (results[i]) mctx.drawImage(results[i], (t.tx - tx0) * 256, (t.ty - ty0) * 256); });
+            tasks.forEach((t, i) => { if (tileResults[i]) mctx.drawImage(tileResults[i], (t.tx - tx0) * 256, (t.ty - ty0) * 256); });
 
             const out = document.createElement('canvas'); out.width = 1152; out.height = 1920;
             const octx = out.getContext('2d');
             octx.filter = 'saturate(0.42) contrast(0.88) brightness(1.03)';
             octx.drawImage(mc, cropL - tx0 * 256, cropT - ty0 * 256, cropW, cropH, 0, 0, 1152, 1920);
             octx.filter = 'none';
-            octx.fillStyle = 'rgba(243,245,241,0.48)';
+            octx.fillStyle = `rgba(243,245,241,${veilAlpha})`;
             octx.fillRect(0, 0, 1152, 1920);
-            mapUri = out.toDataURL('image/jpeg', 0.85);
-          } catch { mapUri = null; }
+            return out.toDataURL('image/jpeg', 0.85);
+          } catch {
+            return null;
+          }
+        };
+
+        const rendered = okCount > 0 ? renderMosaic(results, provider.veil) : null;
+        if (rendered && coverage >= 0.75) {
+          mapUri = rendered;
+          break;
+        }
+        if (rendered && (!bestFallback || coverage > bestFallback.coverage)) {
+          bestFallback = { coverage, uri: rendered };
         }
       }
+
+      if (!mapUri && bestFallback) mapUri = bestFallback.uri;
       if (!mapUri) mapUri = drawOfflineTopoDataUri();
 
       const step = Math.max(1, Math.floor(points.length / 160));
