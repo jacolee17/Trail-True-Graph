@@ -82,10 +82,10 @@ def meters_per_px(lat: float, zoom: int) -> float:
 def pick_zoom_and_crop(
     points: Sequence[Tuple[float, float, float]],
     fit_w: float = 282.0,
-    fit_h: float = 198.0,
-    center_y: float = 266.0,
+    fit_h: float = 182.0,
+    center_y: float = 288.0,
 ) -> Tuple[int, float, float, float, float]:
-    """Select the highest OpenTopoMap zoom that fits the track cleanly in [165..366] Y."""
+    """Select the highest OpenTopoMap zoom that fits the track cleanly in [197..379] Y."""
     lats = [p[0] for p in points]
     lons = [p[1] for p in points]
     min_lat, max_lat = min(lats), max(lats)
@@ -260,10 +260,10 @@ def choose_danger_callout(
     dx, dy = float(dp[0]), float(dp[1])
     w, h = 104, 40
 
-    # Fast 12px-step 2D grid scan inside safe map zone (x∈[21,363], y∈[154,398], avoiding brand pill)
+    # Fast 12px-step 2D grid scan inside safe map zone (x∈[21,363], y∈[178,398], avoiding header & brand pill)
     best_score = -1e9
-    best_box = {"x": 21, "y": 160, "w": w, "h": h}
-    for by in range(154, 399 - h, 12):
+    best_box = {"x": 21, "y": 182, "w": w, "h": h}
+    for by in range(178, 399 - h, 12):
         for bx in range(21, 364 - w, 12):
             # Avoid bottom-right brand pill (x>=186, y>=402) and keep small clearance from start/end
             if bx + w > 186 and by + h > 394:
