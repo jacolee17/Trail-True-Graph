@@ -79,7 +79,8 @@
       justify-content: space-between;
       gap: var(--space-2);
     }
-    .brand-lockup { display: flex; align-items: center; gap: var(--space-2); }
+    .brand-lockup { display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex: 1 1 260px; }
+    .brand-lockup > div:last-child { min-width: 0; }
     .brand-mark {
       width: 34px;
       height: 34px;
@@ -92,10 +93,10 @@
       flex-shrink: 0;
     }
     .brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .brand-title { font-size: 15px; font-weight: 700; color: var(--color-text-primary); }
-    .brand-sub { font-size: 12px; color: var(--color-text-tertiary); margin-top: 2px; }
+    .brand-title { font-size: 15px; font-weight: 700; color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 12px; color: var(--color-text-tertiary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .toolbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+    .toolbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); flex-shrink: 0; }
     .segmented {
       display: inline-flex;
       background: var(--color-bg-soft);
@@ -352,7 +353,9 @@
     }
     .s1-risk-solid.extreme { background: var(--color-risk-extreme); }
     .s1-risk-solid.critical { background: var(--color-error); }
+    .s1-risk-solid.uncertain { background: var(--color-risk-high); }
     .s1-risk-solid.caution { background: var(--color-warning); }
+    .s1-risk-solid.safe { background: var(--color-success); }
 
     .s1-risk-sub {
       display: inline-flex;
@@ -365,9 +368,17 @@
       background: rgba(166, 75, 66, 0.12);
       color: var(--color-error);
     }
+    .s1-risk-sub.uncertain {
+      background: rgba(188, 108, 77, 0.14);
+      color: var(--color-risk-high);
+    }
     .s1-risk-sub.caution {
       background: rgba(181, 139, 60, 0.15);
       color: var(--color-warning-ink);
+    }
+    .s1-risk-sub.safe {
+      background: rgba(77, 125, 102, 0.13);
+      color: var(--color-success);
     }
 
     /* Brand pill moved to old danger pill slot (right:21px, top:412px) */
@@ -418,9 +429,17 @@
       white-space: nowrap;
       pointer-events: none;
     }
+    .s1-danger-callout.uncertain {
+      background: var(--color-risk-high);
+      box-shadow: 0 3px 10px rgba(188, 108, 77, 0.28);
+    }
     .s1-danger-callout.caution {
       background: var(--color-error);
       box-shadow: 0 3px 10px rgba(166, 75, 66, 0.28);
+    }
+    .s1-danger-callout.safe {
+      background: var(--color-success);
+      box-shadow: 0 3px 10px rgba(77, 125, 102, 0.28);
     }
     .s1-danger-range {
       font-size: var(--type-sm);
@@ -1015,6 +1034,23 @@
       font-weight: 700;
     }
     .btn-pill.accent:hover { background: #dce8e0; }
+    #btn-open-upload {
+      min-width: 256px;
+      min-height: 46px;
+      padding: 0 32px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      box-shadow: 0 2px 10px rgba(40, 72, 61, 0.14);
+      transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    #btn-open-upload:hover {
+      background: #d7e6dc;
+      box-shadow: 0 4px 14px rgba(40, 72, 61, 0.18);
+    }
+    #btn-open-upload:active {
+      transform: scale(0.985);
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1299,11 +1335,15 @@
         text-align: center;
         white-space: nowrap;
       }
-      #btn-open-upload, #btn-toggle-drawer {
-        flex: 1;
-        min-height: 40px;
-        font-size: 13px;
-        padding: 0 10px;
+      #btn-open-upload {
+        width: 100%;
+        min-width: 0;
+        flex: 1 0 100%;
+        min-height: 50px;
+        font-size: 15.5px;
+        font-weight: 700;
+        padding: 0 20px;
+        border-radius: 12px;
         white-space: nowrap;
       }
       #btn-export-all { display: none; } /* replaced by sticky bottom mobile dock */
@@ -1424,7 +1464,6 @@
           <button class="seg-btn" data-view="feed" type="button">发现流对比</button>
         </div>
         <button id="btn-open-upload" class="btn-pill accent" type="button">+ 上传轨迹生成</button>
-        <button id="btn-toggle-drawer" class="btn-pill" type="button">图标 / 文案</button>
         <button id="btn-export-all" class="btn-pill primary" type="button">导出全套 6 张 (1536×2560)</button>
       </div>
     </div>
@@ -1487,8 +1526,8 @@
 
       <label id="track-drop-zone" class="track-drop-box">
         <strong style="font-size:14px;">点击选择或拖入 .gpx / .kml 轨迹文件</strong>
-        <span id="up-track-status" style="font-size:12px;color:var(--color-text-secondary);">支持标准 GPX 与 KML（浏览器本地解析 + 实时 OpenTopoMap 底图）</span>
-        <input id="in-track-file" type="file" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,text/xml,application/xml" />
+        <span id="up-track-status" style="font-size:12px;color:var(--color-text-secondary);">支持标准 GPX、KML 与后台 compact.json（自动调用后端 open-geo-v7 生成真实报告）</span>
+        <input id="in-track-file" type="file" accept=".gpx,.kml,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,text/xml,application/xml,application/json" />
       </label>
 
       <div class="modal-grid-2">
@@ -1503,7 +1542,7 @@
       </div>
 
       <details class="modal-details">
-        <summary>可选：导入「有路么」完整报告 JSON 或连接后端 API（补全历史实走记录）</summary>
+        <summary>可选：导入「有路么」完整报告 JSON 或修改后端 API 地址</summary>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
           <div class="field">
             <label>方式 A：上传后端产出的 report.json</label>
@@ -1513,8 +1552,8 @@
             </label>
           </div>
           <div class="field">
-            <label>方式 B：后端 API 地址（同源代理 serve_mobile.py 会自动填充）</label>
-            <input id="up-api-base" type="text" placeholder="例如：http://127.0.0.1:4180（需配合同源代理或 CORS）" />
+            <label>方式 B：后端 API 地址（部署在服务端时已自动填好同源地址）</label>
+            <input id="up-api-base" type="text" placeholder="例如：http://127.0.0.1:4180" />
           </div>
         </div>
       </details>
@@ -1535,7 +1574,7 @@
       </details>
 
       <div class="modal-hint">
-        本地直出模式会自动按「有路么」同款算法（25m 重采样 + 100m 窗口坡度 + 5km 分段）算出<strong>真实里程、爬升、陡坡、海拔剖面图与风险分段</strong>，并在线拼接淡化 OpenTopoMap 等高线底图。如需联网核验的历史轨迹记录与封路信息，请附带 <code>report.json</code> 或通过 <code>serve_mobile.py</code> 同源代理连接 <code>server/app.py</code>。
+        在后台打开时已默认连接同源 <code>open-geo-v7</code> 后端，上传 <code>.gpx</code> / <code>.kml</code> 会直接生成<strong>与小程序一致的真实风险报告与全套图</strong>；也可从上方直接一键导入后台已有历史报告（支持小程序 <code>.compact.json</code> 及无原始文件的早期报告）。
       </div>
 
       <div id="up-progress" class="modal-progress"></div>
@@ -2223,19 +2262,39 @@
         ctx.font = `600 12px ${SANS}`;
         const rsW = ctx.measureText(route.riskStatsText).width + 26;
         roundRect(ctx, 21 + lvW + 8, 113, rsW, 27, 8);
-        ctx.fillStyle = route.overallTone === 'caution' ? 'rgba(181,139,60,0.15)' : 'rgba(166,75,66,0.12)';
+        const subBgMap = {
+          caution: 'rgba(181,139,60,0.15)',
+          uncertain: 'rgba(188,108,77,0.14)',
+          safe: 'rgba(77,125,102,0.13)'
+        };
+        const subFgMap = {
+          caution: '#826227',
+          uncertain: '#bc6c4d',
+          safe: '#4d7d66'
+        };
+        ctx.fillStyle = subBgMap[route.overallTone] || 'rgba(166,75,66,0.12)';
         ctx.fill();
-        ctx.fillStyle = route.overallTone === 'caution' ? '#826227' : '#a64b42';
+        ctx.fillStyle = subFgMap[route.overallTone] || '#a64b42';
         ctx.fillText(route.riskStatsText, 21 + lvW + 21, 131);
 
         // Track-side 2-line Danger Callout near hotspot segment
         const callout = getCoverDangerCallout(route);
         const { box } = callout;
+        const calloutBgMap = {
+          safe: '#4d7d66',
+          caution: '#a64b42',
+          uncertain: '#bc6c4d'
+        };
+        const calloutShMap = {
+          safe: 'rgba(77,125,102,0.28)',
+          caution: 'rgba(166,75,66,0.28)',
+          uncertain: 'rgba(188,108,77,0.28)'
+        };
         ctx.save();
-        ctx.shadowColor = route.overallTone === 'caution' ? 'rgba(166,75,66,0.28)' : 'rgba(122,28,28,0.28)';
+        ctx.shadowColor = calloutShMap[route.overallTone] || 'rgba(122,28,28,0.28)';
         ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
         roundRect(ctx, box.x, box.y, box.w, box.h, 8);
-        ctx.fillStyle = route.overallTone === 'caution' ? '#a64b42' : '#7a1c1c';
+        ctx.fillStyle = calloutBgMap[route.overallTone] || '#7a1c1c';
         ctx.fill();
         ctx.restore();
         ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.lineWidth = 1;
@@ -2296,10 +2355,11 @@
         ctx.strokeStyle = '#dfe5e1'; ctx.lineWidth = 1; ctx.stroke();
         ctx.restore();
 
+        const slopeCol = route.overallTone === 'safe' ? '#4d7d66' : (route.overallTone === 'caution' ? '#826227' : '#a64b42');
         const metrics = [
           [`${route.distanceKm} km`, '总里程', '#1d2924'],
           [`+${Number(route.ascentM).toLocaleString()} m`, '累计爬升', '#1d2924'],
-          [`约 ${route.maxSlopeDeg}°`, '最大陡坡', route.overallTone === 'caution' ? '#826227' : '#a64b42']
+          [`约 ${route.maxSlopeDeg}°`, '最大陡坡', slopeCol]
         ];
         const colW = 300 / 3;
         metrics.forEach((m, i) => {
@@ -3066,13 +3126,16 @@
     document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
       state.view = b.dataset.view; syncViewTabs(); renderAll();
     }));
-    document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
-      state.drawerOpen = !state.drawerOpen;
-      document.getElementById('custom-drawer').classList.toggle('open', state.drawerOpen);
-      document.getElementById('studio-main').classList.toggle('with-drawer', state.drawerOpen);
-    });
-    document.getElementById('btn-export-all').addEventListener('click', exportAllPngs);
-    document.getElementById('btn-reset').addEventListener('click', () => {
+    const toggleDrawerBtn = document.getElementById('btn-toggle-drawer');
+    if (toggleDrawerBtn) {
+      toggleDrawerBtn.addEventListener('click', () => {
+        state.drawerOpen = !state.drawerOpen;
+        document.getElementById('custom-drawer')?.classList.toggle('open', state.drawerOpen);
+        document.getElementById('studio-main')?.classList.toggle('with-drawer', state.drawerOpen);
+      });
+    }
+    document.getElementById('btn-export-all')?.addEventListener('click', exportAllPngs);
+    document.getElementById('btn-reset')?.addEventListener('click', () => {
       if (origRoutes[state.routeIdx]) {
         state.routes[state.routeIdx] = JSON.parse(JSON.stringify(origRoutes[state.routeIdx]));
       }
@@ -3081,7 +3144,7 @@
       try { localStorage.removeItem(LOGO_STORAGE_KEY); } catch {}
       renderAll(); showToast('已恢复默认素材');
     });
-    document.getElementById('in-logo-file').addEventListener('change', e => {
+    document.getElementById('in-logo-file')?.addEventListener('change', e => {
       const f = e.target.files?.[0]; if (!f) return;
       const r = new FileReader();
       r.onload = () => {
@@ -3092,7 +3155,7 @@
       r.readAsDataURL(f);
     });
     ['in-title', 'in-region', 'in-verdict'].forEach(id => {
-      document.getElementById(id).addEventListener('input', e => {
+      document.getElementById(id)?.addEventListener('input', e => {
         const r = currentRoute();
         if (!r) return;
         if (id === 'in-title') r.title = e.target.value;
@@ -3108,7 +3171,7 @@
        ====================================================================== */
     const EARTH_R = 6371000;
     const TONE_SEV = { extreme: 4, critical: 3, uncertain: 2, caution: 1, safe: 0, unknown: 1 };
-    const TONE_LBL = { extreme: '最高风险', critical: '高风险', uncertain: '高风险', caution: '中风险', safe: '低风险' };
+    const TONE_LBL = { extreme: '极高风险', critical: '高风险', uncertain: '谨慎通行', caution: '中风险', safe: '低风险' };
 
     function haversineM(a, b) {
       const dLat = (b.lat - a.lat) * Math.PI / 180;
@@ -3462,65 +3525,261 @@
       return 'safe';
     }
 
-    async function runBackendAnalysis(apiBase, fileName, xmlText, onProgress) {
+    function normalizeBackendTone(rawTone, rawBadge, rawLevel, rawPriority, fallbackFn) {
+      const t = String(rawTone || '').trim().toLowerCase();
+      if (['extreme', 'critical', 'uncertain', 'caution', 'safe'].includes(t)) return t;
+      if (t === 'highest') return 'extreme';
+      if (t === 'high') return 'critical';
+      if (t === 'medium' || t === 'moderate' || t === 'elevated') return 'caution';
+      if (t === 'low' || t === 'normal') return 'safe';
+
+      const lvl = String(rawLevel || '').trim();
+      if (lvl) {
+        if (/极高|无路断崖|最高/.test(lvl)) return 'extreme';
+        if (/高风险|高险/.test(lvl)) return 'critical';
+        if (/谨慎|中等/.test(lvl)) return 'uncertain';
+        if (/中低|局部较陡|中风险|低中|进阶/.test(lvl)) return 'caution';
+        if (/安全|低风险|顺行|基本可通/.test(lvl)) return 'safe';
+      }
+
+      const b = String(rawBadge || '').trim();
+      if (b.includes('🔴')) return 'critical';
+      if (b.includes('🟠')) return 'uncertain';
+      if (b.includes('🟡')) return 'caution';
+      if (b.includes('🟢')) return 'safe';
+
+      const pri = String(rawPriority || '').trim().toLowerCase();
+      if (pri === 'extreme' || pri === 'highest') return 'extreme';
+      if (pri === 'critical' || pri === 'high') return 'critical';
+      if (pri === 'elevated' || pri === 'caution' || pri === 'medium') return 'caution';
+      if (pri === 'normal' || pri === 'low') return 'safe';
+
+      return fallbackFn ? fallbackFn() : 'caution';
+    }
+
+    function normalizeSegLevel(rawLevel, tone) {
+      const cleaned = String(rawLevel || '').split('·')[0].trim();
+      if (cleaned.length >= 2 && cleaned.length <= 5) return cleaned;
+      return TONE_LBL[tone] || '中风险';
+    }
+
+    function cleanEvidenceText(txt) {
+      return String(txt || '')
+        .replace(/^[🟢🟡🟠🔴⚠️🔺🔼🔽]+\s*/g, '')
+        .replace(/^真人历史\s*GPS（L3）：\s*/i, '')
+        .replace(/^L1\s*公开旁证：\s*/i, '')
+        .replace(/^前进方向陡坎\/崖壁：\s*/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function clipCn(txt, maxLen) {
+      const s = String(txt || '').replace(/\s+/g, ' ').trim();
+      if (s.length <= maxLen) return s;
+      let cut = s.slice(0, maxLen);
+      for (const [op, cl] of [['（', '）'], ['(', ')']]) {
+        const openCnt = (cut.match(new RegExp('\\' + op, 'g')) || []).length;
+        const closeCnt = (cut.match(new RegExp('\\' + cl, 'g')) || []).length;
+        if (openCnt > closeCnt) {
+          const pos = cut.lastIndexOf(op);
+          if (pos >= maxLen * 0.45) cut = cut.slice(0, pos).replace(/[，,；;、\s]+$/, '');
+        }
+      }
+      const idx = Math.max(cut.lastIndexOf('；'), cut.lastIndexOf('。'), cut.lastIndexOf('，'));
+      if (idx >= maxLen * 0.55) return cut.slice(0, idx) + '。';
+      const cleaned = cut.replace(/[，,；;、\s]+$/, '');
+      return cleaned + (cleaned.length < s.length ? '…' : '');
+    }
+
+    function parseCompactRouteBrowser(rawText, fileName) {
+      let obj;
+      try {
+        obj = JSON.parse(rawText);
+      } catch {
+        throw new Error('compact.json 轨迹文件无法解析');
+      }
+      const rawPts = Array.isArray(obj?.pts) ? obj.pts : [];
+      const pts = [];
+      for (const item of rawPts) {
+        let lat = null, lon = null, ele = null;
+        if (Array.isArray(item) && item.length >= 2) {
+          lat = parseNum(item[0]);
+          lon = parseNum(item[1]);
+          ele = item.length > 2 ? parseNum(item[2]) : null;
+        } else if (item && typeof item === 'object') {
+          lat = parseNum(item.lat ?? item.latitude);
+          lon = parseNum(item.lon ?? item.lng ?? item.longitude);
+          ele = parseNum(item.ele ?? item.elevation ?? item.elevation_m);
+        }
+        if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+        pts.push({ lat, lon, ele, brk: false });
+      }
+      if (pts.length < 2) throw new Error('compact.json 中有效坐标点不足（少于 2 个）');
+      const name = String(obj.track_name || obj.name || obj.file_name || fileName || '导入路线')
+        .replace(/\.(compact\.json|json|gpx|kml)$/i, '')
+        .trim();
+      return { name: name || '导入路线', rawPoints: pts, compactObj: obj };
+    }
+
+    function extractPointsFromReportOverlay(reportJson) {
+      const zones = reportJson?.map_overlay?.zones || reportJson?.miniapp_report?.mapOverlay?.zones || [];
+      const coords = [];
+      for (const z of zones) {
+        for (const pt of (z?.points || [])) {
+          let lat = null, lon = null;
+          if (Array.isArray(pt) && pt.length >= 2) {
+            lat = parseNum(pt[0]); lon = parseNum(pt[1]);
+          } else if (pt && typeof pt === 'object') {
+            lat = parseNum(pt.lat ?? pt.latitude); lon = parseNum(pt.lon ?? pt.lng ?? pt.longitude);
+          }
+          if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+          const prev = coords[coords.length - 1];
+          if (prev && Math.abs(prev.lat - lat) < 1e-7 && Math.abs(prev.lon - lon) < 1e-7) continue;
+          coords.push({ lat, lon, ele: null, brk: false });
+        }
+      }
+      if (coords.length < 2) throw new Error('该历史报告缺少原始轨迹和地图坐标，无法生成路线图');
+
+      // Interpolate elevation from report profile points if available
+      const profRaw = (Array.isArray(reportJson?.profile?.points) && reportJson.profile.points.length >= 2)
+        ? reportJson.profile.points
+            .filter(p => p.distance_m != null && p.elevation_m != null)
+            .map(p => ({ d: Number(p.distance_m), e: Number(p.elevation_m) }))
+        : (Array.isArray(reportJson?.miniapp_report?.profilePoints) && reportJson.miniapp_report.profilePoints.length >= 2)
+          ? reportJson.miniapp_report.profilePoints
+              .filter(p => p.distanceKm != null && p.elevationM != null)
+              .map(p => ({ d: Number(p.distanceKm) * 1000, e: Number(p.elevationM) }))
+          : [];
+      if (profRaw.length >= 2) {
+        let totalM = 0;
+        const dists = [0];
+        for (let i = 1; i < coords.length; i++) {
+          totalM += haversineM(coords[i - 1], coords[i]);
+          dists.push(totalM);
+        }
+        const profMax = profRaw[profRaw.length - 1].d || 1;
+        const scale = totalM > 0 ? profMax / totalM : 1;
+        let pi = 0;
+        for (let i = 0; i < coords.length; i++) {
+          const targetD = dists[i] * scale;
+          while (pi < profRaw.length - 2 && profRaw[pi + 1].d < targetD) pi++;
+          const a = profRaw[pi], b = profRaw[Math.min(profRaw.length - 1, pi + 1)];
+          const span = b.d - a.d;
+          coords[i].ele = span > 0 ? a.e + (b.e - a.e) * Math.max(0, Math.min(1, (targetD - a.d) / span)) : a.e;
+        }
+      }
+      const name = String(reportJson?.miniapp_report?.routeName || reportJson?.route?.name || '历史导入路线').trim();
+      return { name, rawPoints: coords };
+    }
+
+    function parseRouteInputBrowser(rawText, fileName, reportJson) {
+      const trimmed = String(rawText || '').trim();
+      if (trimmed) {
+        if (trimmed.startsWith('{') || /\.json$/i.test(fileName || '')) {
+          return parseCompactRouteBrowser(trimmed, fileName);
+        }
+        return parseRouteXmlBrowser(trimmed, fileName);
+      }
+      if (reportJson) {
+        return extractPointsFromReportOverlay(reportJson);
+      }
+      throw new Error('缺少轨迹文件内容');
+    }
+
+    async function runBackendAnalysis(apiBase, fileName, rawText, onProgress) {
       const base = apiBase.replace(/\/+$/, '');
-      onProgress(`正在提交至后端 ${base}/api/analyze …`);
+      onProgress(`正在提交至后端 ${base}/api/analyze（open-geo-v7 全链路分析）…`);
+      const trimmed = String(rawText || '').trim();
+      let payload;
+      if (trimmed.startsWith('{') || /\.json$/i.test(fileName || '')) {
+        const parsed = JSON.parse(trimmed);
+        const targetName = String(parsed.file_name || fileName || 'track.gpx');
+        const safeName = /\.(gpx|kml)$/i.test(targetName) ? targetName : `${targetName.replace(/\.[^.]+$/, '')}.gpx`;
+        payload = { file_name: safeName, compact_route: parsed, model: 'open-geo-v7' };
+      } else {
+        payload = { file_name: fileName, content: rawText, model: 'open-geo-v7' };
+      }
       const res = await fetch(`${base}/api/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ file_name: fileName, content: xmlText })
+        body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error(`后端返回 HTTP ${res.status}`);
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody?.error?.message || `后端返回 HTTP ${res.status}`);
+      }
       const job = await res.json();
       const jobId = job.job_id;
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < 150; i++) {
         await new Promise(r => setTimeout(r, 2000));
         const jr = await fetch(`${base}/api/jobs/${encodeURIComponent(jobId)}`);
         if (!jr.ok) throw new Error(`轮询任务失败 HTTP ${jr.status}`);
         const cur = await jr.json();
-        onProgress(`后端分析中（${cur.progress?.stage_label || cur.status}）…`);
+        const progMsg = cur.progress?.message || cur.progress?.stage_label || cur.status;
+        onProgress(`后端真实分析中（${progMsg}）…`);
         if ((cur.status === 'succeeded' || cur.status === 'completed') && cur.report_id) {
+          onProgress('分析完成，正在拉取完整后端报告…');
           const rr = await fetch(`${base}/api/reports/${encodeURIComponent(cur.report_id)}`);
           if (!rr.ok) throw new Error(`拉取报告失败 HTTP ${rr.status}`);
           return await rr.json();
         }
         if (cur.status === 'failed') throw new Error(cur.error?.message || '后端分析失败');
       }
-      throw new Error('后端分析超时，请改用导入 report.json');
+      throw new Error('后端分析超时（>5分钟），请稍后在后台历史报告中直接导入');
     }
 
     async function generateRouteInBrowser(file, opts, onProgress) {
-      onProgress('正在读取并解析轨迹文件…');
-      const xmlText = await file.text();
-      const { name: rawName, rawPoints } = parseRouteXmlBrowser(xmlText, file.name);
+      onProgress(file ? '正在读取并解析轨迹文件…' : '正在解析后台报告轨迹坐标…');
+      const rawText = file ? await file.text() : '';
+      const sourceFileName = file?.name || opts.reportJson?.route?.file_name || opts.reportJson?.report_id || 'route.gpx';
+
+      let reportJson = opts.reportJson || null;
+      const { name: parsedName, rawPoints } = parseRouteInputBrowser(rawText, sourceFileName, reportJson);
       const { points, metricPoints } = normalizePointsBrowser(rawPoints);
       const samples = buildTerrainSamples(metricPoints);
 
-      let reportJson = opts.reportJson || null;
-      if (!reportJson && opts.apiBase) {
+      if (!reportJson && opts.apiBase && rawText) {
         try {
-          reportJson = await runBackendAnalysis(opts.apiBase, file.name, xmlText, onProgress);
+          reportJson = await runBackendAnalysis(opts.apiBase, sourceFileName, rawText, onProgress);
         } catch (err) {
           showToast(`后端连接未成功，已自动切换为本地高程实测（${err.message}）`);
         }
       }
 
-      const distanceKm = reportJson?.route?.distance_km != null
-        ? Number(reportJson.route.distance_km)
-        : Math.round((points[points.length - 1].cumM / 1000) * 10) / 10;
+      const mr = (reportJson && typeof reportJson.miniapp_report === 'object') ? reportJson.miniapp_report : null;
+      const hasVerified = !!reportJson;
+
+      const distanceKm = mr?.distanceKm != null
+        ? Number(mr.distanceKm)
+        : reportJson?.route?.distance_km != null
+          ? Number(reportJson.route.distance_km)
+          : Math.round((points[points.length - 1].cumM / 1000) * 10) / 10;
       if (distanceKm <= 0) throw new Error('轨迹有效距离为 0 km');
 
       const routeTerrain = computeTerrainMetrics(samples, 0, distanceKm);
-      const ascentM = reportJson?.route?.ascent_m != null ? Math.round(reportJson.route.ascent_m) : routeTerrain.ascentM;
-      const descentM = reportJson?.route?.descent_m != null ? Math.round(reportJson.route.descent_m) : routeTerrain.descentM;
-      const maxSlopePct = reportJson?.terrain_summary?.max_slope_percent != null
-        ? Number(reportJson.terrain_summary.max_slope_percent)
-        : routeTerrain.maxSlopePct;
+      const ascentM = mr?.ascentM != null
+        ? Math.round(mr.ascentM)
+        : reportJson?.route?.ascent_m != null
+          ? Math.round(reportJson.route.ascent_m)
+          : routeTerrain.ascentM;
+      const descentM = mr?.descentM != null
+        ? Math.round(mr.descentM)
+        : reportJson?.route?.descent_m != null
+          ? Math.round(reportJson.route.descent_m)
+          : routeTerrain.descentM;
+
+      const mrSegMaxSlope = Array.isArray(mr?.riskSegments) && mr.riskSegments.length
+        ? Math.max(...mr.riskSegments.map(s => Number(s?.maxSlopePercent || 0)))
+        : null;
+      const ts = reportJson?.terrain_summary || {};
+      const backendMaxSlope = ts.forward_50m_max_percent ?? ts.grade_max_percent ?? ts.max_slope_percent ?? (mrSegMaxSlope > 0 ? mrSegMaxSlope : null);
+      const maxSlopePct = backendMaxSlope != null ? Number(backendMaxSlope) : routeTerrain.maxSlopePct;
       const maxSlopeDeg = gradePctToDeg(maxSlopePct);
 
-      let cleanTitle = (opts.title || rawName.replace(/\.(gpx|kml)$/i, '')).trim();
-      if (!opts.title && cleanTitle.length > 12) {
-        cleanTitle = cleanTitle.replace(/[-_]?20\d{6,}/g, '').replace(/^[-_\s]+|[-_\s]+$/g, '').slice(0, 12);
+      const rawName = String(mr?.routeName || reportJson?.route?.name || parsedName || '导入路线').trim();
+      let cleanTitle = (opts.title || rawName.replace(/\.(gpx|kml|compact\.json|json)$/i, '')).trim();
+      if (!opts.title && cleanTitle.length > 14) {
+        cleanTitle = cleanTitle.replace(/[-_]?20\d{6,}/g, '').replace(/^[-_\s]+|[-_\s]+$/g, '').slice(0, 14);
       }
 
       // Build elevation profile [[km, elev]]
@@ -3529,6 +3788,10 @@
         profile = reportJson.profile.points
           .filter(p => p.distance_m != null && p.elevation_m != null)
           .map(p => [+(p.distance_m / 1000).toFixed(2), +Number(p.elevation_m).toFixed(1)]);
+      } else if (Array.isArray(mr?.profilePoints) && mr.profilePoints.length >= 2) {
+        profile = mr.profilePoints
+          .filter(p => p.distanceKm != null && p.elevationM != null)
+          .map(p => [+Number(p.distanceKm).toFixed(2), +Number(p.elevationM).toFixed(1)]);
       } else {
         const pStep = Math.max(1, Math.floor(samples.length / 100));
         for (let i = 0; i < samples.length; i += pStep) profile.push([+(samples[i].distM / 1000).toFixed(2), +samples[i].ele.toFixed(1)]);
@@ -3539,118 +3802,194 @@
         if (!profile.length) profile = [[0, 0], [distanceKm, 0]];
       }
 
-      // Build 5km segments
-      const hasVerified = !!reportJson;
-      const evById = {};
-      (reportJson?.evidence || []).forEach(e => { if (e && e.id) evById[e.id] = e; });
+      // Build segments: prefer canonical open-geo-v7 miniapp_report.riskSegments
+      let segments = [];
+      if (Array.isArray(mr?.riskSegments) && mr.riskSegments.length) {
+        segments = mr.riskSegments.map((seg, i) => {
+          const sKm = Number(seg.startKm ?? i * 5);
+          const eKm = Number(seg.endKm ?? Math.min(distanceKm, sKm + 5));
+          const tm = computeTerrainMetrics(samples, sKm, eKm);
+          const segAsc = seg.ascentM != null ? Math.round(seg.ascentM) : tm.ascentM;
+          const segDesc = seg.descentM != null ? Math.round(seg.descentM) : tm.descentM;
+          const segSlope = seg.maxSlopePercent != null
+            ? Number(seg.maxSlopePercent)
+            : (seg.forward50mMaxPct != null ? Number(seg.forward50mMaxPct) : tm.maxSlopePct);
+          const segDeg = gradePctToDeg(segSlope);
 
-      const rawSegs = (reportJson?.segments?.length)
-        ? reportJson.segments
-        : Array.from({ length: Math.max(1, Math.ceil(distanceKm / 5)) }, (_, i) => ({
-            id: `seg_${String(i + 1).padStart(2, '0')}`,
-            start_km: +(i * 5).toFixed(1),
-            end_km: +(Math.min((i + 1) * 5, distanceKm)).toFixed(1)
-          }));
+          const tone = normalizeBackendTone(
+            seg.road?.tone,
+            seg.hazardBadge || seg.zoneKey,
+            seg.road?.level,
+            null,
+            () => classifyTone(segSlope, segAsc, segDesc, tm.cont30)
+          );
+          const level = normalizeSegLevel(seg.road?.level, tone);
+          const label = seg.label || `${+sKm.toFixed(1)}–${+eKm.toFixed(1)} km`;
+          const act = segAsc >= segDesc ? '急升' : '急降';
+          const conc = clipCn(
+            seg.conclusion || seg.advice || `最大坡度约${segDeg}°（${segSlope.toFixed(1)}%），${act}累计${Math.max(segAsc, segDesc)}m。`,
+            38
+          );
 
-      const segments = rawSegs.map((seg, i) => {
-        const sKm = Number(seg.start_km ?? i * 5);
-        const eKm = Number(seg.end_km ?? Math.min(distanceKm, sKm + 5));
-        const tm = computeTerrainMetrics(samples, sKm, eKm);
-        const segAsc = seg.terrain?.ascent_m != null ? Math.round(seg.terrain.ascent_m) : tm.ascentM;
-        const segDesc = seg.terrain?.descent_m != null ? Math.round(seg.terrain.descent_m) : tm.descentM;
-        const segSlope = seg.terrain?.max_slope_percent != null ? Number(seg.terrain.max_slope_percent) : tm.maxSlopePct;
-        const c15 = seg.terrain?.continuous_steep_m?.['15'] != null ? Math.round(seg.terrain.continuous_steep_m['15']) : tm.cont15;
-        const c30 = seg.terrain?.continuous_steep_m?.['30'] != null ? Math.round(seg.terrain.continuous_steep_m['30']) : tm.cont30;
-        const segDeg = gradePctToDeg(segSlope);
+          const evList = Array.isArray(seg.evidence) ? seg.evidence : [];
+          const recEv = evList.find(e => e && e.category === '记录');
+          const roadEv = evList.find(e => e && e.category === '路况') || evList.find(e => e && e.category === '路网');
+          const recType = recEv?.type || (tone === 'safe' ? 'direct' : 'indirect');
+          const recTxt = clipCn(
+            cleanEvidenceText(recEv?.summary || seg.traceSummary || '暂无公开实走轨迹，需现场核验'),
+            20
+          );
+          const roadType = roadEv?.type || (['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'safe' ? 'direct' : 'partial'));
+          const roadRaw = roadEv?.summary || (Array.isArray(seg.road?.reasons) ? seg.road.reasons[0] : '') || seg.hazardQuadrant || '出发前核验封路公告与天气';
+          const roadTxt = clipCn(cleanEvidenceText(roadRaw), 20);
+          const tDetail = `${act}约${segDeg}°（${segSlope.toFixed(1)}%），${tm.cont30 >= 50 ? `极陡坡${tm.cont30}m` : (tm.cont15 >= 100 ? `陡坡${tm.cont15}m` : `爬升${segAsc}m`)}`;
 
-        const pres = seg.presentation?.level || '';
-        const edScore = seg.editorial_risk?.scores?.overall;
-        let tone;
-        if (['extreme', 'highest'].includes(pres) || (typeof edScore === 'number' && edScore >= 8.5)) tone = 'extreme';
-        else if (['critical', 'high'].includes(pres) || (typeof edScore === 'number' && edScore >= 7.0)) tone = 'critical';
-        else if (['caution', 'medium', 'moderate'].includes(pres) || (typeof edScore === 'number' && edScore >= 5.0)) tone = 'caution';
-        else tone = classifyTone(segSlope, segAsc, segDesc, c30);
+          return {
+            id: seg.id || `zone_${String(i + 1).padStart(2, '0')}`,
+            label, startKm: +sKm.toFixed(1), endKm: +eKm.toFixed(1), tone, level,
+            coupledDanger: Boolean(seg.coupledDanger),
+            hazardScore: typeof seg.hazardScore === 'number' ? seg.hazardScore : 0,
+            ascentM: segAsc, descentM: segDesc, maxSlopePercent: +segSlope.toFixed(1),
+            conclusion: conc,
+            evidence: normalizeEvidence([
+              { type: recType, cat: '记录', summary: recTxt },
+              { type: ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'caution' || tone === 'uncertain' ? 'partial' : 'direct'), cat: '地形', summary: tDetail },
+              { type: roadType, cat: '路况', summary: roadTxt }
+            ])
+          };
+        });
+      } else {
+        const evById = {};
+        const evBySegId = {};
+        (reportJson?.evidence || []).forEach(e => {
+          if (e && e.id) evById[e.id] = e;
+          if (e && e.segment_id && !evBySegId[e.segment_id]) evBySegId[e.segment_id] = e;
+        });
 
-        const level = TONE_LBL[tone] || '中风险';
-        const label = `${+sKm.toFixed(1)}–${+eKm.toFixed(1)} km`;
-        const act = segAsc >= segDesc ? '急升' : '急降';
-        const clipCn = (txt, maxLen) => {
-          const s = String(txt || '').replace(/\s+/g, ' ').trim();
-          if (s.length <= maxLen) return s;
-          const cut = s.slice(0, maxLen);
-          const idx = Math.max(cut.lastIndexOf('；'), cut.lastIndexOf('。'), cut.lastIndexOf('，'));
-          return (idx >= maxLen * 0.55 ? cut.slice(0, idx) : cut.replace(/[，,；;、]+$/, '')) + '。';
-        };
-        let conc = (hasVerified && seg.conclusion && !String(seg.conclusion).includes('暂无逐段'))
-          ? clipCn(seg.conclusion, 38)
-          : `最大坡度约${segDeg}°（${segSlope.toFixed(1)}%），${act}伴随${c30 >= 50 ? `30%+极陡坡${c30}m` : (c15 >= 100 ? `15%+陡坡${c15}m` : `爬升${segAsc}m、下降${segDesc}m`)}。`;
+        const rawSegs = (reportJson?.segments?.length)
+          ? reportJson.segments
+          : Array.from({ length: Math.max(1, Math.ceil(distanceKm / 5)) }, (_, i) => ({
+              id: `seg_${String(i + 1).padStart(2, '0')}`,
+              start_km: +(i * 5).toFixed(1),
+              end_km: +(Math.min((i + 1) * 5, distanceKm)).toFixed(1)
+            }));
 
-        let recType = 'indirect', recTxt = '本地直出，尚未比对历史实走轨迹';
-        let roadType = 'partial', roadTxt = '出发前请在「有路么」核验路况岔口';
-        if (hasVerified) {
-          const ad = Number(seg.route_existence?.admitted_track_count || 0);
-          const rc = Number(seg.route_existence?.recent_track_count || 0);
-          if (ad > 0) {
-            recType = rc > 0 ? 'direct' : 'partial';
-            recTxt = `命中${ad}条轨迹（近一年${rc}条）`;
-          } else {
-            const hit = (seg.evidence_ids || []).map(id => evById[id]).find(Boolean);
-            recType = hit ? 'indirect' : 'negative';
-            recTxt = clipCn(hit?.summary || '无已采信轨迹，连续性待核验', 20);
+        segments = rawSegs.map((seg, i) => {
+          const sKm = Number(seg.start_km ?? i * 5);
+          const eKm = Number(seg.end_km ?? Math.min(distanceKm, sKm + 5));
+          const tm = computeTerrainMetrics(samples, sKm, eKm);
+          const st = seg.terrain || {};
+          const segAsc = st.ascent_m != null ? Math.round(st.ascent_m) : tm.ascentM;
+          const segDesc = st.descent_m != null ? Math.round(st.descent_m) : tm.descentM;
+          const rawSegSlope = st.forward_50m_max_percent ?? st.grade_max_percent ?? st.max_slope_percent;
+          const segSlope = rawSegSlope != null ? Number(rawSegSlope) : tm.maxSlopePct;
+          const c15 = st.continuous_steep_m?.['15'] != null ? Math.round(st.continuous_steep_m['15']) : tm.cont15;
+          const c30 = st.continuous_steep_m?.['30'] != null ? Math.round(st.continuous_steep_m['30']) : tm.cont30;
+          const segDeg = gradePctToDeg(segSlope);
+
+          const edScore = seg.editorial_risk?.scores?.overall;
+          let tone;
+          if (typeof edScore === 'number' && edScore >= 8.5) tone = 'extreme';
+          else if (typeof edScore === 'number' && edScore >= 7.0) tone = 'critical';
+          else if (typeof edScore === 'number' && edScore >= 5.0) tone = 'caution';
+          else {
+            tone = normalizeBackendTone(
+              null,
+              seg.geo_risk?.badge,
+              seg.geo_risk?.risk_level || seg.presentation?.level,
+              seg.presentation?.priority || seg.priority,
+              () => classifyTone(segSlope, segAsc, segDesc, c30)
+            );
           }
-          roadTxt = clipCn(seg.summary || '出发前核验封路公告与天气', 20);
-          roadType = ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'safe' ? 'direct' : 'partial');
-        }
-        const tDetail = `${act}约${segDeg}°（${segSlope.toFixed(1)}%），${c30 >= 50 ? `极陡坡${c30}m` : (c15 >= 100 ? `陡坡${c15}m` : `爬升${segAsc}m`)}`;
-        return {
-          id: seg.id || `seg_${String(i + 1).padStart(2, '0')}`,
-          label, startKm: +sKm.toFixed(1), endKm: +eKm.toFixed(1), tone, level,
-          ascentM: segAsc, descentM: segDesc, maxSlopePercent: +segSlope.toFixed(1),
-          conclusion: conc,
-          evidence: normalizeEvidence([
-            { type: recType, cat: '记录', summary: recTxt },
-            { type: ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'caution' ? 'partial' : 'direct'), cat: '地形', summary: tDetail },
-            { type: roadType, cat: '路况', summary: roadTxt }
-          ])
-        };
-      });
+
+          const level = TONE_LBL[tone] || '中风险';
+          const label = `${+sKm.toFixed(1)}–${+eKm.toFixed(1)} km`;
+          const act = segAsc >= segDesc ? '急升' : '急降';
+          const conc = (hasVerified && seg.conclusion && !String(seg.conclusion).includes('暂无逐段'))
+            ? clipCn(seg.conclusion, 38)
+            : `最大坡度约${segDeg}°（${segSlope.toFixed(1)}%），${act}伴随${c30 >= 50 ? `30%+极陡坡${c30}m` : (c15 >= 100 ? `15%+陡坡${c15}m` : `爬升${segAsc}m、下降${segDesc}m`)}。`;
+
+          let recType = 'indirect', recTxt = '本地直出，尚未比对历史实走轨迹';
+          let roadType = 'partial', roadTxt = '出发前请在「有路么」核验路况岔口';
+          if (hasVerified) {
+            const reInfo = seg.route_existence || {};
+            const ad = Number(reInfo.admitted_track_count || 0);
+            const has3y = reInfo.recent_3y_track_count != null;
+            const rc = Number(has3y ? reInfo.recent_3y_track_count : (reInfo.recent_track_count || 0));
+            if (ad > 0) {
+              recType = rc > 0 ? 'direct' : 'partial';
+              recTxt = `命中${ad}条轨迹（${has3y ? '近3年' : '近一年'}${rc}条）`;
+            } else {
+              const hit = (seg.evidence_ids || []).map(id => evById[id]).find(Boolean) || evBySegId[seg.id];
+              recType = hit ? 'indirect' : 'negative';
+              recTxt = clipCn(cleanEvidenceText(hit?.summary || hit?.excerpt || '无已采信轨迹，连续性待核验'), 20);
+            }
+            roadTxt = clipCn(cleanEvidenceText(seg.summary || '出发前核验封路公告与天气'), 20);
+            roadType = ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'safe' ? 'direct' : 'partial');
+          }
+          const tDetail = `${act}约${segDeg}°（${segSlope.toFixed(1)}%），${c30 >= 50 ? `极陡坡${c30}m` : (c15 >= 100 ? `陡坡${c15}m` : `爬升${segAsc}m`)}`;
+          return {
+            id: seg.id || `seg_${String(i + 1).padStart(2, '0')}`,
+            label, startKm: +sKm.toFixed(1), endKm: +eKm.toFixed(1), tone, level,
+            coupledDanger: Boolean(seg.geo_risk?.coupled_danger),
+            hazardScore: 0,
+            ascentM: segAsc, descentM: segDesc, maxSlopePercent: +segSlope.toFixed(1),
+            conclusion: conc,
+            evidence: normalizeEvidence([
+              { type: recType, cat: '记录', summary: recTxt },
+              { type: ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'caution' || tone === 'uncertain' ? 'partial' : 'direct'), cat: '地形', summary: tDetail },
+              { type: roadType, cat: '路况', summary: roadTxt }
+            ])
+          };
+        });
+      }
 
       const midPlus = segments.filter(s => (TONE_SEV[s.tone] || 0) >= 1);
       const pool = midPlus.length ? midPlus : segments;
       const featured = [...pool]
-        .sort((a, b) => (TONE_SEV[b.tone] - TONE_SEV[a.tone]) || (b.maxSlopePercent - a.maxSlopePercent) || ((b.ascentM + b.descentM) - (a.ascentM + a.descentM)))
+        .sort((a, b) => (TONE_SEV[b.tone] - TONE_SEV[a.tone]) || ((b.hazardScore || 0) - (a.hazardScore || 0)) || (b.maxSlopePercent - a.maxSlopePercent) || ((b.ascentM + b.descentM) - (a.ascentM + a.descentM)))
         .slice(0, 4)
         .sort((a, b) => a.startKm - b.startKm);
 
-      const hotspot = [...segments].sort((a, b) => (TONE_SEV[b.tone] - TONE_SEV[a.tone]) || (b.maxSlopePercent - a.maxSlopePercent))[0];
+      const hotspot = [...segments].sort((a, b) => (TONE_SEV[b.tone] - TONE_SEV[a.tone]) || ((b.hazardScore || 0) - (a.hazardScore || 0)) || (b.maxSlopePercent - a.maxSlopePercent))[0];
       const dangerPinKm = +((hotspot.startKm + hotspot.endKm) / 2).toFixed(2);
       const highCnt = segments.filter(s => ['extreme', 'critical', 'uncertain'].includes(s.tone)).length;
       const midCnt = segments.filter(s => s.tone === 'caution').length;
-      const overallTone = highCnt > 0 ? 'critical' : (midCnt > 0 ? 'caution' : 'safe');
-      const overallLevel = highCnt > 0 ? '高风险' : (midCnt > 0 ? '中风险' : '低风险');
+      const overallTone = mr?.overallTone
+        ? normalizeBackendTone(mr.overallTone, mr.overallBadge, mr.overallLevel, null, () => (highCnt > 0 ? 'critical' : (midCnt > 0 ? 'caution' : 'safe')))
+        : (highCnt > 0 ? 'critical' : (midCnt > 0 ? 'caution' : 'safe'));
+      const overallLevel = (mr?.overallLevel && String(mr.overallLevel).trim())
+        ? String(mr.overallLevel).trim()
+        : (overallTone === 'extreme' ? '极高风险' : (highCnt > 0 ? '高风险' : (midCnt > 0 ? '中风险' : '低风险')));
       const statsParts = [];
       if (highCnt) statsParts.push(`${highCnt} 段高风险`);
       if (midCnt) statsParts.push(`${midCnt} 段中风险`);
 
-      let rawSum = String(reportJson?.overall?.summary || '').trim();
+      let rawSum = String(mr?.conclusion || reportJson?.overall?.summary || '').trim();
       if (rawSum.includes('确定性地形指标最突出')) rawSum = '';
       let summary = (hasVerified && rawSum) ? rawSum : `全程 ${distanceKm.toFixed(1)} km，爬升 ${ascentM.toLocaleString()} m，最高坡约 ${maxSlopeDeg}°；重点留意 ${hotspot.label}（${hotspot.level}）。`;
-      if (summary.length > 44) summary = summary.slice(0, 42).replace(/[，,；;]+$/, '') + '。';
+      if (summary.length > 50) summary = clipCn(summary, 48);
 
       const { mapUri, realTrack, mapMeta } = await buildFadedMapAndTrackBrowser(points, onProgress);
       const hsAct = hotspot.ascentM >= hotspot.descentM ? '急升' : '急降';
       const hsDeg = gradePctToDeg(hotspot.maxSlopePercent);
       const dangerCallout = chooseDangerCalloutBrowser(realTrack, dangerPinKm, hotspot.label, `约${hsDeg}° ${hotspot.tone === 'extreme' ? hotspot.level : hsAct + '陡坡'}`);
 
+      const routeId = (
+        reportJson?.report_id ||
+        sourceFileName.replace(/\.(gpx|kml|compact\.json|json)$/i, '').replace(/[^\w\u4e00-\u9fa5-]+/g, '-') ||
+        'uploaded-route'
+      );
+
       return {
-        id: (file.name.replace(/\.(gpx|kml)$/i, '').replace(/[^\w\u4e00-\u9fa5-]+/g, '-') || 'uploaded-route'),
-        issue: 'NEW',
+        id: routeId,
+        issue: hasVerified ? '实测' : 'NEW',
         region: opts.region || '轨迹实测',
         title: cleanTitle,
         reportName: opts.title ? cleanTitle : rawName,
-        distanceKm, ascentM, descentM, maxSlopePercent: +maxSlopePct.toFixed(1), maxSlopeDeg,
+        distanceKm: +distanceKm.toFixed(1), ascentM, descentM, maxSlopePercent: +maxSlopePct.toFixed(1), maxSlopeDeg,
         overallLevel, overallTone,
-        riskStatsText: statsParts.join(' · ') || '整体坡度较缓',
+        riskStatsText: statsParts.join(' · ') || '全程安全可通',
         coverVerdict: summary, reportConclusion: summary,
         dangerPinKm, dangerCallout, profile, segments,
         featuredSegmentIds: featured.map(s => s.id),
@@ -3836,24 +4175,31 @@
     async function importFromAdminReport(reportId, uploadFile, hintTitle) {
       openUploadModal();
       progEl.classList.add('show');
-      progEl.textContent = `正在从后台拉取报告 ${reportId} 与原始轨迹…`;
+      const hasUpload = Boolean(uploadFile && String(uploadFile).trim());
+      progEl.textContent = hasUpload
+        ? `正在从后台拉取报告 ${reportId} 与原始轨迹…`
+        : `正在从后台拉取报告 ${reportId}…`;
       const headers = adminAuthHeaders();
-      const [rr, ur] = await Promise.all([
-        fetch(`/api/admin/reports/${encodeURIComponent(reportId)}`, { headers }),
-        fetch(`/api/admin/uploads/${encodeURIComponent(uploadFile)}`, { headers })
-      ]);
-      if (rr.status === 401 || rr.status === 403 || ur.status === 401 || ur.status === 403) {
+      const rrPromise = fetch(`/api/admin/reports/${encodeURIComponent(reportId)}`, { headers });
+      const urPromise = hasUpload
+        ? fetch(`/api/admin/uploads/${encodeURIComponent(uploadFile)}`, { headers })
+        : Promise.resolve(null);
+      const [rr, ur] = await Promise.all([rrPromise, urPromise]);
+      if (rr.status === 401 || rr.status === 403 || (ur && (ur.status === 401 || ur.status === 403))) {
         document.getElementById('admin-token-row').style.display = 'flex';
         progEl.textContent = '需要管理口令：请在上方输入 TRAIL_ADMIN_TOKEN 后点击「验证并加载」或重试。';
         return false;
       }
       if (!rr.ok) throw new Error(`拉取报告失败 HTTP ${rr.status}`);
-      if (!ur.ok) throw new Error(`拉取原始轨迹失败 HTTP ${ur.status}`);
       const reportJson = await rr.json();
-      const trackText = await ur.text();
-      const cleanName = uploadFile.replace(/\.gz$/i, '') || `${reportId}.gpx`;
-      const file = new File([trackText], cleanName, { type: 'application/xml' });
-      const effectiveTitle = (hintTitle || reportJson?.route?.name || '').trim();
+      let file = null;
+      if (ur && ur.ok) {
+        const trackText = await ur.text();
+        const cleanName = String(uploadFile).replace(/\.gz$/i, '') || `${reportId}.gpx`;
+        const mime = /\.json$/i.test(cleanName) ? 'application/json' : 'application/xml';
+        file = new File([trackText], cleanName, { type: mime });
+      }
+      const effectiveTitle = (hintTitle || reportJson?.miniapp_report?.routeName || reportJson?.route?.name || '').trim();
       const newRoute = await generateRouteInBrowser(file, {
         title: effectiveTitle,
         reportJson
@@ -3885,7 +4231,7 @@
         }
         const data = await res.json();
         tokRow.style.display = 'none';
-        const items = (data.items || []).filter(it => it.report_id && it.upload_file && it.archive_state !== 'missing');
+        const items = (data.items || []).filter(it => it.report_id && it.archive_state !== 'missing');
         if (!items.length) {
           listEl.innerHTML = '<div style="font-size:12px;color:var(--color-text-secondary);">暂无可导入的成功分析记录</div>';
           return;
@@ -3903,7 +4249,7 @@
                 <div style="font-weight:700;color:var(--color-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(name)}</div>
                 <div style="font-size:11px;color:var(--color-text-secondary);">${esc(meta || it.report_id)}</div>
               </div>
-              <button class="slot-mini-btn" data-import-rid="${esc(it.report_id)}" data-import-up="${esc(it.upload_file)}" data-import-name="${esc(it.route_name || '')}" type="button" style="flex-shrink:0;">导入出图</button>
+              <button class="slot-mini-btn" data-import-rid="${esc(it.report_id)}" data-import-up="${esc(it.upload_file || '')}" data-import-name="${esc(it.route_name || '')}" type="button" style="flex-shrink:0;">导入出图</button>
             </div>`;
         }).join('');
         listEl.querySelectorAll('[data-import-rid]').forEach(btn => {
@@ -3936,8 +4282,8 @@
         try { sessionStorage.setItem(ADMIN_TOKEN_KEY, tok); } catch {}
         document.getElementById('admin-token-input').value = '';
         const pendingRid = urlParams.get('report_id');
-        const pendingUp = urlParams.get('upload');
-        if (pendingRid && pendingUp) {
+        const pendingUp = urlParams.get('upload') || '';
+        if (pendingRid) {
           importFromAdminReport(pendingRid, pendingUp, '').catch(err => {
             progEl.classList.add('show');
             progEl.textContent = '后台导入失败：' + (err.message || err);
@@ -3970,13 +4316,13 @@
     });
 
     // Expose minimal hooks for automated checks
-    window.__XHS_STUDIO_DEBUG__ = { buildZipBlob, getFullCopyText };
+    window.__XHS_STUDIO_DEBUG__ = { buildZipBlob, getFullCopyText, parseRouteInputBrowser, generateRouteInBrowser };
 
     renderAll();
 
-    // Auto-import report when jumped from /admin/reports?report_id=...&upload=...
-    if (window.__YOULUME_SAME_ORIGIN_API__ && urlParams.get('report_id') && urlParams.get('upload')) {
-      importFromAdminReport(urlParams.get('report_id'), urlParams.get('upload'), '').catch(err => {
+    // Auto-import report when jumped from /admin/reports?report_id=...(&upload=...)
+    if (window.__YOULUME_SAME_ORIGIN_API__ && urlParams.get('report_id')) {
+      importFromAdminReport(urlParams.get('report_id'), urlParams.get('upload') || '', '').catch(err => {
         openUploadModal();
         progEl.classList.add('show');
         progEl.textContent = '自动导入失败：' + (err.message || err);

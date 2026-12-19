@@ -857,8 +857,10 @@ def render_admin_reports_html(auth_required: bool) -> str:
       if (it.upload_file) {{
         actions.push('<a class="btn" href="' + esc(withTokenUrl('/api/admin/uploads/' + encodeURIComponent(it.upload_file))) + '" target="_blank">下载原始轨迹</a>');
       }}
-      if (it.report_id && it.archive_state !== 'missing' && it.upload_file) {{
-        actions.push('<a class="btn" href="' + esc('/admin/xhs?report_id=' + encodeURIComponent(it.report_id) + '&upload=' + encodeURIComponent(it.upload_file)) + '">做小红书图</a>');
+      if (it.report_id && it.archive_state !== 'missing') {{
+        const xhsHref = '/admin/xhs?report_id=' + encodeURIComponent(it.report_id)
+          + (it.upload_file ? '&upload=' + encodeURIComponent(it.upload_file) : '');
+        actions.push('<a class="btn" href="' + esc(xhsHref) + '">做小红书图</a>');
       }}
 
       return '<div class="item">'

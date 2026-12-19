@@ -357,19 +357,25 @@ def build_route_from_inputs(
         report, _ = analyze_route(content, track_path.name)
         has_verified_report = False
 
+    mr = report.get("miniapp_report") if isinstance(report.get("miniapp_report"), dict) else None
     r_info = report.get("route", {})
     t_sum = report.get("terrain_summary", {})
-    distance_km = float(r_info.get("distance_km") or track_latlon_km[-1][2])
-    ascent_m = int(round(r_info.get("ascent_m") or t_sum.get("ascent_m") or 0))
-    descent_m = int(round(r_info.get("descent_m") or t_sum.get("descent_m") or 0))
-    max_slope_pct = float(t_sum.get("max_slope_percent") or 0.0)
+    distance_km = float((mr or {}).get("distanceKm") or r_info.get("distance_km") or track_latlon_km[-1][2])
+    ascent_m = int(round((mr or {}).get("ascentM") or r_info.get("ascent_m") or t_sum.get("ascent_m") or 0))
+    descent_m = int(round((mr or {}).get("descentM") or r_info.get("descent_m") or t_sum.get("descent_m") or 0))
+    max_slope_pct = float(
+        t_sum.get("forward_50m_max_percent")
+        or t_sum.get("grade_max_percent")
+        or t_sum.get("max_slope_percent")
+        or 0.0
+    )
     max_slope_deg = grade_pct_to_deg(max_slope_pct)
 
-    raw_name = (r_info.get("name") or track_path.stem).strip()
+    raw_name = ((mr or {}).get("routeName") or r_info.get("name") or track_path.stem).strip()
     clean_title = (title_override or re.sub(r"\.(gpx|kml)$", "", raw_name, flags=re.I)).strip()
     # Keep cover title compact if derived from filename
-    if not title_override and len(clean_title) > 12:
-        clean_title = re.sub(r"[-_]?20\d{6,}", "", clean_title).strip(" -_")[:12]
+    if not title_override and len(clean_title) > 14:
+        clean_title = re.sub(r"[-_]?20\d{6,}", "", clean_title).strip(" -_")[:14]
 
     # Build profile [[km, elev_m], ...]
     profile_pts = []
@@ -378,106 +384,182 @@ def build_route_from_inputs(
         elev = p.get("elevation_m")
         if d_m is not None and elev is not None:
             profile_pts.append([round(float(d_m) / 1000.0, 2), round(float(elev), 1)])
+    if not profile_pts and mr and isinstance(mr.get("profilePoints"), list):
+        for p in mr["profilePoints"]:
+            if p.get("distanceKm") is not None and p.get("elevationM") is not None:
+                profile_pts.append([round(float(p["distanceKm"]), 2), round(float(p["elevationM"]), 1)])
     if not profile_pts:
         profile_pts = [[round(km, 2), 0.0] for _, _, km in track_latlon_km[:: max(1, len(track_latlon_km) // 80)]]
 
-    # Build evidence lookup from report JSON if present
-    ev_by_id = {e["id"]: e for e in (report.get("evidence") or []) if "id" in e}
+    def clip_cn(txt: str, max_len: int) -> str:
+        s = re.sub(r"\s+", " ", str(txt or "")).strip()
+        if len(s) <= max_len:
+            return s
+        cut = s[:max_len]
+        for op, cl in (("（", "）"), ("(", ")")):
+            if cut.count(op) > cut.count(cl):
+                pos = cut.rfind(op)
+                if pos >= max_len * 0.45:
+                    cut = cut[:pos].rstrip("，,；;、 ")
+        idx = max(cut.rfind("；"), cut.rfind("。"), cut.rfind("，"))
+        if idx >= max_len * 0.55:
+            return cut[:idx] + "。"
+        return cut.rstrip("，,；;、 ") + ("…" if len(cut) < len(s) else "")
+
+    def clean_ev(txt: str) -> str:
+        s = re.sub(r"^[🟢🟡🟠🔴⚠️🔺🔼🔽]+\s*", "", str(txt or ""))
+        s = re.sub(r"^(?:真人历史\s*GPS（L3）：|L1\s*公开旁证：|前进方向陡坎/崖壁：)\s*", "", s)
+        return re.sub(r"\s+", " ", s).strip()
 
     segments_out: List[Dict] = []
-    for seg in report.get("segments") or []:
-        s_km = float(seg.get("start_km", 0.0))
-        e_km = float(seg.get("end_km", min(distance_km, s_km + 5.0)))
-        t = seg.get("terrain") or {}
-        seg_asc = int(round(t.get("ascent_m") or 0))
-        seg_desc = int(round(t.get("descent_m") or 0))
-        seg_slope = float(t.get("max_slope_percent") or 0.0)
-        seg_deg = grade_pct_to_deg(seg_slope)
-        cont = t.get("continuous_steep_m") or {}
-        cont15 = int(round(cont.get("15") or 0))
-        cont30 = int(round(cont.get("30") or 0))
-
-        # Map editorial priority/status or deterministic terrain severity
-        pres = (seg.get("presentation") or {}).get("level") or ""
-        ed_score = ((seg.get("editorial_risk") or {}).get("scores") or {}).get("overall")
-        if pres in {"extreme", "highest"} or (isinstance(ed_score, (int, float)) and ed_score >= 8.5):
-            tone = "extreme"
-        elif pres in {"critical", "high"} or (isinstance(ed_score, (int, float)) and ed_score >= 7.0):
-            tone = "critical"
-        elif pres in {"caution", "medium", "moderate"} or (isinstance(ed_score, (int, float)) and ed_score >= 5.0):
-            tone = "caution"
-        else:
-            tone = classify_terrain_tone(seg_slope, seg_asc, seg_desc, cont30)
-
-        level = TONE_LEVEL.get(tone, "中风险")
-        label = f"{s_km:g}–{e_km:g} km"
-
-        def clip_cn(txt: str, max_len: int) -> str:
-            s = re.sub(r"\s+", " ", str(txt or "")).strip()
-            if len(s) <= max_len:
-                return s
-            cut = s[:max_len]
-            idx = max(cut.rfind("；"), cut.rfind("。"), cut.rfind("，"))
-            return (cut[:idx] if idx >= max_len * 0.55 else cut.rstrip("，,；;、")) + "。"
-
-        # Deterministic concise conclusion & evidence rows locked to 记录 / 地形 / 路况
-        if has_verified_report and seg.get("conclusion") and "暂无逐段" not in str(seg.get("conclusion")):
-            conclusion = clip_cn(str(seg.get("conclusion")), 38)
-        else:
-            steep_note = f"30%+极陡坡{cont30}m" if cont30 >= 50 else (
-                f"15%+陡坡{cont15}m" if cont15 >= 100 else f"爬升{seg_asc}m、下降{seg_desc}m"
-            )
+    mr_segs = (mr or {}).get("riskSegments") if isinstance((mr or {}).get("riskSegments"), list) else []
+    if has_verified_report and mr_segs:
+        for seg in mr_segs:
+            s_km = float(seg.get("startKm", 0.0))
+            e_km = float(seg.get("endKm", min(distance_km, s_km + 5.0)))
+            seg_asc = int(round(seg.get("ascentM") or 0))
+            seg_desc = int(round(seg.get("descentM") or 0))
+            seg_slope = float(seg.get("maxSlopePercent") or seg.get("forward50mMaxPct") or 0.0)
+            seg_deg = grade_pct_to_deg(seg_slope)
+            road_info = seg.get("road") or {}
+            tone = str(road_info.get("tone") or "caution").lower()
+            if tone not in TONE_SEVERITY:
+                tone = classify_terrain_tone(seg_slope, seg_asc, seg_desc, 0)
+            raw_lv = str(road_info.get("level") or "").split("·")[0].strip()
+            level = raw_lv if 2 <= len(raw_lv) <= 5 else TONE_LEVEL.get(tone, "中风险")
+            label = seg.get("label") or f"{s_km:g}–{e_km:g} km"
             action = "急升" if seg_asc >= seg_desc else "急降"
-            conclusion = f"最大坡度约{seg_deg}°（{seg_slope:.1f}%），{action}伴随{steep_note}。"
+            conclusion = clip_cn(
+                str(seg.get("conclusion") or seg.get("advice") or f"最大坡度约{seg_deg}°（{seg_slope:.1f}%），{action}累计{max(seg_asc, seg_desc)}m。"),
+                38,
+            )
+            ev_list = seg.get("evidence") or []
+            rec_ev = next((e for e in ev_list if isinstance(e, dict) and e.get("category") == "记录"), None)
+            road_ev = next((e for e in ev_list if isinstance(e, dict) and e.get("category") == "路况"), None) or next(
+                (e for e in ev_list if isinstance(e, dict) and e.get("category") == "路网"), None
+            )
+            rec_type = (rec_ev or {}).get("type") or ("direct" if tone == "safe" else "indirect")
+            rec_txt = clip_cn(clean_ev((rec_ev or {}).get("summary") or seg.get("traceSummary") or "暂无公开实走轨迹，需现场核验"), 20)
+            road_type = (road_ev or {}).get("type") or ("negative" if tone in {"extreme", "critical"} else ("direct" if tone == "safe" else "partial"))
+            road_raw = (road_ev or {}).get("summary") or ((road_info.get("reasons") or [""])[0]) or "出发前核验封路公告与天气"
+            road_txt = clip_cn(clean_ev(road_raw), 20)
+            terrain_detail = f"{action}约{seg_deg}°（{seg_slope:.1f}%），爬升{seg_asc}m"
+            ev_rows = normalize_evidence_rows([
+                {"type": rec_type, "cat": "记录", "summary": rec_txt},
+                {"type": "negative" if tone in {"extreme", "critical"} else ("partial" if tone in {"caution", "uncertain"} else "direct"), "cat": "地形", "summary": terrain_detail},
+                {"type": road_type, "cat": "路况", "summary": road_txt},
+            ])
+            segments_out.append({
+                "id": seg.get("id", f"zone_{len(segments_out)+1:02d}"),
+                "label": label,
+                "startKm": round(s_km, 1),
+                "endKm": round(e_km, 1),
+                "tone": tone,
+                "level": level,
+                "coupledDanger": bool(seg.get("coupledDanger")),
+                "ascentM": seg_asc,
+                "descentM": seg_desc,
+                "maxSlopePercent": round(seg_slope, 1),
+                "conclusion": conclusion,
+                "evidence": ev_rows,
+            })
+    else:
+        ev_by_id = {e["id"]: e for e in (report.get("evidence") or []) if "id" in e}
+        ev_by_seg = {}
+        for e in (report.get("evidence") or []):
+            if e.get("segment_id") and e["segment_id"] not in ev_by_seg:
+                ev_by_seg[e["segment_id"]] = e
 
-        # Extract 记录 / 地形 / 路况 deterministically (never fabricate fake records!)
-        if has_verified_report:
-            re_info = seg.get("route_existence") or {}
-            admitted = int(re_info.get("admitted_track_count") or 0)
-            recent = int(re_info.get("recent_track_count") or 0)
-            if admitted > 0:
-                rec_type = "direct" if recent > 0 else "partial"
-                rec_txt = f"命中{admitted}条轨迹（近一年{recent}条）"
+        for seg in report.get("segments") or []:
+            s_km = float(seg.get("start_km", 0.0))
+            e_km = float(seg.get("end_km", min(distance_km, s_km + 5.0)))
+            t = seg.get("terrain") or {}
+            seg_asc = int(round(t.get("ascent_m") or 0))
+            seg_desc = int(round(t.get("descent_m") or 0))
+            seg_slope = float(t.get("forward_50m_max_percent") or t.get("grade_max_percent") or t.get("max_slope_percent") or 0.0)
+            seg_deg = grade_pct_to_deg(seg_slope)
+            cont = t.get("continuous_steep_m") or {}
+            cont15 = int(round(cont.get("15") or 0))
+            cont30 = int(round(cont.get("30") or 0))
+
+            pres = str((seg.get("presentation") or {}).get("level") or "")
+            badge = str((seg.get("geo_risk") or {}).get("badge") or "")
+            ed_score = ((seg.get("editorial_risk") or {}).get("scores") or {}).get("overall")
+            if pres in {"extreme", "highest"} or "极高" in pres or (isinstance(ed_score, (int, float)) and ed_score >= 8.5):
+                tone = "extreme"
+            elif pres in {"critical", "high"} or "高险" in pres or "高风险" in pres or "🔴" in badge or (isinstance(ed_score, (int, float)) and ed_score >= 7.0):
+                tone = "critical"
+            elif "谨慎" in pres or "🟠" in badge:
+                tone = "uncertain"
+            elif pres in {"caution", "medium", "moderate"} or "进阶" in pres or "较陡" in pres or "🟡" in badge or (isinstance(ed_score, (int, float)) and ed_score >= 5.0):
+                tone = "caution"
+            elif "安全" in pres or "顺行" in pres or "🟢" in badge:
+                tone = "safe"
             else:
-                ev_hits = [ev_by_id[eid] for eid in (seg.get("evidence_ids") or []) if eid in ev_by_id]
-                rec_type = "indirect" if ev_hits else "negative"
-                rec_txt = clip_cn(ev_hits[0].get("summary", "暂无已核验的连续实走轨迹") if ev_hits else "无已采信轨迹，连续性待核验", 20)
-            road_txt = clip_cn(str(seg.get("summary") or "出发前核验封路公告与天气"), 20)
-            road_type = "partial" if tone in {"caution", "uncertain"} else ("negative" if tone in {"extreme", "critical"} else "direct")
-        else:
-            rec_type = "indirect"
-            rec_txt = "本地直出，尚未比对历史实走轨迹"
-            road_type = "partial"
-            road_txt = "出发前请在「有路么」核验路况岔口"
+                tone = classify_terrain_tone(seg_slope, seg_asc, seg_desc, cont30)
 
-        terrain_action = "急升" if seg_asc >= seg_desc else "急降"
-        terrain_detail = f"{terrain_action}约{seg_deg}°（{seg_slope:.1f}%）"
-        if cont30 >= 50:
-            terrain_detail += f"，极陡坡{cont30}m"
-        elif cont15 >= 100:
-            terrain_detail += f"，陡坡{cont15}m"
-        else:
-            terrain_detail += f"，爬升{seg_asc}m"
+            level = TONE_LEVEL.get(tone, "中风险")
+            label = f"{s_km:g}–{e_km:g} km"
 
-        ev_rows = normalize_evidence_rows([
-            {"type": rec_type, "cat": "记录", "summary": rec_txt},
-            {"type": "negative" if tone in {"extreme", "critical"} else ("partial" if tone == "caution" else "direct"), "cat": "地形", "summary": terrain_detail},
-            {"type": road_type, "cat": "路况", "summary": road_txt},
-        ])
+            if has_verified_report and seg.get("conclusion") and "暂无逐段" not in str(seg.get("conclusion")):
+                conclusion = clip_cn(str(seg.get("conclusion")), 38)
+            else:
+                steep_note = f"30%+极陡坡{cont30}m" if cont30 >= 50 else (
+                    f"15%+陡坡{cont15}m" if cont15 >= 100 else f"爬升{seg_asc}m、下降{seg_desc}m"
+                )
+                action = "急升" if seg_asc >= seg_desc else "急降"
+                conclusion = f"最大坡度约{seg_deg}°（{seg_slope:.1f}%），{action}伴随{steep_note}。"
 
-        segments_out.append({
-            "id": seg.get("id", f"seg_{len(segments_out)+1:02d}"),
-            "label": label,
-            "startKm": round(s_km, 1),
-            "endKm": round(e_km, 1),
-            "tone": tone,
-            "level": level,
-            "ascentM": seg_asc,
-            "descentM": seg_desc,
-            "maxSlopePercent": round(seg_slope, 1),
-            "conclusion": conclusion,
-            "evidence": ev_rows,
-        })
+            if has_verified_report:
+                re_info = seg.get("route_existence") or {}
+                admitted = int(re_info.get("admitted_track_count") or 0)
+                has_3y = re_info.get("recent_3y_track_count") is not None
+                recent = int(re_info.get("recent_3y_track_count") if has_3y else (re_info.get("recent_track_count") or 0))
+                if admitted > 0:
+                    rec_type = "direct" if recent > 0 else "partial"
+                    rec_txt = f"命中{admitted}条轨迹（{'近3年' if has_3y else '近一年'}{recent}条）"
+                else:
+                    ev_hits = [ev_by_id[eid] for eid in (seg.get("evidence_ids") or []) if eid in ev_by_id]
+                    if not ev_hits and seg.get("id") in ev_by_seg:
+                        ev_hits = [ev_by_seg[seg["id"]]]
+                    rec_type = "indirect" if ev_hits else "negative"
+                    rec_txt = clip_cn(clean_ev(ev_hits[0].get("summary") or ev_hits[0].get("excerpt") or "暂无已核验的连续实走轨迹") if ev_hits else "无已采信轨迹，连续性待核验", 20)
+                road_txt = clip_cn(clean_ev(str(seg.get("summary") or "出发前核验封路公告与天气")), 20)
+                road_type = "partial" if tone in {"caution", "uncertain"} else ("negative" if tone in {"extreme", "critical"} else "direct")
+            else:
+                rec_type = "indirect"
+                rec_txt = "本地直出，尚未比对历史实走轨迹"
+                road_type = "partial"
+                road_txt = "出发前请在「有路么」核验路况岔口"
+
+            terrain_action = "急升" if seg_asc >= seg_desc else "急降"
+            terrain_detail = f"{terrain_action}约{seg_deg}°（{seg_slope:.1f}%）"
+            if cont30 >= 50:
+                terrain_detail += f"，极陡坡{cont30}m"
+            elif cont15 >= 100:
+                terrain_detail += f"，陡坡{cont15}m"
+            else:
+                terrain_detail += f"，爬升{seg_asc}m"
+
+            ev_rows = normalize_evidence_rows([
+                {"type": rec_type, "cat": "记录", "summary": rec_txt},
+                {"type": "negative" if tone in {"extreme", "critical"} else ("partial" if tone in {"caution", "uncertain"} else "direct"), "cat": "地形", "summary": terrain_detail},
+                {"type": road_type, "cat": "路况", "summary": road_txt},
+            ])
+
+            segments_out.append({
+                "id": seg.get("id", f"seg_{len(segments_out)+1:02d}"),
+                "label": label,
+                "startKm": round(s_km, 1),
+                "endKm": round(e_km, 1),
+                "tone": tone,
+                "level": level,
+                "ascentM": seg_asc,
+                "descentM": seg_desc,
+                "maxSlopePercent": round(seg_slope, 1),
+                "conclusion": conclusion,
+                "evidence": ev_rows,
+            })
 
     # Choose up to 4 mid+ risk featured segments (chronological order after picking top severity)
     mid_plus = [s for s in segments_out if TONE_SEVERITY.get(s["tone"], 0) >= 1]
@@ -498,7 +580,10 @@ def build_route_from_inputs(
 
     high_cnt = sum(1 for s in segments_out if s["tone"] in {"extreme", "critical", "uncertain"})
     mid_cnt = sum(1 for s in segments_out if s["tone"] == "caution")
-    if high_cnt > 0:
+    if mr and mr.get("overallTone") in TONE_SEVERITY:
+        overall_tone = str(mr["overallTone"])
+        overall_level = str(mr.get("overallLevel") or TONE_LEVEL.get(overall_tone, "中风险"))
+    elif high_cnt > 0:
         overall_tone = "critical"
         overall_level = "高风险"
     elif mid_cnt > 0:
@@ -513,9 +598,9 @@ def build_route_from_inputs(
         stats_parts.append(f"{high_cnt} 段高风险")
     if mid_cnt:
         stats_parts.append(f"{mid_cnt} 段中风险")
-    risk_stats_text = " · ".join(stats_parts) if stats_parts else "整体坡度较缓"
+    risk_stats_text = " · ".join(stats_parts) if stats_parts else "全程安全可通"
 
-    raw_overall_sum = str((report.get("overall", {}) or {}).get("summary") or "").strip()
+    raw_overall_sum = str((mr or {}).get("conclusion") or (report.get("overall", {}) or {}).get("summary") or "").strip()
     if "确定性地形指标最突出" in raw_overall_sum:
         raw_overall_sum = ""
     overall_summary = (
@@ -527,8 +612,8 @@ def build_route_from_inputs(
         )
     )
     # Trim overly long backend summaries so cover card & report header stay on crisp 2 lines
-    if not verdict_override and len(overall_summary) > 44:
-        overall_summary = overall_summary[:42].rstrip("，,；;") + "。"
+    if not verdict_override and len(overall_summary) > 50:
+        overall_summary = clip_cn(overall_summary, 48)
 
     map_uri, real_track, map_meta = build_faded_map_and_track(
         track_latlon_km, cache_dir=cache_dir, offline_map=offline_map
