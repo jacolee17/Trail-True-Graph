@@ -12,6 +12,7 @@ WORKDIR /app
 COPY server ./server
 COPY prototype ./prototype
 COPY scripts/compress_runtime_storage.py ./scripts/compress_runtime_storage.py
+COPY marketing/xhs-studio/index.html ./marketing/xhs-studio/index.html
 
 RUN mkdir -p /data/runtime
 

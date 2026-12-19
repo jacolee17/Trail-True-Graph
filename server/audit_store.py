@@ -659,7 +659,8 @@ def render_admin_reports_html(auth_required: bool) -> str:
       <h1>Trail-True-Graph · 分析报告归档与复盘台</h1>
       <div class="sub">留存全量分析报告（含同轨迹历史归档版）、每轮任务阶段日志与失败堆栈</div>
     </div>
-    <div style="display:flex;gap:8px;align-items:center;">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <a class="btn" href="/admin/xhs" style="text-decoration:none;">小红书 Studio</a>
       <button class="btn" id="btnRefresh" type="button">刷新</button>
       <button class="btn" id="btnLogout" type="button" style="display:none;">清除口令</button>
     </div>
@@ -855,6 +856,9 @@ def render_admin_reports_html(auth_required: bool) -> str:
       }}
       if (it.upload_file) {{
         actions.push('<a class="btn" href="' + esc(withTokenUrl('/api/admin/uploads/' + encodeURIComponent(it.upload_file))) + '" target="_blank">下载原始轨迹</a>');
+      }}
+      if (it.report_id && it.archive_state !== 'missing' && it.upload_file) {{
+        actions.push('<a class="btn" href="' + esc('/admin/xhs?report_id=' + encodeURIComponent(it.report_id) + '&upload=' + encodeURIComponent(it.upload_file)) + '">做小红书图</a>');
       }}
 
       return '<div class="item">'
