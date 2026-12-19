@@ -220,6 +220,7 @@
 }
 
 .footerHintText {
+  min-width: 0;
   color: $color-text-tertiary;
   font-size: $type-sm;
   line-height: 1.4;
@@ -229,6 +230,8 @@
 .footerManageGroup {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .footerDivider {

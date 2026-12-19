@@ -470,7 +470,9 @@ const HistoryTimelineSheet: React.FC<HistoryTimelineSheetProps> = ({
             </View>
 
             <View className={styles.footerHint}>
-              <Text className={styles.footerHintText}>仅保留近 3 个月报告</Text>
+              <Text className={styles.footerHintText}>
+                由于轨迹的时效性，仅保留最近 3 个月的报告
+              </Text>
               {!isManaging && totalReportCount > 0 && onDeleteReport && (
                 <View className={styles.footerManageGroup}>
                   <Text className={styles.footerDivider}>·</Text>

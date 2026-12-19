@@ -385,7 +385,7 @@ const IndexPage: React.FC = () => {
           </Text>
           <View className={styles.subtitleBlock}>
             <Text className={styles.subtitle}>
-              用真实等高线、路网、实走记录分析轨迹有没有坑。
+              用真实等高线、路网、全网实走记录分析轨迹有没有坑。
             </Text>
             <View className={styles.formatRow}>
               <Text className={styles.formatLabel}>支持</Text>
