@@ -1459,12 +1459,12 @@
       </div>
       <div class="toolbar-group">
         <div class="segmented" role="tablist">
-          <button class="seg-btn active" data-view="grid" type="button">全套 6 页画板</button>
+          <button class="seg-btn active" id="tab-grid-view" data-view="grid" type="button">全套画板</button>
           <button class="seg-btn" data-view="post" type="button">单页 1:1 精看</button>
           <button class="seg-btn" data-view="feed" type="button">发现流对比</button>
         </div>
         <button id="btn-open-upload" class="btn-pill accent" type="button">+ 上传轨迹生成</button>
-        <button id="btn-export-all" class="btn-pill primary" type="button">导出全套 6 张 (1536×2560)</button>
+        <button id="btn-export-all" class="btn-pill primary" type="button">导出全套图 (1536×2560)</button>
       </div>
     </div>
   </header>
@@ -1475,7 +1475,7 @@
       <div class="segmented" id="route-switcher"></div>
     </div>
     <div class="control-row">
-      <span class="control-label">规格：3:5 小红书全屏（1536×2560 PNG）· 黄金分割间距 8 / 13 / 21 / 34px · 字阶 12 / 19 / 31px</span>
+      <span class="control-label">规格：3:5 小红书全屏（1536×2560 PNG，最多 18 张）· 黄金分割间距 8 / 13 / 21 / 34px · 字阶 12 / 19 / 31px</span>
     </div>
   </section>
 
@@ -1508,7 +1508,7 @@
         <textarea id="in-verdict" rows="3"></textarea>
       </div>
       <div class="field">
-        <label>替换第 2–5 页为真实小程序截图</label>
+        <label>替换报告页为真实小程序截图</label>
         <div id="shot-list" style="display:flex;flex-direction:column;gap:6px;"></div>
       </div>
       <div class="field" style="padding-top:6px;border-top:1px solid var(--color-divider);">
@@ -1699,10 +1699,24 @@
       return 'caution';
     }
 
+    const MAX_SLIDES = 18;
+    const MAX_REPORT_SLIDES = MAX_SLIDES - 2;
+    const pad2 = n => String(n).padStart(2, '0');
+    const fmtPageNum = (idx, total) => `${pad2(idx + 1)} / ${pad2(total)}`;
+    const coverCueText = route =>
+      (route?.segments || []).some(s => (TONE_SEV[s.tone] || 0) >= 1)
+        ? '左滑查看中风险及以上报告 →'
+        : '左滑查看逐段风险报告 →';
+
     function featuredSegments(route) {
       const ids = route.featuredSegmentIds || [];
       const found = ids.map(id => route.segments.find(s => s.id === id)).filter(Boolean);
-      return found.length ? found : route.segments.filter(s => s.tone !== 'safe').slice(0, 4);
+      const list = found.length
+        ? found
+        : (route.segments.filter(s => s.tone !== 'safe').length
+            ? route.segments.filter(s => s.tone !== 'safe')
+            : route.segments);
+      return list.slice(0, MAX_REPORT_SLIDES);
     }
 
     const EVIDENCE_CAT_ORDER = ['记录', '地形', '路况'];
@@ -1997,8 +2011,8 @@
               <div class="s1-divider"></div>
               <div class="s1-verdict">${esc(verdict)}</div>
               <div class="s1-foot">
-                <span class="s1-cue">左滑查看中风险及以上报告 →</span>
-                <span class="s1-page">01 / 0${slide.total}</span>
+                <span class="s1-cue">${esc(coverCueText(route))}</span>
+                <span class="s1-page">${fmtPageNum(0, slide.total)}</span>
               </div>
             </div>
           </div>
@@ -2057,7 +2071,7 @@
                   <span class="sr-ev-summary">${esc(ev.summary)}</span>
                 </div>`).join('')}
             </div>
-            <div class="sr-card-pagenum">0${slide.index + 1} / 0${slide.total}</div>
+            <div class="sr-card-pagenum">${fmtPageNum(slide.index, slide.total)}</div>
           </div>
         </div>`;
     }
@@ -2072,7 +2086,7 @@
         <div class="s6">
           <div class="s6-top">
             <span style="font-weight:600;color:var(--color-text-secondary);">有路么 · 轨迹风险评估</span>
-            <span>0${slide.index + 1} / 0${slide.total}</span>
+            <span>${fmtPageNum(slide.index, slide.total)}</span>
           </div>
 
           <div class="s6-hero">
@@ -2383,9 +2397,9 @@
         });
 
         ctx.fillStyle = '#28483d'; ctx.font = `600 12px ${SANS}`;
-        ctx.fillText('左滑查看中风险及以上报告 →', 42, cardY + 143);
+        ctx.fillText(coverCueText(route), 42, cardY + 143);
         ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
-        const pgTxt = `01 / 0${slide.total}`;
+        const pgTxt = fmtPageNum(0, slide.total);
         ctx.fillText(pgTxt, 342 - ctx.measureText(pgTxt).width, cardY + 143);
       } else if (slide.kind === 'report') {
         const seg = slide.segment;
@@ -2516,17 +2530,17 @@
 
         // Discreet page number tucked inside expanded white card bottom-right
         ctx.fillStyle = '#28483d'; ctx.font = `600 9.5px ${SANS}`;
-        const pnum = `0${slide.index + 1} / 0${slide.total}`;
+        const pnum = fmtPageNum(slide.index, slide.total);
         ctx.fillText(pnum, 347 - ctx.measureText(pnum).width, dcY + dcH - 12);
       } else {
-        // Slide 6: Pure light mineral UI matching src/pages/index/index.tsx + Official 「有路么」 Icon
+        // Tail CTA slide: Pure light mineral UI matching src/pages/index/index.tsx + Official 「有路么」 Icon
         ctx.fillStyle = '#f3f5f1'; ctx.fillRect(0, 0, 384, 640);
 
         ctx.fillStyle = '#52615a'; ctx.font = `600 12px ${SANS}`;
         ctx.fillText('有路么 · 轨迹风险评估', 21, 46);
         ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
-        const p6num = `0${slide.index + 1} / 0${slide.total}`;
-        ctx.fillText(p6num, 329 - ctx.measureText(p6num).width, 46);
+        const pTailNum = fmtPageNum(slide.index, slide.total);
+        ctx.fillText(pTailNum, 329 - ctx.measureText(pTailNum).width, 46);
 
         ctx.fillStyle = '#1d2924'; ctx.font = `700 31px ${SANS}`;
         ctx.fillText('你的轨迹靠不靠谱？', 21, 134);
@@ -2611,7 +2625,7 @@
       const canvas = await drawSlideToCanvas(route, slide);
       const a = document.createElement('a');
       const safe = (route.title || 'trail').replace(/[^\u4e00-\u9fa5A-Za-z0-9_-]+/g, '-');
-      a.download = `有路么-${safe}-P0${slide.index + 1}-1536x2560.png`;
+      a.download = `有路么-${safe}-P${pad2(slide.index + 1)}-1536x2560.png`;
       a.href = canvas.toDataURL('image/png');
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       showToast(`已导出第 ${slide.index + 1} 页（1536×2560 PNG）`);
@@ -2855,7 +2869,7 @@
           banner.textContent = `${copyOk ? '文案已自动复制 ✓' : '文案待手动复制'} · 正在渲染第 ${i + 1} / ${slides.length} 张（1536×2560）…`;
           const canvas = await drawSlideToCanvas(route, slides[i]);
           const blob = await canvasToPngBlob(canvas);
-          const name = `有路么-${safe}-P0${slides[i].index + 1}-1536x2560.png`;
+          const name = `有路么-${safe}-P${pad2(slides[i].index + 1)}-1536x2560.png`;
           const url = URL.createObjectURL(blob);
           const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
           saveSession.blobs.push({ name, blob });
@@ -2867,7 +2881,7 @@
           tile.innerHTML = `
             <img src="${url}" alt="第 ${i + 1} 页 ${esc(slides[i].label)}" />
             <div class="save-img-meta">
-              <span>P0${i + 1} · 1536×2560</span>
+              <span>P${pad2(i + 1)} · 1536×2560</span>
               <a href="${url}" download="${esc(name)}" style="color:var(--color-primary);text-decoration:none;font-weight:700;">下载</a>
             </div>`;
           grid.appendChild(tile);
@@ -2935,7 +2949,7 @@
         <div class="contact-grid">${slides.map(s => `
           <div class="slide-slot">
             <div class="slide-slot-bar">
-              <div class="slide-slot-title"><span class="slot-num">0${s.index + 1}</span><span>${esc(s.label)}</span></div>
+              <div class="slide-slot-title"><span class="slot-num">${pad2(s.index + 1)}</span><span>${esc(s.label)}</span></div>
               <div class="slot-actions">
                 ${s.kind === 'report' ? `<button class="slot-mini-btn" data-up="${esc(s.segment.id)}" type="button">换真机图</button>` : ''}
                 <button class="slot-mini-btn" data-export-idx="${s.index}" type="button">导出PNG</button>
@@ -3056,6 +3070,8 @@
       }
       renderRouteSwitcher();
       const slides = getSlides(route);
+      const gridTab = document.getElementById('tab-grid-view');
+      if (gridTab) gridTab.textContent = `全套 ${slides.length} 页画板`;
       const expBtn = document.getElementById('btn-export-all');
       if (expBtn) expBtn.textContent = `导出全套 ${slides.length} 张 + 复制文案`;
       if (state.view === 'grid') root.innerHTML = renderGrid(route, slides);
@@ -3948,7 +3964,7 @@
       const pool = midPlus.length ? midPlus : segments;
       const featured = [...pool]
         .sort((a, b) => (TONE_SEV[b.tone] - TONE_SEV[a.tone]) || ((b.hazardScore || 0) - (a.hazardScore || 0)) || (b.maxSlopePercent - a.maxSlopePercent) || ((b.ascentM + b.descentM) - (a.ascentM + a.descentM)))
-        .slice(0, 4)
+        .slice(0, MAX_REPORT_SLIDES)
         .sort((a, b) => a.startKm - b.startKm);
 
       const hotspot = [...segments].sort((a, b) => (TONE_SEV[b.tone] - TONE_SEV[a.tone]) || ((b.hazardScore || 0) - (a.hazardScore || 0)) || (b.maxSlopePercent - a.maxSlopePercent))[0];

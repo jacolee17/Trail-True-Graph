@@ -49,6 +49,8 @@ CANVAS_W = 384
 CANVAS_H = 640
 MAP_EXPORT_W = 1152  # 3x logical width for crisp 1536x2560 cover base
 MAP_EXPORT_H = 1920
+MAX_SLIDES = 18
+MAX_REPORT_SLIDES = MAX_SLIDES - 2
 EVIDENCE_ORDER = ["记录", "地形", "路况"]
 TONE_SEVERITY = {"extreme": 4, "critical": 3, "uncertain": 2, "caution": 1, "safe": 0, "unknown": 1}
 TONE_LEVEL = {
@@ -561,14 +563,14 @@ def build_route_from_inputs(
                 "evidence": ev_rows,
             })
 
-    # Choose up to 4 mid+ risk featured segments (chronological order after picking top severity)
+    # Choose up to MAX_REPORT_SLIDES (16 -> max 18 slides total) mid+ risk featured segments
     mid_plus = [s for s in segments_out if TONE_SEVERITY.get(s["tone"], 0) >= 1]
     pool = mid_plus if mid_plus else segments_out
     top_pick = sorted(
         pool,
         key=lambda s: (TONE_SEVERITY.get(s["tone"], 0), s["maxSlopePercent"], s["ascentM"] + s["descentM"]),
         reverse=True,
-    )[:4]
+    )[:MAX_REPORT_SLIDES]
     featured = sorted(top_pick, key=lambda s: s["startKm"])
     featured_ids = [s["id"] for s in featured]
 
