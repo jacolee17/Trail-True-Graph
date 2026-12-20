@@ -401,20 +401,42 @@ def build_route_from_inputs(
     if not profile_pts:
         profile_pts = [[round(km, 2), 0.0] for _, _, km in track_latlon_km[:: max(1, len(track_latlon_km) // 80)]]
 
-    def clip_cn(txt: str, max_len: int) -> str:
+    def visual_len_cn(txt: str) -> float:
+        units = 0.0
+        for ch in str(txt or ""):
+            code = ord(ch)
+            if (0x3000 <= code <= 0x9FFF) or (0xF900 <= code <= 0xFAFF) or (0xFF00 <= code <= 0xFFEF):
+                units += 1.0
+            elif ch.isspace():
+                units += 0.32
+            else:
+                units += 0.56
+        return units
+
+    def clip_cn(txt: str, max_units: float) -> str:
         s = re.sub(r"\s+", " ", str(txt or "")).strip()
-        if len(s) <= max_len:
+        if visual_len_cn(s) <= max_units:
             return s
-        cut = s[:max_len]
+        acc = 0.0
+        cut_idx = len(s)
+        for i, ch in enumerate(s):
+            code = ord(ch)
+            w = 1.0 if ((0x3000 <= code <= 0x9FFF) or (0xF900 <= code <= 0xFAFF) or (0xFF00 <= code <= 0xFFEF)) else (0.32 if ch.isspace() else 0.56)
+            if acc + w > max_units:
+                cut_idx = i
+                break
+            acc += w
+        cut = s[:cut_idx]
         for op, cl in (("（", "）"), ("(", ")")):
             if cut.count(op) > cut.count(cl):
                 pos = cut.rfind(op)
-                if pos >= max_len * 0.45:
+                if pos > 0 and visual_len_cn(cut[:pos]) >= max_units * 0.72:
                     cut = cut[:pos].rstrip("，,；;、 ")
         idx = max(cut.rfind("；"), cut.rfind("。"), cut.rfind("，"))
-        if idx >= max_len * 0.55:
+        if idx > 0 and visual_len_cn(cut[:idx]) >= max_units * 0.75:
             return cut[:idx] + "。"
-        return cut.rstrip("，,；;、 ") + ("…" if len(cut) < len(s) else "")
+        cleaned = cut.rstrip("，,；;、 ")
+        return cleaned + ("…" if len(cleaned) < len(s) else "")
 
     def clean_ev(txt: str) -> str:
         s = re.sub(r"^[🟢🟡🟠🔴⚠️🔺🔼🔽]+\s*", "", str(txt or ""))
@@ -441,7 +463,7 @@ def build_route_from_inputs(
             action = "急升" if seg_asc >= seg_desc else "急降"
             conclusion = clip_cn(
                 str(seg.get("conclusion") or seg.get("advice") or f"最大坡度约{seg_deg}°（{seg_slope:.1f}%），{action}累计{max(seg_asc, seg_desc)}m。"),
-                38,
+                72,
             )
             ev_list = seg.get("evidence") or []
             rec_ev = next((e for e in ev_list if isinstance(e, dict) and e.get("category") == "记录"), None)
@@ -449,10 +471,10 @@ def build_route_from_inputs(
                 (e for e in ev_list if isinstance(e, dict) and e.get("category") == "路网"), None
             )
             rec_type = (rec_ev or {}).get("type") or ("direct" if tone == "safe" else "indirect")
-            rec_txt = clip_cn(clean_ev((rec_ev or {}).get("summary") or seg.get("traceSummary") or "暂无公开实走轨迹，需现场核验"), 20)
+            rec_txt = clean_ev((rec_ev or {}).get("summary") or seg.get("traceSummary") or "暂无公开实走轨迹，需现场核验")
             road_type = (road_ev or {}).get("type") or ("negative" if tone in {"extreme", "critical"} else ("direct" if tone == "safe" else "partial"))
             road_raw = (road_ev or {}).get("summary") or ((road_info.get("reasons") or [""])[0]) or "出发前核验封路公告与天气"
-            road_txt = clip_cn(clean_ev(road_raw), 20)
+            road_txt = clean_ev(road_raw)
             terrain_detail = f"{action}约{seg_deg}°（{seg_slope:.1f}%），爬升{seg_asc}m"
             ev_rows = normalize_evidence_rows([
                 {"type": rec_type, "cat": "记录", "summary": rec_txt},
@@ -512,7 +534,7 @@ def build_route_from_inputs(
             label = f"{s_km:g}–{e_km:g} km"
 
             if has_verified_report and seg.get("conclusion") and "暂无逐段" not in str(seg.get("conclusion")):
-                conclusion = clip_cn(str(seg.get("conclusion")), 38)
+                conclusion = clip_cn(str(seg.get("conclusion")), 72)
             else:
                 steep_note = f"30%+极陡坡{cont30}m" if cont30 >= 50 else (
                     f"15%+陡坡{cont15}m" if cont15 >= 100 else f"爬升{seg_asc}m、下降{seg_desc}m"
@@ -533,8 +555,8 @@ def build_route_from_inputs(
                     if not ev_hits and seg.get("id") in ev_by_seg:
                         ev_hits = [ev_by_seg[seg["id"]]]
                     rec_type = "indirect" if ev_hits else "negative"
-                    rec_txt = clip_cn(clean_ev(ev_hits[0].get("summary") or ev_hits[0].get("excerpt") or "暂无已核验的连续实走轨迹") if ev_hits else "无已采信轨迹，连续性待核验", 20)
-                road_txt = clip_cn(clean_ev(str(seg.get("summary") or "出发前核验封路公告与天气")), 20)
+                    rec_txt = clean_ev(ev_hits[0].get("summary") or ev_hits[0].get("excerpt") or "暂无已核验的连续实走轨迹") if ev_hits else "无已采信轨迹，连续性待核验"
+                road_txt = clean_ev(str(seg.get("summary") or "出发前核验封路公告与天气"))
                 road_type = "partial" if tone in {"caution", "uncertain"} else ("negative" if tone in {"extreme", "critical"} else "direct")
             else:
                 rec_type = "indirect"
@@ -622,8 +644,8 @@ def build_route_from_inputs(
         )
     )
     # Trim overly long backend summaries so cover card & report header stay on crisp 2 lines
-    if not verdict_override and len(overall_summary) > 50:
-        overall_summary = clip_cn(overall_summary, 48)
+    if not verdict_override and visual_len_cn(overall_summary) > 52:
+        overall_summary = clip_cn(overall_summary, 52)
 
     map_uri, real_track, map_meta = build_faded_map_and_track(
         track_latlon_km, cache_dir=cache_dir, offline_map=offline_map

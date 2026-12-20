@@ -582,7 +582,7 @@
     }
     .sr-custom-img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .sr-head {
-      margin-bottom: var(--space-3); /* exact $space-lg = 21px */
+      margin-bottom: 14px;
       padding-right: var(--space-5); /* XHS 2/6 corner safe zone */
       flex-shrink: 0;
     }
@@ -602,7 +602,7 @@
       color: var(--color-text-tertiary);
     }
     .sr-conclusion {
-      margin-bottom: var(--space-3); /* exact $space-lg = 21px */
+      margin-bottom: 14px;
       flex-shrink: 0;
     }
     .sr-conc-level {
@@ -687,8 +687,8 @@
 
     /* Expanded .detailCard — extends cleanly to bottom edge after footer notes moved to tail slide */
     .sr-detail-card {
-      margin-top: var(--space-2); /* $space-md = 13px */
-      padding: 15px 16px 12px;
+      margin-top: 10px;
+      padding: 13px 16px 10px;
       border: 1px solid var(--color-border);
       border-radius: 10px;
       background: var(--color-bg-card);
@@ -709,7 +709,7 @@
       flex-shrink: 0;
     }
     .sr-detail-badge-wrap {
-      margin: 10px 0 0;
+      margin: 7px 0 0;
       flex-shrink: 0;
     }
     .sr-detail-badge {
@@ -728,16 +728,20 @@
     .sr-detail-badge.extreme { color: #ffffff; background: var(--color-risk-extreme); font-weight: 700; }
 
     .sr-detail-conc {
-      margin-top: 12px;
+      margin-top: 9px;
       color: var(--color-text-primary);
       font-size: 11px;
       font-weight: 500;
-      line-height: 1.65;
+      line-height: 1.55;
       letter-spacing: 0.15px;
       flex-shrink: 0;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
     }
     .sr-inline-metrics {
-      margin-top: var(--space-1); /* exact $space-sm = 8px */
+      margin-top: 6px;
       color: var(--color-text-tertiary);
       font-size: 10.5px;
       line-height: 1.5; /* exact workbench spec */
@@ -745,8 +749,8 @@
       flex-shrink: 0;
     }
     .sr-evidence-sec {
-      margin-top: 12px;
-      padding-top: 4px;
+      margin-top: 9px;
+      padding-top: 2px;
       border-top: 1px solid var(--color-divider);
       display: flex;
       flex-direction: column;
@@ -755,7 +759,7 @@
     .sr-ev-row {
       display: flex;
       align-items: flex-start;
-      padding: 8px 0;
+      padding: 6px 0;
       border-bottom: 1px solid var(--color-divider);
     }
     .sr-ev-row:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -787,13 +791,18 @@
     .sr-ev-summary {
       color: var(--color-text-primary);
       font-size: 10.5px;
-      line-height: 21px; /* exact $space-lg = 21px */
+      line-height: 15.5px;
+      margin-top: 2.5px;
       flex: 1;
       min-width: 0;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
     }
     .sr-card-pagenum {
       margin-top: auto;
-      padding-top: 8px;
+      padding-top: 6px;
       text-align: right;
       font-size: 9.5px;
       font-weight: 600;
@@ -2200,6 +2209,12 @@
 
     function wrapCjk(ctx, text, maxW, maxLines) {
       const raw = String(text || '');
+      if (maxLines <= 1) {
+        if (ctx.measureText(raw).width <= maxW) return [raw];
+        let cut = raw;
+        while (cut.length > 1 && ctx.measureText(cut + '…').width > maxW) cut = cut.slice(0, -1);
+        return [cut + '…'];
+      }
       const tokens = raw.match(/[A-Za-z0-9]+(?:[.%°+–-][A-Za-z0-9°%+]+)*(?:\s?(?:km|m|%|°))?|\s+|./g) || [];
       const noLineStart = new Set(['，', '。', '、', '）', '：', '；', '！', '？', '」', '％', '%', '°', ')', ',', '.']);
       const noLineEnd = new Set(['（', '(', '「']);
@@ -2489,18 +2504,18 @@
         ctx.fillStyle = '#7f8b85'; ctx.font = `400 12px ${SANS}`;
         ctx.fillText(`${route.distanceKm} km · 累计爬升 ${Number(route.ascentM).toLocaleString()} m`, 21, 58);
 
-        // .conclusionCard — exact 21px below head, lh 1.18, 8px gap, lh 1.8 (21.6px), 21px below to profile
+        // .conclusionCard — 14px below head, lh 1.18, 8px gap, lh 1.65 (19.8px), 14px below to profile
         ctx.fillStyle = TONE_COLOR[route.overallTone] || '#a64b42';
         ctx.font = `700 31px ${SANS}`;
-        ctx.fillText(route.overallLevel, 21, 113);
+        ctx.fillText(route.overallLevel, 21, 106);
 
         ctx.fillStyle = '#1d2924'; ctx.font = `500 12px ${SANS}`;
         wrapCjk(ctx, route.reportConclusion || route.coverVerdict, 342, 2).forEach((ln, i) => {
-          ctx.fillText(ln, 21, 143 + i * 19.8);
+          ctx.fillText(ln, 21, 136 + i * 19.8);
         });
 
-        // Full-bleed Elevation Profile Workbench (21px below conclusionCard)
-        const profY = 192, profH = 60;
+        // Full-bleed Elevation Profile Workbench (14px below conclusionCard)
+        const profY = 178, profH = 60;
         ctx.fillStyle = '#fbfcfa'; ctx.fillRect(8, profY, 368, profH);
         const profImg = await svgToImg(buildReportProfileSvg(route, seg, 368, profH));
         ctx.drawImage(profImg, 8, profY, 368, profH);
@@ -2530,7 +2545,7 @@
         ctx.strokeStyle = '#28483d'; ctx.lineWidth = 2; ctx.stroke();
 
         // Expanded white .detailCard (extends to 619px after footer notes moved to tail slide)
-        const dcY = mmY + mmH + 13;
+        const dcY = mmY + mmH + 10;
         const dcH = 619 - dcY;
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.08)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 2;
@@ -2539,37 +2554,37 @@
         ctx.strokeStyle = '#dfe5e1'; ctx.lineWidth = 1; ctx.stroke();
         ctx.restore();
 
-        // Line 1: detailRange (left-aligned, 15px top pad)
+        // Line 1: detailRange (left-aligned, 13px top pad)
         ctx.fillStyle = '#8c8c8c'; ctx.font = `600 19px ${SANS}`;
-        ctx.fillText(seg.label, 37, dcY + 33);
+        ctx.fillText(seg.label, 37, dcY + 31);
 
-        // Line 2: detailBadge BELOW range (10px gap), LEFT-aligned
+        // Line 2: detailBadge BELOW range (7px gap), LEFT-aligned
         ctx.font = `600 15px ${SANS}`;
         const bdw = ctx.measureText(seg.level).width + 24;
-        roundRect(ctx, 37, dcY + 47, bdw, 26, 6);
+        roundRect(ctx, 37, dcY + 42, bdw, 26, 6);
         ctx.fillStyle = seg.tone === 'extreme' ? '#7a1c1c' : (TONE_BG[seg.tone] || '#edf1ed');
         ctx.fill();
         ctx.fillStyle = seg.tone === 'extreme' ? '#ffffff' : (seg.tone === 'caution' ? '#826227' : TONE_COLOR[seg.tone]);
-        ctx.fillText(seg.level, 49, dcY + 65);
+        ctx.fillText(seg.level, 49, dcY + 60);
 
-        // Conclusion (12px gap below badge, 11px font, lh 1.65 ≈ 18.2px)
-        let dy = dcY + 95;
+        // Conclusion (9px gap below badge, 11px font, lh 1.55 ≈ 17.1px)
+        let dy = dcY + 88;
         ctx.save();
         if ('letterSpacing' in ctx) ctx.letterSpacing = '0.15px';
         ctx.fillStyle = '#1d2924'; ctx.font = `500 11px ${SANS}`;
-        wrapCjk(ctx, seg.conclusion, 310, 3).forEach(ln => { ctx.fillText(ln, 37, dy); dy += 18.2; });
+        wrapCjk(ctx, seg.conclusion, 310, 3).forEach(ln => { ctx.fillText(ln, 37, dy); dy += 17.1; });
         ctx.restore();
 
-        // inlineMetrics (8px gap below conclusion, lh 1.5)
+        // inlineMetrics (6px gap below conclusion, lh 1.5)
         ctx.fillStyle = '#7f8b85'; ctx.font = `400 10.5px ${SANS}`;
         const deg = gradePctToDeg(seg.maxSlopePercent);
-        ctx.fillText(`最大坡度 约 ${deg}°（${seg.maxSlopePercent}%） · 爬升 ${seg.ascentM} m · 下降 ${seg.descentM} m`, 37, dy + 4);
-        dy += 18;
+        ctx.fillText(`最大坡度 约 ${deg}°（${seg.maxSlopePercent}%） · 爬升 ${seg.ascentM} m · 下降 ${seg.descentM} m`, 37, dy + 2);
+        dy += 14;
 
-        // evidenceSection (12px margin-top, 4px padding-top, 8px row pad, 21px pill)
+        // evidenceSection (9px margin-top, 2px padding-top, 6px row pad, 21px pill, 15.5px 2-line leading)
         ctx.strokeStyle = '#edf1ee';
         ctx.beginPath(); ctx.moveTo(37, dy); ctx.lineTo(347, dy); ctx.stroke();
-        dy += 22;
+        dy += 19;
 
         const evList = normalizeEvidence(seg.evidence);
         evList.forEach((ev, idx) => {
@@ -2585,19 +2600,19 @@
 
           ctx.fillStyle = '#1d2924'; ctx.font = `400 10.5px ${SANS}`;
           const eLines = wrapCjk(ctx, ev.summary, 310 - pillW - 8, 2);
-          eLines.forEach((ln, li) => ctx.fillText(ln, 37 + pillW + 8, pillTop + 14.3 + li * 18.5));
-          const rowBottom = pillTop + Math.max(21, eLines.length * 18.5);
+          eLines.forEach((ln, li) => ctx.fillText(ln, 37 + pillW + 8, pillTop + 14.2 + li * 15.5));
+          const rowBottom = pillTop + Math.max(21, eLines.length <= 1 ? 21 : (2.5 + eLines.length * 15.5));
           if (idx < evList.length - 1) {
             ctx.strokeStyle = '#edf1ee';
-            ctx.beginPath(); ctx.moveTo(37, rowBottom + 7); ctx.lineTo(347, rowBottom + 7); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(37, rowBottom + 6); ctx.lineTo(347, rowBottom + 6); ctx.stroke();
           }
-          dy = rowBottom + 24.5;
+          dy = rowBottom + 23.5;
         });
 
         // Discreet page number tucked inside expanded white card bottom-right
         ctx.fillStyle = '#28483d'; ctx.font = `600 9.5px ${SANS}`;
         const pnum = fmtPageNum(slide.index, slide.total);
-        ctx.fillText(pnum, 347 - ctx.measureText(pnum).width, dcY + dcH - 12);
+        ctx.fillText(pnum, 347 - ctx.measureText(pnum).width, dcY + dcH - 10);
       } else {
         // Tail CTA slide: Pure light mineral UI matching src/pages/index/index.tsx + Official 「有路么」 Icon
         ctx.fillStyle = '#f3f5f1'; ctx.fillRect(0, 0, 384, 640);
@@ -3792,20 +3807,37 @@
         .trim();
     }
 
-    function clipCn(txt, maxLen) {
+    function visualLenCn(txt) {
+      let units = 0;
+      for (const ch of String(txt || '')) {
+        if (/[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch)) units += 1.0;
+        else if (/\s/.test(ch)) units += 0.32;
+        else units += 0.56;
+      }
+      return units;
+    }
+
+    function clipCn(txt, maxUnits) {
       const s = String(txt || '').replace(/\s+/g, ' ').trim();
-      if (s.length <= maxLen) return s;
-      let cut = s.slice(0, maxLen);
+      if (visualLenCn(s) <= maxUnits) return s;
+      let acc = 0, cutIdx = s.length;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        const w = /[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 1.0 : (/\s/.test(ch) ? 0.32 : 0.56);
+        if (acc + w > maxUnits) { cutIdx = i; break; }
+        acc += w;
+      }
+      let cut = s.slice(0, cutIdx);
       for (const [op, cl] of [['（', '）'], ['(', ')']]) {
         const openCnt = (cut.match(new RegExp('\\' + op, 'g')) || []).length;
         const closeCnt = (cut.match(new RegExp('\\' + cl, 'g')) || []).length;
         if (openCnt > closeCnt) {
           const pos = cut.lastIndexOf(op);
-          if (pos >= maxLen * 0.45) cut = cut.slice(0, pos).replace(/[，,；;、\s]+$/, '');
+          if (pos > 0 && visualLenCn(cut.slice(0, pos)) >= maxUnits * 0.72) cut = cut.slice(0, pos).replace(/[，,；;、\s]+$/, '');
         }
       }
       const idx = Math.max(cut.lastIndexOf('；'), cut.lastIndexOf('。'), cut.lastIndexOf('，'));
-      if (idx >= maxLen * 0.55) return cut.slice(0, idx) + '。';
+      if (idx > 0 && visualLenCn(cut.slice(0, idx)) >= maxUnits * 0.75) return cut.slice(0, idx) + '。';
       const cleaned = cut.replace(/[，,；;、\s]+$/, '');
       return cleaned + (cleaned.length < s.length ? '…' : '');
     }
@@ -4047,20 +4079,17 @@
           const act = segAsc >= segDesc ? '急升' : '急降';
           const conc = clipCn(
             seg.conclusion || seg.advice || `最大坡度约${segDeg}°（${segSlope.toFixed(1)}%），${act}累计${Math.max(segAsc, segDesc)}m。`,
-            38
+            72
           );
 
           const evList = Array.isArray(seg.evidence) ? seg.evidence : [];
           const recEv = evList.find(e => e && e.category === '记录');
           const roadEv = evList.find(e => e && e.category === '路况') || evList.find(e => e && e.category === '路网');
           const recType = recEv?.type || (tone === 'safe' ? 'direct' : 'indirect');
-          const recTxt = clipCn(
-            cleanEvidenceText(recEv?.summary || seg.traceSummary || '暂无公开实走轨迹，需现场核验'),
-            20
-          );
+          const recTxt = cleanEvidenceText(recEv?.summary || seg.traceSummary || '暂无公开实走轨迹，需现场核验');
           const roadType = roadEv?.type || (['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'safe' ? 'direct' : 'partial'));
           const roadRaw = roadEv?.summary || (Array.isArray(seg.road?.reasons) ? seg.road.reasons[0] : '') || seg.hazardQuadrant || '出发前核验封路公告与天气';
-          const roadTxt = clipCn(cleanEvidenceText(roadRaw), 20);
+          const roadTxt = cleanEvidenceText(roadRaw);
           const tDetail = `${act}约${segDeg}°（${segSlope.toFixed(1)}%），${tm.cont30 >= 50 ? `极陡坡${tm.cont30}m` : (tm.cont15 >= 100 ? `陡坡${tm.cont15}m` : `爬升${segAsc}m`)}`;
 
           return {
@@ -4125,7 +4154,7 @@
           const label = `${+sKm.toFixed(1)}–${+eKm.toFixed(1)} km`;
           const act = segAsc >= segDesc ? '急升' : '急降';
           const conc = (hasVerified && seg.conclusion && !String(seg.conclusion).includes('暂无逐段'))
-            ? clipCn(seg.conclusion, 38)
+            ? clipCn(seg.conclusion, 72)
             : `最大坡度约${segDeg}°（${segSlope.toFixed(1)}%），${act}伴随${c30 >= 50 ? `30%+极陡坡${c30}m` : (c15 >= 100 ? `15%+陡坡${c15}m` : `爬升${segAsc}m、下降${segDesc}m`)}。`;
 
           let recType = 'indirect', recTxt = '本地直出，尚未比对历史实走轨迹';
@@ -4141,9 +4170,9 @@
             } else {
               const hit = (seg.evidence_ids || []).map(id => evById[id]).find(Boolean) || evBySegId[seg.id];
               recType = hit ? 'indirect' : 'negative';
-              recTxt = clipCn(cleanEvidenceText(hit?.summary || hit?.excerpt || '无已采信轨迹，连续性待核验'), 20);
+              recTxt = cleanEvidenceText(hit?.summary || hit?.excerpt || '无已采信轨迹，连续性待核验');
             }
-            roadTxt = clipCn(cleanEvidenceText(seg.summary || '出发前核验封路公告与天气'), 20);
+            roadTxt = cleanEvidenceText(seg.summary || '出发前核验封路公告与天气');
             roadType = ['extreme', 'critical'].includes(tone) ? 'negative' : (tone === 'safe' ? 'direct' : 'partial');
           }
           const tDetail = `${act}约${segDeg}°（${segSlope.toFixed(1)}%），${c30 >= 50 ? `极陡坡${c30}m` : (c15 >= 100 ? `陡坡${c15}m` : `爬升${segAsc}m`)}`;
@@ -4187,7 +4216,7 @@
       let rawSum = String(mr?.conclusion || reportJson?.overall?.summary || '').trim();
       if (rawSum.includes('确定性地形指标最突出')) rawSum = '';
       let summary = (hasVerified && rawSum) ? rawSum : `全程 ${distanceKm.toFixed(1)} km，爬升 ${ascentM.toLocaleString()} m，最高坡约 ${maxSlopeDeg}°；重点留意 ${hotspot.label}（${hotspot.level}）。`;
-      if (summary.length > 50) summary = clipCn(summary, 48);
+      if (visualLenCn(summary) > 52) summary = clipCn(summary, 52);
 
       const { mapUri, realTrack, mapMeta } = await buildFadedMapAndTrackBrowser(points, onProgress);
       const hsAct = hotspot.ascentM >= hotspot.descentM ? '急升' : '急降';
