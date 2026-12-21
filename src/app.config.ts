@@ -14,7 +14,7 @@ export default defineAppConfig({
     backgroundColorTop: '#f3f5f1',
     backgroundColorBottom: '#f3f5f1',
     navigationBarBackgroundColor: '#f3f5f1',
-    navigationBarTitleText: 'Trail Intelligence',
+    navigationBarTitleText: '有路么',
     navigationBarTextStyle: 'black'
   },
   tabBar: {
