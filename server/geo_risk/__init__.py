@@ -22,6 +22,7 @@ from .gpx_parser import (
     parse_and_analyze_gpx,
     parse_and_analyze_route_content,
 )
+from .l1_extractor import get_l1_flash_status
 from .map_overlay import ReportGeoIndex, build_map_overlay
 from .report_adapter import (
     OPEN_GEO_ENGINE_VERSION,
@@ -75,6 +76,7 @@ __all__ = [
     "evaluate_track",
     "evaluate_track_admission",
     "get_geo_proxy_status",
+    "get_l1_flash_status",
     "get_reverse_geocode_status",
     "haversine_m",
     "load_web_evidence",

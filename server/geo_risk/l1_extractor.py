@@ -754,6 +754,19 @@ def _resolve_l1_provider_config(
     }
 
 
+def get_l1_flash_status() -> Dict[str, Any]:
+    """Return non-secret runtime status for L1 Flash routing (health check & startup log)."""
+    cfg = _resolve_l1_provider_config()
+    return {
+        "configured": bool(cfg["api_key"]),
+        "provider": cfg["provider"],
+        "model": cfg["model"],
+        "mode": (os.environ.get("L1_FLASH_PROVIDER") or "auto").strip().lower() or "auto",
+        "ark_configured": bool(os.environ.get("ARK_API_KEY", "").strip()),
+        "deepseek_configured": bool(os.environ.get("DEEPSEEK_API_KEY", "").strip()),
+    }
+
+
 def call_ark_flash(
     system_prompt: str,
     user_payload: Dict[str, Any],

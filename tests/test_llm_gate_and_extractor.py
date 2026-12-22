@@ -764,6 +764,22 @@ class TestLlmGateAndExtractor(unittest.TestCase):
         self.assertEqual(body_ds["tools"], [{"type": "deepseek_web_search"}])
         self.assertEqual(res_ds["citations"], [{"title": "伊赛牧道实测", "url": "https://example.com/yisai"}])
 
+        from geo_risk.l1_extractor import get_l1_flash_status
+        with patch.dict("os.environ", {"ARK_API_KEY": "ark-k"}, clear=True):
+            st_ark = get_l1_flash_status()
+            self.assertTrue(st_ark["configured"])
+            self.assertEqual(st_ark["provider"], "ark")
+            self.assertEqual(st_ark["model"], "deepseek-v4-1-flash-economy-261214")
+        with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "ds-k"}, clear=True):
+            st_ds = get_l1_flash_status()
+            self.assertTrue(st_ds["configured"])
+            self.assertEqual(st_ds["provider"], "deepseek")
+            self.assertEqual(st_ds["model"], "deepseek-flash")
+        with patch.dict("os.environ", {"ARK_API_KEY": "ark-k", "L1_FLASH_PROVIDER": "deepseek"}, clear=True):
+            st_missing = get_l1_flash_status()
+            self.assertFalse(st_missing["configured"])
+            self.assertEqual(st_missing["provider"], "deepseek")
+
 
 if __name__ == "__main__":
     unittest.main()

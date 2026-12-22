@@ -65,6 +65,7 @@ from geo_risk import (
     build_backend_report as build_open_geo_backend_report,
     compact_route_to_gpx,
     get_geo_proxy_status,
+    get_l1_flash_status,
     get_reverse_geocode_status,
     read_bytes_auto,
     read_json_auto,
@@ -2956,6 +2957,7 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if path == "/api/health":
+            l1_status = get_l1_flash_status()
             self._json(
                 {
                     "status": "ok",
@@ -2963,7 +2965,8 @@ class TrailRequestHandler(BaseHTTPRequestHandler):
                     "ai_mode": AI_MODE,
                     "ai_configured": AI_MODE == "mock"
                     or any(item.configured for item in MODEL_PROVIDERS.values()),
-                    "l1_web_search_enabled": bool(os.environ.get("ARK_API_KEY", "").strip()),
+                    "l1_web_search_enabled": l1_status["configured"],
+                    "l1_flash": l1_status,
                     "admin_token_configured": bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip()),
                     "geo_proxy": get_geo_proxy_status(),
                     "reverse_geocode": get_reverse_geocode_status(),
@@ -3247,14 +3250,17 @@ def main() -> None:
     )
     geo_status = get_reverse_geocode_status()
     proxy_status = get_geo_proxy_status()
+    l1_status = get_l1_flash_status()
     fb_stats = _get_feedback_index().get_stats()
     print(
-        "AI mode: {} | default: {} | configured: {} | L1_web_search(ARK_API_KEY)={} | admin_token={} | geo_proxy={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | feedback_index(reports={}, l1_priors={}, {}KB) | providers: {}".format(
+        "AI mode: {} | default: {} | configured: {} | L1_web_search(provider={}, model={}, enabled={}) | admin_token={} | geo_proxy={} | geocode(primary={}, amap={}, tencent={}) | user_tracks(use={}, ingest={}, pool={}) | feedback_index(reports={}, l1_priors={}, {}KB) | providers: {}".format(
             AI_MODE,
             DEFAULT_MODEL_ALIAS,
             AI_MODE == "mock"
             or any(item.configured for item in MODEL_PROVIDERS.values()),
-            bool(os.environ.get("ARK_API_KEY", "").strip()),
+            l1_status["provider"],
+            l1_status["model"],
+            l1_status["configured"],
             bool(os.environ.get("TRAIL_ADMIN_TOKEN", "").strip()),
             proxy_status["configured"],
             geo_status["active_china_primary"],
