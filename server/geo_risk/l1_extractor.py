@@ -15,7 +15,11 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 DEFAULT_ARK_ENDPOINT = "https://ark.cn-beijing.volces.com/api/v3/responses"
-DEFAULT_FLASH_MODEL = "deepseek-v4-1-flash-261214"
+DEFAULT_ARK_FLASH_MODEL = "deepseek-v4-1-flash-economy-261214"
+DEFAULT_FLASH_MODEL = DEFAULT_ARK_FLASH_MODEL
+
+DEFAULT_DEEPSEEK_ENDPOINT = "https://api.deepseek.com/responses"
+DEFAULT_DEEPSEEK_FLASH_MODEL = "deepseek-flash"
 
 VALID_CORROBORATIONS = {"strong", "medium", "weak", "none"}
 
@@ -647,14 +651,15 @@ def parse_and_validate_llm_output(
 
 
 def _extract_ark_response_text_and_citations(resp_data: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]]]:
-    """Extract final output_text and real web_search url_citation annotations from Ark Responses API."""
+    """Extract final output_text and real web_search citations from Ark or DeepSeek Responses API."""
     texts: List[str] = []
     citations: List[Dict[str, Any]] = []
     seen_urls: Set[str] = set()
     for item in resp_data.get("output") or []:
         if not isinstance(item, dict):
             continue
-        if item.get("type") == "message":
+        item_type = item.get("type")
+        if item_type == "message":
             for part in item.get("content") or []:
                 if not isinstance(part, dict):
                     continue
@@ -669,7 +674,84 @@ def _extract_ark_response_text_and_citations(resp_data: Dict[str, Any]) -> Tuple
                                 "title": str(ann.get("title") or "").strip(),
                                 "url": url,
                             })
+        elif item_type == "web_search_call":
+            # DeepSeek Official Responses API embeds structured search sources under action.sources
+            action = item.get("action") or {}
+            for src in action.get("sources") or []:
+                if isinstance(src, dict):
+                    url = str(src.get("url") or "").strip()
+                    if url and url not in seen_urls:
+                        seen_urls.add(url)
+                        citations.append({
+                            "title": str(src.get("title") or "").strip(),
+                            "url": url,
+                        })
     return "\n".join(texts).strip(), citations
+
+
+def _resolve_l1_provider_config(
+    *,
+    provider: Optional[str] = None,
+    api_key: Optional[str] = None,
+    endpoint: Optional[str] = None,
+    model: Optional[str] = None,
+) -> Dict[str, str]:
+    """Resolve provider ('ark' or 'deepseek'), API key, endpoint, and model ID.
+
+    Priority in 'auto' mode:
+      1. Volcengine Ark Economy (`deepseek-v4-1-flash-economy-261214`, 20% off + 20k/mo free web_search)
+         when ARK_API_KEY is configured.
+      2. DeepSeek Official API (`deepseek-flash` -> V4.1-Flash-1214, free server-side `deepseek_web_search`)
+         when DEEPSEEK_API_KEY is configured (or explicitly selected via L1_FLASH_PROVIDER=deepseek).
+    """
+    chosen = (provider or os.environ.get("L1_FLASH_PROVIDER") or "auto").strip().lower()
+    ark_key = os.environ.get("ARK_API_KEY", "").strip()
+    ds_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+
+    if chosen == "auto":
+        if endpoint and "api.deepseek.com" in endpoint:
+            chosen = "deepseek"
+        elif api_key:
+            chosen = "ark"
+        elif ark_key:
+            chosen = "ark"
+        elif ds_key:
+            chosen = "deepseek"
+        else:
+            chosen = "ark"
+
+    if chosen == "deepseek":
+        return {
+            "provider": "deepseek",
+            "api_key": (api_key or ds_key).strip(),
+            "endpoint": (
+                endpoint
+                or os.environ.get("DEEPSEEK_RESPONSES_URL")
+                or DEFAULT_DEEPSEEK_ENDPOINT
+            ).strip(),
+            "model": (
+                model
+                or os.environ.get("DEEPSEEK_L1_FLASH_MODEL")
+                or os.environ.get("DEEPSEEK_FLASH_MODEL")
+                or DEFAULT_DEEPSEEK_FLASH_MODEL
+            ).strip(),
+        }
+
+    return {
+        "provider": "ark",
+        "api_key": (api_key or ark_key).strip(),
+        "endpoint": (
+            endpoint
+            or os.environ.get("ARK_API_URL")
+            or DEFAULT_ARK_ENDPOINT
+        ).strip(),
+        "model": (
+            model
+            or os.environ.get("ARK_L1_FLASH_MODEL")
+            or os.environ.get("ARK_FLASH_MODEL")
+            or DEFAULT_ARK_FLASH_MODEL
+        ).strip(),
+    }
 
 
 def call_ark_flash(
@@ -677,35 +759,64 @@ def call_ark_flash(
     user_payload: Dict[str, Any],
     *,
     use_web_search: bool = False,
+    provider: Optional[str] = None,
     api_key: Optional[str] = None,
     endpoint: Optional[str] = None,
     model: Optional[str] = None,
     timeout: Optional[int] = None,
     max_output_tokens: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Execute a single low-cost Ark Responses API call using deepseek-v4-1-flash-1214."""
-    key = (api_key or os.environ.get("ARK_API_KEY", "")).strip()
+    """Execute a single low-cost Responses API call via Volcengine Ark Economy or DeepSeek Official API."""
+    cfg = _resolve_l1_provider_config(
+        provider=provider,
+        api_key=api_key,
+        endpoint=endpoint,
+        model=model,
+    )
+    active_provider = cfg["provider"]
+    key = cfg["api_key"]
     if not key:
-        return {"ok": False, "reason": "missing_ark_api_key"}
+        return {
+            "ok": False,
+            "provider": active_provider,
+            "reason": "missing_deepseek_api_key" if active_provider == "deepseek" else "missing_ark_api_key",
+        }
 
-    url = (endpoint or os.environ.get("ARK_API_URL", DEFAULT_ARK_ENDPOINT)).strip()
-    mdl = (model or os.environ.get("ARK_FLASH_MODEL", DEFAULT_FLASH_MODEL)).strip()
+    url = cfg["endpoint"]
+    mdl = cfg["model"]
     req_timeout = timeout if timeout is not None else (45 if use_web_search else 12)
     req_max_tokens = max_output_tokens if max_output_tokens is not None else (1800 if use_web_search else 550)
 
-    payload: Dict[str, Any] = {
-        "model": mdl,
-        "input": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
-        ],
-        "temperature": 0.0,
-        "max_output_tokens": req_max_tokens,
-        "thinking": {"type": "disabled"},
-        "stream": False,
-    }
-    if use_web_search:
-        payload["tools"] = [{"type": "web_search", "max_keyword": 3, "limit": 8}]
+    if active_provider == "deepseek":
+        # DeepSeek Official Responses API:
+        # - Non-thinking mode: reasoning.effort = "none"
+        # - Free server-side web search for deepseek-flash: tools = [{"type": "deepseek_web_search"}]
+        payload: Dict[str, Any] = {
+            "model": mdl,
+            "instructions": system_prompt,
+            "input": json.dumps(user_payload, ensure_ascii=False),
+            "temperature": 0.0,
+            "max_output_tokens": req_max_tokens,
+            "reasoning": {"effort": "none"},
+            "stream": False,
+        }
+        if use_web_search:
+            payload["tools"] = [{"type": "deepseek_web_search"}]
+    else:
+        # Volcengine Ark Responses API (default: deepseek-v4-1-flash-economy-261214)
+        payload = {
+            "model": mdl,
+            "input": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+            ],
+            "temperature": 0.0,
+            "max_output_tokens": req_max_tokens,
+            "thinking": {"type": "disabled"},
+            "stream": False,
+        }
+        if use_web_search:
+            payload["tools"] = [{"type": "web_search", "max_keyword": 3, "limit": 8}]
 
     t0 = time.monotonic()
     req = urllib.request.Request(
@@ -724,6 +835,7 @@ def call_ark_flash(
         if data.get("status") not in ("completed", None):
             return {
                 "ok": False,
+                "provider": active_provider,
                 "model": data.get("model") or mdl,
                 "reason": f"incomplete_status:{data.get('status')}",
                 "elapsed_s": elapsed_s,
@@ -732,6 +844,7 @@ def call_ark_flash(
         raw_text, citations = _extract_ark_response_text_and_citations(data)
         return {
             "ok": True,
+            "provider": active_provider,
             "model": data.get("model") or mdl,
             "raw_text": raw_text,
             "citations": citations,
@@ -756,6 +869,7 @@ def call_ark_flash(
             pass
         return {
             "ok": False,
+            "provider": active_provider,
             "model": mdl,
             "reason": f"http_{err.code}{err_suffix}",
             "elapsed_s": round(time.monotonic() - t0, 2),
@@ -763,6 +877,7 @@ def call_ark_flash(
     except Exception as err:
         return {
             "ok": False,
+            "provider": active_provider,
             "model": mdl,
             "reason": f"request_error:{type(err).__name__}",
             "elapsed_s": round(time.monotonic() - t0, 2),
@@ -855,6 +970,7 @@ def extract_l1_evidence_with_flash(
     *,
     raw_sources: Optional[List[Dict[str, Any]]] = None,
     current_year: Optional[int] = None,
+    provider: Optional[str] = None,
     api_key: Optional[str] = None,
     endpoint: Optional[str] = None,
     model: Optional[str] = None,
@@ -880,6 +996,7 @@ def extract_l1_evidence_with_flash(
             SYSTEM_PROMPT_EXTRACT,
             user_payload,
             use_web_search=False,
+            provider=provider,
             api_key=api_key,
             endpoint=endpoint,
             model=model,
@@ -887,7 +1004,7 @@ def extract_l1_evidence_with_flash(
         )
         allowed_src_ids: Optional[Set[str]] = {s["id"] for s in cleaned_sources}
     else:
-        # Mode B: Live single-call Ark Flash with built-in web_search (max_keyword=3, limit=8)
+        # Mode B: Live single-call Flash with built-in web search
         cleaned_sources = []
         user_payload = build_extractor_input(
             track, nom, osm, disputed_zones, sources=None, current_year=year
@@ -896,6 +1013,7 @@ def extract_l1_evidence_with_flash(
             SYSTEM_PROMPT_SEARCH_AND_EXTRACT,
             user_payload,
             use_web_search=True,
+            provider=provider,
             api_key=api_key,
             endpoint=endpoint,
             model=model,
@@ -913,6 +1031,7 @@ def extract_l1_evidence_with_flash(
             "zone_overrides": {},
             "llm_meta": {
                 "decision": "llm_fallback",
+                "provider": call_res.get("provider"),
                 "reason": call_res.get("reason"),
                 "model": call_res.get("model"),
                 "elapsed_s": call_res.get("elapsed_s", 0.0),
@@ -945,6 +1064,7 @@ def extract_l1_evidence_with_flash(
             "zone_overrides": {},
             "llm_meta": {
                 "decision": "llm_fallback",
+                "provider": call_res.get("provider"),
                 "reason": validated.get("reason"),
                 "model": call_res.get("model"),
                 "elapsed_s": call_res.get("elapsed_s", 0.0),
@@ -957,6 +1077,7 @@ def extract_l1_evidence_with_flash(
     rt = validated.get("route_traversal") or {}
     llm_meta = {
         "decision": "llm_extracted",
+        "provider": call_res.get("provider"),
         "model": call_res.get("model"),
         "use_web_search": raw_sources is None,
         "elapsed_s": call_res.get("elapsed_s", 0.0),

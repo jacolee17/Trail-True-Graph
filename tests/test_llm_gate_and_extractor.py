@@ -651,9 +651,17 @@ class TestLlmGateAndExtractor(unittest.TestCase):
     def test_call_ark_flash_uses_1214_default_and_surfaces_http_error_code(self) -> None:
         import io
         import urllib.error
-        from geo_risk.l1_extractor import DEFAULT_FLASH_MODEL, call_ark_flash
+        from geo_risk.l1_extractor import (
+            DEFAULT_ARK_FLASH_MODEL,
+            DEFAULT_DEEPSEEK_FLASH_MODEL,
+            DEFAULT_FLASH_MODEL,
+            _resolve_l1_provider_config,
+            call_ark_flash,
+        )
 
-        self.assertEqual(DEFAULT_FLASH_MODEL, "deepseek-v4-1-flash-261214")
+        self.assertEqual(DEFAULT_ARK_FLASH_MODEL, "deepseek-v4-1-flash-economy-261214")
+        self.assertEqual(DEFAULT_FLASH_MODEL, "deepseek-v4-1-flash-economy-261214")
+        self.assertEqual(DEFAULT_DEEPSEEK_FLASH_MODEL, "deepseek-flash")
 
         class _FakeResp:
             def __init__(self, body: dict):
@@ -670,7 +678,7 @@ class TestLlmGateAndExtractor(unittest.TestCase):
 
         fake_ok = _FakeResp({
             "status": "completed",
-            "model": "deepseek-v4-1-flash-261214",
+            "model": "deepseek-v4-1-flash-economy-261214",
             "output": [{"type": "message", "content": [{"type": "output_text", "text": "{}"}]}],
             "usage": {"total_tokens": 10},
         })
@@ -678,11 +686,12 @@ class TestLlmGateAndExtractor(unittest.TestCase):
             with patch("urllib.request.urlopen", return_value=fake_ok) as opened:
                 res = call_ark_flash("sys", {"k": "v"})
         self.assertTrue(res["ok"])
+        self.assertEqual(res["provider"], "ark")
         sent = json.loads(opened.call_args.args[0].data.decode("utf-8"))
-        self.assertEqual(sent["model"], "deepseek-v4-1-flash-261214")
+        self.assertEqual(sent["model"], "deepseek-v4-1-flash-economy-261214")
         self.assertEqual(sent["thinking"], {"type": "disabled"})
 
-        # Env override still takes precedence
+        # Env override still takes precedence (ARK_FLASH_MODEL and ARK_L1_FLASH_MODEL)
         fake_override = _FakeResp({
             "status": "completed",
             "model": "custom-endpoint-id",
@@ -710,8 +719,50 @@ class TestLlmGateAndExtractor(unittest.TestCase):
             with patch("urllib.request.urlopen", side_effect=http_err):
                 res_err = call_ark_flash("sys", {"k": "v"})
         self.assertFalse(res_err["ok"])
-        self.assertEqual(res_err["model"], "deepseek-v4-1-flash-261214")
+        self.assertEqual(res_err["model"], "deepseek-v4-1-flash-economy-261214")
         self.assertEqual(res_err["reason"], "http_404:ModelNotOpen")
+
+        # DeepSeek Official API: auto-selected when only DEEPSEEK_API_KEY is set or L1_FLASH_PROVIDER=deepseek
+        with patch.dict(
+            "os.environ",
+            {"ARK_API_KEY": "ark-k", "DEEPSEEK_API_KEY": "ds-k", "L1_FLASH_PROVIDER": "deepseek"},
+            clear=True,
+        ):
+            cfg_ds = _resolve_l1_provider_config()
+            self.assertEqual(cfg_ds["provider"], "deepseek")
+            self.assertEqual(cfg_ds["model"], "deepseek-flash")
+            self.assertEqual(cfg_ds["endpoint"], "https://api.deepseek.com/responses")
+
+        fake_ds_ok = _FakeResp({
+            "status": "completed",
+            "model": "deepseek-flash",
+            "output": [
+                {
+                    "type": "web_search_call",
+                    "status": "completed",
+                    "kind": "search",
+                    "action": {
+                        "type": "search",
+                        "queries": ["伊赛牧道 两步路"],
+                        "sources": [{"url": "https://example.com/yisai", "title": "伊赛牧道实测"}],
+                    },
+                },
+                {"type": "message", "content": [{"type": "output_text", "text": "{\"route_name\": null, \"zones\": []}"}]},
+            ],
+            "usage": {"input_tokens": 1100, "output_tokens": 90},
+        })
+        with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "ds-only-key"}, clear=True):
+            with patch("urllib.request.urlopen", return_value=fake_ds_ok) as opened:
+                res_ds = call_ark_flash("sys-prompt", {"k": "v"}, use_web_search=True)
+        self.assertTrue(res_ds["ok"])
+        self.assertEqual(res_ds["provider"], "deepseek")
+        req_sent = opened.call_args.args[0]
+        self.assertEqual(req_sent.full_url, "https://api.deepseek.com/responses")
+        body_ds = json.loads(req_sent.data.decode("utf-8"))
+        self.assertEqual(body_ds["model"], "deepseek-flash")
+        self.assertEqual(body_ds["reasoning"], {"effort": "none"})
+        self.assertEqual(body_ds["tools"], [{"type": "deepseek_web_search"}])
+        self.assertEqual(res_ds["citations"], [{"title": "伊赛牧道实测", "url": "https://example.com/yisai"}])
 
 
 if __name__ == "__main__":

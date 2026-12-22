@@ -1978,7 +1978,7 @@ def run_open_geo_pipeline(
                                 **(extracted.get("llm_meta") or {}),
                                 "decision": "llm_fallback",
                                 "fingerprint": fingerprint,
-                                "llm_calls": 1 if (extracted.get("reason") != "missing_ark_api_key") else 0,
+                                "llm_calls": 0 if extracted.get("reason") in ("missing_ark_api_key", "missing_deepseek_api_key") else 1,
                                 "reason": extracted.get("reason"),
                             }
                             cand_res = init_res

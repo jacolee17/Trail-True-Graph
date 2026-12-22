@@ -349,6 +349,7 @@ MODEL_PROVIDERS = {
     "deepseek-v4.1-flash": FLASH,
     "deepseek-v4.1-flash-1214": FLASH,
     "deepseek-v4-1-flash-261214": FLASH,
+    "deepseek-v4-1-flash-economy-261214": FLASH,
     "deepseek-v4-1-flash-1214-261214": FLASH,
     "deepseek-v4-1-flash-260910": FLASH,
     "doubao-seed-2.1-pro": DOUBAO,
