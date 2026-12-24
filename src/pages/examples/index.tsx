@@ -37,6 +37,7 @@ import {
   buildRouteElevationChain,
   buildWeappElevationPolylines,
   buildWeappRiskPolylines,
+  computeTravelHeadingDeg,
   evaluateLiveProximity,
   formatDistanceShort,
   gcj02ToWgs84,
@@ -45,7 +46,8 @@ import {
   interpolateElevationHex,
   RISK_TONE_HEX,
   RISK_TONE_SHORT_LABEL,
-  wgs84ToGcj02
+  wgs84ToGcj02,
+  type GpsTrackFix
 } from '@/utils/geoMap'
 import {
   loadPreferredMapReportId,
@@ -190,6 +192,7 @@ interface UserGpsLocation {
   gcjLon: number
   wgsLat: number
   wgsLon: number
+  headingDeg?: number
 }
 
 const SCALE_STEPS_M = [
@@ -453,11 +456,58 @@ const LiveRiskMapPage: React.FC = () => {
   const trackingActiveRef = useRef(false)
   const lastLocUpdateAtRef = useRef(0)
   const lastLocRef = useRef<UserGpsLocation | null>(null)
+  const gpsTrackHistoryRef = useRef<GpsTrackFix[]>([])
+  const lastMatchedProgressRef = useRef<{ reportId: string; projectedKm: number } | null>(null)
   const lastNearbyFetchLocRef = useRef<{ wgsLat: number; wgsLon: number } | null>(null)
   const loadReportsSeqRef = useRef(0)
   const markerToReportRef = useRef<Record<number, string>>({})
-  const locationHandlerRef = useRef<((res: { latitude: number; longitude: number }) => void) | null>(
-    null
+  const locationHandlerRef = useRef<
+    | ((res: {
+        latitude: number
+        longitude: number
+        speed?: number
+        accuracy?: number
+        horizontalAccuracy?: number
+        heading?: number
+        course?: number
+      }) => void)
+    | null
+  >(null)
+
+  const recordGpsFixAndComputeHeading = useCallback(
+    (
+      wgsLat: number,
+      wgsLon: number,
+      nativeHeadingDeg?: number,
+      nativeSpeedMps?: number,
+      accuracyM?: number
+    ): number | undefined => {
+      const now = Date.now()
+      const hist = gpsTrackHistoryRef.current
+      if (hist.length > 0) {
+        const last = hist[hist.length - 1]
+        const gapMs = now - last.timestamp
+        const jumpM = haversineKm(last.lat, last.lon, wgsLat, wgsLon) * 1000
+        if (gapMs > 300_000 || jumpM > 500) {
+          gpsTrackHistoryRef.current = []
+          lastMatchedProgressRef.current = null
+        }
+      }
+      const nextHist = gpsTrackHistoryRef.current
+      const accuracyAcceptable = !Number.isFinite(accuracyM) || (accuracyM as number) <= 50
+      if (accuracyAcceptable) {
+        const last = nextHist[nextHist.length - 1]
+        const stepM = last ? haversineKm(last.lat, last.lon, wgsLat, wgsLon) * 1000 : Infinity
+        if (!last || stepM >= 5) {
+          nextHist.push({ lat: wgsLat, lon: wgsLon, timestamp: now })
+          while (nextHist.length > 30 || (nextHist.length > 1 && now - nextHist[0].timestamp > 180_000)) {
+            nextHist.shift()
+          }
+        }
+      }
+      return computeTravelHeadingDeg(nextHist, nativeHeadingDeg, nativeSpeedMps)
+    },
+    []
   )
   const hasAutoCenteredOnGpsRef = useRef(false)
   const programmaticMoveUntilRef = useRef(0)
@@ -1175,18 +1225,46 @@ const LiveRiskMapPage: React.FC = () => {
       return
     }
 
-    const handler = (res: { latitude: number; longitude: number }) => {
+    const handler = (res: {
+      latitude: number
+      longitude: number
+      speed?: number
+      accuracy?: number
+      horizontalAccuracy?: number
+      heading?: number
+      course?: number
+    }) => {
       const now = Date.now()
       const [wgsLat, wgsLon] = gcj02ToWgs84(res.latitude, res.longitude)
       const prev = lastLocRef.current
       const movedM = prev ? haversineKm(prev.wgsLat, prev.wgsLon, wgsLat, wgsLon) * 1000 : Infinity
       if (now - lastLocUpdateAtRef.current < 2500 && movedM < 15) return
       lastLocUpdateAtRef.current = now
+      const nativeHeading =
+        typeof res.heading === 'number' && Number.isFinite(res.heading)
+          ? res.heading
+          : typeof res.course === 'number' && Number.isFinite(res.course)
+            ? res.course
+            : undefined
+      const accuracyM =
+        typeof res.horizontalAccuracy === 'number' && Number.isFinite(res.horizontalAccuracy)
+          ? res.horizontalAccuracy
+          : typeof res.accuracy === 'number' && Number.isFinite(res.accuracy)
+            ? res.accuracy
+            : undefined
+      const headingDeg = recordGpsFixAndComputeHeading(
+        wgsLat,
+        wgsLon,
+        nativeHeading,
+        res.speed,
+        accuracyM
+      )
       const next: UserGpsLocation = {
         gcjLat: res.latitude,
         gcjLon: res.longitude,
         wgsLat,
-        wgsLon
+        wgsLon,
+        headingDeg
       }
       lastLocRef.current = next
       setUserLoc(next)
@@ -1210,7 +1288,7 @@ const LiveRiskMapPage: React.FC = () => {
         trackingActiveRef.current = false
       }
     })
-  }, [loadReports])
+  }, [loadReports, recordGpsFixAndComputeHeading])
 
   const locateAndRefresh = useCallback(
     async (moveCamera = true): Promise<boolean> => {
@@ -1225,7 +1303,14 @@ const LiveRiskMapPage: React.FC = () => {
                 const wgsLat = pos.coords.latitude
                 const wgsLon = pos.coords.longitude
                 const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
-                const next = { gcjLat, gcjLon, wgsLat, wgsLon }
+                const headingDeg = recordGpsFixAndComputeHeading(
+                  wgsLat,
+                  wgsLon,
+                  pos.coords.heading ?? undefined,
+                  pos.coords.speed ?? undefined,
+                  pos.coords.accuracy
+                )
+                const next: UserGpsLocation = { gcjLat, gcjLon, wgsLat, wgsLon, headingDeg }
                 lastLocRef.current = next
                 setManualLabel('')
                 setUserLoc(next)
@@ -1235,6 +1320,8 @@ const LiveRiskMapPage: React.FC = () => {
               },
               () => {
                 lastLocRef.current = null
+                gpsTrackHistoryRef.current = []
+                lastMatchedProgressRef.current = null
                 setUserLoc(null)
                 setLocationState('denied')
                 loadReports().finally(() => resolve(false))
@@ -1244,6 +1331,8 @@ const LiveRiskMapPage: React.FC = () => {
           })
         }
         lastLocRef.current = null
+        gpsTrackHistoryRef.current = []
+        lastMatchedProgressRef.current = null
         setUserLoc(null)
         setLocationState('denied')
         await loadReports()
@@ -1264,11 +1353,19 @@ const LiveRiskMapPage: React.FC = () => {
           })
         }
         const [wgsLat, wgsLon] = gcj02ToWgs84(res.latitude, res.longitude)
+        const headingDeg = recordGpsFixAndComputeHeading(
+          wgsLat,
+          wgsLon,
+          undefined,
+          res.speed,
+          res.horizontalAccuracy ?? res.accuracy
+        )
         const next: UserGpsLocation = {
           gcjLat: res.latitude,
           gcjLon: res.longitude,
           wgsLat,
-          wgsLon
+          wgsLon,
+          headingDeg
         }
         lastLocRef.current = next
         setManualLabel('')
@@ -1288,6 +1385,8 @@ const LiveRiskMapPage: React.FC = () => {
       } catch (err) {
         console.warn('[LiveMap] getLocation failed or denied, falling back to catalog mode', err)
         lastLocRef.current = null
+        gpsTrackHistoryRef.current = []
+        lastMatchedProgressRef.current = null
         setUserLoc(null)
         setLocationState('denied')
         await loadReports()
@@ -1297,6 +1396,7 @@ const LiveRiskMapPage: React.FC = () => {
     [
       loadReports,
       markProgrammaticMove,
+      recordGpsFixAndComputeHeading,
       scheduleScaleSync,
       startForegroundTracking,
       updateLiveScale
@@ -1320,11 +1420,13 @@ const LiveRiskMapPage: React.FC = () => {
       stopForegroundTracking()
       setReportsSettled(false)
       const [gcjLat, gcjLon] = wgs84ToGcj02(wgsLat, wgsLon)
+      const headingDeg = recordGpsFixAndComputeHeading(wgsLat, wgsLon)
       const next: UserGpsLocation = {
         gcjLat,
         gcjLon,
         wgsLat,
-        wgsLon
+        wgsLon,
+        headingDeg
       }
       lastLocRef.current = next
       setUserLoc(next)
@@ -1358,7 +1460,14 @@ const LiveRiskMapPage: React.FC = () => {
         duration: 1800
       })
     },
-    [loadReports, markProgrammaticMove, scheduleScaleSync, stopForegroundTracking, updateLiveScale]
+    [
+      loadReports,
+      markProgrammaticMove,
+      recordGpsFixAndComputeHeading,
+      scheduleScaleSync,
+      stopForegroundTracking,
+      updateLiveScale
+    ]
   )
 
   const handleUseMapCenter = useCallback(async () => {
@@ -1652,17 +1761,42 @@ const LiveRiskMapPage: React.FC = () => {
     return map
   }, [selectedCard])
 
-  // Phase 2: Real-time GPS x Risk-Zone Proximity banner (only when GPS locked/manual & near/on route)
+  // Phase 2: Real-time GPS x Risk-Zone Proximity (heading + continuity aware for overlapping out-and-back tracks)
   const liveProximity = useMemo(() => {
     if (!userLoc || !activeOverlay) return null
+    const reportId = selectedCard?.reportId || ''
+    const prevKm =
+      reportId && lastMatchedProgressRef.current?.reportId === reportId
+        ? lastMatchedProgressRef.current.projectedKm
+        : undefined
     const info = evaluateLiveProximity(
       userLoc.wgsLat,
       userLoc.wgsLon,
       activeOverlay,
-      activeZoneLevelById
+      activeZoneLevelById,
+      {
+        headingDeg: userLoc.headingDeg,
+        previousProjectedKm: prevKm
+      }
     )
     return info.status === 'far' ? null : info
-  }, [userLoc, activeOverlay, activeZoneLevelById])
+  }, [userLoc, activeOverlay, activeZoneLevelById, selectedCard?.reportId])
+
+  useEffect(() => {
+    const reportId = selectedCard?.reportId || ''
+    if (!reportId) {
+      lastMatchedProgressRef.current = null
+      return
+    }
+    if (liveProximity && (liveProximity.status === 'on_track' || liveProximity.status === 'off_track')) {
+      lastMatchedProgressRef.current = {
+        reportId,
+        projectedKm: liveProximity.projectedKm
+      }
+    } else if (lastMatchedProgressRef.current?.reportId === reportId) {
+      lastMatchedProgressRef.current = null
+    }
+  }, [liveProximity, selectedCard?.reportId])
 
   const kmZoomForMarkers = renderedTrackMode === 'elevation' ? Math.round(liveScaleZoom * 2) / 2 : 0
 
@@ -2701,11 +2835,19 @@ const LiveRiskMapPage: React.FC = () => {
               }
             }
           }
+          const prevKm =
+            lastMatchedProgressRef.current?.reportId === card.reportId
+              ? lastMatchedProgressRef.current.projectedKm
+              : undefined
           const prox = evaluateLiveProximity(
             userLoc.wgsLat,
             userLoc.wgsLon,
             targetOverlay,
-            zoneLevelById
+            zoneLevelById,
+            {
+              headingDeg: userLoc.headingDeg,
+              previousProjectedKm: prevKm
+            }
           )
           if (prox.status !== 'far') {
             focusOptions = {
@@ -3209,19 +3351,22 @@ const LiveRiskMapPage: React.FC = () => {
                   ? 1
                   : 0
               const isRiskVisual = displayProgress < 0.5
+              const isOnTrack = liveProximity?.status === 'on_track'
               const tabRiskLabel =
-                liveProximity?.riskLabel ||
+                (isOnTrack ? liveProximity?.riskLabel : '') ||
                 selectedCard.overallLevel ||
                 RISK_TONE_SHORT_LABEL[selectedCard.overallTone] ||
                 '通行风险'
-              const tabBaseTone = liveProximity ? liveProximity.tone : selectedCard.overallTone
+              const tabBaseTone =
+                isOnTrack && liveProximity ? liveProximity.tone : selectedCard.overallTone
               const toneKey = tabRiskLabel.startsWith('极高风险') ? 'extreme' : tabBaseTone
               const activeThumbToneClass = styles[`thumb_${toneKey}`] || styles.thumb_unknown
               const riskTextToneClass = styles[`riskText_${toneKey}`] || styles.riskText_unknown
-              const tabKmText = liveProximity
-                ? `${liveProximity.projectedKm.toFixed(1)} km`
-                : `${selectedCard.distanceKm.toFixed(1)} km`
-              const isLiveDotActive = Boolean(liveProximity) && isNetworkOnline
+              const tabKmText =
+                isOnTrack && liveProximity
+                  ? `${liveProximity.projectedKm.toFixed(1)} km`
+                  : `${selectedCard.distanceKm.toFixed(1)} km`
+              const isLiveDotActive = isOnTrack && isNetworkOnline
               return (
                 <View
                   className={`${styles.proximityBanner} ${

@@ -546,6 +546,203 @@ export const getOverlayGcj02FramePoints = (
   return pts
 }
 
+export const ON_TRACK_THRESHOLD_M = 80
+export const OFF_TRACK_THRESHOLD_M = 800
+export const NEARBY_THRESHOLD_M = 15000
+
+const HEADING_MAX_PENALTY_M = 90
+const CONTINUITY_MAX_PENALTY_M = 40
+const TRACK_TANGENT_HALF_WINDOW_M = 15
+
+export interface GpsTrackFix {
+  lat: number
+  lon: number
+  timestamp: number
+}
+
+export interface LiveProximityMatchOptions {
+  /** User's travel heading in degrees [0, 360), clockwise from True North. */
+  headingDeg?: number
+  /** Previously matched route mileage (km) on the same route for continuity/hysteresis. */
+  previousProjectedKm?: number
+}
+
+/**
+ * Initial forward azimuth / bearing from A -> B in degrees [0, 360),
+ * clockwise from True North (0°=N, 90°=E, 180°=S, 270°=W).
+ */
+export const bearingDeg = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+  const rLat1 = (lat1 * PI) / 180
+  const rLat2 = (lat2 * PI) / 180
+  const dLon = ((lon2 - lon1) * PI) / 180
+  const y = Math.sin(dLon) * Math.cos(rLat2)
+  const x =
+    Math.cos(rLat1) * Math.sin(rLat2) - Math.sin(rLat1) * Math.cos(rLat2) * Math.cos(dLon)
+  if (Math.abs(x) < 1e-12 && Math.abs(y) < 1e-12) return 0
+  return ((Math.atan2(y, x) * 180) / PI + 360) % 360
+}
+
+/** Smallest angular difference between two headings in degrees [0, 180]. */
+export const angleDiffDeg = (aDeg: number, bDeg: number): number => {
+  const raw = Math.abs((((aDeg - bDeg) % 360) + 540) % 360 - 180)
+  return Math.min(180, Math.max(0, raw))
+}
+
+/**
+ * Infer hiker travel direction (0..360° clockwise from North) from recent WGS-84 GPS fixes,
+ * falling back to native GPS heading/course when moving steadily.
+ * Walks backward from newest to oldest to find the first anchor >= 15m away so turnaround
+ * U-turns flip direction cleanly within ~15-20m.
+ */
+export const computeTravelHeadingDeg = (
+  history: GpsTrackFix[],
+  nativeHeadingDeg?: number,
+  nativeSpeedMps?: number
+): number | undefined => {
+  if (history.length >= 2) {
+    const cur = history[history.length - 1]
+    for (let i = history.length - 2; i >= 0; i -= 1) {
+      const pt = history[i]
+      if (cur.timestamp - pt.timestamp > 120_000) break
+      const distM = haversineKm(pt.lat, pt.lon, cur.lat, cur.lon) * 1000
+      if (distM > 500) break
+      if (distM >= 15) {
+        return Number(bearingDeg(pt.lat, pt.lon, cur.lat, cur.lon).toFixed(1))
+      }
+    }
+  }
+  if (
+    typeof nativeHeadingDeg === 'number' &&
+    Number.isFinite(nativeHeadingDeg) &&
+    nativeHeadingDeg >= 0 &&
+    nativeHeadingDeg <= 360 &&
+    typeof nativeSpeedMps === 'number' &&
+    Number.isFinite(nativeSpeedMps) &&
+    nativeSpeedMps >= 0.8
+  ) {
+    return Number((((nativeHeadingDeg % 360) + 360) % 360).toFixed(1))
+  }
+  return undefined
+}
+
+interface FlatTrackSegment {
+  zoneIdx: number
+  aLat: number
+  aLon: number
+  bLat: number
+  bLon: number
+  lenM: number
+  startKm: number
+  endKm: number
+}
+
+const walkAlongFlatTrack = (
+  segs: FlatTrackSegment[],
+  startSegIdx: number,
+  startT: number,
+  targetM: number,
+  direction: 1 | -1
+): { lat: number; lon: number; walkedM: number } => {
+  const s0 = segs[startSegIdx]
+  let curLat = s0.aLat + (s0.bLat - s0.aLat) * startT
+  let curLon = s0.aLon + (s0.bLon - s0.aLon) * startT
+  let rem = targetM
+  let walked = 0
+
+  if (direction === 1) {
+    const segRem = s0.lenM * (1 - startT)
+    if (segRem >= rem && segRem > 1e-6) {
+      const frac = rem / segRem
+      return {
+        lat: curLat + (s0.bLat - curLat) * frac,
+        lon: curLon + (s0.bLon - curLon) * frac,
+        walkedM: targetM
+      }
+    }
+    walked += segRem
+    rem -= segRem
+    curLat = s0.bLat
+    curLon = s0.bLon
+
+    for (let idx = startSegIdx + 1; idx < segs.length && rem > 0; idx += 1) {
+      const s = segs[idx]
+      if (s.lenM <= 1e-6) continue
+      if (s.lenM >= rem) {
+        const frac = rem / s.lenM
+        return {
+          lat: s.aLat + (s.bLat - s.aLat) * frac,
+          lon: s.aLon + (s.bLon - s.aLon) * frac,
+          walkedM: targetM
+        }
+      }
+      walked += s.lenM
+      rem -= s.lenM
+      curLat = s.bLat
+      curLon = s.bLon
+    }
+    return { lat: curLat, lon: curLon, walkedM: walked }
+  }
+
+  const segBack = s0.lenM * startT
+  if (segBack >= rem && segBack > 1e-6) {
+    const frac = rem / segBack
+    return {
+      lat: curLat + (s0.aLat - curLat) * frac,
+      lon: curLon + (s0.aLon - curLon) * frac,
+      walkedM: targetM
+    }
+  }
+  walked += segBack
+  rem -= segBack
+  curLat = s0.aLat
+  curLon = s0.aLon
+
+  for (let idx = startSegIdx - 1; idx >= 0 && rem > 0; idx -= 1) {
+    const s = segs[idx]
+    if (s.lenM <= 1e-6) continue
+    if (s.lenM >= rem) {
+      const frac = rem / s.lenM
+      return {
+        lat: s.bLat + (s.aLat - s.bLat) * frac,
+        lon: s.bLon + (s.aLon - s.bLon) * frac,
+        walkedM: targetM
+      }
+    }
+    walked += s.lenM
+    rem -= s.lenM
+    curLat = s.aLat
+    curLon = s.aLon
+  }
+  return { lat: curLat, lon: curLon, walkedM: walked }
+}
+
+const computeTrackTangentBearingDeg = (
+  segs: FlatTrackSegment[],
+  segIdx: number,
+  t: number
+): number => {
+  const seg = segs[segIdx]
+  const back = walkAlongFlatTrack(segs, segIdx, t, TRACK_TANGENT_HALF_WINDOW_M, -1)
+  const fwd = walkAlongFlatTrack(segs, segIdx, t, TRACK_TANGENT_HALF_WINDOW_M, 1)
+  const chordM = haversineKm(back.lat, back.lon, fwd.lat, fwd.lon) * 1000
+  const spanM = back.walkedM + fwd.walkedM
+  // On sharp 180° turnaround apexes back & fwd fold onto each other; fall back to local segment direction.
+  if (chordM >= 2 && (spanM <= 1e-3 || chordM >= spanM * 0.45)) {
+    return bearingDeg(back.lat, back.lon, fwd.lat, fwd.lon)
+  }
+  return bearingDeg(seg.aLat, seg.aLon, seg.bLat, seg.bLon)
+}
+
+const computeContinuityPenaltyM = (candidateKm: number, previousKm: number): number => {
+  const kmDiff = candidateKm - previousKm
+  if (kmDiff >= 0 && kmDiff <= 0.35) return 0
+  if (kmDiff < 0 && kmDiff >= -0.15) {
+    return Math.abs(kmDiff) * 20
+  }
+  const excessKm = Math.abs(kmDiff) - 0.15
+  return Math.min(CONTINUITY_MAX_PENALTY_M, 6 + excessKm * 25)
+}
+
 export interface HighRiskTransition {
   action: 'enter' | 'leave'
   distanceKm: number
@@ -560,6 +757,9 @@ export interface LiveProximityStatus {
   projectedKm: number
   distanceToTrackM: number
   distanceToStartKm: number
+  trackBearingDeg?: number
+  headingDiffDeg?: number
+  disambiguatedByHeading?: boolean
   currentZone?: {
     zoneId: string
     label: string
@@ -580,7 +780,8 @@ export interface LiveProximityStatus {
 /**
  * Phase 2: Real-time GPS x Risk-Zone awareness (pure local math, 0 network calls).
  * Projects live user position onto the selected track overlay to detect:
- *  - Exact projected cumulative route km along track
+ *  - Exact projected cumulative route km along track (disambiguating overlapping
+ *    outbound/return branches via user travel heading + mileage continuity)
  *  - On-track risk zone status (<= 80m)
  *  - Off-track drift alert (80m..800m)
  *  - Upcoming critical/uncertain zone ahead along route (within 5 km)
@@ -590,14 +791,23 @@ export const evaluateLiveProximity = (
   userLatWgs84: number,
   userLonWgs84: number,
   overlay: RouteMapOverlay,
-  zoneLevelById?: Record<string, string>
+  zoneLevelById?: Record<string, string>,
+  options?: LiveProximityMatchOptions
 ): LiveProximityStatus => {
   const distStartKm = haversineKm(userLatWgs84, userLonWgs84, overlay.startPoint[0], overlay.startPoint[1])
   const cosLat = Math.cos((userLatWgs84 * PI) / 180)
 
-  let bestDistM = Infinity
-  let bestZoneIdx = -1
-  let bestProjectedKm = 0
+  const flatSegs: FlatTrackSegment[] = []
+  interface SegmentProjection {
+    segIdx: number
+    zoneIdx: number
+    distM: number
+    t: number
+    projectedKm: number
+  }
+  const projections: SegmentProjection[] = []
+
+  let nearestProj: SegmentProjection | null = null
 
   for (let zIdx = 0; zIdx < overlay.zones.length; zIdx += 1) {
     const zone = overlay.zones[zIdx]
@@ -612,8 +822,27 @@ export const evaluateLiveProximity = (
       segTotalKm += d
     }
 
+    const zoneSpanKm = Math.max(0, zone.endKm - zone.startKm)
     let accumKm = 0
     for (let i = 0; i < pts.length - 1; i += 1) {
+      const segIdx = flatSegs.length
+      const segStartKm =
+        segTotalKm > 1e-6 ? zone.startKm + (accumKm / segTotalKm) * zoneSpanKm : zone.startKm
+      const segEndKm =
+        segTotalKm > 1e-6
+          ? zone.startKm + ((accumKm + segLens[i]) / segTotalKm) * zoneSpanKm
+          : zone.endKm
+      flatSegs.push({
+        zoneIdx: zIdx,
+        aLat: pts[i][0],
+        aLon: pts[i][1],
+        bLat: pts[i + 1][0],
+        bLon: pts[i + 1][1],
+        lenM: segLens[i] * 1000,
+        startKm: segStartKm,
+        endKm: segEndKm
+      })
+
       const { distM, t } = perpDistanceM(
         userLatWgs84,
         userLonWgs84,
@@ -623,17 +852,17 @@ export const evaluateLiveProximity = (
         pts[i + 1][1],
         cosLat
       )
-      if (distM < bestDistM) {
-        bestDistM = distM
-        bestZoneIdx = zIdx
-        const frac = segTotalKm > 1e-6 ? (accumKm + segLens[i] * t) / segTotalKm : 0
-        bestProjectedKm = zone.startKm + frac * Math.max(0, zone.endKm - zone.startKm)
+      const projectedKm = segStartKm + t * (segEndKm - segStartKm)
+      const proj: SegmentProjection = { segIdx, zoneIdx: zIdx, distM, t, projectedKm }
+      projections.push(proj)
+      if (!nearestProj || distM < nearestProj.distM) {
+        nearestProj = proj
       }
       accumKm += segLens[i]
     }
   }
 
-  if (bestZoneIdx === -1 || !Number.isFinite(bestDistM)) {
+  if (!nearestProj || !Number.isFinite(nearestProj.distM)) {
     return {
       status: 'far',
       tone: 'unknown',
@@ -645,6 +874,54 @@ export const evaluateLiveProximity = (
     }
   }
 
+  const rawHeading = options?.headingDeg
+  const hasHeading =
+    typeof rawHeading === 'number' && Number.isFinite(rawHeading) && rawHeading >= 0 && rawHeading <= 360
+  const normalizedHeading = hasHeading ? ((rawHeading % 360) + 360) % 360 : undefined
+  const rawPrevKm = options?.previousProjectedKm
+  const hasPrevKm = typeof rawPrevKm === 'number' && Number.isFinite(rawPrevKm) && rawPrevKm >= 0
+
+  let chosen = nearestProj
+  let chosenTrackBearing: number | undefined
+  let chosenHeadingDiff: number | undefined
+  let disambiguatedByHeading = false
+
+  if (nearestProj.distM <= OFF_TRACK_THRESHOLD_M && (hasHeading || hasPrevKm)) {
+    const candMaxDistM =
+      nearestProj.distM <= ON_TRACK_THRESHOLD_M
+        ? Math.min(ON_TRACK_THRESHOLD_M, nearestProj.distM + 55)
+        : Math.min(OFF_TRACK_THRESHOLD_M, nearestProj.distM + 60)
+
+    let bestCost = Infinity
+    for (let i = 0; i < projections.length; i += 1) {
+      const cand = projections[i]
+      if (cand.distM > candMaxDistM) continue
+      const trackBearing = computeTrackTangentBearingDeg(flatSegs, cand.segIdx, cand.t)
+      const headingDiff =
+        normalizedHeading !== undefined ? angleDiffDeg(normalizedHeading, trackBearing) : undefined
+      const headingPenaltyM =
+        headingDiff !== undefined
+          ? HEADING_MAX_PENALTY_M * ((1 - Math.cos((headingDiff * PI) / 180)) * 0.5)
+          : 0
+      const continuityPenaltyM = hasPrevKm
+        ? computeContinuityPenaltyM(cand.projectedKm, rawPrevKm as number)
+        : 0
+      const totalCost = cand.distM + headingPenaltyM + continuityPenaltyM
+      if (totalCost < bestCost) {
+        bestCost = totalCost
+        chosen = cand
+        chosenTrackBearing = trackBearing
+        chosenHeadingDiff = headingDiff
+      }
+    }
+    disambiguatedByHeading = Math.abs(chosen.projectedKm - nearestProj.projectedKm) >= 0.25
+  } else if (nearestProj.distM <= OFF_TRACK_THRESHOLD_M) {
+    chosenTrackBearing = computeTrackTangentBearingDeg(flatSegs, chosen.segIdx, chosen.t)
+  }
+
+  const bestDistM = chosen.distM
+  const bestZoneIdx = chosen.zoneIdx
+  const bestProjectedKm = chosen.projectedKm
   const curZone = overlay.zones[bestZoneIdx]
   const curZoneInfo = {
     zoneId: curZone.zoneId,
@@ -664,7 +941,7 @@ export const evaluateLiveProximity = (
     | undefined
   let highRiskTransition: HighRiskTransition | undefined
 
-  if (bestDistM <= 800) {
+  if (bestDistM <= OFF_TRACK_THRESHOLD_M) {
     for (let j = bestZoneIdx + 1; j < overlay.zones.length; j += 1) {
       const nextZ = overlay.zones[j]
       const aheadKm = Math.max(0, nextZ.startKm - bestProjectedKm)
@@ -742,8 +1019,15 @@ export const evaluateLiveProximity = (
         upcomingDanger.zoneId ? zoneLevelById?.[upcomingDanger.zoneId] : undefined
       )
     : ''
+  const bearingMeta = {
+    trackBearingDeg:
+      chosenTrackBearing !== undefined ? Number(chosenTrackBearing.toFixed(1)) : undefined,
+    headingDiffDeg:
+      chosenHeadingDiff !== undefined ? Number(chosenHeadingDiff.toFixed(1)) : undefined,
+    disambiguatedByHeading
+  }
 
-  if (bestDistM <= 80) {
+  if (bestDistM <= ON_TRACK_THRESHOLD_M) {
     const headline = `当前在 ${curZone.label}`
     const subline = upcomingDanger
       ? `前方 ${formatDistanceShort(upcomingDanger.distanceAheadKm)} 进入${upcomingLabel}段`
@@ -755,6 +1039,7 @@ export const evaluateLiveProximity = (
       projectedKm,
       distanceToTrackM: roundedM,
       distanceToStartKm: Number(distStartKm.toFixed(2)),
+      ...bearingMeta,
       currentZone: curZoneInfo,
       upcomingDanger,
       highRiskTransition,
@@ -763,7 +1048,7 @@ export const evaluateLiveProximity = (
     }
   }
 
-  if (bestDistM <= 800) {
+  if (bestDistM <= OFF_TRACK_THRESHOLD_M) {
     return {
       status: 'off_track',
       tone: curZone.tone,
@@ -771,6 +1056,7 @@ export const evaluateLiveProximity = (
       projectedKm,
       distanceToTrackM: roundedM,
       distanceToStartKm: Number(distStartKm.toFixed(2)),
+      ...bearingMeta,
       currentZone: curZoneInfo,
       upcomingDanger,
       highRiskTransition,
@@ -778,7 +1064,7 @@ export const evaluateLiveProximity = (
     }
   }
 
-  if (bestDistM <= 15000) {
+  if (bestDistM <= NEARBY_THRESHOLD_M) {
     return {
       status: 'nearby',
       tone: curZone.tone,
