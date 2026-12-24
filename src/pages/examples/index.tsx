@@ -2849,7 +2849,7 @@ const LiveRiskMapPage: React.FC = () => {
               previousProjectedKm: prevKm
             }
           )
-          if (prox.status !== 'far') {
+          if (prox.status === 'on_track') {
             focusOptions = {
               segmentId: prox.currentZone?.zoneId,
               focusKm: prox.projectedKm,
