@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, Input, Map as WeappMap, ScrollView, Text, View } from '@tarojs/components'
 import type { ITouchEvent, MapProps } from '@tarojs/components'
-import Taro, { useDidHide, useDidShow, useTabItemTap } from '@tarojs/taro'
+import Taro, {
+  useDidHide,
+  useDidShow,
+  useShareAppMessage,
+  useShareTimeline,
+  useTabItemTap
+} from '@tarojs/taro'
 import cardPinIcon from '@/assets/map/card-pin.png'
 import cardReportIcon from '@/assets/map/card-report.png'
 import ctrlCompassIcon from '@/assets/map/ctrl-compass.png'
@@ -1730,6 +1736,29 @@ const LiveRiskMapPage: React.FC = () => {
       setDeckDragY(0)
       setAnimateCardScroll(false)
       setIsDeckExpanded(false)
+    }
+  })
+
+  useShareAppMessage(() => {
+    const title = selectedCard
+      ? `${selectedCard.routeName} · ${
+          selectedCard.overallLevel || RISK_TONE_SHORT_LABEL[selectedCard.overallTone] || '通行风险'
+        }｜有路么实时地图`
+      : '有路么 · 实时户外轨迹风险地图'
+    return {
+      title,
+      path: '/pages/examples/index'
+    }
+  })
+
+  useShareTimeline(() => {
+    const title = selectedCard
+      ? `${selectedCard.routeName} · ${
+          selectedCard.overallLevel || RISK_TONE_SHORT_LABEL[selectedCard.overallTone] || '通行风险'
+        }｜有路么实时地图`
+      : '有路么 · 实时户外轨迹风险地图'
+    return {
+      title
     }
   })
 

@@ -6,7 +6,8 @@ import Taro, {
   usePageScroll,
   useReady,
   useRouter,
-  useShareAppMessage
+  useShareAppMessage,
+  useShareTimeline
 } from '@tarojs/taro'
 import classnames from 'classnames'
 import ElevationProfileWorkbench from '@/components/ElevationProfileWorkbench'
@@ -217,12 +218,28 @@ const ReportPage: React.FC = () => {
   }, [clearScrollStopTimer, clearSheenDelayTimer])
 
   useShareAppMessage(() => {
-    const sharePath = report.id
-      ? `/pages/report/index?reportId=${encodeURIComponent(report.id)}`
-      : '/pages/report/index'
+    const sharePath =
+      report.id === DESKTOP_PRESET_REPORT_ID
+        ? '/pages/report/index?preset=1'
+        : report.id
+          ? `/pages/report/index?reportId=${encodeURIComponent(report.id)}`
+          : '/pages/report/index'
     return {
       title: `${report.routeName} · ${report.overallLevel}｜轨迹风险报告`,
       path: sharePath
+    }
+  })
+
+  useShareTimeline(() => {
+    const shareQuery =
+      report.id === DESKTOP_PRESET_REPORT_ID
+        ? 'preset=1'
+        : report.id
+          ? `reportId=${encodeURIComponent(report.id)}`
+          : ''
+    return {
+      title: `${report.routeName} · ${report.overallLevel}｜轨迹风险报告`,
+      query: shareQuery
     }
   })
 

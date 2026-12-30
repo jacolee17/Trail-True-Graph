@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, Text, View } from '@tarojs/components'
-import Taro, { useDidHide, useDidShow, useRouter, useTabItemTap } from '@tarojs/taro'
+import Taro, {
+  useDidHide,
+  useDidShow,
+  useRouter,
+  useShareAppMessage,
+  useShareTimeline,
+  useTabItemTap
+} from '@tarojs/taro'
 import AnalyzingModal from '@/components/AnalyzingModal'
 import BounceHorizontalScroll from '@/components/BounceHorizontalScroll'
 import HistoryTimelineSheet from '@/components/HistoryTimelineSheet'
@@ -238,6 +245,15 @@ const IndexPage: React.FC = () => {
     setTimelineOpen(false)
     setPhoneUploadNoticeOpen(false)
   })
+
+  useShareAppMessage(() => ({
+    title: '有路么 · 用真实等高线与全网实走记录评估徒步路线风险',
+    path: '/pages/index/index'
+  }))
+
+  useShareTimeline(() => ({
+    title: '有路么 · 用真实等高线与全网实走记录评估徒步路线风险'
+  }))
 
   const handleImport = async (source: 'wechat' | 'file', bypassModalGuard = false) => {
     if (isImporting || (!bypassModalGuard && isOverlayModalOpen)) return
