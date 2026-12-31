@@ -458,7 +458,7 @@ const IndexPage: React.FC = () => {
               historyItems.length === 0 ? styles.historyHeadEmpty : ''
             }`}
           >
-            <Text className={styles.historyTitle}>历史查询</Text>
+            <Text className={styles.historyTitle}>历史报告</Text>
             {historyItems.length > 0 && (
               <View
                 className={`${styles.historyActions} ${
@@ -466,7 +466,7 @@ const IndexPage: React.FC = () => {
                 }`}
                 {...timelineTapHandlers}
               >
-                <Text className={styles.historyActionBtn}>时间线</Text>
+                <Text className={styles.historyActionBtn}>所有</Text>
               </View>
             )}
           </View>
