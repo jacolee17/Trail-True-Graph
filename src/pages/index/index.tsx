@@ -466,7 +466,7 @@ const IndexPage: React.FC = () => {
                 }`}
                 {...timelineTapHandlers}
               >
-                <Text className={styles.historyActionBtn}>所有</Text>
+                <Text className={styles.historyActionBtn}>查看所有</Text>
               </View>
             )}
           </View>
