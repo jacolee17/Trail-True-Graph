@@ -108,6 +108,19 @@
   }
 }
 
+.uploadBtnDisabled {
+  border-color: $color-border;
+  background: #ecefed;
+  box-shadow: none;
+  pointer-events: none;
+
+  &:active,
+  &.uploadBtnPressed {
+    background: #ecefed;
+    transform: none;
+  }
+}
+
 .uploadBtnIcon {
   width: 44rpx;
   height: 44rpx;
@@ -129,12 +142,25 @@
   line-height: 1.35;
 }
 
+.uploadBtnTitleDisabled {
+  color: #8f9a95;
+}
+
 .uploadBtnArrow {
   flex-shrink: 0;
   color: $color-primary;
   font-size: 42rpx;
   font-weight: $font-weight-semibold;
   line-height: 1;
+}
+
+.uploadBtnSoon {
+  flex-shrink: 0;
+  color: #9aa5a0;
+  font-size: $type-sm;
+  font-weight: $font-weight-medium;
+  line-height: 1.3;
+  text-align: right;
 }
 
 .historySection {
