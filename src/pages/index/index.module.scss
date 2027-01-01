@@ -109,15 +109,15 @@
 }
 
 .uploadBtnDisabled {
-  border-color: $color-border;
-  background: #ecefed;
   box-shadow: none;
+  opacity: 0.48;
   pointer-events: none;
 
   &:active,
   &.uploadBtnPressed {
-    background: #ecefed;
+    background: #e6efe9;
     transform: none;
+    opacity: 0.48;
   }
 }
 
@@ -142,10 +142,6 @@
   line-height: 1.35;
 }
 
-.uploadBtnTitleDisabled {
-  color: #8f9a95;
-}
-
 .uploadBtnArrow {
   flex-shrink: 0;
   color: $color-primary;
@@ -156,7 +152,7 @@
 
 .uploadBtnSoon {
   flex-shrink: 0;
-  color: #9aa5a0;
+  color: $color-primary;
   font-size: $type-sm;
   font-weight: $font-weight-medium;
   line-height: 1.3;
