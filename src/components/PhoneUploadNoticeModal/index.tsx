@@ -13,7 +13,7 @@ const IMPORT_STEPS = [
   {
     num: '1',
     title: '导出轨迹文件',
-    desc: '在两步路、六只脚或佳明 / 高驰等 App 的路线页，选择导出或分享 .gpx / .kml 文件。'
+    desc: '在两步路、六只脚或佳明、高驰、Strava 等 App 的路线页，导出或分享 .gpx / .kml 文件。'
   },
   {
     num: '2',

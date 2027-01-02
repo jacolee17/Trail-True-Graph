@@ -48,7 +48,7 @@
   position: relative;
   z-index: 2;
   width: 100%;
-  padding: 38rpx 36rpx 36rpx;
+  padding: 44rpx 40rpx 40rpx;
   border: 1rpx solid $color-border;
   border-radius: 36rpx;
   background: $color-bg-card;
@@ -66,29 +66,31 @@
 .headerCopy {
   flex: 1;
   min-width: 0;
-  margin-right: 16rpx;
+  margin-right: 18rpx;
 }
 
 .title {
   display: block;
   color: $color-text-primary;
-  font-size: $font-size-xl;
+  font-size: 36rpx;
   font-weight: $font-weight-bold;
-  line-height: 1.32;
+  line-height: 1.38;
+  letter-spacing: 0.6rpx;
 }
 
 .subtitle {
   display: block;
-  margin-top: 8rpx;
+  margin-top: 10rpx;
   color: $color-text-tertiary;
-  font-size: $type-sm;
-  line-height: 1.4;
+  font-size: 25rpx;
+  line-height: 1.48;
+  letter-spacing: 0.4rpx;
 }
 
 .closeBtn {
   width: 56rpx;
   height: 56rpx;
-  margin-top: -6rpx;
+  margin-top: -4rpx;
   margin-right: -8rpx;
   border-radius: $radius-round;
   background: $color-bg-page;
@@ -111,12 +113,14 @@
 
 .steps {
   margin-top: 30rpx;
+  padding-top: 30rpx;
+  border-top: 1rpx solid $color-divider;
 }
 
 .stepItem {
   display: flex;
   align-items: flex-start;
-  margin-bottom: 24rpx;
+  margin-bottom: 30rpx;
 
   &:last-child {
     margin-bottom: 0;
@@ -124,10 +128,10 @@
 }
 
 .stepBadge {
-  width: 42rpx;
-  height: 42rpx;
+  width: 44rpx;
+  height: 44rpx;
   margin-top: 2rpx;
-  margin-right: 18rpx;
+  margin-right: 22rpx;
   border-radius: $radius-round;
   background: #e6efe9;
   @include flex-center;
@@ -149,23 +153,25 @@
 .stepTitle {
   display: block;
   color: $color-text-primary;
-  font-size: $font-size-md;
+  font-size: 29rpx;
   font-weight: $font-weight-semibold;
-  line-height: 1.38;
+  line-height: 1.42;
+  letter-spacing: 0.5rpx;
 }
 
 .stepDesc {
   display: block;
-  margin-top: 6rpx;
+  margin-top: 10rpx;
   color: $color-text-secondary;
-  font-size: $type-sm;
-  line-height: 1.58;
+  font-size: 26rpx;
+  line-height: 1.68;
+  letter-spacing: 0.6rpx;
 }
 
 .confirmBtn {
-  margin-top: 34rpx;
+  margin-top: 40rpx;
   width: 100%;
-  height: 88rpx;
+  height: 90rpx;
   border-radius: $radius-button;
   background: $color-primary;
   @include flex-center;
@@ -185,7 +191,8 @@
 
 .confirmText {
   color: $color-text-white;
-  font-size: $font-size-md;
+  font-size: 30rpx;
   font-weight: $font-weight-semibold;
   line-height: 1;
+  letter-spacing: 1rpx;
 }

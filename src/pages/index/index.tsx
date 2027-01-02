@@ -37,6 +37,8 @@ import {
 import app2buluIcon from '@/assets/apps/2bulu.png'
 import appCorosIcon from '@/assets/apps/coros.png'
 import appFooooootIcon from '@/assets/apps/foooooot.png'
+import appGarminIcon from '@/assets/apps/garmin.png'
+import appStravaIcon from '@/assets/apps/strava.png'
 import { isWebViewUploadEnabled } from '@/services/openGeoApi'
 import type { RiskReport } from '@/types/route'
 import { useReportStore } from '@/store/reportStore'
@@ -51,7 +53,9 @@ const HELP_CIRCLE_ICON_URI =
 const IMPORT_APP_ICONS = [
   { id: '2bulu', src: app2buluIcon },
   { id: 'coros', src: appCorosIcon },
-  { id: 'foooooot', src: appFooooootIcon }
+  { id: 'garmin', src: appGarminIcon },
+  { id: 'foooooot', src: appFooooootIcon },
+  { id: 'strava', src: appStravaIcon }
 ] as const
 
 const APP_CAROUSEL_INTERVAL_MS = 2200
@@ -487,6 +491,7 @@ const IndexPage: React.FC = () => {
                 const total = IMPORT_APP_ICONS.length
                 const activeIdx = appCarouselTick % total
                 const backIdx = (activeIdx + total - 1) % total
+                const exitIdx = (activeIdx + total - 2) % total
                 const hasAnimated = appCarouselTick > 0
                 const stateClass =
                   idx === activeIdx
@@ -497,8 +502,10 @@ const IndexPage: React.FC = () => {
                       ? hasAnimated
                         ? styles.appCarouselBack
                         : styles.appCarouselBackStatic
-                      : hasAnimated
-                        ? styles.appCarouselExit
+                      : idx === exitIdx
+                        ? hasAnimated
+                          ? styles.appCarouselExit
+                          : styles.appCarouselHiddenStatic
                         : styles.appCarouselHiddenStatic
                 return (
                   <View key={app.id} className={`${styles.appCarouselItem} ${stateClass}`}>
