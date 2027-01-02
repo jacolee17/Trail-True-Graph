@@ -48,37 +48,124 @@
   position: relative;
   z-index: 2;
   width: 100%;
-  padding: $space-lg;
+  padding: 38rpx 36rpx 36rpx;
   border: 1rpx solid $color-border;
-  border-radius: 40rpx;
+  border-radius: 36rpx;
   background: $color-bg-card;
   box-shadow: 0 32rpx 88rpx rgba(29, 41, 36, 0.24);
   box-sizing: border-box;
   animation: dialogPop 0.26s cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.headerCopy {
+  flex: 1;
+  min-width: 0;
+  margin-right: 16rpx;
+}
+
 .title {
   display: block;
   color: $color-text-primary;
-  font-size: $type-md;
-  font-weight: $font-weight-semibold;
-  line-height: 1.3;
-  text-align: center;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  line-height: 1.32;
 }
 
-.message {
+.subtitle {
   display: block;
-  margin-top: $space-md;
+  margin-top: 8rpx;
+  color: $color-text-tertiary;
+  font-size: $type-sm;
+  line-height: 1.4;
+}
+
+.closeBtn {
+  width: 56rpx;
+  height: 56rpx;
+  margin-top: -6rpx;
+  margin-right: -8rpx;
+  border-radius: $radius-round;
+  background: $color-bg-page;
+  @include flex-center;
+  flex-shrink: 0;
+  transition: opacity $transition-fast, background-color $transition-fast;
+}
+
+.closeBtnPressed {
+  background: $color-bg-hover;
+  opacity: 0.75;
+}
+
+.closeBtnText {
   color: $color-text-secondary;
+  font-size: 36rpx;
+  font-weight: $font-weight-normal;
+  line-height: 1;
+}
+
+.steps {
+  margin-top: 30rpx;
+}
+
+.stepItem {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 24rpx;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.stepBadge {
+  width: 42rpx;
+  height: 42rpx;
+  margin-top: 2rpx;
+  margin-right: 18rpx;
+  border-radius: $radius-round;
+  background: #e6efe9;
+  @include flex-center;
+  flex-shrink: 0;
+}
+
+.stepBadgeText {
+  color: $color-primary;
+  font-size: $type-sm;
+  font-weight: $font-weight-bold;
+  line-height: 1;
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepTitle {
+  display: block;
+  color: $color-text-primary;
   font-size: $font-size-md;
-  line-height: 1.65;
-  text-align: left;
+  font-weight: $font-weight-semibold;
+  line-height: 1.38;
+}
+
+.stepDesc {
+  display: block;
+  margin-top: 6rpx;
+  color: $color-text-secondary;
+  font-size: $type-sm;
+  line-height: 1.58;
 }
 
 .confirmBtn {
-  margin-top: $space-lg;
+  margin-top: 34rpx;
   width: 100%;
-  height: $button-height-md;
+  height: 88rpx;
   border-radius: $radius-button;
   background: $color-primary;
   @include flex-center;

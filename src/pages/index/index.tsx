@@ -45,6 +45,9 @@ const WECHAT_ICON_URI =
 const FILE_ICON_URI =
   'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjg0ODNkIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTQgMi44SDcuMkEyLjIgMi4yIDAgMCAwIDUgNXYxNGEyLjIgMi4yIDAgMCAwIDIuMiAyLjJoOS42QTIuMiAyLjIgMCAwIDAgMTkgMTlWNy44TDE0IDIuOFoiLz48cGF0aCBkPSJNMTMuOCAyLjhWOGg1LjIiLz48cGF0aCBkPSJNOSAxMi42aDYiLz48cGF0aCBkPSJNOSAxNi4yaDQiLz48L3N2Zz4='
 
+const HELP_CIRCLE_ICON_URI =
+  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDc3MzYzIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI5LjIiLz48cGF0aCBkPSJNOS40IDkuM2EyLjY1IDIuNjUgMCAwIDEgNS4xNS44NWMwIDEuNy0yLjU1IDIuMTUtMi41NSAzLjY1Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxNy4xIiByPSIwLjg1IiBmaWxsPSIjNDc3MzYzIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4='
+
 const isIndexTabActive = (): boolean => {
   try {
     const pages = Taro.getCurrentPages?.() || []
@@ -298,6 +301,17 @@ const IndexPage: React.FC = () => {
     setPhoneUploadNoticeOpen(false)
   }, [])
 
+  const handleOpenImportGuide = () => {
+    if (isImporting || isOverlayModalOpen) return
+    setPhoneUploadNoticeOpen(true)
+  }
+
+  const handlePickWechatFromGuide = () => {
+    navigatingAwayRef.current = false
+    setPhoneUploadNoticeOpen(false)
+    handleImport('wechat', true)
+  }
+
   const handleCancelAnalysis = useCallback(() => {
     navigatingAwayRef.current = false
     setAnalyzingRoute(null)
@@ -389,6 +403,7 @@ const IndexPage: React.FC = () => {
   }, [])
 
   const wechatUploadTapHandlers = bindPageTap('upload-wechat', () => handleImport('wechat'))
+  const guideUploadTapHandlers = bindPageTap('upload-file', handleOpenImportGuide)
   const timelineTapHandlers = bindPageTap('timeline', handleOpenTimeline)
 
   return (
@@ -433,16 +448,25 @@ const IndexPage: React.FC = () => {
             <Text className={styles.uploadBtnArrow}>›</Text>
           </View>
 
-          <View className={`${styles.uploadBtn} ${styles.uploadBtnDisabled}`}>
+          <View
+            className={`${styles.uploadBtn} ${styles.uploadBtnSecondary} ${
+              pressedBtnKey === 'upload-file' ? styles.uploadBtnPressed : ''
+            }`}
+            {...guideUploadTapHandlers}
+          >
             <Image
               className={styles.uploadBtnIcon}
               src={FILE_ICON_URI}
               mode='aspectFit'
             />
             <View className={styles.uploadBtnCopy}>
-              <Text className={styles.uploadBtnTitle}>从手机上传</Text>
+              <Text className={styles.uploadBtnTitle}>如何从手表 / 其他 App 导入</Text>
             </View>
-            <Text className={styles.uploadBtnSoon}>即将支持</Text>
+            <Image
+              className={styles.uploadBtnHelpIcon}
+              src={HELP_CIRCLE_ICON_URI}
+              mode='aspectFit'
+            />
           </View>
         </View>
 
@@ -509,6 +533,7 @@ const IndexPage: React.FC = () => {
       <PhoneUploadNoticeModal
         visible={phoneUploadNoticeOpen}
         onClose={handleClosePhoneUploadNotice}
+        onPickWechat={handlePickWechatFromGuide}
       />
 
       <AnalyzingModal
