@@ -109,6 +109,7 @@
 }
 
 .uploadBtnSecondary {
+  padding: 44rpx 24rpx 44rpx 32rpx;
   border-color: $color-border;
   background: $color-bg-card;
   box-shadow: 0 2rpx 10rpx rgba(29, 41, 36, 0.04);
@@ -133,6 +134,10 @@
   margin-right: $space-md;
 }
 
+.uploadBtnCopySecondary {
+  margin-right: 12rpx;
+}
+
 .uploadBtnTitle {
   display: block;
   color: $color-text-primary;
@@ -149,10 +154,99 @@
   line-height: 1;
 }
 
-.uploadBtnHelpIcon {
-  width: 38rpx;
-  height: 38rpx;
+@keyframes appIconEnterFromRight {
+  0% {
+    transform: translate3d(44rpx, 0, 0) scale(0.9);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes appIconStepBack {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-14rpx, 0, 0) scale(0.82);
+    opacity: 0.5;
+  }
+}
+
+@keyframes appIconRecedeOut {
+  0% {
+    transform: translate3d(-14rpx, 0, 0) scale(0.82);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(-22rpx, 0, 0) scale(0.64);
+    opacity: 0;
+  }
+}
+
+.appCarouselStage {
+  position: relative;
+  width: 66rpx;
+  height: 50rpx;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.appCarouselItem {
+  position: absolute;
+  top: 4rpx;
+  right: 4rpx;
+  width: 42rpx;
+  height: 42rpx;
+  border-radius: 10rpx;
+  border: 1.5rpx solid #ffffff;
+  background: #ffffff;
+  box-shadow: 0 2rpx 8rpx rgba(29, 41, 36, 0.14);
+  overflow: hidden;
+  box-sizing: border-box;
+  will-change: transform, opacity;
+}
+
+.appCarouselImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.appCarouselFrontStatic {
+  z-index: 3;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+}
+
+.appCarouselBackStatic {
+  z-index: 2;
+  transform: translate3d(-14rpx, 0, 0) scale(0.82);
+  opacity: 0.5;
+}
+
+.appCarouselHiddenStatic {
+  z-index: 1;
+  transform: translate3d(-22rpx, 0, 0) scale(0.64);
+  opacity: 0;
+}
+
+.appCarouselEnter {
+  z-index: 3;
+  animation: appIconEnterFromRight 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.appCarouselBack {
+  z-index: 2;
+  animation: appIconStepBack 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.appCarouselExit {
+  z-index: 1;
+  animation: appIconRecedeOut 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .historySection {
